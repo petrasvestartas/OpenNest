@@ -36,22 +36,26 @@ inline bool simpleOutline(Path64& p, bool& convex) {
     const size_t n = p.size();
     if (n < 3) return false;
     if (Clipper2Lib::Area(p) < 0) std::reverse(p.begin(), p.end());
-    int way = 0, first = 0, changes = 0;            // how often the outline turns from right to left or back
+    int way = 0, first = 0, changes = 0; // how often the outline turns from right to left or back
     convex = true;
     for (size_t i = 0; i < n; i++) {
         const Point64 &a = p[i], &b = p[(i + 1) % n], &c = p[(i + 2) % n];
         const int s = CrossProductSign(a, b, c), x = b.x > a.x ? 1 : b.x < a.x ? -1 : 0;
         if (s < 0) convex = false;
-        if (s == 0 && ((b.x > a.x && c.x < b.x) || (b.x < a.x && c.x > b.x) ||      // turns back on itself
-                       (b.y > a.y && c.y < b.y) || (b.y < a.y && c.y > b.y))) return false;
+        if (s == 0 && ((b.x > a.x && c.x < b.x) || (b.x < a.x && c.x > b.x) || // turns back on itself
+                       (b.y > a.y && c.y < b.y) || (b.y < a.y && c.y > b.y)))
+            return false;
         if (x && way && x != way) changes++;
         if (x) way = x;
         if (!first) first = x;
     }
     if (way != first) changes++;
-    if (convex && changes == 2) return true;        // goes round once
+    if (convex && changes == 2) return true; // goes round once
     convex = false;
-    struct Edge { int64_t x0, x1, y0, y1; size_t i; };
+    struct Edge {
+        int64_t x0, x1, y0, y1;
+        size_t i;
+    };
     std::vector<Edge> e(n);
     for (size_t i = 0; i < n; i++) {
         const Point64 &a = p[i], &b = p[(i + 1) % n];
@@ -65,7 +69,8 @@ inline bool simpleOutline(Path64& p, bool& convex) {
             if ((i + 1) % n == j || (j + 1) % n == i) continue;
             const Point64 &a = p[i], &b = p[(i + 1) % n], &c = p[j], &d = p[(j + 1) % n];
             if (CrossProductSign(a, b, c) * CrossProductSign(a, b, d) <= 0 &&
-                CrossProductSign(c, d, a) * CrossProductSign(c, d, b) <= 0) return false;
+                CrossProductSign(c, d, a) * CrossProductSign(c, d, b) <= 0)
+                return false;
         }
     return true;
 }
@@ -117,11 +122,17 @@ inline Paths64 convolution(const Path64& A, const Path64& B, size_t* dense = nul
     };
     turns(m, n, 0, [&](size_t j, size_t i) { return Line(i * m + j, (i + 1) % n * m + j); });
     turns(n, 0, 1, [&](size_t i, size_t e) { return Line(i * m + (e - n), i * m + (e - n + 1) % m); });
-    if (dense) {        // the union walks over all lines at a height for each of their ends
+    if (dense) { // the union walks over all lines at a height for each of their ends
         double climb = 0;
-        for (const Line& l : lines) climb += std::fabs(static_cast<double>(A[l.first / m].y + B[l.first % m].y - A[l.second / m].y - B[l.second % m].y));
-        const double height = static_cast<double>(Clipper2Lib::GetBounds(A).Height() + Clipper2Lib::GetBounds(B).Height());
-        if (climb / height * static_cast<double>(lines.size()) > 1e6) { *dense = lines.size(); return {}; }
+        for (const Line& l : lines)
+            climb += std::fabs(
+                static_cast<double>(A[l.first / m].y + B[l.first % m].y - A[l.second / m].y - B[l.second % m].y));
+        const double height =
+            static_cast<double>(Clipper2Lib::GetBounds(A).Height() + Clipper2Lib::GetBounds(B).Height());
+        if (climb / height * static_cast<double>(lines.size()) > 1e6) {
+            *dense = lines.size();
+            return {};
+        }
     }
     std::sort(lines.begin(), lines.end());
     // As many lines leave a pair as arrive: follow them until each is used
@@ -155,24 +166,33 @@ inline void addVertexSumsOnBoundary(Paths64& loops, const Path64& Ac, const Path
     size_t edges = 0;
     for (auto& l : loops) {
         edges += l.size();
-        for (auto& p : l) { minx = std::min(minx, p.x); miny = std::min(miny, p.y); maxx = std::max(maxx, p.x); maxy = std::max(maxy, p.y); }
+        for (auto& p : l) {
+            minx = std::min(minx, p.x);
+            miny = std::min(miny, p.y);
+            maxx = std::max(maxx, p.x);
+            maxy = std::max(maxy, p.y);
+        }
     }
     if (edges == 0 || maxx <= minx || maxy <= miny) return;
     const int G = std::max(1, std::min(256, static_cast<int>(std::sqrt(static_cast<double>(edges)))));
     const double cw = static_cast<double>(maxx - minx) / G, ch = static_cast<double>(maxy - miny) / G;
     auto cellX = [&](int64_t x) { return std::max(0, std::min(G - 1, static_cast<int>((x - minx) / cw))); };
     auto cellY = [&](int64_t y) { return std::max(0, std::min(G - 1, static_cast<int>((y - miny) / ch))); };
-    struct EdgeRef { int loop, idx; };
+    struct EdgeRef {
+        int loop, idx;
+    };
     std::vector<std::vector<EdgeRef>> grid(static_cast<size_t>(G) * G);
     for (size_t li = 0; li < loops.size(); li++) {
         auto& l = loops[li];
         for (size_t i = 0; i < l.size(); i++) {
-            const Point64& p = l[i]; const Point64& q = l[(i + 1) % l.size()];
+            const Point64& p = l[i];
+            const Point64& q = l[(i + 1) % l.size()];
             const int x0 = cellX(std::min(p.x, q.x)), x1 = cellX(std::max(p.x, q.x));
             const int y0 = cellY(std::min(p.y, q.y)), y1 = cellY(std::max(p.y, q.y));
-            if (static_cast<long long>(x1 - x0 + 1) * (y1 - y0 + 1) > 4 * (G + 1)) continue;   // long diagonal: skip
+            if (static_cast<long long>(x1 - x0 + 1) * (y1 - y0 + 1) > 4 * (G + 1)) continue; // long diagonal: skip
             for (int gy = y0; gy <= y1; gy++)
-                for (int gx = x0; gx <= x1; gx++) grid[static_cast<size_t>(gy) * G + gx].push_back({static_cast<int>(li), static_cast<int>(i)});
+                for (int gx = x0; gx <= x1; gx++)
+                    grid[static_cast<size_t>(gy) * G + gx].push_back({static_cast<int>(li), static_cast<int>(i)});
         }
     }
     // extra points per edge, keyed by (loop, edge index)
@@ -185,10 +205,14 @@ inline void addVertexSumsOnBoundary(Paths64& loops, const Path64& Ac, const Path
             if (s.x < minx || s.x > maxx || s.y < miny || s.y > maxy) continue;
             for (auto& e : grid[static_cast<size_t>(cellY(s.y)) * G + cellX(s.x)]) {
                 auto& l = loops[e.loop];
-                const Point64& p = l[e.idx]; const Point64& q = l[(e.idx + 1) % l.size()];
-                if (s.x < std::min(p.x, q.x) || s.x > std::max(p.x, q.x) || s.y < std::min(p.y, q.y) || s.y > std::max(p.y, q.y)) continue;
+                const Point64& p = l[e.idx];
+                const Point64& q = l[(e.idx + 1) % l.size()];
+                if (s.x < std::min(p.x, q.x) || s.x > std::max(p.x, q.x) || s.y < std::min(p.y, q.y) ||
+                    s.y > std::max(p.y, q.y))
+                    continue;
                 if ((s.x == p.x && s.y == p.y) || (s.x == q.x && s.y == q.y)) continue;
-                if (!Clipper2Lib::ProductsAreEqual(q.x - p.x, s.y - p.y, q.y - p.y, s.x - p.x)) continue;   // not on the edge
+                // not on the edge
+                if (!Clipper2Lib::ProductsAreEqual(q.x - p.x, s.y - p.y, q.y - p.y, s.x - p.x)) continue;
                 extra[e.loop][e.idx].push_back(s);
                 any = true;
                 break;
@@ -206,7 +230,8 @@ inline void addVertexSumsOnBoundary(Paths64& loops, const Path64& Ac, const Path
             if (ex.empty()) continue;
             const Point64 p = l[i];
             std::sort(ex.begin(), ex.end(), [&p](const Point64& u, const Point64& v) {
-                return std::llabs(u.x - p.x) + std::llabs(u.y - p.y) < std::llabs(v.x - p.x) + std::llabs(v.y - p.y); });
+                return std::llabs(u.x - p.x) + std::llabs(u.y - p.y) < std::llabs(v.x - p.x) + std::llabs(v.y - p.y);
+            });
             for (size_t k = 0; k < ex.size(); k++)
                 if (k == 0 || ex[k].x != ex[k - 1].x || ex[k].y != ex[k - 1].y) out.push_back(ex[k]);
         }
@@ -218,14 +243,15 @@ inline void addVertexSumsOnBoundary(Paths64& loops, const Path64& Ac, const Path
 /// at once they cross each other too often. Every step rounds, so it works on a grid 16 times as fine. False when the
 /// pieces have more than four edges per edge of the convolution.
 inline bool sumOfPieces(const Path64& A, const Path64& B, size_t lines, Paths64& sum) {
-    static constexpr int64_t FINE = 16;          // static: MSVC does not let the lambda below read it otherwise
+    static constexpr int64_t FINE = 16; // static: MSVC does not let the lambda below read it otherwise
     std::vector<Path64> pieces[2];
     size_t points[2] = {0, 0};
     for (int s : {0, 1}) {
         const Path64& ring = s ? B : A;
-        std::vector<Point> outline;                 // from its first point, the tolerance of decompose grows with the distance
+        std::vector<Point> outline; // from its first point, the tolerance of decompose grows with the distance
         std::vector<std::vector<int>> parts;
-        for (const Point64& p : ring) outline.push_back({static_cast<double>(p.x - ring[0].x), static_cast<double>(p.y - ring[0].y)});
+        for (const Point64& p : ring)
+            outline.push_back({static_cast<double>(p.x - ring[0].x), static_cast<double>(p.y - ring[0].y)});
         if (!convexdecomp::decompose(outline, parts)) return false;
         for (const auto& part : parts) {
             Path64 q;
@@ -235,7 +261,7 @@ inline bool sumOfPieces(const Path64& A, const Path64& B, size_t lines, Paths64&
         }
     }
     if (points[0] * pieces[1].size() + points[1] * pieces[0].size() > 4 * lines) return false;
-    std::vector<Paths64> regions;                   // each with holes of its own: two are always subject and clip
+    std::vector<Paths64> regions; // each with holes of its own: two are always subject and clip
     for (const Path64& a : pieces[0]) {
         Paths64 one;
         for (const Path64& b : pieces[1]) one.push_back(convexdecomp::minkowskiConvex(a, b));
@@ -246,7 +272,8 @@ inline bool sumOfPieces(const Path64& A, const Path64& B, size_t lines, Paths64&
             regions[i] = Clipper2Lib::Union(regions[i], regions[i + step], Clipper2Lib::FillRule::NonZero);
     auto near = [](int64_t v) { return (v + FINE / 2 - (v + FINE / 2 < 0 ? FINE - 1 : 0)) / FINE; };
     sum = std::move(regions[0]);
-    for (Path64& p : sum) for (Point64& q : p) q = Point64(near(q.x), near(q.y)) + A[0] + B[0];
+    for (Path64& p : sum)
+        for (Point64& q : p) q = Point64(near(q.x), near(q.y)) + A[0] + B[0];
     sum = Clipper2Lib::Union(sum, Clipper2Lib::FillRule::NonZero);
     return true;
 }
@@ -263,8 +290,10 @@ inline bool minkowskiFilled(Path64 A, Path64 B, Paths64& sum) {
     }
     size_t dense = 0;
     Paths64 out = convolution(A, B, &dense);
-    if (dense == 0) out = Clipper2Lib::Union(out, Clipper2Lib::FillRule::NonZero);
-    else if (!sumOfPieces(A, B, dense, out)) out = Clipper2Lib::Union(convolution(A, B), Clipper2Lib::FillRule::NonZero);
+    if (dense == 0)
+        out = Clipper2Lib::Union(out, Clipper2Lib::FillRule::NonZero);
+    else if (!sumOfPieces(A, B, dense, out))
+        out = Clipper2Lib::Union(convolution(A, B), Clipper2Lib::FillRule::NonZero);
     addVertexSumsOnBoundary(out, A, B);
     sum = std::move(out);
     return true;

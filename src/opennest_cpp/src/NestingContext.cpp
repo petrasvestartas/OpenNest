@@ -25,10 +25,8 @@ void NestingContext::init() {
     std::vector<std::shared_ptr<NFP>> lpoly;
 
     // Assign sequential IDs
-    for (size_t i = 0; i < Polygons.size(); i++)
-        Polygons[i]->Id = static_cast<int>(i);
-    for (size_t i = 0; i < Sheets.size(); i++)
-        Sheets[i]->Id = static_cast<int>(i);
+    for (size_t i = 0; i < Polygons.size(); i++) Polygons[i]->Id = static_cast<int>(i);
+    for (size_t i = 0; i < Sheets.size(); i++) Sheets[i]->Id = static_cast<int>(i);
 
     // Clone polygons
     for (auto& item : Polygons) {
@@ -104,8 +102,7 @@ void NestingContext::init() {
         for (auto& p : lpoly) {
             int src = p->source.has_value() ? p->source.value() : -1;
             auto it = ownBySource.find(src);
-            if (it == ownBySource.end())
-                it = ownBySource.emplace(src, NfpWorker::computeOwnAngles(*p)).first;
+            if (it == ownBySource.end()) it = ownBySource.emplace(src, NfpWorker::computeOwnAngles(*p)).first;
             p->ownAngles = it->second;
         }
     }
@@ -121,7 +118,11 @@ void NestingContext::init() {
     for (auto& p : lpoly) {
         int src = p->source.has_value() ? p->source.value() : -1;
         bool found = false;
-        for (auto s : polySourceOrder) if (s == src) { found = true; break; }
+        for (auto s : polySourceOrder)
+            if (s == src) {
+                found = true;
+                break;
+            }
         if (!found) polySourceOrder.push_back(src);
     }
 
@@ -143,7 +144,11 @@ void NestingContext::init() {
     for (auto& s : lsheets) {
         int src = s->source.has_value() ? s->source.value() : -1;
         bool found = false;
-        for (auto ss : sheetSourceOrder) if (ss == src) { found = true; break; }
+        for (auto ss : sheetSourceOrder)
+            if (ss == src) {
+                found = true;
+                break;
+            }
         if (!found) sheetSourceOrder.push_back(src);
     }
 
@@ -163,11 +168,19 @@ void NestingContext::init() {
     }
 
     // what the no-fit polygons depend on: the outlines by source, and how they are computed
-    std::vector<double> outlines{config.clipperScale, config.spacing, double(config.exactVoids), double(config.faithful),
-                                 double(NfpWorker::SymmetricNfp), double(NfpWorker::ConvolutionNfp), double(NfpWorker::SweepFill)};
+    std::vector<double> outlines{config.clipperScale,
+                                 config.spacing,
+                                 double(config.exactVoids),
+                                 double(config.faithful),
+                                 double(NfpWorker::SymmetricNfp),
+                                 double(NfpWorker::ConvolutionNfp),
+                                 double(NfpWorker::SweepFill)};
     const auto add = [&](const NFP& ring) {
         outlines.push_back(static_cast<double>(ring.Points.size()));
-        for (const auto& p : ring.Points) { outlines.push_back(p.x); outlines.push_back(p.y); }
+        for (const auto& p : ring.Points) {
+            outlines.push_back(p.x);
+            outlines.push_back(p.y);
+        }
     };
     for (const auto& item : partsLocal) {
         outlines.push_back(item.IsSheet ? -1.0 - item.Polygon->children.size() : 1.0 + item.Polygon->children.size());
@@ -181,8 +194,12 @@ void NestingContext::init() {
 void NestingContext::widenSheet(NFP& sheet, double gap) {
     const auto widen = [&](NFP& ring, bool hole) {
         std::vector<double> xy;
-        for (const auto& p : ring.Points) { xy.push_back(p.x); xy.push_back(p.y); }
-        const std::vector<double> made = on_core::sheet_ring({static_cast<int>(ring.Points.size()), xy.data()}, gap, hole);
+        for (const auto& p : ring.Points) {
+            xy.push_back(p.x);
+            xy.push_back(p.y);
+        }
+        const std::vector<double> made =
+            on_core::sheet_ring({static_cast<int>(ring.Points.size()), xy.data()}, gap, hole);
         if (made.size() < 6) return;
         ring.Points.clear();
         for (size_t i = 0; i < made.size(); i += 2) ring.Points.emplace_back(made[i], made[i + 1]);
@@ -195,8 +212,10 @@ void NestingContext::widenSheet(NFP& sheet, double gap) {
         left += turn > 0;
         right += turn < 0;
     }
-    if (left && right) widen(sheet, false);
-    else if (auto grown = NestingEngine::polygonOffsetDeepNest(sheet, -gap); !grown.empty()) sheet.Points = grown[0].Points;
+    if (left && right)
+        widen(sheet, false);
+    else if (auto grown = NestingEngine::polygonOffsetDeepNest(sheet, -gap); !grown.empty())
+        sheet.Points = grown[0].Points;
     for (auto& hole : sheet.children) widen(*hole, true);
 }
 
@@ -213,7 +232,8 @@ void NestingContext::NestIterate(int max_iterations) {
 
     auto& plcpr = Nest.nests.front();
 
-    if (!hasCurrent || (plcpr.fitness.has_value() && current.fitness.has_value() && plcpr.fitness.value() < current.fitness.value())) {
+    if (!hasCurrent ||
+        (plcpr.fitness.has_value() && current.fitness.has_value() && plcpr.fitness.value() < current.fitness.value())) {
         AssignPlacement(plcpr);
     }
 
@@ -227,7 +247,8 @@ void NestingContext::NestIterateGeneration() {
     if (Nest.nests.empty()) return;
 
     auto& plcpr = Nest.nests.front();
-    if (!hasCurrent || (plcpr.fitness.has_value() && current.fitness.has_value() && plcpr.fitness.value() < current.fitness.value())) {
+    if (!hasCurrent ||
+        (plcpr.fitness.has_value() && current.fitness.has_value() && plcpr.fitness.value() < current.fitness.value())) {
         AssignPlacement(plcpr);
     }
 
@@ -252,13 +273,20 @@ void NestingContext::AssignPlacement(const SheetPlacement& plcpr) {
         for (auto& zitem : item) {
             int sheetid = zitem.sheetId;
             bool found = false;
-            for (auto id : sheetsIds) if (id == sheetid) { found = true; break; }
+            for (auto id : sheetsIds)
+                if (id == sheetid) {
+                    found = true;
+                    break;
+                }
             if (!found) sheetsIds.push_back(sheetid);
 
             // Find sheet
             std::shared_ptr<NFP> sheet;
             for (auto& s : Sheets) {
-                if (s->Id == sheetid) { sheet = s; break; }
+                if (s->Id == sheetid) {
+                    sheet = s;
+                    break;
+                }
             }
             if (sheet) {
                 totalSheetsArea += GeometryUtil::polygonArea(*sheet);
@@ -269,7 +297,10 @@ void NestingContext::AssignPlacement(const SheetPlacement& plcpr) {
                 // Find polygon by id
                 std::shared_ptr<NFP> poly;
                 for (auto& p : Polygons) {
-                    if (p->Id == ssitem.id) { poly = p; break; }
+                    if (p->Id == ssitem.id) {
+                        poly = p;
+                        break;
+                    }
                 }
                 if (poly) {
                     totalPartsArea += GeometryUtil::polygonArea(*poly);
@@ -287,7 +318,11 @@ void NestingContext::AssignPlacement(const SheetPlacement& plcpr) {
     int emptySheets = 0;
     for (auto& s : Sheets) {
         bool used = false;
-        for (auto id : sheetsIds) if (id == s->Id) { used = true; break; }
+        for (auto id : sheetsIds)
+            if (id == s->Id) {
+                used = true;
+                break;
+            }
         if (!used) emptySheets++;
     }
     SheetsNotUsed = emptySheets;
@@ -297,7 +332,11 @@ void NestingContext::AssignPlacement(const SheetPlacement& plcpr) {
     // Mark unplaced polygons
     for (auto& item : Polygons) {
         bool isPlaced = false;
-        for (auto& p : placed) if (p.get() == item.get()) { isPlaced = true; break; }
+        for (auto& p : placed)
+            if (p.get() == item.get()) {
+                isPlaced = true;
+                break;
+            }
         if (!isPlaced) {
             item->x = -1000;
             item->y = 0;
@@ -324,15 +363,10 @@ void NestingContext::ReorderSheets() {
 }
 
 NestingContext NestingContext::RunParallelSeeds(
-    const std::vector<std::shared_ptr<NFP>>& polygons,
-    const std::vector<std::shared_ptr<NFP>>& sheets,
-    const NestConfig& baseConfig,
-    int numSeeds,
-    int iterationsPerSeed,
-    std::function<void(int seed, int iter, const NestingContext&)> progressCallback,
-    std::function<bool()> shouldStop,
-    int stagnationGens)
-{
+    const std::vector<std::shared_ptr<NFP>>& polygons, const std::vector<std::shared_ptr<NFP>>& sheets,
+    const NestConfig& baseConfig, int numSeeds, int iterationsPerSeed,
+    std::function<void(int seed, int iter, const NestingContext&)> progressCallback, std::function<bool()> shouldStop,
+    int stagnationGens) {
     // Set static Config once for offset tree helpers (all seeds share same base params)
     NestingEngine::Config = baseConfig;
 
@@ -392,8 +426,8 @@ NestingContext NestingContext::RunParallelSeeds(
     // Run all seeds in parallel
     std::vector<std::thread> threads;
     for (int s = 0; s < numSeeds; s++) {
-        threads.emplace_back([&contexts, s, iterationsPerSeed, &progressCallback, &progressMutex,
-                              &shouldStop, stagnationGens, &baseConfig]() {
+        threads.emplace_back([&contexts, s, iterationsPerSeed, &progressCallback, &progressMutex, &shouldStop,
+                              stagnationGens, &baseConfig]() {
             NestingEngine::Config = baseConfig;
             double bestFit = std::numeric_limits<double>::infinity();
             int stagnant = 0;
@@ -406,10 +440,12 @@ NestingContext NestingContext::RunParallelSeeds(
                     progressCallback(s, contexts[s]->Iterations, *contexts[s]);
                 }
                 if (stagnationGens > 0) {
-                    double f = contexts[s]->HasCurrent()
-                        ? contexts[s]->Current().fitness.value_or(bestFit) : bestFit;
-                    if (f + 1e-9 < bestFit) { bestFit = f; stagnant = 0; }
-                    else ++stagnant;
+                    double f = contexts[s]->HasCurrent() ? contexts[s]->Current().fitness.value_or(bestFit) : bestFit;
+                    if (f + 1e-9 < bestFit) {
+                        bestFit = f;
+                        stagnant = 0;
+                    } else
+                        ++stagnant;
                     int placed = 0;
                     for (const auto& p : contexts[s]->Polygons)
                         if (p->fitted() && p->sheet) ++placed;
@@ -426,8 +462,7 @@ NestingContext NestingContext::RunParallelSeeds(
     for (int s = 1; s < numSeeds; s++) {
         if (!contexts[s]->HasCurrent()) continue;
         if (!contexts[bestIdx]->HasCurrent() ||
-            contexts[s]->Current().fitness.value_or(1e18) <
-            contexts[bestIdx]->Current().fitness.value_or(1e18)) {
+            contexts[s]->Current().fitness.value_or(1e18) < contexts[bestIdx]->Current().fitness.value_or(1e18)) {
             bestIdx = s;
         }
     }

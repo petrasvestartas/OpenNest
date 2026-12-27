@@ -17,26 +17,20 @@ public:
         Init(seed);
     }
 
-    explicit Random(int seed) {
-        Init(seed);
-    }
+    explicit Random(int seed) { Init(seed); }
 
     /// Returns non-negative random integer [0, INT32_MAX).
-    int Next() {
-        return InternalSample();
-    }
+    int Next() { return InternalSample(); }
 
     /// Returns random integer [0, maxValue).
     int Next(int maxValue) {
-        if (maxValue < 0)
-            throw std::invalid_argument("maxValue must be non-negative");
+        if (maxValue < 0) throw std::invalid_argument("maxValue must be non-negative");
         return static_cast<int>(Sample() * maxValue);
     }
 
     /// Returns random integer [minValue, maxValue).
     int Next(int minValue, int maxValue) {
-        if (minValue > maxValue)
-            throw std::invalid_argument("minValue must be <= maxValue");
+        if (minValue > maxValue) throw std::invalid_argument("minValue must be <= maxValue");
         int64_t range = static_cast<int64_t>(maxValue) - minValue;
         if (range <= static_cast<int64_t>(MBIG)) {
             return static_cast<int>(Sample() * range) + minValue;
@@ -45,12 +39,10 @@ public:
     }
 
     /// Returns random double [0.0, 1.0).
-    double NextDouble() {
-        return Sample();
-    }
+    double NextDouble() { return Sample(); }
 
 private:
-    static constexpr int MBIG = 2147483647;  // Int32.MaxValue
+    static constexpr int MBIG = 2147483647; // Int32.MaxValue
     static constexpr int MSEED = 161803398;
     static constexpr int MZ = 0;
 
@@ -84,9 +76,7 @@ private:
         inextp = 21;
     }
 
-    double Sample() {
-        return InternalSample() * (1.0 / MBIG);
-    }
+    double Sample() { return InternalSample() * (1.0 / MBIG); }
 
     int InternalSample() {
         int retVal;

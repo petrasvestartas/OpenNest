@@ -7,10 +7,8 @@
 void NfpWorker::sync() {
     auto start = std::chrono::high_resolution_clock::now();
 
-    auto placement = placeParts(
-        data.sheets,
-        std::vector<std::shared_ptr<NFP>>(parts_vec.begin(), parts_vec.end()),
-        data.config, index);
+    auto placement = placeParts(data.sheets, std::vector<std::shared_ptr<NFP>>(parts_vec.begin(), parts_vec.end()),
+                                data.config, index);
 
     auto end = std::chrono::high_resolution_clock::now();
     LastPlacePartTime = std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count();
@@ -93,7 +91,7 @@ SheetPlacement NfpWorker::evaluateCandidate(DataInfo d) {
     // Same logic as BackgroundStart + sync, but on LOCAL transient state so it is safe to run
     // concurrently for many candidates on one worker (the caches it touches are mutex-protected).
     auto& individual = d.individual;
-    auto& parts = individual.placements;   // deep-cloned by caller -> safe to mutate
+    auto& parts = individual.placements; // deep-cloned by caller -> safe to mutate
     auto& rotations = individual.Rotation;
     auto& ids = d.ids;
     auto& sources = d.sources;
@@ -106,7 +104,7 @@ SheetPlacement NfpWorker::evaluateCandidate(DataInfo d) {
         parts[i]->Id = ids[i];
         parts[i]->source = sources[i];
         if (!d.config.simplify) {
-            parts[i]->children = children[i];  // caller supplies isolated (cloned) children
+            parts[i]->children = children[i]; // caller supplies isolated (cloned) children
         }
     }
     // NOTE: d.sheets already have Id/source/children assigned by the caller (read-only here).
@@ -144,7 +142,7 @@ SheetPlacement NfpWorker::evaluateCandidate(DataInfo d) {
 
     std::vector<std::shared_ptr<NFP>> localParts(parts.begin(), parts.end());
 
-    if (LayoutEnd > 0) {                              // as in prewarmSymmetric
+    if (LayoutEnd > 0) { // as in prewarmSymmetric
         long long needed = Work;
         for (const NfpPair& pair : pairs) needed += pairWork(pair.A->length(), pair.B->length());
         if (needed > LayoutEnd) pairs.clear();
@@ -234,7 +232,7 @@ void NfpWorker::thenDeepNest(std::vector<NfpPair>& processed, const std::vector<
 
         auto worker = [&](int threadId) {
             for (int i = threadId; i < n; i += numThreads) {
-                if (aborted()) return;   // cooperative budget/cancel (hole inner-NFPs are heavy)
+                if (aborted()) return; // cooperative budget/cancel (hole inner-NFPs are heavy)
                 thenIterate(processed[i], parts);
             }
         };
@@ -291,6 +289,10 @@ std::vector<NfpPair> NfpWorker::pmapDeepNest(std::vector<NfpPair>& pairs) {
     // Mark skipped entries so consumers don't cache them: flag = A==B==nullptr AND nfp==nullptr AND
     // sources both -1 (impossible for a processed pair, whose sources are always kept).
     for (size_t i = 0; i < ret.size(); i++)
-        if (!done[i]) { ret[i].Asource = -1; ret[i].Bsource = -1; ret[i].nfp = nullptr; }
+        if (!done[i]) {
+            ret[i].Asource = -1;
+            ret[i].Bsource = -1;
+            ret[i].nfp = nullptr;
+        }
     return ret;
 }

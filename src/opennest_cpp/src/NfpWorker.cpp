@@ -18,61 +18,60 @@ namespace nest {
 
 // Fast hash combining for integer cache keys (replaces string concatenation)
 namespace {
-    // Env-gated section timers (NFP_PROFILE): accumulated ns per section, printed by the C API.
-    struct ProfTimer {
-        std::atomic<long long>* acc;
-        std::chrono::steady_clock::time_point t0;
-        explicit ProfTimer(std::atomic<long long>* a) : acc(a) {
-            if (acc) t0 = std::chrono::steady_clock::now();
-        }
-        ~ProfTimer() {
-            if (acc) acc->fetch_add(std::chrono::duration_cast<std::chrono::nanoseconds>(
-                                        std::chrono::steady_clock::now() - t0).count());
-        }
-    };
-    inline bool profOn() {
-        static const bool on = std::getenv("NFP_PROFILE") != nullptr;
-        return on;
+// Env-gated section timers (NFP_PROFILE): accumulated ns per section, printed by the C API.
+struct ProfTimer {
+    std::atomic<long long>* acc;
+    std::chrono::steady_clock::time_point t0;
+    explicit ProfTimer(std::atomic<long long>* a) : acc(a) {
+        if (acc) t0 = std::chrono::steady_clock::now();
     }
-    inline std::atomic<long long>* prof(int i) {
-        return profOn() ? &nest::NfpWorker::ProfNs[i] : nullptr;
+    ~ProfTimer() {
+        if (acc)
+            acc->fetch_add(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::steady_clock::now() - t0).count());
     }
-    inline void profCount(nest::NfpWorker::ProfCounter c, long long n = 1) {
-        if (profOn()) nest::NfpWorker::ProfCount[c].fetch_add(n, std::memory_order_relaxed);
-    }
-    inline long long pointCount(const Clipper2Lib::Paths64& paths) {
-        long long n = 0;
-        for (auto& p : paths) n += static_cast<long long>(p.size());
-        return n;
-    }
+};
+inline bool profOn() {
+    static const bool on = std::getenv("NFP_PROFILE") != nullptr;
+    return on;
+}
+inline std::atomic<long long>* prof(int i) {
+    return profOn() ? &nest::NfpWorker::ProfNs[i] : nullptr;
+}
+inline void profCount(nest::NfpWorker::ProfCounter c, long long n = 1) {
+    if (profOn()) nest::NfpWorker::ProfCount[c].fetch_add(n, std::memory_order_relaxed);
+}
+inline long long pointCount(const Clipper2Lib::Paths64& paths) {
+    long long n = 0;
+    for (auto& p : paths) n += static_cast<long long>(p.size());
+    return n;
+}
 
-    inline uint64_t hashCombine(uint64_t seed, uint64_t v) {
-        return seed ^ (v + 0x9e3779b97f4a7c15ULL + (seed << 12) + (seed >> 4));
-    }
+inline uint64_t hashCombine(uint64_t seed, uint64_t v) {
+    return seed ^ (v + 0x9e3779b97f4a7c15ULL + (seed << 12) + (seed >> 4));
+}
 
-    inline uint64_t makeProcessKey(int asrc, int bsrc, float aRot, float bRot) {
-        uint32_t ar, br;
-        std::memcpy(&ar, &aRot, sizeof(float));
-        std::memcpy(&br, &bRot, sizeof(float));
-        uint64_t k = 0;
-        k = hashCombine(k, static_cast<uint64_t>(static_cast<uint32_t>(asrc + 1)));
-        k = hashCombine(k, static_cast<uint64_t>(static_cast<uint32_t>(bsrc + 1)));
-        k = hashCombine(k, static_cast<uint64_t>(ar));
-        k = hashCombine(k, static_cast<uint64_t>(br));
-        return k;
-    }
+inline uint64_t makeProcessKey(int asrc, int bsrc, float aRot, float bRot) {
+    uint32_t ar, br;
+    std::memcpy(&ar, &aRot, sizeof(float));
+    std::memcpy(&br, &bRot, sizeof(float));
+    uint64_t k = 0;
+    k = hashCombine(k, static_cast<uint64_t>(static_cast<uint32_t>(asrc + 1)));
+    k = hashCombine(k, static_cast<uint64_t>(static_cast<uint32_t>(bsrc + 1)));
+    k = hashCombine(k, static_cast<uint64_t>(ar));
+    k = hashCombine(k, static_cast<uint64_t>(br));
+    return k;
+}
 
-    inline uint64_t makeClipKey(int source, float rotation) {
-        uint32_t r;
-        std::memcpy(&r, &rotation, sizeof(float));
-        return hashCombine(static_cast<uint64_t>(static_cast<uint32_t>(source + 1)),
-                           static_cast<uint64_t>(r));
-    }
+inline uint64_t makeClipKey(int source, float rotation) {
+    uint32_t r;
+    std::memcpy(&r, &rotation, sizeof(float));
+    return hashCombine(static_cast<uint64_t>(static_cast<uint32_t>(source + 1)), static_cast<uint64_t>(r));
+}
 } // namespace
 
 #include "worker/scoring.inc"
 #include "worker/nfp_geometry.inc"
-
 
 // --- Static member initialization ---
 std::atomic<long long> NfpWorker::ProfNs[8];
@@ -87,13 +86,16 @@ void NfpWorker::profPrint() {
     auto ms = [](int i) { return ProfNs[i].load() / 1e6; };
     auto n = [](ProfCounter c) { return ProfCount[c].load(); };
     // Timers are summed over all threads: compare them with CPU time, not with wall time.
-    std::fprintf(stderr, "[NFP_PROFILE] ms: pairLookup+shift=%.0f union=%.0f difference=%.0f convert+score=%.0f "
-                         "(contact %.0f) innerFit=%.0f pairCompute=%.0f\n",
+    std::fprintf(stderr,
+                 "[NFP_PROFILE] ms: pairLookup+shift=%.0f union=%.0f difference=%.0f convert+score=%.0f "
+                 "(contact %.0f) innerFit=%.0f pairCompute=%.0f\n",
                  ms(0), ms(1), ms(6), ms(2), ms(3), ms(4), ms(5));
-    std::fprintf(stderr, "[NFP_PROFILE] steps=%lld noPosition=%lld orientations=%lld emptyDifference=%lld seededUnions=%lld "
-                         "unionPoints in=%lld out=%lld positions=%lld contactEvals=%lld noRoomSkips=%lld equivalentSkips=%lld\n",
-                 n(kSteps), n(kStepsNoPosition), n(kRotationCands), n(kDiffEmpty), n(kUnionSeeded),
-                 n(kUnionInPoints), n(kUnionOutPoints), n(kPositions), n(kContactEvals), n(kNoRoomSkips), n(kEquivalentSkips));
+    std::fprintf(
+        stderr,
+        "[NFP_PROFILE] steps=%lld noPosition=%lld orientations=%lld emptyDifference=%lld seededUnions=%lld "
+        "unionPoints in=%lld out=%lld positions=%lld contactEvals=%lld noRoomSkips=%lld equivalentSkips=%lld\n",
+        n(kSteps), n(kStepsNoPosition), n(kRotationCands), n(kDiffEmpty), n(kUnionSeeded), n(kUnionInPoints),
+        n(kUnionOutPoints), n(kPositions), n(kContactEvals), n(kNoRoomSkips), n(kEquivalentSkips));
     std::fprintf(stderr, "[NFP_PROFILE] pairLookups=%lld transformed=%lld pairsComputed=%lld innerFitsComputed=%lld\n",
                  n(kPairLookups), n(kPairTransforms), n(kPairComputed), n(kInnerComputed));
 }
@@ -130,8 +132,9 @@ bool NfpWorker::aborted() {
     if (Abort.load(std::memory_order_relaxed)) return true;
     long long dl = DeadlineSteadyMs.load(std::memory_order_relaxed);
     if (dl == 0) return false;
-    long long now = std::chrono::duration_cast<std::chrono::milliseconds>(
-                        std::chrono::steady_clock::now().time_since_epoch()).count();
+    long long now =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
+            .count();
     if (now < dl) return false;
     if (CountsWork.load(std::memory_order_relaxed)) ClockEnded = true;
     return true;
@@ -170,7 +173,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::cloneNfp(const std::vector<std::sha
     // abort/deadline). front() on it was an access violation; an empty clone is the correct identity.
     if (nfp.empty()) return {};
     if (!inner) {
-        return { clone(*nfp.front()) };
+        return {clone(*nfp.front())};
     }
     std::vector<std::shared_ptr<NFP>> newnfp;
     newnfp.reserve(nfp.size());
@@ -230,9 +233,7 @@ std::shared_ptr<NFP> NfpWorker::getHull(const NFP& polygon) {
 NFP NfpWorker::toNestCoordinates(const Clipper2Lib::Path64& polygon, double scale) {
     NFP result;
     for (size_t i = 0; i < polygon.size(); i++) {
-        result.AddPoint(Point(
-            static_cast<double>(polygon[i].x) / scale,
-            static_cast<double>(polygon[i].y) / scale));
+        result.AddPoint(Point(static_cast<double>(polygon[i].x) / scale, static_cast<double>(polygon[i].y) / scale));
     }
     return result;
 }
@@ -264,7 +265,8 @@ std::vector<Clipper2Lib::Path64> NfpWorker::nfpToClipperCoordinates(NFP& nfp, do
     return clipperNfp;
 }
 
-std::vector<Clipper2Lib::Path64> NfpWorker::nfpToClipperWithShift(const NFP& nfp, double clipperScale, double dx, double dy) {
+std::vector<Clipper2Lib::Path64> NfpWorker::nfpToClipperWithShift(const NFP& nfp, double clipperScale, double dx,
+                                                                  double dy) {
     std::vector<Clipper2Lib::Path64> clipperNfp;
 
     // children first: holes need positive winding, forbidden lobes (extra regions of a
@@ -280,9 +282,8 @@ std::vector<Clipper2Lib::Path64> NfpWorker::nfpToClipperWithShift(const NFP& nfp
                 Clipper2Lib::Path64 childPath;
                 childPath.reserve(child.Points.size());
                 for (int k = static_cast<int>(child.Points.size()) - 1; k >= 0; k--) {
-                    childPath.emplace_back(
-                        std::llround((child.Points[k].x + dx) * clipperScale),
-                        std::llround((child.Points[k].y + dy) * clipperScale));
+                    childPath.emplace_back(std::llround((child.Points[k].x + dx) * clipperScale),
+                                           std::llround((child.Points[k].y + dy) * clipperScale));
                 }
                 clipperNfp.push_back(std::move(childPath));
             } else {
@@ -297,9 +298,8 @@ std::vector<Clipper2Lib::Path64> NfpWorker::nfpToClipperWithShift(const NFP& nfp
         Clipper2Lib::Path64 outerPath;
         outerPath.reserve(nfp.Points.size());
         for (int i = static_cast<int>(nfp.Points.size()) - 1; i >= 0; i--) {
-            outerPath.emplace_back(
-                std::llround((nfp.Points[i].x + dx) * clipperScale),
-                std::llround((nfp.Points[i].y + dy) * clipperScale));
+            outerPath.emplace_back(std::llround((nfp.Points[i].x + dx) * clipperScale),
+                                   std::llround((nfp.Points[i].y + dy) * clipperScale));
         }
         clipperNfp.push_back(std::move(outerPath));
     } else {
@@ -309,7 +309,8 @@ std::vector<Clipper2Lib::Path64> NfpWorker::nfpToClipperWithShift(const NFP& nfp
     return clipperNfp;
 }
 
-std::vector<Clipper2Lib::Path64> NfpWorker::innerNfpToClipperCoordinates(std::vector<std::shared_ptr<NFP>>& nfp, const NestConfig& config) {
+std::vector<Clipper2Lib::Path64> NfpWorker::innerNfpToClipperCoordinates(std::vector<std::shared_ptr<NFP>>& nfp,
+                                                                         const NestConfig& config) {
     std::vector<Clipper2Lib::Path64> clipperNfp;
     for (size_t i = 0; i < nfp.size(); i++) {
         auto clip = nfpToClipperCoordinates(*nfp[i], config.clipperScale);

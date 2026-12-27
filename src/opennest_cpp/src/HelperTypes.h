@@ -23,8 +23,8 @@ struct DbCacheKey {
     std::optional<int> B;
     float ARotation = 0;
     float BRotation = 0;
-    std::vector<std::shared_ptr<NFP>> nfp;   // owned copies (cloned on insert)
-    int Type = 0;   // 0 = outer pair NFP, 1 = inner-fit entry (sheet/part source spaces overlap)
+    std::vector<std::shared_ptr<NFP>> nfp; // owned copies (cloned on insert)
+    int Type = 0;                          // 0 = outer pair NFP, 1 = inner-fit entry (sheet/part source spaces overlap)
 };
 
 // ---------- NfpPair ----------
@@ -70,7 +70,7 @@ inline float canonicalAngle(float degrees, int rotationCount) {
 }
 
 struct PopulationItem {
-    bool processing = false;  // C# uses 'object processing = null'; we use bool flag
+    bool processing = false; // C# uses 'object processing = null'; we use bool flag
     std::optional<double> fitness;
     std::vector<float> Rotation;
     // NestConfig::inputOrder only (all 0 otherwise), parallel to Rotation. 0 = the placement picks the
@@ -146,7 +146,7 @@ public:
     void setWindow(NfpCache* w) { window = w; }
 
     bool has(const DbCacheKey& obj);
-    bool insert(const DbCacheKey& obj, bool inner = false);      // false: it was there already
+    bool insert(const DbCacheKey& obj, bool inner = false); // false: it was there already
     std::vector<std::shared_ptr<NFP>> find(const DbCacheKey& obj, bool inner = false);
 
 private:

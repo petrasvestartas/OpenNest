@@ -12,7 +12,7 @@ namespace nest {
 /// The core polygon data structure for nesting (mirrors the C# NFP class).
 class NFP {
 public:
-    NFP* sheet = nullptr;  // non-owning; null means not fitted
+    NFP* sheet = nullptr; // non-owning; null means not fitted
 
     double x = 0;
     double y = 0;
@@ -36,7 +36,7 @@ public:
     int placePolicy = -1;
 
     std::vector<Point> Points;
-    std::vector<bool> exactFlags;  // per-vertex "exact" flag (lazy: empty = all exact)
+    std::vector<bool> exactFlags; // per-vertex "exact" flag (lazy: empty = all exact)
     std::vector<std::shared_ptr<NFP>> children;
 
     // Role of a CHILD loop inside an outer-NFP result. Concave NFPs are often
@@ -59,29 +59,23 @@ public:
     Point& operator[](int ind) { return Points[ind]; }
 
     bool getExact(int i) const {
-        if (exactFlags.empty()) return true;  // default: all exact
+        if (exactFlags.empty()) return true; // default: all exact
         return exactFlags[i];
     }
 
     void setExact(int i, bool v) {
-        if (exactFlags.empty() && v) return;  // all exact and setting exact — no-op
+        if (exactFlags.empty() && v) return; // all exact and setting exact — no-op
         if (exactFlags.empty()) {
             exactFlags.assign(Points.size(), true);
         }
         exactFlags[i] = v;
     }
 
-    void AddPoint(const Point& point) {
-        Points.push_back(point);
-    }
+    void AddPoint(const Point& point) { Points.push_back(point); }
 
-    void reverse() {
-        std::reverse(Points.begin(), Points.end());
-    }
+    void reverse() { std::reverse(Points.begin(), Points.end()); }
 
-    void push(const Point& point) {
-        Points.push_back(point);
-    }
+    void push(const Point& point) { Points.push_back(point); }
 };
 
 } // namespace nest

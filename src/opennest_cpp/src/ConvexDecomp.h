@@ -41,7 +41,7 @@ inline bool decompose(const std::vector<Point>& poly, std::vector<std::vector<in
     const bool ccw = area > 0;
     double ext = 0;
     for (auto& p : poly) ext = std::max(ext, std::max(std::fabs(p.x), std::fabs(p.y)));
-    const double eps = 1e-12 * std::max(1.0, ext) * std::max(1.0, ext);   // area-scale tolerance
+    const double eps = 1e-12 * std::max(1.0, ext) * std::max(1.0, ext); // area-scale tolerance
 
     // working ring in counter-clockwise order
     std::vector<int> ring(n);
@@ -51,11 +51,16 @@ inline bool decompose(const std::vector<Point>& poly, std::vector<std::vector<in
     std::vector<std::vector<int>> tris;
     tris.reserve(n);
     std::vector<int> prev(n), next(n);
-    for (int i = 0; i < n; i++) { prev[i] = (i + n - 1) % n; next[i] = (i + 1) % n; }
+    for (int i = 0; i < n; i++) {
+        prev[i] = (i + n - 1) % n;
+        next[i] = (i + 1) % n;
+    }
     auto P = [&](int k) -> const Point& { return poly[ring[k]]; };
     auto isEar = [&](int k) -> bool {
-        const Point& a = P(prev[k]); const Point& b = P(k); const Point& c = P(next[k]);
-        if (cross(a, b, c) <= eps) return false;                       // reflex or flat
+        const Point& a = P(prev[k]);
+        const Point& b = P(k);
+        const Point& c = P(next[k]);
+        if (cross(a, b, c) <= eps) return false; // reflex or flat
         for (int q = next[next[k]]; q != prev[k]; q = next[q]) {
             const Point& p = P(q);
             if ((p.x == a.x && p.y == a.y) || (p.x == b.x && p.y == b.y) || (p.x == c.x && p.y == c.y)) continue;
@@ -65,13 +70,15 @@ inline bool decompose(const std::vector<Point>& poly, std::vector<std::vector<in
     };
     int remaining = n, cur = 0, sinceClip = 0;
     while (remaining > 3) {
-        const Point& a = P(prev[cur]); const Point& b = P(cur); const Point& c = P(next[cur]);
+        const Point& a = P(prev[cur]);
+        const Point& b = P(cur);
+        const Point& c = P(next[cur]);
         const double cr = cross(a, b, c);
         bool clip = false;
         if (std::fabs(cr) <= eps) {
             // flat vertex: drop it unless it is a spike tip folding back on itself
             const double dot = (a.x - b.x) * (c.x - b.x) + (a.y - b.y) * (c.y - b.y);
-            if (dot > 0) return false;                                  // zero-width spike
+            if (dot > 0) return false; // zero-width spike
             clip = true;
         } else if (isEar(cur)) {
             tris.push_back({ring[prev[cur]], ring[cur], ring[next[cur]]});
@@ -85,11 +92,10 @@ inline bool decompose(const std::vector<Point>& poly, std::vector<std::vector<in
             cur = prev[cur];
         } else {
             cur = next[cur];
-            if (++sinceClip > remaining) return false;                  // no ear: not a simple polygon
+            if (++sinceClip > remaining) return false; // no ear: not a simple polygon
         }
     }
-    if (cross(P(prev[cur]), P(cur), P(next[cur])) > eps)
-        tris.push_back({ring[prev[cur]], ring[cur], ring[next[cur]]});
+    if (cross(P(prev[cur]), P(cur), P(next[cur])) > eps) tris.push_back({ring[prev[cur]], ring[cur], ring[next[cur]]});
     if (tris.empty()) return false;
 
     // --- Hertel-Mehlhorn: merge across a diagonal while the union stays convex ---
@@ -141,13 +147,22 @@ inline bool decompose(const std::vector<Point>& poly, std::vector<std::vector<in
         pts.reserve(pl.size());
         for (int idx : pl) pts.push_back(poly[idx]);
         const double a = signedArea(pts);
-        if (a <= 0) { pieces.clear(); return false; }
+        if (a <= 0) {
+            pieces.clear();
+            return false;
+        }
         for (size_t k = 0; k < pl.size(); k++)
-            if (!convexAt(pl, k)) { pieces.clear(); return false; }
+            if (!convexAt(pl, k)) {
+                pieces.clear();
+                return false;
+            }
         sum += a;
         pieces.push_back(pl);
     }
-    if (std::fabs(sum - std::fabs(area)) > 1e-9 * std::fabs(area) + eps) { pieces.clear(); return false; }
+    if (std::fabs(sum - std::fabs(area)) > 1e-9 * std::fabs(area) + eps) {
+        pieces.clear();
+        return false;
+    }
     return true;
 }
 
@@ -155,8 +170,11 @@ inline bool decompose(const std::vector<Point>& poly, std::vector<std::vector<in
 /// piece exactly convex again after its vertices were rotated and rounded to the integer grid.
 inline Clipper2Lib::Path64 hull(Clipper2Lib::Path64 pts) {
     using Clipper2Lib::Point64;
-    std::sort(pts.begin(), pts.end(), [](const Point64& a, const Point64& b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
-    pts.erase(std::unique(pts.begin(), pts.end(), [](const Point64& a, const Point64& b) { return a.x == b.x && a.y == b.y; }), pts.end());
+    std::sort(pts.begin(), pts.end(),
+              [](const Point64& a, const Point64& b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
+    pts.erase(std::unique(pts.begin(), pts.end(),
+                          [](const Point64& a, const Point64& b) { return a.x == b.x && a.y == b.y; }),
+              pts.end());
     const int n = static_cast<int>(pts.size());
     if (n < 3) return pts;
     auto cr = [](const Point64& o, const Point64& a, const Point64& b) {
@@ -195,15 +213,26 @@ inline Clipper2Lib::Path64 minkowskiConvex(const Clipper2Lib::Path64& P, const C
         const Point64& p = P[(i0 + i) % n];
         const Point64& q = Q[(j0 + j) % m];
         out.emplace_back(p.x + q.x, p.y + q.y);
-        if (i >= n) { j++; continue; }
-        if (j >= m) { i++; continue; }
+        if (i >= n) {
+            j++;
+            continue;
+        }
+        if (j >= m) {
+            i++;
+            continue;
+        }
         const Point64& pn = P[(i0 + i + 1) % n];
         const Point64& qn = Q[(j0 + j + 1) % m];
         const long double c = static_cast<long double>(pn.x - p.x) * static_cast<long double>(qn.y - q.y) -
                               static_cast<long double>(pn.y - p.y) * static_cast<long double>(qn.x - q.x);
-        if (c > 0) i++;
-        else if (c < 0) j++;
-        else { i++; j++; }
+        if (c > 0)
+            i++;
+        else if (c < 0)
+            j++;
+        else {
+            i++;
+            j++;
+        }
     }
     return out;
 }

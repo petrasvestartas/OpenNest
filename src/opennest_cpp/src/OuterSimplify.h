@@ -29,7 +29,7 @@ inline double distToLine(const Point& p, const Point& a, const Point& b) {
 }
 inline bool inTriangle(const Point& p, const Point& a, const Point& b, const Point& c, double eps) {
     const double d1 = cross(a, b, p), d2 = cross(b, c, p), d3 = cross(c, a, p);
-    return d1 > eps && d2 > eps && d3 > eps;      // strictly inside a counter-clockwise triangle
+    return d1 > eps && d2 > eps && d3 > eps; // strictly inside a counter-clockwise triangle
 }
 
 /// Tolerance for one outline of a job: 0.5 % of its bounding-box diagonal, never more than
@@ -37,7 +37,12 @@ inline bool inTriangle(const Point& p, const Point& a, const Point& b, const Poi
 inline double tolerance(const std::vector<Point>& pts, double jobCap) {
     if (pts.empty()) return 0;
     double x0 = pts[0].x, x1 = x0, y0 = pts[0].y, y1 = y0;
-    for (auto& p : pts) { x0 = std::min(x0, p.x); x1 = std::max(x1, p.x); y0 = std::min(y0, p.y); y1 = std::max(y1, p.y); }
+    for (auto& p : pts) {
+        x0 = std::min(x0, p.x);
+        x1 = std::max(x1, p.x);
+        y0 = std::min(y0, p.y);
+        y1 = std::max(y1, p.y);
+    }
     double t = 0.005 * std::sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
     if (jobCap > 0) t = std::min(t, jobCap);
     return t;
@@ -57,17 +62,27 @@ inline std::vector<Point> simplify(const std::vector<Point>& input, double tol) 
         const size_t n = P.size();
         if (n <= 4) break;
         // cheapest admissible move
-        int bestKind = 0; size_t bestI = 0; double bestErr = tol; Point bestX;
+        int bestKind = 0;
+        size_t bestI = 0;
+        double bestErr = tol;
+        Point bestX;
         for (size_t i = 0; i < n; i++) {
             const size_t ip = (i + n - 1) % n, in = (i + 1) % n, inn = (i + 2) % n;
-            const Point& a = P[ip]; const Point& b = P[i]; const Point& c = P[in]; const Point& d = P[inn];
+            const Point& a = P[ip];
+            const Point& b = P[i];
+            const Point& c = P[in];
+            const Point& d = P[inn];
             const double cb = cross(a, b, c);
-            if (cb <= eps) {                                   // concave or straight: fill
+            if (cb <= eps) { // concave or straight: fill
                 const double e = distToLine(b, a, c) + err[i];
-                if (e <= bestErr) { bestKind = 1; bestI = i; bestErr = e; }
+                if (e <= bestErr) {
+                    bestKind = 1;
+                    bestI = i;
+                    bestErr = e;
+                }
                 continue;
             }
-            if (cross(b, c, d) <= eps) continue;               // collapse needs two convex ends
+            if (cross(b, c, d) <= eps) continue; // collapse needs two convex ends
             // meeting point of line(a, b) and line(d, c), beyond b and beyond c
             const double rx = b.x - a.x, ry = b.y - a.y, sx = c.x - d.x, sy = c.y - d.y;
             const double den = rx * sy - ry * sx;
@@ -77,7 +92,12 @@ inline std::vector<Point> simplify(const std::vector<Point>& input, double tol) 
             if (t <= 1.0 || u <= 1.0) continue;
             const Point X(a.x + t * rx, a.y + t * ry);
             const double e = distToLine(X, b, c) + std::max(err[i], err[in]);
-            if (e < bestErr) { bestKind = 2; bestI = i; bestErr = e; bestX = X; }
+            if (e < bestErr) {
+                bestKind = 2;
+                bestI = i;
+                bestErr = e;
+                bestX = X;
+            }
         }
         if (!bestKind) break;
         const size_t i = bestI, ip = (i + n - 1) % n, in = (i + 1) % n;

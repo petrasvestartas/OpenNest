@@ -23,14 +23,14 @@ struct NestConfig {
     int rotations = 4;
     double spacing = 10;
     double sheetSpacing = 0;
-    bool simplify = false;      // nest the convex HULL of every part. Loses the shape: keep off.
+    bool simplify = false; // nest the convex HULL of every part. Loses the shape: keep off.
     // Upper bound (absolute length) for the vertex-reduction tolerance of the non-exact path, set
     // per job from the smallest part; 0 = no job bound. See NestingEngine::simplifyFunction.
     double simplifyCap = 0;
     // Test hook only: true restores the absolute 4 x curveTolerance of earlier versions.
     bool absoluteSimplifyTolerance = false;
     int seed = -1;
-    int startOrder = 0;             // see sortParts
+    int startOrder = 0; // see sortParts
 
     // Faithful mode (C-API mode 0): mirror the canonical C# GeneticAlgorithm.cs + Background.placeParts
     // fitness EXACTLY (same RNG call order, single elitism, canonical fitness) for parity verification.
@@ -52,11 +52,11 @@ struct NestConfig {
     bool exactVoids = false;
 
     // Placement improvements
-    int edgeSamples = 2;         // 0=off, N=samples per edge of feasible region
+    int edgeSamples = 2; // 0=off, N=samples per edge of feasible region
     // Q5 MEASURED (10 seeds, fixed 10s budget): 4 passes >= 2 everywhere (concave +0.6pp,
     // rects +0.2pp); 2 was the worst of {0,2,4}.
-    int compactionPasses = 4;    // 0=off, N=compaction iterations after placement
-    double gravityWeight = 0.1;  // 0=off, weight for origin-distance scoring (Q4b)
+    int compactionPasses = 4;   // 0=off, N=compaction iterations after placement
+    double gravityWeight = 0.1; // 0=off, weight for origin-distance scoring (Q4b)
     // Gravity placement scores a position by 2 * width + heightWeight * height of the layout's
     // bounding box. 1 = the classic compact blob; 0 = length only (fill the sheet's full height
     // before growing along x, as in strip packing).
@@ -75,11 +75,18 @@ struct NestConfig {
     int policyGene = 0;
     static constexpr int policyCount = 3;
     double policyHeightWeight(int policy) const {
-        switch (policy) { case 1: return 0.0; case 2: return 0.5; default: return heightWeight; }
+        switch (policy) {
+            case 1:
+                return 0.0;
+            case 2:
+                return 0.5;
+            default:
+                return heightWeight;
+        }
     }
     // Q1 MEASURED (fixed 10s budget): best-rotation beats first-valid-rotation
     // (concave +1.78pp, rects +0.35pp) — affordable after the Phase-1 speedups.
-    bool tryAllRotations = true;    // try all valid rotations per part, pick best
+    bool tryAllRotations = true; // try all valid rotations per part, pick best
     // P3 MEASURED: continuous slide-to-contact refinement inside compaction (ray-cast
     // toward origin within the feasible region). concave +0.2pp pooled, zero
     // regressions in 20 cells, wall unchanged; vertex-replace alone can only reach

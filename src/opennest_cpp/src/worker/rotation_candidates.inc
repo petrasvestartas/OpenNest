@@ -5,16 +5,16 @@
 // =============================================================================
 
 namespace {
-    inline double circularDistDeg(double a, double b) {
-        double d = std::fmod(std::fabs(a - b), 360.0);
-        return d > 180.0 ? 360.0 - d : d;
-    }
-    // Append `a` unless an angle within 0.5 deg is already present.
-    inline void addAngleDedup(std::vector<float>& list, float a) {
-        for (float b : list)
-            if (circularDistDeg(a, b) < 0.5) return;
-        list.push_back(a);
-    }
+inline double circularDistDeg(double a, double b) {
+    double d = std::fmod(std::fabs(a - b), 360.0);
+    return d > 180.0 ? 360.0 - d : d;
+}
+// Append `a` unless an angle within 0.5 deg is already present.
+inline void addAngleDedup(std::vector<float>& list, float a) {
+    for (float b : list)
+        if (circularDistDeg(a, b) < 0.5) return;
+    list.push_back(a);
+}
 }
 
 float NfpWorker::normalizeOwnAngle(double degrees) {
@@ -29,7 +29,7 @@ float NfpWorker::normalizeOwnAngle(double degrees) {
 
 bool NfpWorker::latticeAngle(float degrees) {
     if (!(degrees >= 0.0f) || degrees >= 360.0f) return false;
-    const float k = degrees * 1024.0f;       // exact (power-of-two scale)
+    const float k = degrees * 1024.0f; // exact (power-of-two scale)
     return k == std::floor(k);
 }
 
@@ -59,8 +59,10 @@ std::vector<float> NfpWorker::computeOwnAngles(const NFP& polygon) {
             for (int k = 0; k < hn; k++) {
                 const double x = (*hull)[k].x * c - (*hull)[k].y * s;
                 const double y = (*hull)[k].x * s + (*hull)[k].y * c;
-                mnx = std::min(mnx, x); mxx = std::max(mxx, x);
-                mny = std::min(mny, y); mxy = std::max(mxy, y);
+                mnx = std::min(mnx, x);
+                mxx = std::max(mxx, x);
+                mny = std::min(mny, y);
+                mxy = std::max(mxy, y);
             }
             const double area = (mxx - mnx) * (mxy - mny);
             if (area < bestArea * (1.0 - 1e-9)) {
@@ -102,7 +104,7 @@ std::vector<float> NfpWorker::smartCandidateAngles(float geneAngle, const std::v
             addAngleDedup(list, normalizeOwnAngle(static_cast<double>(a) + config.rotationTiltDeg));
         }
     }
-    const int nSensible = static_cast<int>(list.size());   // gene + own + tilts (never trimmed)
+    const int nSensible = static_cast<int>(list.size()); // gene + own + tilts (never trimmed)
 
     // Grid fill-ins, nearest the gene first. Same float expression as the GA's genes
     // (k * (360/N)) so grid angles hit the same cache keys the GA population uses.
@@ -110,14 +112,12 @@ std::vector<float> NfpWorker::smartCandidateAngles(float geneAngle, const std::v
     const float step = 360.0f / N;
     std::vector<std::pair<double, int>> grid;
     grid.reserve(N);
-    for (int k = 0; k < N; k++)
-        grid.push_back({circularDistDeg(static_cast<float>(k) * step, geneAngle), k});
-    std::stable_sort(grid.begin(), grid.end(),
-                     [](const std::pair<double, int>& a, const std::pair<double, int>& b) {
-                         return a.first < b.first;
-                     });
+    for (int k = 0; k < N; k++) grid.push_back({circularDistDeg(static_cast<float>(k) * step, geneAngle), k});
+    std::stable_sort(grid.begin(), grid.end(), [](const std::pair<double, int>& a, const std::pair<double, int>& b) {
+        return a.first < b.first;
+    });
 
-    int cap = std::max(8, (nSensible - 1) + 4);                       // max(8, |S|+4)
+    int cap = std::max(8, (nSensible - 1) + 4); // max(8, |S|+4)
     cap = std::min(cap, std::max(config.rotationCandidateCap, nSensible));
     for (auto& g : grid) {
         if (static_cast<int>(list.size()) >= cap) break;
@@ -152,8 +152,10 @@ std::vector<float> NfpWorker::computeFitAngles(const NFP& part, const NFP& sheet
         for (int k = 0; k < hn; k++) {
             const double x = hp[k].x * c - hp[k].y * s;
             const double y = hp[k].x * s + hp[k].y * c;
-            mnx = std::min(mnx, x); mxx = std::max(mxx, x);
-            mny = std::min(mny, y); mxy = std::max(mxy, y);
+            mnx = std::min(mnx, x);
+            mxx = std::max(mxx, x);
+            mny = std::min(mny, y);
+            mxy = std::max(mxy, y);
         }
         return std::max((mxx - mnx) - W, (mxy - mny) - H);
     };
@@ -171,7 +173,7 @@ std::vector<float> NfpWorker::computeFitAngles(const NFP& part, const NFP& sheet
         nOk += ok[k];
         if (sl[k] < sl[kBest]) kBest = k;
     }
-    if (nOk == N) return out;   // fits at every angle: the bbox cannot explain a failure
+    if (nOk == N) return out; // fits at every angle: the bbox cannot explain a failure
 
     if (nOk == 0) {
         // A window narrower than the scan step: golden-section minimise slack around the best
@@ -181,8 +183,19 @@ std::vector<float> NfpWorker::computeFitAngles(const NFP& part, const NFP& sheet
         double x1 = hi - g * (hi - lo), x2 = lo + g * (hi - lo);
         double f1 = slack(x1), f2 = slack(x2);
         for (int it = 0; it < 80; it++) {
-            if (f1 < f2) { hi = x2; x2 = x1; f2 = f1; x1 = hi - g * (hi - lo); f1 = slack(x1); }
-            else         { lo = x1; x1 = x2; f1 = f2; x2 = lo + g * (hi - lo); f2 = slack(x2); }
+            if (f1 < f2) {
+                hi = x2;
+                x2 = x1;
+                f2 = f1;
+                x1 = hi - g * (hi - lo);
+                f1 = slack(x1);
+            } else {
+                lo = x1;
+                x1 = x2;
+                f1 = f2;
+                x2 = lo + g * (hi - lo);
+                f2 = slack(x2);
+            }
         }
         const double xm = 0.5 * (lo + hi);
         if (slack(xm) < -tol) out.push_back(normalizeOwnAngle(xm));
@@ -192,25 +205,31 @@ std::vector<float> NfpWorker::computeFitAngles(const NFP& part, const NFP& sheet
     // Walk the circle from an infeasible sample so that every feasible run is closed.
     int k0 = 0;
     while (ok[k0]) k0++;
-    auto refine = [&](double bad, double good) {   // boundary between an infeasible and a feasible angle
+    auto refine = [&](double bad, double good) { // boundary between an infeasible and a feasible angle
         for (int it = 0; it < 40; it++) {
             const double mid = 0.5 * (bad + good);
-            if (feasible(mid)) good = mid; else bad = mid;
+            if (feasible(mid))
+                good = mid;
+            else
+                bad = mid;
         }
         return good;
     };
-    struct Run { double lo, hi; };
+    struct Run {
+        double lo, hi;
+    };
     std::vector<Run> runs;
     double runLo = 0;
     for (int t = 1; t <= N; t++) {
         const int prev = (k0 + t - 1) % N, cur = (k0 + t) % N;
-        const double aPrev = (k0 + t - 1) * step, aCur = (k0 + t) * step;   // unwrapped
-        if (ok[cur] && !ok[prev]) runLo = refine(aPrev, aCur);
-        else if (!ok[cur] && ok[prev]) runs.push_back({runLo, refine(aCur, aPrev)});
+        const double aPrev = (k0 + t - 1) * step, aCur = (k0 + t) * step; // unwrapped
+        if (ok[cur] && !ok[prev])
+            runLo = refine(aPrev, aCur);
+        else if (!ok[cur] && ok[prev])
+            runs.push_back({runLo, refine(aCur, aPrev)});
     }
-    std::stable_sort(runs.begin(), runs.end(), [](const Run& a, const Run& b) {
-        return (a.hi - a.lo) > (b.hi - b.lo);
-    });
+    std::stable_sort(runs.begin(), runs.end(),
+                     [](const Run& a, const Run& b) { return (a.hi - a.lo) > (b.hi - b.lo); });
     for (const auto& r : runs) {
         if (static_cast<int>(out.size()) >= maxAngles) break;
         addAngleDedup(out, normalizeOwnAngle(0.5 * (r.lo + r.hi)));
@@ -230,8 +249,10 @@ std::vector<float> NfpWorker::computeFitSteps(const NFP& part, int steps, const 
         double mnx = std::numeric_limits<double>::infinity(), mny = mnx, mxx = -mnx, mxy = -mnx;
         for (int k = 0; k < hp.length(); k++) {
             const double x = hp[k].x * c - hp[k].y * s, y = hp[k].x * s + hp[k].y * c;
-            mnx = std::min(mnx, x); mxx = std::max(mxx, x);
-            mny = std::min(mny, y); mxy = std::max(mxy, y);
+            mnx = std::min(mnx, x);
+            mxx = std::max(mxx, x);
+            mny = std::min(mny, y);
+            mxy = std::max(mxy, y);
         }
         const double tol = 1e-6 * std::max(W, H);
         return mxx - mnx <= W + tol && mxy - mny <= H + tol;
@@ -245,54 +266,58 @@ std::vector<float> NfpWorker::computeFitSteps(const NFP& part, int steps, const 
     for (int k = 0; k < steps; k++)
         if (fits(k * 360.0 / steps, sb.width, sb.height)) fitting.push_back(k);
     const int n = static_cast<int>(fitting.size()), count = std::min(n, maxAngles);
-    for (int m = 0; m < count; m++)                  // the middle one of each of `count` equal ranges
-        out.push_back(static_cast<float>(fitting[(2 * m + 1) * static_cast<long long>(n) / (2 * count)]) * (360.0f / steps));
+    for (int m = 0; m < count; m++) // the middle one of each of `count` equal ranges
+        out.push_back(static_cast<float>(fitting[(2 * m + 1) * static_cast<long long>(n) / (2 * count)]) *
+                      (360.0f / steps));
     return out;
 }
-
 
 // =============================================================================
 // Rotational symmetry of a part (NestConfig::skipEquivalentRotations)
 // =============================================================================
 
 namespace {
-    /// Ring `b` is ring `a` started at another vertex, every vertex within `tol`.
-    bool sameRingShifted(const std::vector<Point>& a, const std::vector<Point>& b, double tol) {
-        const size_t n = a.size();
-        if (n != b.size() || n == 0) return false;
-        for (size_t shift = 0; shift < n; shift++) {
-            size_t i = 0;
-            while (i < n && std::fabs(a[i].x - b[(i + shift) % n].x) <= tol &&
-                   std::fabs(a[i].y - b[(i + shift) % n].y) <= tol) i++;
-            if (i == n) return true;
-        }
-        return false;
+/// Ring `b` is ring `a` started at another vertex, every vertex within `tol`.
+bool sameRingShifted(const std::vector<Point>& a, const std::vector<Point>& b, double tol) {
+    const size_t n = a.size();
+    if (n != b.size() || n == 0) return false;
+    for (size_t shift = 0; shift < n; shift++) {
+        size_t i = 0;
+        while (i < n && std::fabs(a[i].x - b[(i + shift) % n].x) <= tol &&
+               std::fabs(a[i].y - b[(i + shift) % n].y) <= tol)
+            i++;
+        if (i == n) return true;
     }
+    return false;
+}
 
-    std::vector<Point> turnedAbout(const std::vector<Point>& ring, const Point& centre, double radians) {
-        const double c = std::cos(radians), s = std::sin(radians);
-        std::vector<Point> out;
-        out.reserve(ring.size());
-        for (const Point& p : ring) {
-            const double x = p.x - centre.x, y = p.y - centre.y;
-            out.push_back(Point(centre.x + x * c - y * s, centre.y + x * s + y * c));
-        }
-        return out;
+std::vector<Point> turnedAbout(const std::vector<Point>& ring, const Point& centre, double radians) {
+    const double c = std::cos(radians), s = std::sin(radians);
+    std::vector<Point> out;
+    out.reserve(ring.size());
+    for (const Point& p : ring) {
+        const double x = p.x - centre.x, y = p.y - centre.y;
+        out.push_back(Point(centre.x + x * c - y * s, centre.y + x * s + y * c));
     }
+    return out;
+}
 
-    /// Angles a and b (degrees) differ by a multiple of 360/k.
-    bool equivalentAngles(float a, float b, int k) {
-        const double period = 360.0 / k;
-        double d = std::fmod(std::fabs(static_cast<double>(a) - b), period);
-        return d < 1e-3 || period - d < 1e-3;
-    }
+/// Angles a and b (degrees) differ by a multiple of 360/k.
+bool equivalentAngles(float a, float b, int k) {
+    const double period = 360.0 / k;
+    double d = std::fmod(std::fabs(static_cast<double>(a) - b), period);
+    return d < 1e-3 || period - d < 1e-3;
+}
 }
 
 int NfpWorker::rotationalSymmetry(const NFP& part, double tolerance) {
     const int n = part.length();
     if (n < 3) return 1;
     Point centre(0, 0);
-    for (const Point& p : part.Points) { centre.x += p.x; centre.y += p.y; }
+    for (const Point& p : part.Points) {
+        centre.x += p.x;
+        centre.y += p.y;
+    }
     centre.x /= n;
     centre.y /= n;
     // A turn of 360/k permutes the vertices, so k divides their number. Largest k first.
@@ -305,11 +330,16 @@ int NfpWorker::rotationalSymmetry(const NFP& part, double tolerance) {
             const auto turned = turnedAbout(hole->Points, centre, angle);
             bool found = false;
             for (auto& other : part.children)
-                if (sameRingShifted(turned, other->Points, tolerance)) { found = true; break; }
-            if (!found) { holesMatch = false; break; }
+                if (sameRingShifted(turned, other->Points, tolerance)) {
+                    found = true;
+                    break;
+                }
+            if (!found) {
+                holesMatch = false;
+                break;
+            }
         }
         if (holesMatch) return k;
     }
     return 1;
 }
-

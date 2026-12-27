@@ -20,7 +20,7 @@ struct BenchPart {
     std::vector<double> xy;                 // outer loop, x0 y0 x1 y1 ...
     std::vector<std::vector<double>> holes; // hole loops, same layout
     int qty = 1;
-    int rotations = 0;   // per-part rotation-count override (0 = solver default)
+    int rotations = 0; // per-part rotation-count override (0 = solver default)
 };
 
 struct BenchData {
@@ -101,7 +101,10 @@ inline BenchData makeRects(uint32_t seed) {
     BenchData d;
     d.name = "rects";
     auto& g = rng(seed);
-    struct Cls { double wLo, wHi, hLo, hHi; int defs; };
+    struct Cls {
+        double wLo, wHi, hLo, hHi;
+        int defs;
+    };
     Cls classes[3] = {{260, 420, 160, 260, 3}, {140, 240, 90, 160, 4}, {60, 120, 40, 90, 3}};
     for (auto& c : classes) {
         for (int i = 0; i < c.defs; i++) {
@@ -267,10 +270,8 @@ inline BenchData makeRings(uint32_t seed) {
 // (star-shaped) polygon; concavity comes from the lobed sine term. All parts are
 // uniformly scaled so sum(part areas) = fill * sheetW * sheetH (overfull by design:
 // the competitor instance placed 17-18 of 25). Deterministic in seed.
-inline BenchData makeBlobs(uint32_t seed, int n = 25, double sheetW = 95,
-                           double sheetH = 70, double fill = 1.15,
-                           int vMin = 12, int vMax = 24, double ampMax = 0.55,
-                           int qMax = 1) {
+inline BenchData makeBlobs(uint32_t seed, int n = 25, double sheetW = 95, double sheetH = 70, double fill = 1.15,
+                           int vMin = 12, int vMax = 24, double ampMax = 0.55, int qMax = 1) {
     BenchData d;
     d.name = "blobs";
     d.sheetW = sheetW;
@@ -280,14 +281,14 @@ inline BenchData makeBlobs(uint32_t seed, int n = 25, double sheetW = 95,
     int instances = 0;
     while (instances < n) {
         BenchPart p;
-        int verts   = irand(g, vMin, vMax);
-        int lobes   = irand(g, 3, 6);
-        double amp  = frand(g, 0.25, ampMax);
-        double ph   = frand(g, 0, 2 * M_PI);
-        double rB   = frand(g, 0.7, 1.3);          // per-part size factor (normalized below)
+        int verts = irand(g, vMin, vMax);
+        int lobes = irand(g, 3, 6);
+        double amp = frand(g, 0.25, ampMax);
+        double ph = frand(g, 0, 2 * M_PI);
+        double rB = frand(g, 0.7, 1.3); // per-part size factor (normalized below)
         for (int k = 0; k < verts; k++) {
             double th = 2 * M_PI * k / verts;
-            double r  = rB * (1 + amp * std::sin(lobes * th + ph)) * (1 + 0.10 * frand(g, -1, 1));
+            double r = rB * (1 + amp * std::sin(lobes * th + ph)) * (1 + 0.10 * frand(g, -1, 1));
             p.xy.push_back(r * std::cos(th));
             p.xy.push_back(r * std::sin(th));
         }
@@ -340,21 +341,30 @@ inline BenchData loadFile(const std::string& path) {
     while (std::getline(f, line)) {
         if (first) { // strip UTF-8 BOM
             first = false;
-            if (line.size() >= 3 && (unsigned char)line[0] == 0xEF &&
-                (unsigned char)line[1] == 0xBB && (unsigned char)line[2] == 0xBF)
+            if (line.size() >= 3 && (unsigned char)line[0] == 0xEF && (unsigned char)line[1] == 0xBB &&
+                (unsigned char)line[2] == 0xBF)
                 line.erase(0, 3);
         }
         if (!line.empty() && line.back() == '\r') line.pop_back();
         std::istringstream ss(line);
         std::string tok;
-        if (!(ss >> tok)) { loop = nullptr; continue; }   // blank line: close loop
+        // blank line: close loop
+        if (!(ss >> tok)) {
+            loop = nullptr;
+            continue;
+        }
         if (tok[0] == '#') continue;
-        if (tok == "sheet") { ss >> d.sheetW >> d.sheetH; cur = nullptr; loop = nullptr; continue; }
+        if (tok == "sheet") {
+            ss >> d.sheetW >> d.sheetH;
+            cur = nullptr;
+            loop = nullptr;
+            continue;
+        }
         if (tok == "part") {
             d.parts.emplace_back();
             cur = &d.parts.back();
             if (!(ss >> cur->qty)) cur->qty = 1;
-            if (!(ss >> cur->rotations)) cur->rotations = 0;  // optional 3rd token
+            if (!(ss >> cur->rotations)) cur->rotations = 0; // optional 3rd token
             loop = nullptr;
             continue;
         }
@@ -362,8 +372,12 @@ inline BenchData loadFile(const std::string& path) {
         double x = std::stod(tok), y;
         if (!(ss >> y)) throw std::runtime_error("bad vertex line: " + line);
         if (!loop) {
-            if (cur->xy.empty()) loop = &cur->xy;
-            else { cur->holes.emplace_back(); loop = &cur->holes.back(); }
+            if (cur->xy.empty())
+                loop = &cur->xy;
+            else {
+                cur->holes.emplace_back();
+                loop = &cur->holes.back();
+            }
         }
         loop->push_back(x);
         loop->push_back(y);
@@ -373,7 +387,7 @@ inline BenchData loadFile(const std::string& path) {
 }
 
 inline BenchData makeDataset(const std::string& name, uint32_t seed) {
-    if (name == "rects")   return makeRects(seed);
+    if (name == "rects") return makeRects(seed);
     // multisheet: all-rectangle job that needs 4 sheets (rectangle-fast-path multi-sheet regression).
     if (name == "multisheet") return makeMultiSheet(seed);
     // multisheetgap: same job run WITH spacing — the fast-path density regression (see above).
@@ -381,11 +395,11 @@ inline BenchData makeDataset(const std::string& name, uint32_t seed) {
     // manyrects: 600 axis-aligned rectangles — the fast path's SCALE benchmark (wall-time guard).
     if (name == "manyrects") return makeManyRects(seed);
     if (name == "concave") return makeConcave(seed);
-    if (name == "rings")   return makeRings(seed);
-    if (name == "blobs")   return makeBlobs(seed);
+    if (name == "rings") return makeRings(seed);
+    if (name == "blobs") return makeBlobs(seed);
     // blobsq: same instance count but 2-3 COPIES per shape (quantity nesting — identical
     // (source,rotation) NFP pairs, the stacked-copies/BUG-1 risk surface).
-    if (name == "blobsq")  return makeBlobs(seed, 25, 95, 70, 1.15, 12, 24, 0.55, 3);
+    if (name == "blobsq") return makeBlobs(seed, 25, 95, 70, 1.15, 12, 24, 0.55, 3);
     // blobshi: high-resolution deep-concavity blobs (48-96 verts, amp up to 0.8) — the
     // stone-outline shape class (pinch points, near-tangent boundaries).
     if (name == "blobshi") return makeBlobs(seed, 25, 95, 70, 1.15, 48, 96, 0.8);

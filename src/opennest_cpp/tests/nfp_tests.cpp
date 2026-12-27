@@ -23,7 +23,13 @@
 using namespace nest;
 
 static int g_failed = 0;
-#define CHECK(cond) do { if (!(cond)) { std::printf("  FAILED %s:%d  %s\n", __FILE__, __LINE__, #cond); g_failed++; } } while (0)
+#define CHECK(cond)                                                         \
+    do {                                                                    \
+        if (!(cond)) {                                                      \
+            std::printf("  FAILED %s:%d  %s\n", __FILE__, __LINE__, #cond); \
+            g_failed++;                                                     \
+        }                                                                   \
+    } while (0)
 
 using Ring = std::vector<std::pair<double, double>>;
 
@@ -46,7 +52,8 @@ static double overlapArea(const NFP& A, const NFP& B, double tx, double ty) {
     Clipper2Lib::Paths64 a{ClipperUtil::ScaleUpPaths(A, 1e4)};
     Clipper2Lib::Paths64 b{ClipperUtil::ScaleUpPathsShifted(B, 1e4, tx, ty)};
     double area = 0;
-    for (auto& p : Clipper2Lib::Intersect(a, b, Clipper2Lib::FillRule::NonZero)) area += std::fabs(Clipper2Lib::Area(p)) / 1e8;
+    for (auto& p : Clipper2Lib::Intersect(a, b, Clipper2Lib::FillRule::NonZero))
+        area += std::fabs(Clipper2Lib::Area(p)) / 1e8;
     return area;
 }
 
@@ -93,21 +100,23 @@ static int nfpMisses(NfpWorker& w, NFP& A, NFP& B, int steps, double minArea) {
 // loop the union returns ONE self-touching loop, so the "is this hole genuine" filter never saw
 // it and the engine placed a 400 x 100 bar inside an L-shaped part (jakobs1, seeds 2 and 4).
 static void test_nfp_deep_overlap_fused_with_outer() {
-    auto L = poly({{-600.02, 0.02}, {-600.02, -300.02}, {-400.02, -300.02}, {-400.02, -600.02}, {0.02, -600.02}, {0.02, 0.02}}, 0);
+    auto L = poly(
+        {{-600.02, 0.02}, {-600.02, -300.02}, {-400.02, -300.02}, {-400.02, -600.02}, {0.02, -600.02}, {0.02, 0.02}},
+        0);
     auto bar = poly({{0.02, 100.02}, {-400.02, 100.02}, {-400.02, -0.02}, {0.02, -0.02}}, 1);
     for (bool symmetric : {false, true}) {
         NfpWorker::SymmetricNfp = symmetric;
         NfpWorker w;
         w.registerSources({L, bar});
         NFP A = rotated(*L, 0), B = rotated(*bar, 0);
-        CHECK(overlapArea(A, B, -100, -200) > 39000);          // bar entirely inside the L
+        CHECK(overlapArea(A, B, -100, -200) > 39000); // bar entirely inside the L
         CHECK(forbidden(w, A, B, -100, -200));
         CHECK(nfpMisses(w, A, B, 40, 1.0) == 0);
         for (float ra : {0.f, 90.f, 180.f, 270.f}) {
             for (float rb : {0.f, 90.f, 180.f, 270.f}) {
                 NFP A2 = rotated(*L, ra), B2 = rotated(*bar, rb);
                 CHECK(nfpMisses(w, A2, B2, 24, 1.0) == 0);
-                NFP A3 = rotated(*bar, ra), B3 = rotated(*L, rb);   // the L around the bar
+                NFP A3 = rotated(*bar, ra), B3 = rotated(*L, rb); // the L around the bar
                 CHECK(nfpMisses(w, A3, B3, 24, 1.0) == 0);
             }
         }
@@ -121,7 +130,8 @@ static void test_nfp_deep_overlap_fused_with_outer() {
 // plus the inner-fit polygon of every hole.
 static Ring regular(int n, double r, double cx = 0, double cy = 0) {
     Ring out;
-    for (int k = 0; k < n; k++) out.push_back({cx + r * std::cos(2 * M_PI * k / n), cy + r * std::sin(2 * M_PI * k / n)});
+    for (int k = 0; k < n; k++)
+        out.push_back({cx + r * std::cos(2 * M_PI * k / n), cy + r * std::sin(2 * M_PI * k / n)});
     return out;
 }
 
@@ -144,10 +154,13 @@ static void test_ring_and_disc_nfp_does_not_crash() {
                 CHECK(nfp != nullptr);
                 if (!nfp) continue;
                 // outline sum: a disc of radius ~182; the hole pocket: a disc of radius ~63
-                CHECK(std::fabs(std::fabs(GeometryUtil::polygonArea(*nfp)) - M_PI * 182.06 * 182.06) < 0.01 * M_PI * 182.06 * 182.06);
+                CHECK(std::fabs(std::fabs(GeometryUtil::polygonArea(*nfp)) - M_PI * 182.06 * 182.06) <
+                      0.01 * M_PI * 182.06 * 182.06);
                 int pockets = 0;
                 for (auto& c : nfp->children)
-                    if (!c->forbiddenLobe && std::fabs(std::fabs(GeometryUtil::polygonArea(*c)) - M_PI * 62.94 * 62.94) < 0.02 * M_PI * 62.94 * 62.94) pockets++;
+                    if (!c->forbiddenLobe && std::fabs(std::fabs(GeometryUtil::polygonArea(*c)) -
+                                                       M_PI * 62.94 * 62.94) < 0.02 * M_PI * 62.94 * 62.94)
+                        pockets++;
                 CHECK(pockets == 1);
                 // translation that puts the disc centre at (dx, dy) from the ring centre
                 auto at = [&](double dx, double dy) {
@@ -156,10 +169,10 @@ static void test_ring_and_disc_nfp_does_not_crash() {
                     const double bx = dc * std::cos(b) - dc * std::sin(b), by = dc * std::sin(b) + dc * std::cos(b);
                     return forbidden(w, A, B, ax + dx - bx, ay + dy - by);
                 };
-                CHECK(!at(0, 0));        // disc centred in the hole
-                CHECK(at(120, 0));       // on the ring material
-                CHECK(at(0, -175));      // straddling the outer edge
-                CHECK(!at(190, 0));      // clear of the ring
+                CHECK(!at(0, 0));   // disc centred in the hole
+                CHECK(at(120, 0));  // on the ring material
+                CHECK(at(0, -175)); // straddling the outer edge
+                CHECK(!at(190, 0)); // clear of the ring
             }
         }
     }
@@ -171,7 +184,10 @@ static void test_ring_and_disc_nfp_does_not_crash() {
 // boundary sweep (legacy key), the symmetric cache (one base entry rotated / point-reflected), and
 // the symmetric cache with sums from few edges (ClipperFast.h). Seeded star polygons, lattice angles.
 static Ring star(unsigned& seed, int n, double r0, double r1) {
-    auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.0; };
+    auto rnd = [&]() {
+        seed = seed * 1664525u + 1013904223u;
+        return (seed >> 8) / 16777216.0;
+    };
     Ring out;
     for (int k = 0; k < n; k++) {
         double a = 2 * M_PI * (k + 0.6 * rnd()) / n, r = r0 + (r1 - r0) * rnd();
@@ -186,10 +202,14 @@ static Ring star(unsigned& seed, int n, double r0, double r1) {
 static void test_outline_sums_are_those_of_clipper2() {
     using namespace Clipper2Lib;
     unsigned seed = 11;
-    auto rnd = [&]() { seed = seed * 1664525u + 1013904223u; return (seed >> 8) / 16777216.0; };
+    auto rnd = [&]() {
+        seed = seed * 1664525u + 1013904223u;
+        return (seed >> 8) / 16777216.0;
+    };
     auto thin = [](const Paths64& over) {
-        Paths64 some;                                  // without the loops of no area: an offset makes those larger
-        for (auto& p : over) if (Area(p) != 0) some.push_back(p);
+        Paths64 some; // without the loops of no area: an offset makes those larger
+        for (auto& p : over)
+            if (Area(p) != 0) some.push_back(p);
         return some.empty() || InflatePaths(some, -1.0, JoinType::Miter, EndType::Polygon).empty();
     };
     auto same = [&](const Paths64& a, const Paths64& b) {
@@ -200,16 +220,21 @@ static void test_outline_sums_are_those_of_clipper2() {
         const int n = 3 + int(rnd() * 20);
         if (kind == 0) r = star(seed, n, 0.2 * size, size);
         if (kind == 1) r = regular(n, size);
-        if (kind == 2) {                               // steps on a coarse grid: equal lengths, points in line, touching edges
+        if (kind == 2) { // steps on a coarse grid: equal lengths, points in line, touching edges
             const double u = std::floor(size / 6) + 1;
             r = {{0, 0}, {6 * u, 0}};
-            for (int k = 5; k >= 0; k--) { const double h = u * (1 + int(rnd() * 4)); r.push_back({(k + 1) * u, h}); r.push_back({k * u, h}); }
+            for (int k = 5; k >= 0; k--) {
+                const double h = u * (1 + int(rnd() * 4));
+                r.push_back({(k + 1) * u, h});
+                r.push_back({k * u, h});
+            }
         }
-        if (kind == 3) {                               // open ring with a narrow mouth
+        if (kind == 3) { // open ring with a narrow mouth
             const double gap = 0.05 + rnd(), inner = size * (0.4 + 0.4 * rnd());
             for (double d : {size, inner})
                 for (int k = 0; k <= n; k++) {
-                    const double a = d == size ? gap + (2 * M_PI - 2 * gap) * k / n : 2 * M_PI - gap - (2 * M_PI - 2 * gap) * k / n;
+                    const double a =
+                        d == size ? gap + (2 * M_PI - 2 * gap) * k / n : 2 * M_PI - gap - (2 * M_PI - 2 * gap) * k / n;
                     r.push_back({d * std::cos(a), d * std::sin(a)});
                 }
         }
@@ -235,7 +260,7 @@ static void test_outline_sums_are_those_of_clipper2() {
         check(a, b, false);
         if (k % 10 == 0) check(a, a, false);
     }
-    for (int k = 0; k < 2; k++) {                       // notches all over: the way over convex pieces
+    for (int k = 0; k < 2; k++) { // notches all over: the way over convex pieces
         Path64 notched[2];
         for (Path64& p : notched)
             for (int i = 0; i < 128; i++) {
@@ -247,13 +272,14 @@ static void test_outline_sums_are_those_of_clipper2() {
         check(notched[0], notched[1], true);
     }
     const Path64 slot = MakePath({0, 0, 700, 0, 700, 600, 300, 600, 300, 100, 100, 100, 100, 600, 0, 600});
-    check(slot, MakePath({0, 0, 200, 0, 200, 100, 0, 100}), true);      // exactly as wide as the slot
+    check(slot, MakePath({0, 0, 200, 0, 200, 100, 0, 100}), true); // exactly as wide as the slot
     check(slot, MakePath({0, 0, 199, 0, 199, 100, 0, 100}), true);
     Paths64 none;
     const Path64 square = MakePath({0, 0, 9, 0, 9, 9, 0, 9});
-    CHECK(!clipfast::minkowskiFilled(MakePath({0, 0, 9, 9, 9, 0, 0, 9}), square, none));                  // crosses itself
-    CHECK(!clipfast::minkowskiFilled(MakePath({0, 0, 9, 0, 9, 9, 5, 0, 0, 9}), square, none));            // touches itself
-    CHECK(!clipfast::minkowskiFilled(MakePath({0, 0, 9, 0, 9, 9, 9, 20, 9, 9, 0, 9}), square, none));     // a line sticks out
+    CHECK(!clipfast::minkowskiFilled(MakePath({0, 0, 9, 9, 9, 0, 0, 9}), square, none));       // crosses itself
+    CHECK(!clipfast::minkowskiFilled(MakePath({0, 0, 9, 0, 9, 9, 5, 0, 0, 9}), square, none)); // touches itself
+    // a line sticks out
+    CHECK(!clipfast::minkowskiFilled(MakePath({0, 0, 9, 0, 9, 9, 9, 20, 9, 9, 0, 9}), square, none));
 }
 
 static Clipper2Lib::Paths64 nfpRegion(NfpWorker& w, NFP& A, NFP& B) {
@@ -276,14 +302,21 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
     unsigned seed = 12345;
     std::vector<std::shared_ptr<NFP>> parts;
     for (int i = 0; i < 5; i++) parts.push_back(poly(star(seed, 9 + 2 * i, 30, 120), i));
-    parts.push_back(poly({{0, 0}, {220, 0}, {220, 30}, {30, 30}, {30, 160}, {0, 160}}, 5));               // L
-    parts.push_back(poly({{0, 0}, {200, 0}, {200, 180}, {175, 180}, {175, 25}, {25, 25}, {25, 180}, {0, 180}}, 6));   // channel
+    parts.push_back(poly({{0, 0}, {220, 0}, {220, 30}, {30, 30}, {30, 160}, {0, 160}}, 5)); // L
+    // channel
+    parts.push_back(poly({{0, 0}, {200, 0}, {200, 180}, {175, 180}, {175, 25}, {25, 25}, {25, 180}, {0, 180}}, 6));
     // an open ring: the sums of one of its pieces with the pieces of another ring enclose a hole,
     // which a flat union of the per-piece results cancelled against the other pieces (overlaps)
     {
         Ring c;
-        for (int k = 0; k <= 40; k++) { double a = 0.35 + (2 * M_PI - 0.7) * k / 40; c.push_back({100 * std::cos(a), 100 * std::sin(a)}); }
-        for (int k = 0; k <= 40; k++) { double a = 2 * M_PI - 0.35 - (2 * M_PI - 0.7) * k / 40; c.push_back({60 * std::cos(a), 60 * std::sin(a)}); }
+        for (int k = 0; k <= 40; k++) {
+            double a = 0.35 + (2 * M_PI - 0.7) * k / 40;
+            c.push_back({100 * std::cos(a), 100 * std::sin(a)});
+        }
+        for (int k = 0; k <= 40; k++) {
+            double a = 2 * M_PI - 0.35 - (2 * M_PI - 0.7) * k / 40;
+            c.push_back({60 * std::cos(a), 60 * std::sin(a)});
+        }
         parts.push_back(poly(c, 7));
         parts.push_back(poly({{0, 0}, {150, 0}, {150, 30}, {0, 30}}, 8));
     }
@@ -293,15 +326,38 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
         Ring c;
         const double gap = 0.25 + 0.5 * v, ro = 70 + 25 * v, ri = ro * (0.5 + 0.2 * v);
         const int n = 14 + 10 * v;
-        for (int k = 0; k <= n; k++) { double a = gap + (2 * M_PI - 2 * gap) * k / n; c.push_back({ro * std::cos(a), ro * std::sin(a)}); }
-        for (int k = 0; k <= n; k++) { double a = 2 * M_PI - gap - (2 * M_PI - 2 * gap) * k / n; c.push_back({ri * std::cos(a), ri * std::sin(a)}); }
+        for (int k = 0; k <= n; k++) {
+            double a = gap + (2 * M_PI - 2 * gap) * k / n;
+            c.push_back({ro * std::cos(a), ro * std::sin(a)});
+        }
+        for (int k = 0; k <= n; k++) {
+            double a = 2 * M_PI - gap - (2 * M_PI - 2 * gap) * k / n;
+            c.push_back({ri * std::cos(a), ri * std::sin(a)});
+        }
         parts.push_back(poly(c, 9 + v));
     }
     {
         Ring b;
-        for (int k = 0; k < 60; k++) { double a = 2 * M_PI * k / 60, r = 50 * (1 + 0.25 * std::cos(5 * a)); b.push_back({r * std::cos(a), r * std::sin(a)}); }
+        for (int k = 0; k < 60; k++) {
+            double a = 2 * M_PI * k / 60, r = 50 * (1 + 0.25 * std::cos(5 * a));
+            b.push_back({r * std::cos(a), r * std::sin(a)});
+        }
         parts.push_back(poly(b, 11));
-        parts.push_back(poly({{0, -15}, {80, -15}, {80, 60}, {70, 60}, {70, 0}, {50, 0}, {50, 60}, {40, 60}, {40, 0}, {20, 0}, {20, 60}, {10, 60}, {10, 0}, {0, 0}}, 12));
+        parts.push_back(poly({{0, -15},
+                              {80, -15},
+                              {80, 60},
+                              {70, 60},
+                              {70, 0},
+                              {50, 0},
+                              {50, 60},
+                              {40, 60},
+                              {40, 0},
+                              {20, 0},
+                              {20, 60},
+                              {10, 60},
+                              {10, 0},
+                              {0, 0}},
+                             12));
     }
     const float angles[] = {0.f, 90.f, 180.f, 270.f, 45.f, 37.5f, 123.4560546875f /* 126419/1024 */, 301.7578125f};
     for (float a : angles) CHECK(NfpWorker::latticeAngle(a));
@@ -311,8 +367,8 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
         CHECK(convexdecomp::decompose(parts[i]->Points, pieces[i]));
         CHECK(!pieces[i].empty());
     }
-    CHECK(pieces[5].size() == 2);      // an L is two convex pieces
-    CHECK(pieces[6].size() == 3);      // a channel is three
+    CHECK(pieces[5].size() == 2); // an L is two convex pieces
+    CHECK(pieces[6].size() == 3); // a channel is three
 
     NfpWorker direct, sym, symConvex;
     int compared = 0;
@@ -335,8 +391,10 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
                 CHECK(a0 > 0);
                 for (auto* r : {&r1, &r2}) {
                     double diff = 0;
-                    for (auto& p : Clipper2Lib::Xor(r0, *r, Clipper2Lib::FillRule::NonZero)) diff += std::fabs(Clipper2Lib::Area(p)) / 1e8;
-                    if (diff > 1e-6 * a0 + 0.05) std::printf("  pair %zu@%g / %zu@%g: xor area %.6f of %.1f\n", ia, ra, ib, rb, diff, a0);
+                    for (auto& p : Clipper2Lib::Xor(r0, *r, Clipper2Lib::FillRule::NonZero))
+                        diff += std::fabs(Clipper2Lib::Area(p)) / 1e8;
+                    if (diff > 1e-6 * a0 + 0.05)
+                        std::printf("  pair %zu@%g / %zu@%g: xor area %.6f of %.1f\n", ia, ra, ib, rb, diff, a0);
                     CHECK(diff <= 1e-6 * a0 + 0.05);
                 }
                 compared++;
@@ -387,23 +445,24 @@ static void test_order_search_switch_and_dedup() {
     cfg.inputOrder = false;
     cfg.dedupIndividuals = true;
     cfg.insertMutationRate = 0.3;
-    cfg.tryAllRotations = true;       // 4 orientations all tried: genes do not distinguish individuals
+    cfg.tryAllRotations = true; // 4 orientations all tried: genes do not distinguish individuals
     GeneticAlgorithm ga(adam, cfg);
     std::set<std::vector<int>> orders;
     int individuals = 0, changed = 0;
     const auto first = ids(ga.population[0]);
     for (int gen = 0; gen < 6; gen++) {
-        for (size_t i = (gen == 0 ? 0 : 1); i < ga.population.size(); i++) {   // [0] is the elite afterwards
+        for (size_t i = (gen == 0 ? 0 : 1); i < ga.population.size(); i++) { // [0] is the elite afterwards
             auto v = ids(ga.population[i]);
             auto sorted = v;
             std::sort(sorted.begin(), sorted.end());
-            for (int k = 0; k < 12; k++) CHECK(sorted[k] == k);          // still a permutation
+            for (int k = 0; k < 12; k++) CHECK(sorted[k] == k); // still a permutation
             orders.insert(v);
             individuals++;
             if (v != first) changed++;
         }
         double f = 100;
-        for (auto& ind : ga.population) if (!ind.fitness) ind.fitness = f++;
+        for (auto& ind : ga.population)
+            if (!ind.fitness) ind.fitness = f++;
         ga.generation();
     }
     CHECK(changed > individuals / 2);
@@ -422,7 +481,7 @@ static void test_fu_exact_mode_layout_has_no_overlap() {
     setenv("NFP_X_SWEEPFILL", bare ? "0" : "1", 1);
     setenv("NFP_X_SYMMETRICNFP", bare ? "0" : "1", 1);
     setenv("NFP_THREADS", "1", 1);
-    const double u = 368.38421421015795 / 14.0;        // fu's grid unit after scaling to height 1000
+    const double u = 368.38421421015795 / 14.0; // fu's grid unit after scaling to height 1000
     const std::vector<std::vector<std::pair<int, int>>> fu = {
         {{0, 0}, {10, 0}, {10, 10}, {0, 10}},
         {{0, 0}, {10, 0}, {10, 10}, {0, 10}},
@@ -444,7 +503,10 @@ static void test_fu_exact_mode_layout_has_no_overlap() {
         qty.push_back(1);
         rots.push_back(4);
         holes.push_back(0);
-        for (auto& q : part) { xy.push_back(q.first * u); xy.push_back(q.second * u); }
+        for (auto& q : part) {
+            xy.push_back(q.first * u);
+            xy.push_back(q.second * u);
+        }
     }
     const double L = 2770.5240193911623, H = 1000;
     const int sheetCounts[] = {4}, sheetHoles[] = {0};
@@ -453,24 +515,39 @@ static void test_fu_exact_mode_layout_has_no_overlap() {
     for (int seed : {1, 3}) {
         NfpParams p;
         std::memset(&p, 0, sizeof p);
-        p.placementType = 1; p.rotations = 4; p.mutationRate = 10; p.populationSize = 10; p.seed = seed;
-        p.curveTolerance = 0.72; p.clipperScale = 1e5; p.rotationLimit = 360; p.clipByRects = 1; p.mode = 1;
-        p.generations = 3; p.edgeSamples = -1; p.compactionPasses = -1; p.tryAllRotations = 1; p.exactNfp = 1;
+        p.placementType = 1;
+        p.rotations = 4;
+        p.mutationRate = 10;
+        p.populationSize = 10;
+        p.seed = seed;
+        p.curveTolerance = 0.72;
+        p.clipperScale = 1e5;
+        p.rotationLimit = 360;
+        p.clipByRects = 1;
+        p.mode = 1;
+        p.generations = 3;
+        p.edgeSamples = -1;
+        p.compactionPasses = -1;
+        p.tryAllRotations = 1;
+        p.exactNfp = 1;
         p.stagnationGens = -1;
         std::vector<double> tx(n), ty(n), ang(n);
         std::vector<int> sid(n, -1), idx(n);
         int ns = 0;
         double fit = 0;
-        int rc = nfp_nest(n, counts.data(), xy.data(), qty.data(), rots.data(), holes.data(), nullptr, nullptr,
-                          1, sheetCounts, sheetXy, sheetHoles, nullptr, nullptr, &p,
-                          tx.data(), ty.data(), ang.data(), sid.data(), idx.data(), &ns, &fit);
+        int rc = nfp_nest(n, counts.data(), xy.data(), qty.data(), rots.data(), holes.data(), nullptr, nullptr, 1,
+                          sheetCounts, sheetXy, sheetHoles, nullptr, nullptr, &p, tx.data(), ty.data(), ang.data(),
+                          sid.data(), idx.data(), &ns, &fit);
         CHECK(rc == n);
         std::vector<NFP> placed;
         for (int i = 0; i < n; i++) {
             auto src = poly({}, i);
             for (auto& q : fu[i]) src->AddPoint(Point(q.first * u, q.second * u));
             NFP r = NfpWorker::rotatePolygon(*src, static_cast<float>(ang[i]));
-            for (auto& pt : r.Points) { pt.x += tx[i]; pt.y += ty[i]; }
+            for (auto& pt : r.Points) {
+                pt.x += tx[i];
+                pt.y += ty[i];
+            }
             placed.push_back(r);
         }
         for (int a = 0; a < n; a++)
@@ -494,21 +571,30 @@ static void test_fu_exact_mode_layout_has_no_overlap() {
 // notch open; the round corner loses most of its points. Before the tolerance followed the part
 // size, (2) filled the notch of every part smaller than a few units (4 x curveTolerance = 2.88).
 static Ring notchedPlate(double s) {
-    Ring r = {{0, 0}, {40, 0}, {40, 30}, {60, 30}, {60, 0}, {100, 0}};       // notch 20 wide, 30 deep
-    for (int k = 0; k <= 48; k++) {                                            // rounded corner, radius 30
+    // notch 20 wide, 30 deep
+    Ring r = {{0, 0}, {40, 0}, {40, 30}, {60, 30}, {60, 0}, {100, 0}};
+    for (int k = 0; k <= 48; k++) { // rounded corner, radius 30
         const double a = -M_PI / 2 + (M_PI / 2) * k / 48.0;
         r.push_back({100 + 30 * std::cos(a) - 30 * 0 + 0, 50 + 30 * std::sin(a) + 0});
     }
-    r.push_back({130, 80}); r.push_back({0, 80});
-    for (auto& q : r) { q.first *= s; q.second *= s; }
+    r.push_back({130, 80});
+    r.push_back({0, 80});
+    for (auto& q : r) {
+        q.first *= s;
+        q.second *= s;
+    }
     return r;
 }
 
-static double areaOutside(const NFP& inner, const NFP& outer, double scale) {   // area of inner not covered by outer
+static double areaOutside(const NFP& inner, const NFP& outer, double scale) { // area of inner not covered by outer
     Clipper2Lib::Paths64 a{ClipperUtil::ScaleUpPaths(inner, scale)}, b{ClipperUtil::ScaleUpPaths(outer, scale)};
-    for (auto* ps : {&a, &b}) for (auto& q : *ps) if (Clipper2Lib::Area(q) < 0) std::reverse(q.begin(), q.end());
+    for (auto* ps : {&a, &b})
+        for (auto& q : *ps)
+            if (Clipper2Lib::Area(q) < 0) std::reverse(q.begin(), q.end());
     double area = 0;
-    for (auto& q : Clipper2Lib::Difference(a, b, Clipper2Lib::FillRule::NonZero)) area += Clipper2Lib::Area(q) / (scale * scale);   // signed: holes count negative
+    // signed: holes count negative
+    for (auto& q : Clipper2Lib::Difference(a, b, Clipper2Lib::FillRule::NonZero))
+        area += Clipper2Lib::Area(q) / (scale * scale);
     return std::fabs(area);
 }
 
@@ -516,14 +602,14 @@ static void test_simplified_outlines_keep_the_shape() {
     for (double s : {0.01, 0.1, 1.0, 25.0, 1000.0}) {
         auto part = poly(notchedPlate(s), 0);
         const double area = std::fabs(GeometryUtil::polygonArea(*part));
-        const double cs = 1e6 / s;                         // integer grid fine enough at every size
+        const double cs = 1e6 / s; // integer grid fine enough at every size
         // (1) enclosing simplifier
         NFP simple;
         simple.Points = outersimplify::simplify(part->Points, outersimplify::tolerance(part->Points, 0));
         CHECK(simple.length() >= 8);
-        CHECK(simple.length() <= part->length() / 2);                          // the arc lost most points
-        CHECK(areaOutside(*part, simple, cs) <= 1e-9 * area);                  // encloses
-        CHECK(areaOutside(simple, *part, cs) <= 0.02 * area);                  // and stays close
+        CHECK(simple.length() <= part->length() / 2);         // the arc lost most points
+        CHECK(areaOutside(*part, simple, cs) <= 1e-9 * area); // encloses
+        CHECK(areaOutside(simple, *part, cs) <= 0.02 * area); // and stays close
         // the notch is as wide as drawn: a 19 x 29 key still fits into it
         auto key = poly({{40.5 * s, 0.5 * s}, {59.5 * s, 0.5 * s}, {59.5 * s, 29.5 * s}, {40.5 * s, 29.5 * s}}, 1);
         CHECK(areaOutside(*key, simple, cs) >= 0.999 * std::fabs(GeometryUtil::polygonArea(*key)));
@@ -532,13 +618,14 @@ static void test_simplified_outlines_keep_the_shape() {
         NestConfig cfg;
         cfg.exactNfp = false;
         cfg.clipperScale = cs;
-        cfg.absoluteSimplifyTolerance = std::getenv("NFP_TEST_ABSTOL") != nullptr;   // the old rule: this test fails
+        cfg.absoluteSimplifyTolerance = std::getenv("NFP_TEST_ABSTOL") != nullptr; // the old rule: this test fails
         NestingEngine::Config = cfg;
         NFP reduced = NestingEngine::simplifyFunction(*part, false, cfg);
         CHECK(reduced.length() >= 8);
         CHECK(areaOutside(*part, reduced, cs) <= 1e-6 * area);
         if (areaOutside(reduced, *part, cs) > 0.06 * area)
-            std::printf("  size %g: non-exact outline is %.0f %% larger than the part\n", s, 100 * areaOutside(reduced, *part, cs) / area);
+            std::printf("  size %g: non-exact outline is %.0f %% larger than the part\n", s,
+                        100 * areaOutside(reduced, *part, cs) / area);
         CHECK(areaOutside(reduced, *part, cs) <= 0.06 * area);
         auto slimKey = poly({{44 * s, 2 * s}, {56 * s, 2 * s}, {56 * s, 26 * s}, {44 * s, 26 * s}}, 1);
         CHECK(areaOutside(*slimKey, reduced, cs) >= 0.999 * std::fabs(GeometryUtil::polygonArea(*slimKey)));
@@ -570,13 +657,17 @@ static void test_rotational_symmetry_order() {
         return p;
     };
     const double tol = 3e-5;
-    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{0, 0}, {40, 0}, {40, 10}, {0, 10}}), tol) == 2);      // rectangle
-    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{5, 5}, {25, 5}, {25, 25}, {5, 25}}), tol) == 4);      // square
-    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{0, 0}, {30, 0}, {30, 10}, {10, 10}, {10, 30}, {0, 30}}), tol) == 1);   // L
-    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{0, 0}, {40, 0}, {40, 10}, {0, 10.001}}), tol) == 1);  // almost a rectangle
-    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{0, 0}, {30, 0}, {40, 10}, {10, 10}}), tol) == 2);     // parallelogram
+    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{0, 0}, {40, 0}, {40, 10}, {0, 10}}), tol) == 2); // rectangle
+    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{5, 5}, {25, 5}, {25, 25}, {5, 25}}), tol) == 4); // square
+    // L
+    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{0, 0}, {30, 0}, {30, 10}, {10, 10}, {10, 30}, {0, 30}}), tol) ==
+          1);
+    // almost a rectangle
+    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{0, 0}, {40, 0}, {40, 10}, {0, 10.001}}), tol) == 1);
+    CHECK(nest::NfpWorker::rotationalSymmetry(ring({{0, 0}, {30, 0}, {40, 10}, {10, 10}}), tol) == 2); // parallelogram
     nest::NFP disc;
-    for (int i = 0; i < 12; i++) disc.AddPoint(nest::Point(7 + 20 * std::cos(i * M_PI / 6), 3 + 20 * std::sin(i * M_PI / 6)));
+    for (int i = 0; i < 12; i++)
+        disc.AddPoint(nest::Point(7 + 20 * std::cos(i * M_PI / 6), 3 + 20 * std::sin(i * M_PI / 6)));
     CHECK(nest::NfpWorker::rotationalSymmetry(disc, tol) == 12);
     // holes count: one hole off centre breaks the symmetry, two opposite ones keep the half turn
     auto hole = [&](double x) { return std::make_shared<nest::NFP>(ring({{x, 4}, {x + 2, 4}, {x + 2, 6}, {x, 6}})); };
@@ -590,20 +681,33 @@ static void test_rotational_symmetry_order() {
 static void test_bottom_left_fills_columns_from_the_origin() {
     setenv("NFP_THREADS", "1", 1);
     const int counts[] = {4, 4}, qty[] = {12, 1}, rots[] = {1, 1}, holes[] = {0, 0};
-    const double xy[] = {0, 0, 30, 0, 30, 20, 0, 20,   0, 0, 31, 0, 29, 19, 0, 19};   // + one non-rectangle (no fast path)
+    // + one non-rectangle (no fast path)
+    const double xy[] = {0, 0, 30, 0, 30, 20, 0, 20, 0, 0, 31, 0, 29, 19, 0, 19};
     const int sheetCounts[] = {4}, sheetHoles[] = {0};
     const double sheetXy[] = {0, 0, 100, 0, 100, 101, 0, 101};
     NfpParams p;
     std::memset(&p, 0, sizeof p);
-    p.placementType = std::getenv("NFP_TEST_PLACEMENT") ? std::atoi(std::getenv("NFP_TEST_PLACEMENT")) : 3; p.rotations = 1; p.mutationRate = 10; p.populationSize = 1; p.seed = 1;
-    p.curveTolerance = 0.72; p.clipperScale = 1e5; p.rotationLimit = 360; p.mode = 1; p.generations = 1;
-    p.edgeSamples = -1; p.compactionPasses = 0; p.exactNfp = 1; p.stagnationGens = -1;
+    p.placementType = std::getenv("NFP_TEST_PLACEMENT") ? std::atoi(std::getenv("NFP_TEST_PLACEMENT")) : 3;
+    p.rotations = 1;
+    p.mutationRate = 10;
+    p.populationSize = 1;
+    p.seed = 1;
+    p.curveTolerance = 0.72;
+    p.clipperScale = 1e5;
+    p.rotationLimit = 360;
+    p.mode = 1;
+    p.generations = 1;
+    p.edgeSamples = -1;
+    p.compactionPasses = 0;
+    p.exactNfp = 1;
+    p.stagnationGens = -1;
     const int n = 13;
     std::vector<double> tx(n), ty(n), ang(n);
     std::vector<int> sid(n, -1), idx(n);
-    int ns = 0; double fit = 0;
-    int rc = nfp_nest(2, counts, xy, qty, rots, holes, nullptr, nullptr, 1, sheetCounts, sheetXy, sheetHoles, nullptr, nullptr,
-                      &p, tx.data(), ty.data(), ang.data(), sid.data(), idx.data(), &ns, &fit);
+    int ns = 0;
+    double fit = 0;
+    int rc = nfp_nest(2, counts, xy, qty, rots, holes, nullptr, nullptr, 1, sheetCounts, sheetXy, sheetHoles, nullptr,
+                      nullptr, &p, tx.data(), ty.data(), ang.data(), sid.data(), idx.data(), &ns, &fit);
     CHECK(rc == n);
     std::multiset<std::pair<int, int>> cells;
     for (int i = 0; i < n; i++) {
@@ -613,9 +717,17 @@ static void test_bottom_left_fills_columns_from_the_origin() {
         cells.insert({static_cast<int>(std::lround(tx[i])), static_cast<int>(std::lround(ty[i]))});
     }
     int column0 = 0, column30 = 0, beyond = 0;
-    for (auto& c : cells) { if (c.first == 0) column0++; else if (c.first == 30 || c.first == 31) column30++; else beyond++; }
-    if (column0 != 5) for (auto& c : cells) std::printf("  brick at %d, %d\n", c.first, c.second);
-    CHECK(column0 == 5);                 // the first column is full before the second starts
+    for (auto& c : cells) {
+        if (c.first == 0)
+            column0++;
+        else if (c.first == 30 || c.first == 31)
+            column30++;
+        else
+            beyond++;
+    }
+    if (column0 != 5)
+        for (auto& c : cells) std::printf("  brick at %d, %d\n", c.first, c.second);
+    CHECK(column0 == 5); // the first column is full before the second starts
     CHECK(column30 + beyond == 7);
     CHECK(beyond <= 2);
 }
@@ -629,23 +741,46 @@ static void test_simplified_search_with_copies_is_valid() {
     setenv("NFP_THREADS", "1", 1);
     Ring ring;
     const double gap = 0.5531651009163254, ro = 80, ri = 51.671490430016746;
-    for (int k = 0; k <= 40; k++) { double a = gap + (2 * M_PI - 2 * gap) * k / 40; ring.push_back({ro * std::cos(a), ro * std::sin(a)}); }
-    for (int k = 0; k <= 40; k++) { double a = 2 * M_PI - gap - (2 * M_PI - 2 * gap) * k / 40; ring.push_back({ri * std::cos(a), ri * std::sin(a)}); }
+    for (int k = 0; k <= 40; k++) {
+        double a = gap + (2 * M_PI - 2 * gap) * k / 40;
+        ring.push_back({ro * std::cos(a), ro * std::sin(a)});
+    }
+    for (int k = 0; k <= 40; k++) {
+        double a = 2 * M_PI - gap - (2 * M_PI - 2 * gap) * k / 40;
+        ring.push_back({ri * std::cos(a), ri * std::sin(a)});
+    }
     const Ring bar = {{0, 0}, {120, 0}, {120, 16}, {0, 16}};
     const std::vector<Ring> shapes = {ring, bar};
     const int counts[] = {static_cast<int>(ring.size()), 4}, qty[] = {5, 6}, rots[] = {0, 0}, holes[] = {0, 0};
     std::vector<double> xy;
-    for (auto& sh : shapes) for (auto& q : sh) { xy.push_back(q.first); xy.push_back(q.second); }
+    for (auto& sh : shapes)
+        for (auto& q : sh) {
+            xy.push_back(q.first);
+            xy.push_back(q.second);
+        }
     const double W = 480, H = 320;
     const int sheetCounts[] = {4, 4, 4}, sheetHoles[] = {0, 0, 0};
-    const double sheetXy[] = {0, 0, W, 0, W, H, 0, H,  0, 0, W, 0, W, H, 0, H,  0, 0, W, 0, W, H, 0, H};
+    const double sheetXy[] = {0, 0, W, 0, W, H, 0, H, 0, 0, W, 0, W, H, 0, H, 0, 0, W, 0, W, H, 0, H};
     const int n = 11;
     for (int seed : {1, 2}) {
         NfpParams p;
         std::memset(&p, 0, sizeof p);
-        p.placementType = 1; p.rotations = 4; p.mutationRate = 10; p.populationSize = 10; p.seed = seed;
-        p.curveTolerance = 0.72; p.clipperScale = 1e5; p.rotationLimit = 360; p.useHoles = 1; p.clipByRects = 1; p.mode = 1;
-        p.generations = 3; p.edgeSamples = -1; p.compactionPasses = -1; p.tryAllRotations = 1; p.exactNfp = 1;
+        p.placementType = 1;
+        p.rotations = 4;
+        p.mutationRate = 10;
+        p.populationSize = 10;
+        p.seed = seed;
+        p.curveTolerance = 0.72;
+        p.clipperScale = 1e5;
+        p.rotationLimit = 360;
+        p.useHoles = 1;
+        p.clipByRects = 1;
+        p.mode = 1;
+        p.generations = 3;
+        p.edgeSamples = -1;
+        p.compactionPasses = -1;
+        p.tryAllRotations = 1;
+        p.exactNfp = 1;
         p.stagnationGens = -1;
         NfpOptions o;
         std::memset(&o, 0, sizeof o);
@@ -655,9 +790,9 @@ static void test_simplified_search_with_copies_is_valid() {
         std::vector<int> sid(n, -1), idx(n);
         int ns = 0;
         double fit = 0;
-        int rc = nfp_nest_ex(2, counts, xy.data(), qty, rots, holes, nullptr, nullptr,
-                             3, sheetCounts, sheetXy, sheetHoles, nullptr, nullptr, &p, &o,
-                             tx.data(), ty.data(), ang.data(), sid.data(), idx.data(), &ns, &fit);
+        int rc =
+            nfp_nest_ex(2, counts, xy.data(), qty, rots, holes, nullptr, nullptr, 3, sheetCounts, sheetXy, sheetHoles,
+                        nullptr, nullptr, &p, &o, tx.data(), ty.data(), ang.data(), sid.data(), idx.data(), &ns, &fit);
         CHECK(rc == n);
         std::vector<NFP> placed;
         for (int i = 0; i < n; i++) {
@@ -665,7 +800,8 @@ static void test_simplified_search_with_copies_is_valid() {
             auto src = poly(shapes[i < 5 ? 0 : 1], i);
             NFP r = NfpWorker::rotatePolygon(*src, static_cast<float>(ang[i]));
             for (auto& pt : r.Points) {
-                pt.x += tx[i]; pt.y += ty[i];
+                pt.x += tx[i];
+                pt.y += ty[i];
                 if (sid[i] >= 0) CHECK(pt.x > -0.01 && pt.y > -0.01 && pt.x < W + 0.01 && pt.y < H + 0.01);
             }
             placed.push_back(r);
@@ -684,25 +820,49 @@ static void test_simplified_search_with_copies_is_valid() {
 // exactFit runs further searches when parts are left out. Two cases where it searched for nothing
 // (found by comparing versions): a part larger than every sheet at each of its angles, and more parts
 // than the sheets hold.
-namespace nfp_capi { long long searchesRun(); }      // nfp_nest_capi.cpp: searches run so far, for tests
-struct ExactFitRun { int placed; long long searches; std::vector<int> sheets; };
-static ExactFitRun exactFitRun(const std::vector<Ring>& shapes, const std::vector<int>& qty, const std::vector<int>& rots,
-                               double W, double H, int sheetCount, int exactFit) {
+namespace nfp_capi {
+// nfp_nest_capi.cpp: searches run so far, for tests
+long long searchesRun();
+}
+struct ExactFitRun {
+    int placed;
+    long long searches;
+    std::vector<int> sheets;
+};
+static ExactFitRun exactFitRun(const std::vector<Ring>& shapes, const std::vector<int>& qty,
+                               const std::vector<int>& rots, double W, double H, int sheetCount, int exactFit) {
     setenv("NFP_THREADS", "1", 1);
     std::vector<int> counts, holes(shapes.size(), 0), sheetCounts(sheetCount, 4), sheetHoles(sheetCount, 0);
     std::vector<double> xy, sheetXy;
     int n = 0;
     for (size_t i = 0; i < shapes.size(); i++) {
         counts.push_back(static_cast<int>(shapes[i].size()));
-        for (auto& q : shapes[i]) { xy.push_back(q.first); xy.push_back(q.second); }
+        for (auto& q : shapes[i]) {
+            xy.push_back(q.first);
+            xy.push_back(q.second);
+        }
         n += qty[i];
     }
     for (int k = 0; k < sheetCount; k++) sheetXy.insert(sheetXy.end(), {0, 0, W, 0, W, H, 0, H});
     NfpParams p;
     std::memset(&p, 0, sizeof p);
-    p.placementType = 1; p.rotations = 4; p.mutationRate = 10; p.populationSize = 10; p.seed = 1;
-    p.curveTolerance = 0.72; p.clipperScale = 1e5; p.rotationLimit = 360; p.useHoles = 1; p.clipByRects = 1; p.mode = 1;
-    p.generations = 16; p.edgeSamples = -1; p.tryAllRotations = 1; p.exactNfp = 1; p.stagnationGens = -1; p.smartRotations = 1;
+    p.placementType = 1;
+    p.rotations = 4;
+    p.mutationRate = 10;
+    p.populationSize = 10;
+    p.seed = 1;
+    p.curveTolerance = 0.72;
+    p.clipperScale = 1e5;
+    p.rotationLimit = 360;
+    p.useHoles = 1;
+    p.clipByRects = 1;
+    p.mode = 1;
+    p.generations = 16;
+    p.edgeSamples = -1;
+    p.tryAllRotations = 1;
+    p.exactNfp = 1;
+    p.stagnationGens = -1;
+    p.smartRotations = 1;
     NfpOptions o;
     std::memset(&o, 0, sizeof o);
     o.structSize = static_cast<int>(sizeof o);
@@ -714,9 +874,10 @@ static ExactFitRun exactFitRun(const std::vector<Ring>& shapes, const std::vecto
     std::vector<int> idx(n);
     int ns = 0;
     double fit = 0;
-    run.placed = nfp_nest_ex(static_cast<int>(shapes.size()), counts.data(), xy.data(), qty.data(), rots.data(), holes.data(), nullptr, nullptr,
-                             sheetCount, sheetCounts.data(), sheetXy.data(), sheetHoles.data(), nullptr, nullptr, &p, &o,
-                             tx.data(), ty.data(), ang.data(), run.sheets.data(), idx.data(), &ns, &fit);
+    run.placed =
+        nfp_nest_ex(static_cast<int>(shapes.size()), counts.data(), xy.data(), qty.data(), rots.data(), holes.data(),
+                    nullptr, nullptr, sheetCount, sheetCounts.data(), sheetXy.data(), sheetHoles.data(), nullptr,
+                    nullptr, &p, &o, tx.data(), ty.data(), ang.data(), run.sheets.data(), idx.data(), &ns, &fit);
     run.searches = nfp_capi::searchesRun() - before;
     return run;
 }
@@ -728,10 +889,12 @@ static void test_exact_fit_does_not_search_for_parts_that_cannot_fit() {
     const ExactFitRun on = exactFitRun({bar, triangle}, {1, 6}, {2, 0}, 300, 400, 2, 1);
     CHECK(off.placed == 6 && on.placed == 6);
     CHECK(on.sheets == off.sheets);
-    if (on.searches != off.searches) std::printf("  %lld searches with exactFit, %lld without\n", on.searches, off.searches);
+    if (on.searches != off.searches)
+        std::printf("  %lld searches with exactFit, %lld without\n", on.searches, off.searches);
     CHECK(on.searches == off.searches);
     // The same bar free to turn does fit (upright): it is placed, and nothing is given up.
-    const ExactFitRun free_bar = exactFitRun({{{0, 0}, {380, 0}, {380, 60}, {0, 60}}, triangle}, {1, 6}, {4, 0}, 300, 400, 2, 1);
+    const ExactFitRun free_bar =
+        exactFitRun({{{0, 0}, {380, 0}, {380, 60}, {0, 60}}, triangle}, {1, 6}, {4, 0}, 300, 400, 2, 1);
     CHECK(free_bar.placed == 7);
 }
 
@@ -744,7 +907,8 @@ static void test_exact_fit_with_more_parts_than_the_sheets_hold() {
     Ring rounded;
     for (int c = 0; c < 4; c++)
         for (int k = 0; k <= 6; k++) {
-            const double a = (c * 90 - 90 + 15.0 * k) * M_PI / 180, cx = (c == 0 || c == 1) ? 280 : 20, cy = (c == 1 || c == 2) ? 180 : 20;
+            const double a = (c * 90 - 90 + 15.0 * k) * M_PI / 180, cx = (c == 0 || c == 1) ? 280 : 20,
+                         cy = (c == 1 || c == 2) ? 180 : 20;
             rounded.push_back({cx + 20 * std::cos(a), cy + 20 * std::sin(a)});
         }
     const ExactFitRun round = exactFitRun({rounded}, {11}, {0}, 600, 400, 2, 1);
@@ -752,7 +916,10 @@ static void test_exact_fit_with_more_parts_than_the_sheets_hold() {
 }
 
 // ---------------------------------------------------------------------------------------------
-struct Test { const char* name; std::function<void()> fn; };
+struct Test {
+    const char* name;
+    std::function<void()> fn;
+};
 static const Test kTests[] = {
     {"nfp_deep_overlap_fused_with_outer", test_nfp_deep_overlap_fused_with_outer},
     {"fu_exact_mode_layout_has_no_overlap", test_fu_exact_mode_layout_has_no_overlap},
@@ -778,6 +945,9 @@ int main(int argc, char** argv) {
         std::printf("[ %s ] %s\n", g_failed == before ? " OK " : "FAIL", t.name);
         ran++;
     }
-    if (!ran) { std::printf("no such test\n"); return 2; }
+    if (!ran) {
+        std::printf("no such test\n");
+        return 2;
+    }
     return g_failed ? 1 : 0;
 }
