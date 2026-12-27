@@ -340,10 +340,14 @@ namespace OpenNestCore
                         Mesh.CreateFromBrep(brep, MeshingParameters.Coarse) ?? new Mesh[0]
                     );
 
-                if (tested[kind] = volume > 0)
-                    return volume < FILLED * part.Area * height;
+                if (volume > 0)
+                    folded = volume < FILLED * part.Area * height;
+                else
+                    folded = height > HIGH * Math.Sqrt(part.Area);
 
-                return height > HIGH * Math.Sqrt(part.Area);
+                tested[kind] = folded;
+
+                return folded;
             }
         }
 

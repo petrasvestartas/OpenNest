@@ -279,19 +279,16 @@ struct EdgeGrid {
     int tick = 0;
 
     void build() {
-        double x1;
+        x0 = 0;
+        y0 = 0;
 
-        if (x0 = edges.empty())
-            x1 = 0;
-        else
-            x1 = edges[0].x0;
+        if (!edges.empty()) {
+            x0 = edges[0].x0;
+            y0 = edges[0].y0;
+        }
 
-        double y1;
-
-        if (y0 = edges.empty())
-            y1 = 0;
-        else
-            y1 = edges[0].y0;
+        double x1 = x0;
+        double y1 = y0;
 
         for (const Edge& e : edges) {
             x0 = std::min({x0, e.x0, e.x1});
