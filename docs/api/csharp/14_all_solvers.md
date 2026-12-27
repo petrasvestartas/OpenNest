@@ -6,7 +6,8 @@ Distance, holes, rotation limits and order, the same for all three solvers.
 
 ```csharp
 // 14 all solvers — one job for all three solvers with the class Nesting, without Rhino and without
-// declaring C functions. engines: nfp_nest nest_physics nest_constructive
+// declaring C functions.
+// engines: nfp_nest nest_physics nest_constructive
 using System;
 using opennest_2;
 using OpenNestCore;

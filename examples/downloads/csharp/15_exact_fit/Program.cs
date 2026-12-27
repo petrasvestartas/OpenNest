@@ -1,5 +1,6 @@
 // 15 exact fit — parts that fill a sheet exactly: two L and two strips on 200 x 60, without and
-// with NfpOptions.exactFit. engines: nfp_nest
+// with NfpOptions.exactFit.
+// engines: nfp_nest
 using System;
 using System.Runtime.InteropServices;
 using NfpNest;
