@@ -23,6 +23,8 @@
 //   3. Two loose copies of one part are also tried as one block: the two put together where they share most.
 // The box around the parts of a sheet is never left. Every accepted move raises the shared length, so it ends.
 //   4. With TidySettings::fill, then: parts of the sheet with the largest rest go into free places of the others.
+// Holes of parts come first: parts on open ground go into them where they fit, before 2 and after every round, and what lies in
+// a hole stays in holes, whatever it would share elsewhere. Open ground is worth more.
 namespace on_core {
 namespace {
 
@@ -44,6 +46,9 @@ struct Shape {
     Paths64 edge;              // the part grown by the edge distance, filled when that is below half the gap: `rings`
                                // against a sheet grown by the difference is no test at holes and inward corners
     Paths64 slim;              // the same with fewer points and never smaller: what the no-fit polygons are built from
+    std::vector<Rect64> boxes; // of the rings
+    std::vector<double> areas;
+    double net = 0;            // area without the holes
     bool movable = false;      // it has a straight edge worth laying against something
     Path64 pattern;            // the outer ring drawn in by two units, negated: the moving side of a no-fit polygon
     Point64 inner{0, 0};       // a point of the drawn-in ring
@@ -129,6 +134,7 @@ Shape make_shape(Paths64 rings, double tol) {
     const double least = std::max(8.0 * tol, 0.015 * outer);
     s.edges.erase(std::remove_if(s.edges.begin(), s.edges.end(),
                                  [&](const Edge& e) { return std::hypot(e.x1 - e.x0, e.y1 - e.y0) < least; }), s.edges.end());
+    for (const Path64& r : s.rings) { s.boxes.push_back(GetBounds(r)); s.areas.push_back(Area(r)); s.net += s.areas.back(); }
     s.movable = !s.edges.empty() && s.longest >= 0.04 * s.perimeter;
     // what tells two orientations apart: for outlines with many points their box and size
     if (s.rings[0].size() <= 64) {
@@ -367,14 +373,14 @@ public:
         for (int s = 0; s < int(sheets_in_.size()) && !halted(); s++) {
             if (busy[s] < 2) continue;
             begin_ = work_;
-            limit_ = work_ + std::max(0.0, total - work_) / std::max(1, left--);
+            limit_ = work_ + std::max(0.0, total + hole_work_ - work_) / std::max(1, left--);
             if (!open_sheet(s)) continue;
             const double shared = shared_length();
             report.contact_before += shared;
             bool any_movable = false;
             for (const Item& it : items_) any_movable = any_movable || shapes_[it.shape].movable;
-            if (!any_movable) { report.contact_after += shared; continue; }     // discs and curves: nothing to lay edge to edge
             const std::vector<Item> start = items_;
+            if (!into_holes() && !any_movable) { report.contact_after += shared; continue; }     // discs and curves: nothing to lay edge to edge
             const int passes = set_.passes > 0 ? set_.passes : 3;
             straighten();
             gather(1.0 / 3);        // the moves that follow keep most of the work
@@ -382,6 +388,7 @@ public:
             for (int pass = 0; pass < passes && !over(); pass++) {
                 bool any = singles();
                 if (set_.pairs && pairs(report)) any = true;
+                if (into_holes()) any = true;       // what lies in the holes has moved together
                 if (!any) break;
             }
             gather(1.0);
@@ -574,7 +581,50 @@ private:
         bx0_ = std::max(bx0_, double(sb.left)); bx1_ = std::min(bx1_, double(sb.right));
         by0_ = std::max(by0_, double(sb.top)); by1_ = std::min(by1_, double(sb.bottom));
         rebuild();
+        mark_held();
         return true;
+    }
+
+    // ---- parts in holes of others -------------------------------------------------------------------
+    // Whether the shape, at a place where it is clear of all parts, lies in a hole of one of them.
+    bool in_hole(const Shape& b, double px, double py, int skip1, int skip2) const {
+        for (size_t k = 0; k < items_.size(); k++) {
+            if (int(k) == skip1 || int(k) == skip2 || out_[k]) continue;
+            const Item& q = items_[k];
+            const Paths64& rings = shapes_[q.shape].rings;
+            for (size_t r = 1; r < rings.size(); r++) {
+                const Rect64& h = shapes_[q.shape].boxes[r];
+                const double x = px - q.px, y = py - q.py;
+                if (b.box.left + x < h.left - kReach || b.box.right + x > h.right + kReach ||
+                    b.box.top + y < h.top - kReach || b.box.bottom + y > h.bottom + kReach) continue;
+                if (PointInPolygon(Point64(std::llround(b.inner.x + x), std::llround(b.inner.y + y)), rings[r]) != PointInPolygonResult::IsOutside) return true;
+            }
+        }
+        return false;
+    }
+    bool in_hole(int k) const { return in_hole(shapes_[items_[k].shape], items_[k].px, items_[k].py, k, k); }
+
+    void mark_held() {
+        held_.assign(items_.size(), 0);
+        if (std::none_of(items_.begin(), items_.end(), [&](const Item& it) { return shapes_[it.shape].rings.size() > 1; })) return;
+        for (size_t k = 0; k < items_.size(); k++) held_[k] = in_hole(int(k));
+    }
+
+    // After a move: false, and the move is to be taken back, if a part that lay in a hole no longer does. It may have been
+    // the part around it that moved.
+    bool holes_kept() {
+        for (size_t k = 0; k < items_.size(); k++) if (held_[k] && !in_hole(int(k))) return false;
+        mark_held();
+        return true;
+    }
+
+    // The copies on sheet s that lie in holes of others.
+    std::vector<int> held_on(int s) {
+        std::vector<int> out;
+        if (std::none_of(copies_.begin(), copies_.end(), [&](const TidyCopy& c) {
+                return c.sheet == s && c.group >= 0 && c.group < int(groups_.size()) && groups_[c.group].rings.size() > 1; }) || !open_sheet(s)) return out;
+        for (size_t k = 0; k < items_.size(); k++) if (held_[k]) out.push_back(items_[k].copy);
+        return out;
     }
 
     void rebuild() {
@@ -808,8 +858,10 @@ private:
         seat(shapes_[it.shape], px, py, k, k);
         if (!clear(shapes_[it.shape], px, py, k, k)) return false;
         if ((px - it.px) * dx + (py - it.py) * dy < 4) return false;
+        const Item was = it;
         it.px = px; it.py = py;
         rebuild();
+        if (!holes_kept()) { it = was; rebuild(); mark_held(); return false; }
         return true;
     }
 
@@ -857,8 +909,8 @@ private:
 
     struct Spot { bool ok = false; double px = 0, py = 0, contact = 0; };
 
-    // Best position of the shape on the sheet, the items skip1 and skip2 taken out.
-    Spot best_spot(int shape, int skip1, int skip2) {
+    // Best position of the shape on the sheet, the items skip1 and skip2 taken out. held: only in holes of other parts.
+    Spot best_spot(int shape, int skip1, int skip2, bool held = false) {
         const Shape& B = shapes_[shape];
         double lox, hix, loy, hiy;
         const double eps = 2 * tol_;
@@ -867,6 +919,7 @@ private:
         for (const Point64& p : corners(shape, skip1, skip2, lox, hix, loy, hiy)) {
             if (over()) break;
             const double px = std::clamp(double(p.x), lox, hix), py = std::clamp(double(p.y), loy, hiy);
+            if (held && !in_hole(B, px, py, skip1, skip2)) continue;
             spots.push_back({true, px, py, contact_at(B, px, py, skip1, skip2)});
             most = std::max(most, spots.back().contact);
         }
@@ -933,6 +986,90 @@ private:
 
     bool same_look(int a, int b) const { return a == b || (!shapes_[a].canon.empty() && shapes_[a].canon == shapes_[b].canon); }
 
+    // Parts on open ground go into holes of other parts where they fit, the largest first, to the place in a hole where they
+    // share most. Round parts too. This has work of its own, up to half of the sheet's each time: the other moves keep theirs.
+    bool into_holes() {
+        const double from = work_, until = limit_;
+        limit_ = work_ + 0.5 * (until - begin_);
+        const bool any = fill_holes();
+        const double used = work_ - from;
+        begin_ += used; limit_ = until + used; hole_work_ += used;
+        return any;
+    }
+    bool fill_holes() {
+        struct Hole { int holder; Rect64 box; double room; };
+        std::vector<Hole> holes;
+        const auto measure = [&] {       // room: what the parts in it leave free
+            holes.clear();
+            for (size_t k = 0; k < items_.size(); k++) {
+                const Item& q = items_[k];
+                const Paths64& rings = shapes_[q.shape].rings;
+                for (size_t r = 1; r < rings.size(); r++) {
+                    const Rect64& h = shapes_[q.shape].boxes[r];
+                    Hole hole{int(k), h, std::fabs(shapes_[q.shape].areas[r])};
+                    for (size_t i = 0; i < items_.size(); i++) {
+                        const Shape& b = shapes_[items_[i].shape];
+                        const Point64 at(std::llround(b.inner.x + items_[i].px - q.px), std::llround(b.inner.y + items_[i].py - q.py));
+                        if (i != k && at.x > h.left && at.x < h.right && at.y > h.top && at.y < h.bottom &&
+                            PointInPolygon(at, rings[r]) == PointInPolygonResult::IsInside) hole.room -= net_area(items_[i].shape);
+                    }
+                    const int64_t dx = std::llround(q.px), dy = std::llround(q.py);
+                    hole.box = Rect64(h.left + dx, h.top + dy, h.right + dx, h.bottom + dy);
+                    holes.push_back(hole);
+                }
+            }
+        };
+        double largest = 0;
+        for (const Item& q : items_)
+            for (size_t r = 1; r < shapes_[q.shape].areas.size(); r++) largest = std::max(largest, std::fabs(shapes_[q.shape].areas[r]));
+        std::vector<int> order;
+        for (size_t k = 0; k < items_.size(); k++) if (!held_[k] && net_area(items_[k].shape) <= 1.001 * largest) order.push_back(int(k));
+        if (order.empty()) return false;
+        measure();
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) { return net_area(items_[a].shape) > net_area(items_[b].shape); });
+        std::vector<int> refused;
+        bool any = false;
+        for (int k : order) {
+            if (over()) break;
+            Item& it = items_[k];
+            if (std::any_of(refused.begin(), refused.end(), [&](int old) { return same_look(old, it.shape); })) continue;
+            const TidyCopy& c = copies_[it.copy];
+            Item best = it;
+            double most = -1;
+            std::vector<int> seen;
+            for (double a : angles(it)) {
+                if (over()) break;
+                const int shape = shape_of(c.group, c.mirrored, a);
+                const Shape& B = shapes_[shape];
+                if (B.rings.empty() || std::any_of(seen.begin(), seen.end(), [&](int old) { return same_look(old, shape); })) continue;
+                seen.push_back(shape);
+                const double area = net_area(shape);
+                for (const Hole& h : holes) {
+                    if (h.holder == k || h.room < 0.999 * area || h.box.Width() < B.box.Width() - kReach || h.box.Height() < B.box.Height() - kReach) continue;
+                    // only the box of the hole is searched
+                    const double x0 = bx0_, x1 = bx1_, y0 = by0_, y1 = by1_;
+                    bx0_ = std::max(x0, double(h.box.left)); bx1_ = std::min(x1, double(h.box.right));
+                    by0_ = std::max(y0, double(h.box.top)); by1_ = std::min(y1, double(h.box.bottom));
+                    Spot spot = best_spot(shape, k, k, true);
+                    bx0_ = x0; bx1_ = x1; by0_ = y0; by1_ = y1;
+                    if (!spot.ok || spot.contact <= most) continue;
+                    seat(B, spot.px, spot.py, k, k);
+                    if (!clear(B, spot.px, spot.py, k, k)) continue;
+                    most = spot.contact;
+                    best.shape = shape; best.angle = a; best.px = spot.px; best.py = spot.py;
+                }
+            }
+            if (most < 0) { if (!over()) refused.push_back(it.shape); continue; }
+            const Item was = it;
+            it = best;
+            rebuild();
+            if (!in_hole(k) || !holes_kept()) { it = was; rebuild(); mark_held(); continue; }
+            measure();
+            any = true;
+        }
+        return any;
+    }
+
     bool singles() {
         bool any = false;
         std::vector<int> order(items_.size());
@@ -959,7 +1096,7 @@ private:
                 for (int old : seen) again = again || same_look(old, shape);
                 if (again || shapes_[shape].rings.empty()) continue;
                 seen.push_back(shape);
-                const Spot spot = best_spot(shape, k, k);
+                const Spot spot = best_spot(shape, k, k, held_[k] != 0);
                 if (spot.ok && (!best.ok || spot.contact > best.contact + eps)) { best = spot; best_shape = shape; best_angle = a; }
             }
             if (!best.ok || best.contact <= it.contact + eps) continue;
@@ -968,7 +1105,7 @@ private:
             const Item was = it;
             it.shape = best_shape; it.angle = best_angle; it.px = best.px; it.py = best.py;
             rebuild();
-            if (!rest_kept()) { it = was; rebuild(); continue; }
+            if (!holes_kept() || !rest_kept()) { it = was; rebuild(); mark_held(); continue; }
             any = true;
         }
         return any;
@@ -1075,7 +1212,7 @@ private:
             for (int o : seen) again = again || same_look(o, p.shape);
             if (again) continue;
             seen.push_back(p.shape);
-            Spot spot = best_spot(p.shape, ia, ib);
+            Spot spot = best_spot(p.shape, ia, ib, held_[ia] || held_[ib]);
             if (!spot.ok) continue;
             spot.contact += p.mutual;
             if (!best.ok || spot.contact > best.contact + eps) { best = spot; best_pair = &p; best_angle = angle; }
@@ -1094,7 +1231,7 @@ private:
             seat(shapes_[items_[k].shape], items_[k].px, items_[k].py, k, k);
         }
         rebuild();
-        if (!rest_kept()) { a = was_a; b = was_b; rebuild(); report.paired -= 2; return false; }
+        if (!holes_kept() || !rest_kept()) { a = was_a; b = was_b; rebuild(); mark_held(); report.paired -= 2; return false; }
         return true;
     }
 
@@ -1185,6 +1322,7 @@ private:
             double lox, hix, loy, hiy, px = 0, py = 0, nearest = -1;
             for (const Point64& p : corners(shape, k, k, lox, hix, loy, hiy)) {
                 const double x = std::clamp(double(p.x), lox, hix), y = std::clamp(double(p.y), loy, hiy);
+                if (held_[k] && !in_hole(shapes_[shape], x, y, k, k)) continue;
                 const double d = std::hypot(x - wx, y - wy);
                 if (nearest < 0 || d < nearest) { nearest = d; px = x; py = y; }
             }
@@ -1214,9 +1352,10 @@ private:
         }
         out_.assign(items_.size(), 0);
         rebuild();
-        if (ok && shared_length() > before) return;
+        if (ok && holes_kept() && shared_length() > before) return;
         items_ = start;
         rebuild();
+        mark_held();
     }
 
     // ---- free places and the kept rest ----------------------------------------------------------------
@@ -1376,11 +1515,7 @@ private:
         }
     }
 
-    double net_area(int shape) const {
-        double sum = 0;
-        for (const Path64& r : shapes_[shape].rings) sum += Area(r);
-        return sum;
-    }
+    double net_area(int shape) const { return shapes_[shape].net; }
 
     void fill(TidyReport& report, double total) {
         const int count = int(sheets_in_.size());
@@ -1420,8 +1555,20 @@ private:
                     if (loads[s].count > 0 && (giver < 0 || loads[s].rest >= loads[giver].rest)) giver = s;
                 }
                 if (giver < 0 || set_.fill == TidyFill::own) break;
-                for (int s = 0; s < count && !over(); s++)
-                    if (loads[s].count > 0 && s != giver && (s < giver || set_.fill == TidyFill::any)) take(s, lying_on(giver, batches[b]), report);
+                // what lies in a hole there stays, unless the part around it goes: only that can save material
+                for (size_t held = copies_.size() + 1; !over();) {
+                    const std::vector<int> stay = held_on(giver);
+                    if (stay.size() >= held) break;
+                    held = stay.size();
+                    const auto open = [&] {
+                        std::vector<int> out = lying_on(giver, batches[b]);
+                        out.erase(std::remove_if(out.begin(), out.end(), [&](int k) { return std::find(stay.begin(), stay.end(), k) != stay.end(); }), out.end());
+                        return out;
+                    };
+                    for (int s = 0; s < count && !over(); s++)
+                        if (loads[s].count > 0 && s != giver && (s < giver || set_.fill == TidyFill::any)) take(s, open(), report);
+                    if (stay.empty()) break;
+                }
                 loads[giver] = load(giver);
             } while (loads[giver].count == 0 && !over());
             allow(share);
@@ -1444,7 +1591,8 @@ private:
     TidySettings set_;
     double scale_ = 1, tol_ = 2, work_ = 0, limit_ = 0;
     bool halt_ = false;
-    double begin_ = 0;         // work done when the sheet was opened
+    double begin_ = 0;         // work done when the sheet was opened, and what into_holes used since
+    double hole_work_ = 0;     // work of into_holes, not counted in the share of a sheet
     std::chrono::steady_clock::time_point deadline_;
 
     std::vector<Shape> shapes_;
@@ -1461,6 +1609,7 @@ private:
     std::map<int, Paths64> sheet_bands_;
     std::vector<Item> items_;
     std::vector<char> out_;        // items taken off the sheet for the moment
+    std::vector<char> held_;       // items that lie in a hole of another one
     EdgeGrid grid_;
     double bx0_ = 0, by0_ = 0, bx1_ = 0, by1_ = 0;   // box around the parts of the sheet
     double sx0_ = 0, sy0_ = 0, sx1_ = 0, sy1_ = 0;   // box of the sheet

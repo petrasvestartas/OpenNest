@@ -6,6 +6,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
 #include <limits>
 #include <map>
 #include <mutex>
@@ -597,7 +598,7 @@ struct Geometry::Impl {
     // Quarter-turn families: variant = `turns` quarter turns of variant `canon`; turned[canon][k] is that variant or -1.
     std::vector<int> canon,turns;
     std::vector<std::array<int,4>> turned;
-    std::mutex mutex;
+    mutable std::mutex mutex;
     std::map<std::pair<int,int>,std::shared_ptr<const Paths64>> cache;
     std::atomic<uint64_t> hits{0},misses{0};
     // The free area of a sheet whose outline has many points, slightly smaller (simplify_inward); empty: the keep-outs are
@@ -902,8 +903,20 @@ struct Geometry::Impl {
     // so the region of every full group of the first ones is kept. The groups are cut by number alone:
     // the result depends on the obstacles and their order, not on the queries before.
     static constexpr size_t KEPT_POINTS=1000000;
-    struct Regions {std::unordered_map<std::uint64_t,Paths64> kept;size_t points=0;};
-    std::map<std::thread::id,Regions> regions; // guarded by mutex; the entry of a thread is used by that thread only
+    // Whether two shapes at their places overlap. The searches ask the same again and again (alignments in holes above all),
+    // so the last answers are kept, each in the slot its key falls into.
+    struct Overlaps {
+        struct Entry {std::array<I,4> at{};int moving=-1,other=-1;bool overlap=false;};
+        std::vector<Entry> entries;
+        Entry& slot(int moving,int other,const std::array<I,4>& at) {
+            if(entries.empty())entries.resize(size_t{1}<<16);
+            std::uint64_t key=static_cast<std::uint64_t>(moving)<<32|static_cast<std::uint32_t>(other);
+            for(I v:at){key=(key^static_cast<std::uint64_t>(v))*0x9e3779b97f4a7c15ULL;key^=key>>32;}
+            return entries[key&(entries.size()-1)];
+        }
+    };
+    struct Regions {std::unordered_map<std::uint64_t,Paths64> kept;size_t points=0;Overlaps overlaps;};
+    mutable std::map<std::thread::id,Regions> regions; // guarded by mutex; the entry of a thread is used by that thread only
     bool forbidden(int moving,const std::vector<std::pair<int,Point64>>& obstacles,Paths64& region,const Stop& stop) {
         const bool alone=region.empty()&&obstacles.size()<2*GROUP;
         Regions* mine;
@@ -944,12 +957,19 @@ struct Geometry::Impl {
         if(bounds.min_x+dx < -1e-10||bounds.min_y+dy < -1e-10||
            bounds.max_x+dx>source_width+1e-10||bounds.max_y+dy>source_height+1e-10)return false;
         if(shape.min_x+x<0||shape.min_y+y<0||shape.max_x+x>width||shape.max_y+y>height)return false;
-        Paths64 candidate=translate(shape.material,x,y);
+        Overlaps* known;
+        {std::lock_guard<std::mutex> lock(mutex);known=&regions[std::this_thread::get_id()].overlaps;}
+        Paths64 moved;
+        auto candidate=[&]()->const Paths64& {if(moved.empty())moved=translate(shape.material,x,y);return moved;};
         auto collides=[&](int other,I ox,I oy) {
             const auto& obstacle=*shapes.at(other);
             if(shape.max_x+x<=obstacle.min_x+ox||shape.min_x+x>=obstacle.max_x+ox||
                shape.max_y+y<=obstacle.min_y+oy||shape.min_y+y>=obstacle.max_y+oy)return false;
-            return has_area(Intersect(candidate,translate(obstacle.material,ox,oy),FillRule::NonZero));
+            const std::array<I,4> at{x,y,ox,oy};
+            auto& entry=known->slot(moving,other,at);
+            if(entry.moving!=moving||entry.other!=other||entry.at!=at)
+                entry={at,moving,other,has_area(Intersect(candidate(),translate(obstacle.material,ox,oy),FillRule::NonZero))};
+            return entry.overlap;
         };
         for(const auto& p:placed)if(p.sheet==sheet&&collides(p.variant,quantize(p.x,config.scale),quantize(p.y,config.scale)))return false;
         Paths64 touched; // of a fine outline many pieces are near: all at once
@@ -958,9 +978,9 @@ struct Geometry::Impl {
             if(shape.max_x+x<=box[0]||shape.min_x+x>=box[2]||shape.max_y+y<=box[1]||shape.min_y+y>=box[3])continue;
             const auto& piece=shapes[variants.size()+d]->material;
             if(!ground.empty())touched.insert(touched.end(),piece.begin(),piece.end());
-            else if(has_area(Intersect(candidate,piece,FillRule::NonZero)))return false;
+            else if(has_area(Intersect(candidate(),piece,FillRule::NonZero)))return false;
         }
-        return touched.empty()||!has_area(Intersect(candidate,touched,FillRule::NonZero));
+        return touched.empty()||!has_area(Intersect(candidate(),touched,FillRule::NonZero));
     }
 };
 
@@ -1024,6 +1044,22 @@ bool propose_scan_rows(const Paths64& feasible,const Paths64& forbidden,I step,c
     }
     return true;
 }
+// The numbers 0, 1, ... in the order of their keys, equal keys by number: as a stable sort gives it, made only as far as it is read.
+template<class K> class OnDemand {
+    std::vector<std::pair<K,size_t>> heap;
+    std::vector<size_t> sorted;
+public:
+    bool empty()const{return heap.empty()&&sorted.empty();}
+    template<class F> void fill(size_t count,F key) {
+        heap.clear();sorted.clear();heap.reserve(count);
+        for(size_t i=0;i<count;++i)heap.emplace_back(key(i),i);
+        std::make_heap(heap.begin(),heap.end(),std::greater<>());
+    }
+    size_t at(size_t i) {
+        while(sorted.size()<=i){std::pop_heap(heap.begin(),heap.end(),std::greater<>());sorted.push_back(heap.back().second);heap.pop_back();}
+        return sorted[i];
+    }
+};
 // The edges of a region sorted into rows by height, for a query that tests many points: a point only meets the
 // edges of its row. Same decisions as PointInPolygon ring by ring with the winding numbers added: on an edge, or
 // the winding number from the crossings to its right, with the same cross product.
@@ -1255,11 +1291,18 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     // Bit 2 selects column-major order (nearest column first); the default is row-major.
     const bool column_major=(((direction%8)+8)%8&4)!=0;
     direction=((direction%4)+4)%4;
-    std::sort(ordered.begin(),ordered.end(),[direction,column_major](auto a,auto b) {
-        auto key=[direction,column_major](auto p){const I x=direction&1?-p.first:p.first,y=direction&2?-p.second:p.second;
-            return column_major?std::make_pair(x,y):std::make_pair(y,x);};
-        return key(a)<key(b);
-    });
+    // Turned to (row, column) as seen from the corner the scan starts at, sorted, and turned back.
+    auto turn=[&](bool back) {
+        for(auto& p:ordered) {
+            if(back&&!column_major)std::swap(p.first,p.second);
+            if(direction&1)p.first=-p.first;
+            if(direction&2)p.second=-p.second;
+            if(!back&&!column_major)std::swap(p.first,p.second);
+        }
+    };
+    turn(false);
+    std::sort(ordered.begin(),ordered.end());
+    turn(true);
     ordered.erase(std::unique(ordered.begin(),ordered.end()),ordered.end());
     using Key=std::pair<I,I>;
     // Positions in holes first, by the rank of the hole; the order inside a rank and on open ground stays.
@@ -1324,13 +1367,13 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
         if(valid_candidate(p)){accept(p);break;}
     }
     if(result.empty()||limit==1)return result;
-    std::vector<Key> columns=ordered,envelope=ordered;
-    std::stable_sort(columns.begin(),columns.end(),[direction,column_major](Key a,Key b){
-        auto key=[direction,column_major](Key p){const I x=direction&1?-p.first:p.first,y=direction&2?-p.second:p.second;
-            return column_major?std::make_pair(y,x):std::make_pair(x,y);};
-        return key(a)<key(b);
-    });
-    hole_first(columns);
+    // More positions by three policies in turn: the first by columns, the one that lets the used box grow least, and the
+    // farthest from the chosen ones. Only the first few of each order are looked at, so it is made on demand.
+    const size_t count=ordered.size();
+    auto by_column=[&](Key p){const I x=direction&1?-p.first:p.first,y=direction&2?-p.second:p.second;
+        return column_major?std::make_pair(y,x):std::make_pair(x,y);};
+    OnDemand<std::tuple<size_t,I,I>> columns;
+    OnDemand<long double> envelope,farther;
     long double existing_x=0,existing_y=0;
     for(const auto& p:placed)if(p.sheet==sheet) {
         existing_x=std::max(existing_x,static_cast<long double>((p.x+g.variants[p.variant].bounds.max_x)*g.config.scale));
@@ -1338,38 +1381,47 @@ std::vector<Point> Geometry::positions(int moving,const std::vector<Placement>& 
     }
     auto envelope_area=[&](Key p){return std::max(existing_x,static_cast<long double>(p.first)+bounds.max_x*g.config.scale)*
         std::max(existing_y,static_cast<long double>(p.second)+bounds.max_y*g.config.scale);};
-    std::stable_sort(envelope.begin(),envelope.end(),[&](Key a,Key b){return envelope_area(a)<envelope_area(b);});
     const long double separation=std::max<long double>(1,std::min(shape.max_x-shape.min_x,shape.max_y-shape.min_y)*.05L);
-    auto distance=[&](Key p){long double closest=std::numeric_limits<long double>::max();
-        for(auto q:selected){const long double x=static_cast<long double>(p.first-q.first),y=static_cast<long double>(p.second-q.second);closest=std::min(closest,x*x+y*y);}return closest;};
-    for(int slot=1;slot<limit&&!stopped(stop);++slot) {
-        std::vector<Key> farther;
-        const std::vector<Key>* policy=&ordered;
-        switch(slot%4) {
-            case 1:policy=&columns;break;
-            case 2:policy=&envelope;break;
-            case 3: {
-                // Farthest from the chosen positions first. The distance of every candidate is taken once.
-                std::vector<std::pair<long double,Key>> keyed;keyed.reserve(ordered.size());
-                for(auto p:ordered)keyed.emplace_back(distance(p),p);
-                std::stable_sort(keyed.begin(),keyed.end(),[](const std::pair<long double,Key>& a,const std::pair<long double,Key>& b){return a.first>b.first;});
-                farther.reserve(keyed.size());
-                for(const auto& k:keyed)farther.push_back(k.second);
-                policy=&farther;break;
+    // Squared distance of every candidate to the nearest chosen position, brought up to date with each new one.
+    std::vector<long double> closest(count,std::numeric_limits<long double>::max());
+    size_t measured=0;
+    auto measure=[&] {
+        for(;measured<selected.size();++measured) {
+            const Key q=selected[measured];
+            for(size_t i=0;i<count;++i) {
+                const long double x=static_cast<long double>(ordered[i].first-q.first),y=static_cast<long double>(ordered[i].second-q.second);
+                closest[i]=std::min(closest[i],x*x+y*y);
             }
+        }
+    };
+    for(int slot=1;slot<limit&&!stopped(stop);++slot) {
+        measure();
+        std::function<size_t(size_t)> at=[](size_t i){return i;};
+        switch(slot%4) {
+            case 1:
+                if(columns.empty())columns.fill(count,[&](size_t i){const auto k=by_column(ordered[i]);
+                    return std::make_tuple(rooms.empty()?size_t{0}:rank[room_of(ordered[i].first,ordered[i].second)],k.first,k.second);});
+                at=[&](size_t i){return columns.at(i);};break;
+            case 2:
+                if(envelope.empty())envelope.fill(count,[&](size_t i){return envelope_area(ordered[i]);});
+                at=[&](size_t i){return envelope.at(i);};break;
+            case 3:
+                farther.fill(count,[&](size_t i){return -closest[i];});
+                at=[&](size_t i){return farther.at(i);};break;
         }
         bool found=false;
-        for(auto p:*policy) {
-            if(paced())return result;
-            if(std::find(selected.begin(),selected.end(),p)!=selected.end()||distance(p)<separation*separation)continue;
-            if(valid_candidate(p)){accept(p);found=true;break;}
-        }
-        if(!found) {
-            // Spatial diversity is a preference, never a reason to lose narrow fits.
-            for(auto p:*policy) {
+        // First at some distance from the chosen positions. That is a preference, never a reason to lose narrow fits.
+        for(const bool apart:{true,false}) {
+            for(size_t i=0;i<count&&!found;++i) {
                 if(paced())return result;
-                if(std::find(selected.begin(),selected.end(),p)==selected.end()&&valid_candidate(p)){accept(p);found=true;break;}
+                const size_t k=at(i);const Key p=ordered[k];
+                if(apart&&closest[k]<separation*separation) {
+                    if(slot%4==3)break; // the others are nearer still
+                    continue;
+                }
+                if(std::find(selected.begin(),selected.end(),p)==selected.end()&&valid_candidate(p)){accept(p);found=true;}
             }
+            if(found)break;
         }
         if(!found)break;
     }

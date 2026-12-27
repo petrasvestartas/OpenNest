@@ -21,6 +21,10 @@ GitHub Releases. Each entry describes what the release actually changed.
   Such jobs take about twice, at most four times as long; not with a given order of parts.
 - OpenNest2 lays parts that have other parts in their holes in rows and pairs too, and keeps such a layout when it saves height instead of length.
 - OpenNestConstructive starts from regular rows too when a job has many equal parts, within the same time.
+- Parts on open ground, round ones too, go into the holes of other parts where they fit, with `Tidy` on and all three solvers. What lies in a hole
+  stays in holes, unless the layout gets shorter or a sheet is saved.
+- OpenNestConstructive is faster, most of all with rings and other parts with holes drawn with many points. The same number of constructions gives
+  the same layout.
 
 **Prepare**
 - New component Prepare (Grasshopper 1 and 2) and Rhino command OpenNestPrepare: solids, meshes, surfaces, blocks and drawings become flat nesting
@@ -46,6 +50,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNestCollision with the same seed gives the same layout on a busy computer too, also when parts are left over.
 - OpenNestConstructive with a fixed number of constructions gives the same layout for every number of threads; it can differ from the one of
   2.111. With a time limit the clock still decides how far it gets.
+- OpenNestCollision fills the holes of a part that itself lies in a hole, such as a ring in a larger ring. Before, the parts for its hole went to
+  the place where it had been.
 - OpenNestCollision ends sooner after a stop.
 - Several solves at once in one program wait for each other where they need the same solver: none fails with "another constructive solve is active",
   no layout depends on the others, and a stop ends only its own solve.

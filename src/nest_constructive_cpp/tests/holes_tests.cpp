@@ -1,5 +1,6 @@
 // Small parts go into the holes of other parts: several per hole, smallest hole first, holes of parts in holes too.
 #include "constructive.hpp"
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <iostream>
@@ -137,6 +138,39 @@ int main() {
             require(r.elapsed <= c.time_limit + 0.5, "time limit of 3 s: solve took " + std::to_string(r.elapsed) + " s");
             // 5 % of the limit (0.15 s) is set aside at first; the pass takes some milliseconds here, and the search gets the rest.
             require(r.hole_reserve > 0 && r.hole_reserve < 0.15, "time kept for the hole pass: " + std::to_string(r.hole_reserve) + " s");
+        }
+        {
+            // Finely drawn rings: a geometry that keeps the answers of earlier queries gives the positions of a new one, and a
+            // lower limit gives the first of them.
+            Problem p; p.width = 700; p.height = 480;
+            p.parts = {Shape{disk(105, 105, 105), {disk(80, 105, 105)}}, Shape{square(48), {}}, Shape{disk(24, 24, 24), {}}};
+            p.quantities = {4, 8, 8};
+            const auto c = cfg(0);
+            Geometry used(p, c);
+            std::vector<Placement> placed;
+            auto same = [](const std::vector<Point>& a, const std::vector<Point>& b, size_t n) {
+                if (a.size() < n || b.size() != n) return false;
+                for (size_t i = 0; i < n; ++i) if (a[i].x != b[i].x || a[i].y != b[i].y) return false;
+                return true;
+            };
+            size_t compared = 0;
+            for (int part : {0, 1, 0, 2, 1, 2, 0, 1}) {
+                const int variant = used.variants_for(part).front();
+                for (int direction = 0; direction < 24; ++direction) {
+                    if (direction >= 8 && direction < 16) continue;   // the first position alone
+                    const auto many = used.positions(variant, placed, 0, direction, 24, {});
+                    Geometry fresh(p, c);
+                    require(same(many, fresh.positions(variant, placed, 0, direction, 24, {}), many.size()), "positions depend on earlier queries");
+                    const size_t few = std::min<size_t>(many.size(), 5);
+                    if (few) require(same(many, used.positions(variant, placed, 0, direction, static_cast<int>(few), {}), few), "a lower limit gives other positions");
+                    for (const auto& q : many) require(fresh.valid(variant, q, placed, 0), "a position that is not valid");
+                    compared += many.size();
+                }
+                const auto first = used.positions(variant, placed, 0, 0, 1, {});
+                require(!first.empty(), "no place for a part");
+                placed.push_back({part, 0, 0, variant, first[0].x, first[0].y});
+            }
+            require(compared > 1000, "only " + std::to_string(compared) + " positions compared");
         }
         std::cout << "constructive hole tests passed\n";
         return 0;
