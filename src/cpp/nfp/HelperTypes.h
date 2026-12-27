@@ -90,7 +90,14 @@ struct SheetPlacement {
     std::optional<double> fitness;
     std::vector<std::vector<SheetPlacementItem>> placements;
     int index = 0;
+    int missing = 0;      // parts without a place in a layout that a limit cut off; 0 when every part had its turn
 };
+
+// A layout that was cut off has paid for the few sheets it came to only, so its fitness says nothing beside a finished one.
+inline bool better(const SheetPlacement& a, const SheetPlacement& b) {
+    if (!a.fitness || !b.fitness) return false;
+    return a.missing != b.missing ? a.missing < b.missing : *a.fitness < *b.fitness;
+}
 
 // ---------- NestItem ----------
 struct NestItem {

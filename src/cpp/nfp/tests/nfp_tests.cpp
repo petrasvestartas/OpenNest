@@ -830,7 +830,8 @@ struct ExactFitRun {
     std::vector<int> sheets;
 };
 static ExactFitRun exactFitRun(const std::vector<Ring>& shapes, const std::vector<int>& qty,
-                               const std::vector<int>& rots, double W, double H, int sheetCount, int exactFit) {
+                               const std::vector<int>& rots, double W, double H, int sheetCount, int exactFit,
+                               int workLimit = 0) {
     setenv("NFP_THREADS", "1", 1);
     std::vector<int> counts, holes(shapes.size(), 0), sheetCounts(sheetCount, 4), sheetHoles(sheetCount, 0);
     std::vector<double> xy, sheetXy;
@@ -867,6 +868,8 @@ static ExactFitRun exactFitRun(const std::vector<Ring>& shapes, const std::vecto
     std::memset(&o, 0, sizeof o);
     o.structSize = static_cast<int>(sizeof o);
     o.exactFit = exactFit;
+    o.workLimit = workLimit;
+    p.useParallel = workLimit > 0; // whole generations: the limit cuts off the last layout of one
     std::vector<double> tx(n), ty(n), ang(n);
     ExactFitRun run;
     run.sheets.assign(n, -1);
@@ -915,6 +918,18 @@ static void test_exact_fit_with_more_parts_than_the_sheets_hold() {
     CHECK(round.placed == 8);
 }
 
+static void test_a_layout_cut_off_by_the_limit_does_not_replace_a_finished_one() {
+    // On sheets of 20 x 15 metres in millimetres a sheet costs more than parts left out, so a layout that was cut off looks better.
+    const Ring triangle = {{0, 0}, {9000, 0}, {0, 7000}};
+    bool finished = false;
+    for (int limit = 1; limit <= 40; limit++) {
+        const bool all = exactFitRun({triangle}, {40}, {0}, 20000, 15000, 10, 0, limit).placed == 40;
+        CHECK(all || !finished);
+        finished = finished || all;
+    }
+    CHECK(finished);
+}
+
 // ---------------------------------------------------------------------------------------------
 struct Test {
     const char* name;
@@ -932,6 +947,8 @@ static const Test kTests[] = {
     {"simplified_search_with_copies_is_valid", test_simplified_search_with_copies_is_valid},
     {"exact_fit_does_not_search_for_parts_that_cannot_fit", test_exact_fit_does_not_search_for_parts_that_cannot_fit},
     {"exact_fit_with_more_parts_than_the_sheets_hold", test_exact_fit_with_more_parts_than_the_sheets_hold},
+    {"a_layout_cut_off_by_the_limit_does_not_replace_a_finished_one",
+     test_a_layout_cut_off_by_the_limit_does_not_replace_a_finished_one},
     {"outline_sums_are_those_of_clipper2", test_outline_sums_are_those_of_clipper2},
 };
 

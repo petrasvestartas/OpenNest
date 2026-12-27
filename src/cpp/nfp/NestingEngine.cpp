@@ -352,8 +352,7 @@ void NestingEngine::ResponseProcessor(SheetPlacement payload) {
     ga->population[payload.index].processing = false;
     ga->population[payload.index].fitness = payload.fitness;
 
-    if (nests.empty() || (nests[0].fitness.has_value() && payload.fitness.has_value() &&
-                          nests[0].fitness.value() > payload.fitness.value())) {
+    if (nests.empty() || better(payload, nests[0])) {
         nests.insert(nests.begin(), payload);
         if (static_cast<int>(nests.size()) > config.populationSize) {
             nests.pop_back();

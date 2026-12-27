@@ -14,7 +14,8 @@ The rules of the fair test, `tools/bench3dm/bench.py`.
   One difference: on strips Constructive gets its value 2048, shortest length.
 * **Budget.** `--work N`: generations, rounds or restarts; the same seed gives the same layout however busy the computer
   is. `--cpu S`: seconds of processor time. For Constructive this is its time limit; for the others, which have none in
-  Grasshopper, generations or rounds are set per engine and instance by up to six trial runs. Use it when a change makes
+  Grasshopper, generations or rounds are set per engine and instance by up to six trial runs. That is no time limit: a job where one
+  generation takes longer (`three_sheet_sizes` with OpenNest2) goes beyond it. Use it when a change makes
   a round faster or slower. Constructive is best measured with `--cpu`: its fixed work can take minutes.
 * **Every layout is checked** on the outlines as drawn by `tools/validation/layout_validator.py`: overlap, sheet, holes,
   spacing, margin, rotation limits, missing parts.

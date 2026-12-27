@@ -856,6 +856,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
     double skippedArea = 0, skippedCost = 0; // of the empty sheets since the last one that took a part
     int totalPlaced = 0;
     long long work = 0;
+    bool cutOff = false;
     const auto givenUp = [&] {
         return aborted() || (LayoutWork > 0 && work > LayoutWork) || (LayoutEnd > 0 && Work > LayoutEnd);
     };
@@ -919,7 +920,11 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
         };
 
         for (i = 0; i < static_cast<int>(parts.size()); i++) {
-            if (givenUp()) break; // cooperative budget/cancel: return the partial placement
+            // cooperative budget/cancel: return the partial placement
+            if (givenUp()) {
+                cutOff = true;
+                break;
+            }
             auto part = parts[i];
 
             // === Phase A: Collect all valid rotation candidates ===
@@ -1124,6 +1129,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
     SheetPlacement result;
     result.placements = {allplacements};
     result.fitness = fitness;
+    if (cutOff) result.missing = static_cast<int>(parts.size());
 
     return result;
 }

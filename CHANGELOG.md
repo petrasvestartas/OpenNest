@@ -54,6 +54,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNestCollision with the same seed gives the same layout on a busy computer too, also when parts are left over.
 - OpenNestConstructive with a fixed number of constructions gives the same layout for every number of threads; it can differ from the one of
   2.111. With a time limit the clock still decides how far it gets.
+- OpenNest2 with a time limit, and the search after OpenNestCollision and OpenNestConstructive: a layout that the limit cut off no longer takes the
+  place of a finished one. On jobs with large sheets parts were left out or a sheet more was used.
 - OpenNestCollision fills the holes of a part that itself lies in a hole, such as a ring in a larger ring. Before, the parts for its hole went to
   the place where it had been.
 - OpenNestCollision ends sooner after a stop.

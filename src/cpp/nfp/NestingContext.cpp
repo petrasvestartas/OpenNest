@@ -232,8 +232,7 @@ void NestingContext::NestIterate(int max_iterations) {
 
     auto& plcpr = Nest.nests.front();
 
-    if (!hasCurrent ||
-        (plcpr.fitness.has_value() && current.fitness.has_value() && plcpr.fitness.value() < current.fitness.value())) {
+    if (!hasCurrent || better(plcpr, current)) {
         AssignPlacement(plcpr);
     }
 
@@ -247,8 +246,7 @@ void NestingContext::NestIterateGeneration() {
     if (Nest.nests.empty()) return;
 
     auto& plcpr = Nest.nests.front();
-    if (!hasCurrent ||
-        (plcpr.fitness.has_value() && current.fitness.has_value() && plcpr.fitness.value() < current.fitness.value())) {
+    if (!hasCurrent || better(plcpr, current)) {
         AssignPlacement(plcpr);
     }
 
@@ -461,8 +459,7 @@ NestingContext NestingContext::RunParallelSeeds(
     int bestIdx = 0;
     for (int s = 1; s < numSeeds; s++) {
         if (!contexts[s]->HasCurrent()) continue;
-        if (!contexts[bestIdx]->HasCurrent() ||
-            contexts[s]->Current().fitness.value_or(1e18) < contexts[bestIdx]->Current().fitness.value_or(1e18)) {
+        if (!contexts[bestIdx]->HasCurrent() || better(contexts[s]->Current(), contexts[bestIdx]->Current())) {
             bestIdx = s;
         }
     }
