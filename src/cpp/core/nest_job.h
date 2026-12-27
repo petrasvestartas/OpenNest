@@ -1,5 +1,6 @@
 #pragma once
 #include <atomic>
+#include <chrono>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -184,6 +185,24 @@ private:
     // One complete solve: engine, exact fit, result, finish. It leaves instances, used and verdict, and begins with nothing
     // of the solve before, so solve() may run it several times and keep the best.
     void solve_once(const on_nest_options& options);
+    struct SolvePlan {
+        on_nest_options options;
+        FewPartsSettings few;          // of the search for fewer sheets
+        bool search;                   // it follows the solve
+        double given;                  // seconds the user gave, 0 = none
+    };
+    void solve_with_nfp(SolvePlan& plan);
+    bool solve_batch(int batch, SolvePlan& plan);
+    struct BatchRun {
+        int batch;
+        on_nest_options options;       // with the share of the time that the engine has
+        bool few;                      // few parts to a sheet: the search for fewer sheets can gain something
+        Verdict before;                // of the batches before
+        std::vector<NcPlacement> layout;     // of the engine of Constructive
+        std::chrono::steady_clock::time_point started;
+    };
+    bool regroup_batch(SolvePlan& plan, BatchRun& run);
+    void begin_batch(int batch);
     void use_drawn(const on_nest_options& options);       // makes sheets and groups of the drawn ones
     void tell();                                          // writes the messages
     std::vector<Instance> nfp_layout() const;             // the best one of the NFP solve that runs, live_mutex locked

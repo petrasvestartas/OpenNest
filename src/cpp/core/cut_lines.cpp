@@ -194,7 +194,10 @@ private:
 
     void link(int g, int h) { if (g >= 0) mate[g] = h; if (h >= 0) mate[h] = g; }
 
-    void pair_edges() {
+    static constexpr int kMany = 24;   // half edges at a node; above it the pairs are taken by angle or in order
+
+    // The half edges of every node: those of node n are ends[first[n]] to ends[first[n + 1] - 1].
+    void sort_half_edges() {
         const int half = 2 * static_cast<int>(edges.size());
         first.assign(node_at.size() + 1, 0);
         for (int h = 0; h < half; h++) first[node_of_half(h) + 1]++;
@@ -203,84 +206,119 @@ private:
         std::vector<int> next(first.begin(), first.end() - 1);
         for (int h = 0; h < half; h++) ends[next[node_of_half(h)]++] = h;
         mate.assign(half, -1);
+    }
 
-        constexpr int kMany = 24;   // above it the pairs are taken by angle, which is not always the straightest
+    // Links the half edges of node n, the straightest pair first.
+    void link_straightest(int n) {
+        const int lo = first[n], count = first[n + 1] - lo;
         std::vector<std::pair<double, std::pair<int, int>>> pairs;
-        for (size_t n = 0; n + 1 < first.size(); n++) {
-            const int lo = first[n], count = first[n + 1] - lo;
-            if (count > kMany) {
-                std::vector<std::pair<double, int>> turn;
-                for (int i = 0; i < count; i++) {
-                    const Pt d = node(node_of_half(ends[lo + i] ^ 1)) - node(static_cast<int>(n));
-                    turn.push_back({std::atan2(d.y, d.x), ends[lo + i]});
-                }
-                std::sort(turn.begin(), turn.end());
-                for (int i = 0; i < count / 2; i++) link(turn[i].second, turn[i + count / 2].second);
-                continue;
-            }
-            pairs.clear();
-            for (int i = 0; i < count; i++)
-                for (int j = i + 1; j < count; j++) pairs.push_back({bend(ends[lo + i], ends[lo + j]), {ends[lo + i], ends[lo + j]}});
-            std::sort(pairs.begin(), pairs.end());
-            for (const auto& p : pairs)
-                if (mate[p.second.first] < 0 && mate[p.second.second] < 0) link(p.second.first, p.second.second);
-        }
+        for (int i = 0; i < count; i++)
+            for (int j = i + 1; j < count; j++) pairs.push_back({bend(ends[lo + i], ends[lo + j]), {ends[lo + i], ends[lo + j]}});
+        std::sort(pairs.begin(), pairs.end());
+        for (const auto& p : pairs)
+            if (mate[p.second.first] < 0 && mate[p.second.second] < 0) link(p.second.first, p.second.second);
+    }
 
-        // which trail an edge is on, and whether that is a loop
-        Joined trail(edges.size());
-        for (int h = 0; h < half; h++) if (mate[h] >= 0) trail.join(h >> 1, mate[h] >> 1);
-        std::vector<char> loop(edges.size(), 1);
-        for (int h = 0; h < half; h++) if (mate[h] < 0) loop[trail.root(h >> 1)] = 0;
-
-        // Joins loops to the trails they meet by swapping partners at a common node. One visit per node is enough:
-        // afterwards no loop there meets another trail, and later swaps only join more.
-        for (size_t n = 0; n + 1 < first.size(); n++) {
-            std::vector<int> through;   // one half edge per passage; the one that ends here has no mate
-            for (int i = first[n]; i < first[n + 1]; i++)
-                if (mate[ends[i]] < ends[i]) through.push_back(ends[i]);
-            const auto can = [&](int g, int h) {
-                const int a = trail.root(g >> 1), b = trail.root(h >> 1);
-                return a != b && (loop[a] || loop[b]);
-            };
-            const auto swap = [&](int g, int h) {
-                const int a = trail.root(g >> 1), b = trail.root(h >> 1), g2 = mate[g], h2 = mate[h];
-                const auto cost = [&](int u, int v) { return u >= 0 && v >= 0 ? bend(u, v) : 0.0; };
-                const bool straight = cost(g, h) + cost(g2, h2) <= cost(g, h2) + cost(g2, h);
-                mate[g] = mate[h] = -1;
-                if (g2 >= 0) mate[g2] = -1;
-                if (h2 >= 0) mate[h2] = -1;
-                if (straight) { link(g, h); link(g2, h2); } else { link(g, h2); link(g2, h); }
-                const bool both = loop[a] && loop[b];
-                trail.join(a, b);
-                loop[trail.root(a)] = both;
-            };
-            // After a swap the half edges in `through` still stand for different passages only as long as no two of
-            // them were linked; relist them.
-            for (bool again = true; again && through.size() > 1;) {
-                again = false;
-                if (through.size() > kMany) {
-                    for (size_t i = 1; i < through.size(); i++) if (can(through[0], through[i])) swap(through[0], through[i]);
-                    break;
-                }
-                int g = -1, h = -1;
-                double best = std::numeric_limits<double>::infinity();
-                for (size_t i = 0; i < through.size(); i++)
-                    for (size_t j = i + 1; j < through.size(); j++) {
-                        if (!can(through[i], through[j])) continue;
-                        const int g2 = mate[through[i]], h2 = mate[through[j]];
-                        const auto cost = [&](int u, int v) { return u >= 0 && v >= 0 ? bend(u, v) : 0.0; };
-                        const double c = std::min(cost(through[i], through[j]) + cost(g2, h2), cost(through[i], h2) + cost(g2, through[j]))
-                                       - cost(through[i], g2) - cost(through[j], h2);
-                        if (c < best) { best = c; g = through[i]; h = through[j]; }
-                    }
-                if (g < 0) break;
-                swap(g, h);
-                again = true;
-                through.clear();
-                for (int i = first[n]; i < first[n + 1]; i++)
-                    if (mate[ends[i]] < ends[i]) through.push_back(ends[i]);
-            }
+    // The same for very many half edges: opposite ones by angle, which is not always the straightest.
+    void link_opposite(int n) {
+        const int lo = first[n], count = first[n + 1] - lo;
+        std::vector<std::pair<double, int>> turn;
+        for (int i = 0; i < count; i++) {
+            const Pt d = node(node_of_half(ends[lo + i] ^ 1)) - node(n);
+            turn.push_back({std::atan2(d.y, d.x), ends[lo + i]});
         }
+        std::sort(turn.begin(), turn.end());
+        for (int i = 0; i < count / 2; i++) link(turn[i].second, turn[i + count / 2].second);
+    }
+
+    double bend_of_pair(int g, int h) const { return g >= 0 && h >= 0 ? bend(g, h) : 0.0; }
+
+    // The trails the edges form, and whether each is a loop.
+    struct Trails {
+        Joined of;                  // by edge
+        std::vector<char> loop;     // by root
+
+        // Whether half edges g and h are on two trails of which one is a loop.
+        bool can_join(int g, int h) {
+            const int a = of.root(g >> 1), b = of.root(h >> 1);
+            return a != b && (loop[a] || loop[b]);
+        }
+        void join(int g, int h) {
+            const int a = of.root(g >> 1), b = of.root(h >> 1);
+            const bool both = loop[a] && loop[b];
+            of.join(a, b);
+            loop[of.root(a)] = both;
+        }
+    };
+
+    Trails linked_trails() const {
+        Trails trails{Joined(edges.size()), std::vector<char>(edges.size(), 1)};
+        const int half = static_cast<int>(mate.size());
+        for (int h = 0; h < half; h++) if (mate[h] >= 0) trails.of.join(h >> 1, mate[h] >> 1);
+        for (int h = 0; h < half; h++) if (mate[h] < 0) trails.loop[trails.of.root(h >> 1)] = 0;
+        return trails;
+    }
+
+    // One half edge per passage through node n; the one that ends here has no mate.
+    std::vector<int> passages(int n) const {
+        std::vector<int> through;
+        for (int i = first[n]; i < first[n + 1]; i++)
+            if (mate[ends[i]] < ends[i]) through.push_back(ends[i]);
+        return through;
+    }
+
+    // The passages of g and h swap partners, which makes one trail of the two.
+    void swap_partners(int g, int h, Trails& trails) {
+        const int g2 = mate[g], h2 = mate[h];
+        const bool straight = bend_of_pair(g, h) + bend_of_pair(g2, h2) <= bend_of_pair(g, h2) + bend_of_pair(g2, h);
+        mate[g] = mate[h] = -1;
+        if (g2 >= 0) mate[g2] = -1;
+        if (h2 >= 0) mate[h2] = -1;
+        if (straight) { link(g, h); link(g2, h2); } else { link(g, h2); link(g2, h); }
+        trails.join(g, h);
+    }
+
+    // The two passages whose swap bends the lines least, -1 when none can join.
+    std::pair<int, int> best_swap(const std::vector<int>& through, Trails& trails) const {
+        std::pair<int, int> found{-1, -1};
+        double best = std::numeric_limits<double>::infinity();
+        for (size_t i = 0; i < through.size(); i++)
+            for (size_t j = i + 1; j < through.size(); j++) {
+                const int g = through[i], h = through[j];
+                if (!trails.can_join(g, h)) continue;
+                const int g2 = mate[g], h2 = mate[h];
+                const double c = std::min(bend_of_pair(g, h) + bend_of_pair(g2, h2), bend_of_pair(g, h2) + bend_of_pair(g2, h))
+                               - bend_of_pair(g, g2) - bend_of_pair(h, h2);
+                if (c < best) { best = c; found = {g, h}; }
+            }
+        return found;
+    }
+
+    // Joins loops to the trails they meet at node n.
+    void join_loops(int n, Trails& trails) {
+        std::vector<int> through = passages(n);
+        if (static_cast<int>(through.size()) > kMany) {
+            for (size_t i = 1; i < through.size(); i++)
+                if (trails.can_join(through[0], through[i])) swap_partners(through[0], through[i], trails);
+            return;
+        }
+        while (through.size() > 1) {
+            const auto [g, h] = best_swap(through, trails);
+            if (g < 0) return;
+            swap_partners(g, h, trails);
+            // They stand for different passages only as long as no two of them were linked.
+            through = passages(n);
+        }
+    }
+
+    void pair_edges() {
+        sort_half_edges();
+        const int nodes = static_cast<int>(node_at.size());
+        for (int n = 0; n < nodes; n++)
+            if (first[n + 1] - first[n] > kMany) link_opposite(n); else link_straightest(n);
+        // One visit per node is enough: afterwards no loop there meets another trail, and later swaps only join more.
+        Trails trails = linked_trails();
+        for (int n = 0; n < nodes; n++) join_loops(n, trails);
     }
 
     std::vector<Trail> walk() {

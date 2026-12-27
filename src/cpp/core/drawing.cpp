@@ -1,117 +1,17 @@
 #include "drawing.h"
 
 #include <array>
-#include <functional>
 #include <map>
 #include <set>
 
-#include "ring_math.h"
+#include "drawing_chains.h"
+#include "drawing_lines.h"
+#include "drawing_notes.h"
 
 namespace on_core {
 namespace {
 
-constexpr double TURN = 6.283185307179586;
-
-Pt operator+(Pt a, Pt b) {
-    return {a.x + b.x, a.y + b.y};
-}
-Pt operator*(double f, Pt a) {
-    return {f * a.x, f * a.y};
-}
-
-double away(Pt p, const std::vector<Pt>& line) {
-    double best = std::numeric_limits<double>::infinity();
-    for (size_t i = 1; i < line.size(); i++)
-        best = std::min(best, dist_to_segment(p.x, p.y, line[i - 1].x, line[i - 1].y, line[i].x, line[i].y));
-    return best;
-}
-double length(const std::vector<Pt>& line) {
-    double sum = 0;
-    for (size_t i = 1; i < line.size(); i++) sum += dist(line[i - 1], line[i]);
-    return sum;
-}
-Box box_of(const std::vector<Pt>& line, double grow = 0) {
-    Box b;
-    for (Pt p : line) {
-        b.add(p + Pt{grow, grow});
-        b.add(p - Pt{grow, grow});
-    }
-    return b;
-}
-bool meet(const Box& a, const Box& b) {
-    return a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
-}
-
-// Calls pair(i, j) once for every two boxes that meet. Looks from left to right in level strips about as high as a box.
-void pairs(const std::vector<Box>& boxes, const std::function<void(int, int)>& pair) {
-    if (boxes.empty()) return;
-    double low = boxes[0].y0, high = boxes[0].y1, sum = 0;
-    for (const Box& b : boxes) {
-        low = std::min(low, b.y0);
-        high = std::max(high, b.y1);
-        sum += b.y1 - b.y0;
-    }
-    const double n = static_cast<double>(boxes.size()), height = std::max((high - low) / (n / 8 + 1), sum / n);
-    const auto strip = [&](double y) { return height > 0 ? static_cast<size_t>((y - low) / height) : 0; };
-    std::vector<std::vector<int>> strips(strip(high) + 1);
-    for (size_t i = 0; i < boxes.size(); i++)
-        for (size_t s = strip(boxes[i].y0); s <= strip(boxes[i].y1); s++) strips[s].push_back(static_cast<int>(i));
-    for (size_t s = 0; s < strips.size(); s++) {
-        std::vector<int>& order = strips[s];
-        std::sort(order.begin(), order.end(),
-                  [&](int a, int b) { return boxes[a].x0 != boxes[b].x0 ? boxes[a].x0 < boxes[b].x0 : a < b; });
-        for (size_t i = 0; i < order.size(); i++)
-            for (size_t k = i + 1; k < order.size() && boxes[order[k]].x0 <= boxes[order[i]].x1; k++) {
-                const Box &a = boxes[order[i]], &b = boxes[order[k]];
-                // two boxes can share several strips
-                if (meet(a, b) && strip(std::max(a.y0, b.y0)) == s) pair(order[i], order[k]);
-            }
-    }
-}
-
-struct Circle {
-    Pt middle;
-    double radius = 0, from = 0, sweep = 0;
-};
-Circle circle_of(const std::vector<Pt>& p) {
-    const bool full = dist(p.front(), p.back()) < 1e-9 * length(p);
-    const Pt a = p.front(), b = p[p.size() / (full ? 3 : 2)], c = full ? p[2 * p.size() / 3] : p.back(), u = b - a,
-             v = c - a;
-    const double d = 2 * cross(u, v);
-    Circle k;
-    if (d == 0) return k;
-    const double uu = dot(u, u), vv = dot(v, v);
-    k.middle = a + Pt{(v.y * uu - u.y * vv) / d, (u.x * vv - v.x * uu) / d};
-    k.radius = dist(a, k.middle);
-    const auto angle = [&](Pt q) { return std::atan2(q.y - k.middle.y, q.x - k.middle.x); };
-    k.from = angle(a);
-    k.sweep = full ? TURN : std::fmod(angle(c) - k.from + 2 * TURN, TURN);
-    // always counter-clockwise
-    if (d < 0) {
-        k.from = angle(c);
-        k.sweep = full ? TURN : TURN - k.sweep;
-    }
-    return k;
-}
-std::vector<Pt> points_of(const Circle& k, double tolerance) {
-    const int n = std::max(
-        4, 2 * static_cast<int>(std::ceil(k.sweep / (4 * std::acos(1 - std::min(0.5, 0.25 * tolerance / k.radius))))));
-    std::vector<Pt> out;
-    for (int i = 0; i <= n; i++)
-        out.push_back(k.middle + k.radius * Pt{std::cos(k.from + k.sweep * i / n), std::sin(k.from + k.sweep * i / n)});
-    if (k.sweep >= TURN) out.back() = out.front();
-    return out;
-}
-
-struct Union {
-    std::vector<int> up;
-    explicit Union(size_t n) : up(n) { std::iota(up.begin(), up.end(), 0); }
-    int root(int i) {
-        while (up[i] != i) i = up[i] = up[up[i]];
-        return i;
-    }
-    void join(int a, int b) { up[std::max(root(a), root(b))] = std::min(root(a), root(b)); }
-};
+using namespace drawing_lines;
 
 class Repair {
 public:
@@ -503,109 +403,20 @@ private:
         for (size_t e = 0; e < 2 * loose.size(); e++) node_.push_back(same.root(static_cast<int>(e)));
     }
 
-    // Closed chains out of the loose pieces: around every group the outer boundary. What is left inside or hangs on it stays open.
+    // Closed chains out of the loose pieces, and the rest as open ones.
     void trace(const std::vector<int>& loose) {
-        const int n = static_cast<int>(loose.size());
-        std::map<int, std::vector<int>> ends; // by node: 2 i = piece i leaves here with its start, 2 i + 1 with its end
-        for (int e = 0; e < 2 * n; e++) ends[node_[e]].push_back(e);
-        std::vector<char> hanging(n, 0);
-        std::vector<int> stack;
-        const auto single = [&](int node) {
-            return std::count_if(ends[node].begin(), ends[node].end(), [&](int e) { return !hanging[e / 2]; }) == 1;
-        };
-        for (const auto& e : ends)
-            if (single(e.first)) stack.push_back(e.first);
-        while (!stack.empty()) {
-            const int node = stack.back();
-            stack.pop_back();
-            if (!single(node)) continue;
-            for (int e : ends[node])
-                if (!hanging[e / 2]) {
-                    hanging[e / 2] = 1;
-                    stack.push_back(node_[e ^ 1]);
-                    break;
-                }
-        }
-        const auto line = [&](int e) {
-            std::vector<Pt> p = at(loose[e / 2]);
-            if (e % 2) std::reverse(p.begin(), p.end());
-            return p;
-        };
-        const auto direction = [&](int e) {
-            const auto p = line(e);
-            return std::atan2(p[1].y - p[0].y, p[1].x - p[0].x);
-        };
-        std::vector<int> next(2 * n, -1), face(2 * n, -1);
-        Union group(2 * n);
-        for (auto& [node, list] : ends) {
-            std::vector<std::pair<double, int>> around;
-            for (int e : list)
-                if (!hanging[e / 2]) around.push_back({direction(e), e});
-            std::sort(around.begin(), around.end());
-            // Arriving against e the walk goes on with the next one clockwise: the area lies on its left.
-            for (size_t i = 0; i < around.size(); i++)
-                next[around[i].second ^ 1] = around[(i + around.size() - 1) % around.size()].second;
-            for (size_t i = 1; i < around.size(); i++) group.join(around[0].second, around[i].second);
-            if (around.size() > 2) branch_.push_back(line(around[0].second)[0]);
-        }
-        for (int p = 0; p < n; p++) group.join(2 * p, 2 * p + 1);
-        std::map<int, std::pair<double, int>> outer; // by group: least area and first piece of the boundary around it
-        for (int e = 0; e < 2 * n; e++) {
-            if (hanging[e / 2] || face[e] >= 0) continue;
-            double area = 0;
-            const Pt o = line(e)[0];
-            for (int k = e; face[k] < 0; k = next[k]) {
-                face[k] = e;
-                const auto p = line(k);
-                for (size_t i = 1; i < p.size(); i++) area += 0.5 * cross(p[i - 1] - o, p[i] - o);
-            }
-            const auto found = outer.try_emplace(group.root(e), area, e).first;
-            if (area < found->second.first) found->second = {area, e};
-        }
-        std::vector<char> used(n, 0);
-        for (const auto& g : outer) {
-            const int first = g.second.second;
-            std::vector<int> walk;
-            for (int k = first, begin = 1; begin || k != first; k = next[k], begin = 0) {
-                if (face[k ^ 1] == first) continue; // a line between two parts, passed twice
-                walk.push_back(k);
-                // Back at a place it has been at: a loop of its own.
-                for (size_t i = 0; i < walk.size(); i++)
-                    if (node_[walk[i]] == node_[k ^ 1]) {
-                        std::vector<int> pieces;
-                        for (size_t j = i; j < walk.size(); j++) {
-                            const int p = loose[walk[j] / 2];
-                            pieces.push_back(walk[j] % 2 ? ~p : p);
-                            used[walk[j] / 2] = 1;
-                        }
-                        walk.resize(i);
-                        add_loop(pieces);
-                        break;
-                    }
-            }
-        }
-        // The rest, joined where exactly two pieces meet.
-        std::map<int, std::vector<int>> rest;
-        for (int e = 0; e < 2 * n; e++)
-            if (!used[e / 2]) rest[node_[e]].push_back(e);
-        const auto follow = [&](int e) {
+        std::vector<std::vector<Pt>> lines;
+        for (int p : loose) lines.push_back(at(p));
+        ChainTracer tracer(lines, node_);
+        tracer.trace();
+        const auto pieces_of = [&](const std::vector<int>& ends) {
             std::vector<int> pieces;
-            while (!used[e / 2]) {
-                used[e / 2] = 1;
-                pieces.push_back(e % 2 ? ~loose[e / 2] : loose[e / 2]);
-                const auto& here = rest[node_[e ^ 1]];
-                if (here.size() != 2 || ends[node_[e ^ 1]].size() != 2) break;
-                e = here[0] == (e ^ 1) ? here[1] : here[0];
-            }
-            open_.push_back(pieces);
+            for (int e : ends) pieces.push_back(e % 2 ? ~loose[e / 2] : loose[e / 2]);
+            return pieces;
         };
-        for (const auto& r : rest)
-            if (r.second.size() != 2 || ends[r.first].size() != 2)
-                for (int e : r.second)
-                    if (!used[e / 2]) follow(e);
-        for (int p = 0; p < n; p++)
-            if (!used[p]) follow(2 * p);
-        for (Pt p : branch_) mark(MARK_BRANCH, p);
+        for (const auto& chain : tracer.closed) add_loop(pieces_of(chain));
+        for (const auto& chain : tracer.open) open_.push_back(pieces_of(chain));
+        for (Pt p : tracer.branches) mark(MARK_BRANCH, p);
     }
 
     void find_crossings() {
@@ -806,7 +617,9 @@ private:
             lines.push_back(line_of(pieces));
             in.push_back(around(lines.back(), order.size()));
         }
-        const std::vector<char> note = keep_ ? std::vector<char>(open_.size(), 0) : notes(lines, depth);
+        const std::vector<char> note =
+            keep_ ? std::vector<char>(open_.size(), 0)
+                  : NoteFinder(lines, {loops_, loop_boxes_, crossing_, parent_, depth}, tol_, gap_).find();
         std::vector<int> outside;
         for (size_t c = 0; c < open_.size(); c++) {
             if (note[c])
@@ -830,175 +643,6 @@ private:
     Pt centre(int loop) const {
         const Box& b = loop_boxes_[loop];
         return {0.5 * (b.x0 + b.x1), 0.5 * (b.y0 + b.y1)};
-    }
-
-    // Open lines that explain the drawing: which chains are pointers to a hole or a text, or centre marks of holes.
-    std::vector<char> notes(const std::vector<std::vector<Pt>>& lines, const std::vector<int>& depth) const {
-        // of the radius; of the part
-        constexpr double NEAR_HOLE = 1.15, AT_CENTRE = 0.1, MARK_REACH = 2.2, OVER_EDGE = 0.02;
-        const int n = static_cast<int>(lines.size()), loops = static_cast<int>(loops_.size());
-        const auto end = [&](int e) { return e % 2 ? lines[e / 2].back() : lines[e / 2].front(); };
-        const auto straight = [&](int c) {
-            return dist(lines[c].front(), lines[c].back()) > 0.9999 * length(lines[c]);
-        };
-
-        std::vector<Pt> middle(loops);
-        std::vector<double> radius(loops, 0), slack(loops, 0); // radius 0 = no round hole
-        for (int l = 0; l < loops; l++) {
-            slack[l] = OVER_EDGE * loop_boxes_[depth[l] % 2 && parent_[l] >= 0 ? parent_[l] : l].diagonal();
-            if (crossing_[l] || depth[l] % 2 == 0) continue;
-            middle[l] = centre(l);
-            double low = std::numeric_limits<double>::infinity(), high = 0;
-            for (Pt p : loops_[l]) {
-                low = std::min(low, dist(p, middle[l]));
-                high = std::max(high, dist(p, middle[l]));
-            }
-            if (loops_[l].size() > 6 && high - low <= 0.03 * high + 2 * tol_) radius[l] = 0.5 * (low + high);
-        }
-
-        // What every end meets: other ends, a round hole, material or not.
-        std::vector<Box> boxes;
-        for (int e = 0; e < 2 * n; e++) boxes.push_back(box_of({end(e)}, 0.5 * gap_));
-        for (int l = 0; l < loops; l++)
-            boxes.push_back(box_of({{loop_boxes_[l].x0, loop_boxes_[l].y0}, {loop_boxes_[l].x1, loop_boxes_[l].y1}},
-                                   std::max(slack[l], (NEAR_HOLE - 1) * radius[l])));
-        Union group(n);
-        std::vector<int> meets(2 * n, 0), foot(2 * n, -1), within(2 * n, 0);
-        std::vector<char> by_edge(2 * n, 0), at_edge(2 * n, 0);
-        pairs(boxes, [&](int a, int b) {
-            if (a > b) std::swap(a, b);
-            if (a >= 2 * n) return;
-            if (b < 2 * n) {
-                if (dist(end(a), end(b)) > gap_) return;
-                meets[a]++;
-                meets[b]++;
-                group.join(a / 2, b / 2);
-                return;
-            }
-            const int l = b - 2 * n;
-            if (crossing_[l]) return;
-            const std::vector<Pt>& r = loops_[l];
-            const Pt p = end(a);
-            within[a] += inside_ring({static_cast<int>(r.size()) - 1, &r[0].x}, p.x, p.y);
-            const double d = away(p, r);
-            if (d <= slack[l]) by_edge[a] = 1;
-            if (d <= gap_) at_edge[a] = 1;
-            if (radius[l] > 0 && dist(p, middle[l]) <= NEAR_HOLE * radius[l] &&
-                (foot[a] < 0 || radius[l] < radius[foot[a]]))
-                foot[a] = l;
-        });
-
-        struct Group {
-            std::vector<int> chains;
-            int feet = 0, off = 0, on = 0;
-            bool centre = false, held = false, lead = false;
-        };
-        std::map<int, Group> groups;
-        std::vector<char> centred(loops, 0);
-        for (int c = 0; c < n; c++) {
-            Group& g = groups[group.root(c)];
-            g.chains.push_back(c);
-            for (int e : {2 * c, 2 * c + 1}) {
-                const bool material = within[e] % 2 != 0, off = !material && !by_edge[e];
-                if (foot[e] >= 0) {
-                    g.feet++;
-                    if (dist(end(e), middle[foot[e]]) <= AT_CENTRE * radius[foot[e]]) {
-                        g.centre = true;
-                        centred[foot[e]] = 1;
-                    }
-                } else {
-                    g.off += off;
-                    if (!meets[e]) {
-                        g.on += material && !by_edge[e];
-                        g.held |= at_edge[e] != 0;
-                    }
-                }
-            }
-        }
-        // A cross of two lines through the middle of a hole of any shape.
-        boxes.clear();
-        std::vector<int> holes;
-        for (int c = 0; c < n; c++)
-            boxes.push_back(straight(c) ? box_of({lines[c].front(), lines[c].back()}) : Box{0, 0, 0, 0});
-        for (int l = 0; l < loops; l++)
-            if (!crossing_[l] && depth[l] % 2) {
-                holes.push_back(l);
-                boxes.push_back(box_of({centre(l)}));
-            }
-        std::vector<std::vector<int>> through(holes.size());
-        pairs(boxes, [&](int a, int b) {
-            if (a > b) std::swap(a, b);
-            if (a >= n || b < n || !straight(a)) return;
-            const Box& h = loop_boxes_[holes[b - n]];
-            const Pt p = lines[a].front(), q = lines[a].back(), m = centre(holes[b - n]);
-            const double low = 0.5 * std::min(h.x1 - h.x0, h.y1 - h.y0),
-                         high = 0.5 * std::max(h.x1 - h.x0, h.y1 - h.y0);
-            if (std::max(dist(p, m), dist(q, m)) <= 3 * high &&
-                std::fabs(cross(q - p, m - p)) <= AT_CENTRE * low * dist(p, q))
-                through[b - n].push_back(a);
-        });
-        for (size_t k = 0; k < holes.size(); k++)
-            for (int a : through[k])
-                for (int b : through[k]) {
-                    const Pt u = lines[a].back() - lines[a].front(), v = lines[b].back() - lines[b].front();
-                    if (std::fabs(dot(u, v)) > 0.05 * std::fabs(cross(u, v))) continue;
-                    groups[group.root(a)].centre = groups[group.root(b)].centre = true;
-                    centred[holes[k]] = 1;
-                }
-        bool leads = false;
-        for (auto& [root, g] : groups) {
-            // From a hole to a place away from the part, or from inside of the part to outside. A line that leaves the part at both ends
-            // is none: bending lines are drawn like that.
-            g.lead = g.off > 0 && (g.feet > 0 || (g.chains.size() <= 4 && g.on > 0));
-            leads |= g.lead && g.feet > 0;
-        }
-        // Where a drawing has such pointers, lines that go on from hole to hole belong to them; one line between two holes or from a hole
-        // to the edge of the part does not.
-        if (leads) {
-            Union joined(n);
-            std::vector<int> first(loops, -1);
-            for (const auto& [root, g] : groups)
-                if (!g.held)
-                    for (int c : g.chains)
-                        for (int e : {2 * c, 2 * c + 1})
-                            if (foot[e] >= 0) {
-                                if (first[foot[e]] < 0)
-                                    first[foot[e]] = root;
-                                else
-                                    joined.join(first[foot[e]], root);
-                            }
-            struct Net {
-                int feet = 0;
-                bool bent = false, lead = false;
-            };
-            std::map<int, Net> nets;
-            for (const auto& [root, g] : groups) {
-                Net& net = nets[joined.root(root)];
-                net.bent |= net.feet > 0 || g.chains.size() > 1 || !straight(g.chains[0]);
-                net.feet += g.feet;
-                net.lead |= g.lead;
-            }
-            for (auto& [root, g] : groups) {
-                const Net& net = nets[joined.root(root)];
-                g.lead |= !g.held && g.feet > 0 && (net.lead || (net.bent && net.feet > 1));
-            }
-        }
-        std::vector<char> out(n, 0);
-        for (const auto& [root, g] : groups)
-            if (g.lead || g.centre)
-                for (int c : g.chains) out[c] = 1;
-        // The short lines a centre mark goes on with after a gap.
-        for (int l = 0; l < loops; l++) {
-            if (!centred[l] || !(radius[l] > 0)) continue;
-            const Pt m = middle[l];
-            for (int c = 0; c < n; c++) {
-                const Pt a = lines[c].front(), b = lines[c].back();
-                if (!out[c] && std::max(dist(a, m), dist(b, m)) <= MARK_REACH * radius[l] &&
-                    std::fabs(cross(b - a, m - a)) <= AT_CENTRE * radius[l] * dist(a, b) && straight(c))
-                    out[c] = 1;
-            }
-        }
-        return out;
     }
 
     // Dashed outlines: rows of short lines that lead back to their beginning, with a gap at every end. Only the gap to set is found.
@@ -1070,7 +714,6 @@ private:
     std::vector<int> parent_;               // the loop around every loop
     std::set<std::pair<int, int>> crossed_; // two loops that cross
     std::vector<int> node_;
-    std::vector<Pt> branch_;
 };
 
 // The border of the paper around a drawing. A plate can be a rectangle too, so two signs out of four are asked for, one of them ticks
