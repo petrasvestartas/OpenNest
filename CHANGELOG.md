@@ -78,6 +78,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNestCollision fills the holes of a part that itself lies in a hole, such as a ring in a larger ring. Before, the parts for its hole went to
   the place where it had been.
 - OpenNestCollision ends sooner after a stop.
+- Rhino stays usable while solvers run in Grasshopper 1 and 2: ESC and `Run` off act at once. Before, the live preview could keep the window
+  busy until the solve had ended.
+- The layout always comes out after ESC in Grasshopper 1. Before, a solver could stay on "stopping…" without a result when it ended while the key was
+  still down.
 - Several solves at once in one program wait for each other where they need the same solver: none fails with "another constructive solve is active",
   no layout depends on the others, and a stop ends only its own solve.
 - MCP server: when a solver refuses a part, the message names it by the number it has in the answers, from 1. Before, it named the one before.

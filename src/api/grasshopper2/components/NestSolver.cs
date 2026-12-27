@@ -36,7 +36,14 @@ namespace opennest_gh2.components
         private string _text;
 
         public void Start(Func<bool> isOnCanvas) { _isOnCanvas = isOnCanvas; Change(null, null, null, null, true); }
-        public void Show(List<Polyline> sheets, List<Polyline> borders, string text) => Change(sheets, borders, text, null, true);
+        // On the UI thread; the caller redraws the views when this returns true.
+        public bool Show(List<Polyline> sheets, List<Polyline> borders, string text)
+        {
+            if (Enabled && ReferenceEquals(sheets, _sheets) && ReferenceEquals(borders, _borders) && text == _text) return false;
+            _sheets = sheets; _borders = borders; _text = text; _result = null;
+            return Enabled = true;
+        }
+
         public void ShowResult(List<Curve> result) => Change(null, null, null, result, true);
         public void Stop() => Change(null, null, null, null, false);
 

@@ -252,7 +252,7 @@ namespace opennest_gh2.components
             {
                 Progress progress = null;
                 try { progress = GetProgress(); } catch { }   // only the preview; the solve reports its own errors
-                RhinoApp.InvokeOnUiThread((Action)(() => ShowProgress(progress)));
+                opennest_2.PreviewClock.Ask(this, () => ShowProgress(progress));
             }
             _failure = solve.Exception?.GetBaseException();
             if (solve.IsCanceled) _discard = true;            // stopped before its turn came: there is no layout
@@ -265,15 +265,16 @@ namespace opennest_gh2.components
             }));
         }
 
-        private void ShowProgress(Progress progress)
+        // True when there is something new to draw.
+        private bool ShowProgress(Progress progress)
         {
-            if (_state != RunState.Solving) return;
-            if (!IsOnCanvas()) { _cancel.Cancel(); return; }
-            if (progress == null) return;
+            if (_state != RunState.Solving) return false;
+            if (!IsOnCanvas()) { _cancel.Cancel(); return false; }
+            if (progress == null || !_preview.Show(progress.Sheets, progress.Borders, progress.Text)) return false;
             _progress = progress.Text;
-            _preview.Show(progress.Sheets, progress.Borders, progress.Text);
             SetProgressPercentage(progress.Done, Math.Max(1, progress.Total));
             ExpireDisplay();
+            return true;
         }
 
         private void OnEscape(object sender, EventArgs e) => _cancel.Cancel();

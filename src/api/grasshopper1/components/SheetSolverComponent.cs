@@ -154,10 +154,11 @@ namespace opennest_2
             return list;
         }
 
-        // Fires off the UI thread while computing: refresh the label (safe to set Message anywhere) and
-        // marshal the geometry preview + repaints onto the UI thread (RhinoCommon is UI-thread-only).
+        // Fires off the UI thread while computing: sets the label and prepares the outlines here, and asks for a
+        // drawing when one of them is new.
         private void OnTick(object sender, System.Timers.ElapsedEventArgs e)
         {
+            if (_phase == Phase.Ready) Publish();
             if (_phase != Phase.Computing) return;
             // User disabled/"blocked" the component mid-solve. A Locked component is skipped by SolveInstance,
             // so this ~8fps timer is the only place that can notice and stop the native solve. Stop makes
@@ -173,27 +174,20 @@ namespace opennest_2
             {
                 string done = _pending != null ? _pending.ProgressText() : "";
                 string batchTag = (_pending != null && _pending.BatchMode) ? ("  · batch " + (_pending.CurBatch + 1) + "/" + _pending.BatchCount) : "";
-                this.Message = _cancelled ? ("stopping…  " + done)
-                                          : (done + batchTag + "  (ESC = stop)");
-                Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
-                {
-                    try
+                string label = _cancelled ? ("stopping…  " + done) : (done + batchTag + "  (ESC = stop)");
+                bool newLabel = label != this.Message;
+                this.Message = label;
+                var borders = _pending?.BuildPreviewBorders();   // the same list while the layout stays the same
+                if (borders != null && (newLabel || !ReferenceEquals(borders, _previewBorders)))
+                    PreviewClock.Ask(this, () =>
                     {
-                        if (_phase == Phase.Computing && _pending != null)
-                        {
-                            var b = _pending.BuildPreviewBorders();   // the same list while the layout stays the same
-                            bool changed = !ReferenceEquals(b, _previewBorders);
-                            _previewBorders = b;
-                            OnDisplayExpired(true);                    // repaint the capsule/label
-                            if (changed)
-                            {
-                                ExpirePreview(true);                       // drop cached preview -> DrawViewportWires re-runs
-                                Rhino.RhinoDoc.ActiveDoc?.Views.Redraw();  // repaint the 3D viewport
-                            }
-                        }
-                    }
-                    catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
-                }));
+                        if (_phase != Phase.Computing) return false;
+                        bool newLayout = !ReferenceEquals(borders, _previewBorders);
+                        _previewBorders = borders;
+                        OnDisplayExpired(false);
+                        if (newLayout) ExpirePreview(false);     // DrawViewportWires runs again
+                        return newLayout;
+                    }, Grasshopper.Instances.InvalidateCanvas);
             }
             catch { }
             if (_phase == Phase.Computing) _timer.Start();   // re-arm
@@ -664,8 +658,27 @@ namespace opennest_2
             finally { ReleaseEngine(); }   // frees the engine AND wakes the next queued component
             _phase = Phase.Ready;
             if (alone) return;
-            // marshal the re-solve onto the UI thread; NEVER call ExpireSolution from a worker thread.
-            Rhino.RhinoApp.InvokeOnUiThread((Action)(() => { try { ExpireSolution(true); } catch { } }));
+            Publish();
+        }
+
+        // Asks for the solution that gives out the result. Grasshopper starts none when ESC was pressed since it last
+        // looked, so this waits until the key is up, and asks again on the next tick while the result is not out.
+        private void Publish()
+        {
+            Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
+            {
+                if (_phase != Phase.Ready) return;
+                try
+                {
+                    if (!GH_Document.IsEscapeKeyDown()) ExpireSolution(true);
+                }
+                catch (Exception e)
+                {
+                    Rhino.RhinoApp.WriteLine(e.ToString());
+                }
+                bool canSolve = !Locked && OnPingDocument()?.Enabled == true;
+                if (_phase == Phase.Ready && canSolve) _timer.Start();
+            }));
         }
 
         private void StartClocks()

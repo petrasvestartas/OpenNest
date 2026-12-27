@@ -182,64 +182,36 @@ namespace opennest_2
             };
         }
 
-        // Fires off the UI thread while computing: refresh the label and marshal the geometry preview +
-        // repaint onto the UI thread (RhinoCommon document/display calls are UI-thread-only).
+        // Fires off the UI thread while computing: sets the label and asks for a drawing when it or the layout is new.
+        // Batches show their sheets only: the outlines of one batch would lie in the wrong place.
         private void OnTick(object sender, System.Timers.ElapsedEventArgs e)
         {
+            if (_phase == Phase.Ready) Publish();
             if (_phase != Phase.Computing) return;
             try
             {
                 var nest = _pendingNest;
-                if (_batchCount >= 2)
-                {
-                    // Batch mode: show "batch b/n · gen g" and keep the static sheet backdrop (a per-batch live
-                    // outline preview would be drawn in the untiled block frame — misleading). Just repaint the label.
-                    int g = nest != null ? nest.CurrentGeneration : 0;
-                    int batch = nest != null ? nest.CurrentBatch + 1 : 1;
-                    this.Message = _cancelled
-                        ? ("stopping…  batch " + batch + "/" + _batchCount)
-                        : ("batch " + batch + "/" + _batchCount + "   " + (nest != null && nest.SearchingSheets ? "fewer sheets" : "gen " + g + " / " + _totalGenerations) + "   (ESC = stop)");
-                    Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
+                bool batches = _batchCount >= 2;
+                int gen = nest != null ? nest.CurrentGeneration : 0;
+                string batch = "batch " + (nest != null ? nest.CurrentBatch + 1 : 1) + "/" + _batchCount;
+                string step = nest != null && nest.SearchingSheets ? "fewer sheets" : "gen " + gen + " / " + _totalGenerations;
+                string label = _cancelled ? "stopping…  " + (batches ? batch : "gen " + gen)
+                    : (batches ? batch + "   " + step : step + "   fit " + (nest != null ? nest.CurrentFitness : 0.0).ToString("F3")) + "   (ESC = stop)";
+                bool newLabel = label != this.Message;
+                this.Message = label;
+                var sheets = nest != null ? nest.LiveSheets : _previewSheets;
+                var borders = nest != null && !batches ? nest.LiveBorders : _previewBorders;   // the same list while the layout stays the same
+                if (newLabel || !ReferenceEquals(sheets, _previewSheets) || !ReferenceEquals(borders, _previewBorders))
+                    PreviewClock.Ask(this, () =>
                     {
-                        try
-                        {
-                            if (_phase != Phase.Computing) return;
-                            OnDisplayExpired(true);
-                            if (nest == null || ReferenceEquals(nest.LiveSheets, _previewSheets)) return;
-                            _previewSheets = nest.LiveSheets;          // static backdrop while the batches solve
-                            Rhino.RhinoDoc.ActiveDoc?.Views.Redraw();
-                        }
-                        catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
-                    }));
-                }
-                else
-                {
-                    int gen = nest != null ? nest.CurrentGeneration : 0;
-                    double fit = nest != null ? nest.CurrentFitness : 0.0;
-                    this.Message = _cancelled
-                        ? ("stopping…  gen " + gen)
-                        : ((nest != null && nest.SearchingSheets ? "fewer sheets" : "gen " + gen + " / " + _totalGenerations) + "   fit " + fit.ToString("F3") + "   (ESC = stop)");
-                    Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
-                    {
-                        try
-                        {
-                            if (_phase == Phase.Computing && nest != null)
-                            {
-                                var borders = nest.LiveBorders;            // the same list while the layout stays the same
-                                bool changed = !ReferenceEquals(nest.LiveSheets, _previewSheets) || !ReferenceEquals(borders, _previewBorders);
-                                _previewSheets = nest.LiveSheets;
-                                _previewBorders = borders;
-                                OnDisplayExpired(true);                    // repaint the capsule/label
-                                if (changed)
-                                {
-                                    ExpirePreview(true);                       // drop cached preview -> DrawViewportWires re-runs
-                                    Rhino.RhinoDoc.ActiveDoc?.Views.Redraw();  // repaint the 3D viewport
-                                }
-                            }
-                        }
-                        catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
-                    }));
-                }
+                        if (_phase != Phase.Computing) return false;
+                        bool newLayout = !ReferenceEquals(sheets, _previewSheets) || !ReferenceEquals(borders, _previewBorders);
+                        _previewSheets = sheets;
+                        _previewBorders = borders;
+                        OnDisplayExpired(false);
+                        if (newLayout) ExpirePreview(false);     // DrawViewportWires runs again
+                        return newLayout;
+                    }, Grasshopper.Instances.InvalidateCanvas);
             }
             catch { }
             if (_phase == Phase.Computing) _timer.Start();   // re-arm
@@ -783,8 +755,27 @@ namespace opennest_2
             finally { ReleaseEngine(); }   // frees the engine AND wakes the next queued component
             _phase = Phase.Ready;
             if (alone) return;
-            // marshal the re-solve onto the UI thread; NEVER call ExpireSolution from a worker thread.
-            Rhino.RhinoApp.InvokeOnUiThread((Action)(() => { try { ExpireSolution(true); } catch { } }));
+            Publish();
+        }
+
+        // Asks for the solution that gives out the result. Grasshopper starts none when ESC was pressed since it last
+        // looked, so this waits until the key is up, and asks again on the next tick while the result is not out.
+        private void Publish()
+        {
+            Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
+            {
+                if (_phase != Phase.Ready) return;
+                try
+                {
+                    if (!GH_Document.IsEscapeKeyDown()) ExpireSolution(true);
+                }
+                catch (Exception e)
+                {
+                    Rhino.RhinoApp.WriteLine(e.ToString());
+                }
+                bool canSolve = !Locked && OnPingDocument()?.Enabled == true;
+                if (_phase == Phase.Ready && canSolve) _timer.Start();
+            }));
         }
 
         private void StartClocks()

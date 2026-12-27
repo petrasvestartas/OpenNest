@@ -300,6 +300,26 @@ namespace opennest_2
             if (_error != null) AddRuntimeMessage(GH_RuntimeMessageLevel.Error, _error);
         }
 
+        // Asks for the solution that gives out the result. Grasshopper starts none when ESC was pressed since it last
+        // looked, so this waits until the key is up, and asks again on the next tick while the result is not out.
+        private void Publish()
+        {
+            Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
+            {
+                if (_phase != Phase.Ready || _readyGen != _solveGen) return;
+                try
+                {
+                    if (!GH_Document.IsEscapeKeyDown()) ExpireSolution(true);
+                }
+                catch (Exception e)
+                {
+                    Rhino.RhinoApp.WriteLine(e.ToString());
+                }
+                bool canSolve = !Locked && OnPingDocument()?.Enabled == true;
+                if (_phase == Phase.Ready && canSolve) _timer.Start();
+            }));
+        }
+
         private void StartClocks() { try { _timer.Start(); } catch { } }
         private void StopClocks() { try { _timer.Stop(); } catch { } }
 
@@ -498,13 +518,14 @@ namespace opennest_2
             _readyGen = myGen;
             _phase = Phase.Ready;
             if (alone) return;
-            Rhino.RhinoApp.InvokeOnUiThread((Action)(() => { if (myGen == _solveGen) { try { ExpireSolution(true); } catch { } } }));
+            Publish();
         }
 
         // ~8 fps: refresh the "gen X / Y   fit Z" label and repaint the live tightening layout the solver
         // publishes in LiveSheets/LiveBorders. NO ESC, NO "stop" wording.
         private void OnTick(object sender, System.Timers.ElapsedEventArgs e)
         {
+            if (_phase == Phase.Ready) Publish();
             if (_phase != Phase.Computing) return;
             try
             {
@@ -512,27 +533,22 @@ namespace opennest_2
                 int gen = ln != null ? ln.CurrentGeneration : 0;
                 double fit = ln != null ? ln.CurrentFitness : 0.0;
                 string tryTag = _snapTries > 1 ? ("   try " + (ln != null ? ln.CurrentTry + 1 : 1) + "/" + _snapTries) : "";
-                this.Message = "gen " + gen + " / " + _totalGenerations + "   fit " + fit.ToString("F3") + tryTag;
-                Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
-                {
-                    try
+                string label = "gen " + gen + " / " + _totalGenerations + "   fit " + fit.ToString("F3") + tryTag;
+                bool newLabel = label != this.Message;
+                this.Message = label;
+                var sheets = ln != null ? ln.LiveSheets : _previewSheets;
+                var borders = ln != null ? ln.LiveBorders : _previewBorders;   // the same list while the layout stays the same
+                if (newLabel || !ReferenceEquals(sheets, _previewSheets) || !ReferenceEquals(borders, _previewBorders))
+                    PreviewClock.Ask(this, () =>
                     {
-                        if (_phase == Phase.Computing && ln != null)
-                        {
-                            var borders = ln.LiveBorders;              // the same list while the layout stays the same
-                            bool changed = !ReferenceEquals(ln.LiveSheets, _previewSheets) || !ReferenceEquals(borders, _previewBorders);
-                            _previewSheets = ln.LiveSheets;
-                            _previewBorders = borders;
-                            OnDisplayExpired(true);
-                            if (changed)
-                            {
-                                ExpirePreview(true);
-                                Rhino.RhinoDoc.ActiveDoc?.Views.Redraw();
-                            }
-                        }
-                    }
-                    catch { }
-                }));
+                        if (_phase != Phase.Computing) return false;
+                        bool newLayout = !ReferenceEquals(sheets, _previewSheets) || !ReferenceEquals(borders, _previewBorders);
+                        _previewSheets = sheets;
+                        _previewBorders = borders;
+                        OnDisplayExpired(false);
+                        if (newLayout) ExpirePreview(false);
+                        return newLayout;
+                    }, Grasshopper.Instances.InvalidateCanvas);
             }
             catch { }
             if (_phase == Phase.Computing) _timer.Start();   // re-arm

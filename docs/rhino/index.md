@@ -84,7 +84,7 @@ The values stay for the Rhino session. These options work with every engine:
 | **Spacing** | 0 | Gap kept between placed parts (model units). The same value as for NFP. |
 | **Margin** | -1 | Distance to the sheet edge (model units). -1 = the same as **Spacing**, 0 = parts may touch the edge. The same value as for NFP. |
 | **Seed** | 100 | Another number gives another layout. |
-| **Seconds** | 10 | Time the solver may use; it uses all of it. With 10, the search of **FewerSheets** comes on top; any other time holds for both. |
+| **Seconds** | 10 | Time the solver may use; it uses all of it. With 10, the search of **FewerSheets** comes on top; any other time holds for both. On some jobs a search for exact rows comes on top, at most as long again. |
 | **LayoutSearch** | Yes | Improve the best layout for most of the time. No: only build new layouts. |
 | **InputOrder** | Off | Off / Loose / Strict: whether the parts keep the order in which you picked them. See [Nest in a given order](../components/fixed_order.md). |
 | **Threads** | 2 | Processor threads that search at the same time. |

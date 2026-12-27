@@ -27,7 +27,7 @@ Places part after part, then takes some out and puts them back better, until the
 | **Sheets** | Generic | tree | From a [Sheets](sheets.md) component. Batches: see [Batches](sheets_and_clearance.md#batches). |
 | **Geometry** | Generic | tree | From a [Geometry](geometry.md) component. |
 | **Options** | Text | list | Optional: from [NestOptions](nest_options.md). Wins over the same option on the component. |
-| **Seconds** | Number | item | Time to use, for every batch. It uses all of it. More = fewer sheets. With 10, the search of **Fewer Sheets** comes on top; any other time holds for both. _Default: 10._ |
+| **Seconds** | Number | item | Time to use, for every batch. It uses all of it. More = fewer sheets. With 10, the search of **Fewer Sheets** comes on top; any other time holds for both. On some jobs a search for exact rows comes on top, at most as long again. _Default: 10._ |
 | **Run** | Boolean | item | True nests, and again when an input changes. False clears the result. ESC stops and keeps the best layout. _Default: false._ |
 
 ## Outputs
