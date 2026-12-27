@@ -360,41 +360,41 @@ void NestJob::solve_once(const on_nest_options& options) {
             live_parts.clear();
             live_batch = b;
         }
-        const auto once = [&](double seconds) {
-            if (b < static_cast<int>(runs.size())) runs[b] = {};
-            on_nest_options own = o;
-            if (seconds > 0) own.seconds = seconds;
-            const bool few_here = search && few_parts(b, false);
-            if (few_here) own.time_limit = solver_seconds(own.time_limit);     // of Collision, for an engine with a limit in seconds
-            const auto started = std::chrono::steady_clock::now();
-            stage = ON_STAGE_ENGINE;
-            if (o.solver == ON_SOLVER_COLLISION) run_collision(b, own); else run_constructive(b, own);
+        if (b < static_cast<int>(runs.size())) runs[b] = {};
+        const bool few_here = search && few_parts(b, false);
+        on_nest_options own = o;
+        if (few_here) own.time_limit = solver_seconds(o.time_limit);       // of Collision, for an engine with a limit in seconds
+        if (few_here && given > 0) own.seconds = solver_seconds(given);    // of Constructive; the search and the rest of the solve follow
+        std::vector<NcPlacement> layout;             // of the engine of Constructive
+        const auto started = std::chrono::steady_clock::now();
+        stage = ON_STAGE_ENGINE;
+        if (o.solver == ON_SOLVER_COLLISION) run_collision(b, own); else run_constructive(b, own, &layout);
+        show(engine_results[b].parts);
+        stage = ON_STAGE_EXACT_FIT;
+        const int quarters = allowed_angles.empty() ? steps_of(o) : quarter_steps(allowed_angles);
+        double most = exact_fit_seconds(seconds_since(started));
+        if (given > 0) most = std::min(most, few_here ? SOLVER_SHARE * given : given);
+        if (o.exact_fit && !stop_requested && !one_sheet(o) && (quarters > 0 || allowed_angles.empty()) &&
+            exact_fit(b, exact_fit_settings(quarters, o.seed, o.use_holes != 0, o.order), most)) {
+            verdict = before;                        // that layout has no overlaps
             show(engine_results[b].parts);
-            stage = ON_STAGE_EXACT_FIT;
-            const int quarters = allowed_angles.empty() ? steps_of(o) : quarter_steps(allowed_angles);
-            double most = exact_fit_seconds(seconds_since(started));
-            if (given > 0) most = std::min(most, few_here ? SOLVER_SHARE * given : given);
-            if (o.exact_fit && !stop_requested && !one_sheet(o) && (quarters > 0 || allowed_angles.empty()) &&
-                exact_fit(b, exact_fit_settings(quarters, o.seed, o.use_holes != 0, o.order), most)) {
-                verdict = before;                    // that layout has no overlaps
-                show(engine_results[b].parts);
-            }
-            if (search) stage = ON_STAGE_FEWER_SHEETS;
-            return engine_results[b].parts;
-        };
-        std::vector<Instance> parts;
-        if (!search) once(0);
-        else if (o.solver == ON_SOLVER_CONSTRUCTIVE) {
-            few.search.seconds = given;
-            parts = solve_few_parts(b, once, few);
-        } else {
-            const auto begun = std::chrono::steady_clock::now();
-            const std::vector<Instance> made = once(0);
-            if (verdict.overlaps > before.overlaps) continue;        // the search takes a layout without overlaps only
-            few.search.seconds = o.time_limit > 0 ? o.time_limit - seconds_since(begun) : 0;
-            if (few.search.seconds < 0.05 * o.time_limit) continue;
-            parts = solve_few_parts(b, [&](double) { return made; }, few);
-            if (better(value(b, parts), value(b, made))) verdict = before;
+        }
+        if (!search || verdict.overlaps > before.overlaps) continue;       // the search takes a layout without overlaps only
+        stage = ON_STAGE_FEWER_SHEETS;
+        const auto left = [&] { return given - seconds_since(started); };
+        few.search.seconds = given > 0 ? std::max(0.0, left()) : 0;
+        few.search.only_fewer = given > 0 && o.solver == ON_SOLVER_CONSTRUCTIVE;      // then the solve has a better use for the time
+        const std::vector<Instance> made = engine_results[b].parts;
+        std::vector<Instance> parts = made;
+        if (given <= 0 || left() >= 0.05 * given) parts = fewer_or_same(b, made, few);
+        if (better(value(b, parts), value(b, made))) verdict = before;
+        // The time the search leaves goes back to Constructive, which goes on from its layout.
+        if (few_here && o.solver == ON_SOLVER_CONSTRUCTIVE && !stop_requested && left() >= std::max(1.0, 0.05 * given) && !better(value(b, parts), value(b, made))) {
+            stage = ON_STAGE_ENGINE;
+            if (b < static_cast<int>(runs.size())) runs[b] = {};
+            own.seconds = left();
+            run_constructive(b, own, &layout);
+            if (better(value(b, engine_results[b].parts), value(b, parts))) parts = engine_results[b].parts;
         }
         if (parts.empty()) continue;
         regrouped = true;
@@ -607,7 +607,7 @@ void NestJob::run_collision(int batch, const on_nest_options& o) {
     set_result(batch, tx.data(), ty.data(), angle.data(), sheet.data(), sheets_used);
 }
 
-void NestJob::run_constructive(int batch, const on_nest_options& o) {
+void NestJob::run_constructive(int batch, const on_nest_options& o, std::vector<NcPlacement>* go_on) {
     const Engines engine = constructive_engine();
     const int turns = turns_of(o);
     on_constructive_settings s{static_cast<int>(sizeof s), turns > 0 ? turns : 8, o.mirror, o.use_holes, (turns == 0 || o.edge_angles) && allowed_angles.empty(), o.order};
@@ -619,6 +619,7 @@ void NestJob::run_constructive(int batch, const on_nest_options& o) {
     all.struct_size = static_cast<int>(sizeof all);
     if (o.strip) all.flags |= o.strip == 1 ? NC_STRIP_X : NC_STRIP_Y;
     double left = all.time_limit;            // for all runs
+    bool resume = go_on && !go_on->empty();
     do {
         on_constructive_batch run{};
         if (constructive_run(batch, s, run) == 0) return;
@@ -626,6 +627,8 @@ void NestJob::run_constructive(int batch, const on_nest_options& o) {
         NcParams p = all;
         constructive_run_params(run, left, p);
         std::vector<NcPlacement> at(run.copy_count);
+        if (resume && go_on->size() == at.size()) { at = *go_on; p.flags |= NC_GO_ON; }
+        resume = false;
         NcStats stats{};
         stats.struct_size = static_cast<int>(sizeof stats);
         int code;
@@ -643,6 +646,7 @@ void NestJob::run_constructive(int batch, const on_nest_options& o) {
         }
         if (code < 0) throw std::runtime_error(engine.nc_last_error());
         left = std::max(0.1, left - stats.elapsed);
+        if (go_on) *go_on = at;
         const Moves m(at);
         set_run(batch, m.tx.data(), m.ty.data(), m.angle.data(), m.sheet.data(), m.mirrored.data());
         show(engine_results[batch].parts);

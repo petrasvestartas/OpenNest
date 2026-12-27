@@ -293,6 +293,7 @@ OUT e47a4beb-a459-4915-90a7-a18adc56f33c 0 Curves | Param_Curve | list
 MEMBER NestConstructive.Native :: Field Int32 ALIGNED_ROTATIONS = 16384
 MEMBER NestConstructive.Native :: Field Int32 AREA_FIRST = 512
 MEMBER NestConstructive.Native :: Field Int32 COMPLETION_GUIDE = 1024
+MEMBER NestConstructive.Native :: Field Int32 GO_ON = 524288
 MEMBER NestConstructive.Native :: Field Int32 KEEP_DENSE_SHEETS = 64
 MEMBER NestConstructive.Native :: Field Int32 LARGE_PARTS_FIRST = 65536
 MEMBER NestConstructive.Native :: Field Int32 LAYOUT_SEARCH = 8192

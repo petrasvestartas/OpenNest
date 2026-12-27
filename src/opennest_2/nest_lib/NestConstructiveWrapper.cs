@@ -22,7 +22,8 @@ namespace NestConstructive
             ALIGNED_ROTATIONS = 16384,     // tilted parts are also tried upright
             ONE_SIDED_PROXIES = 32768,     // includes NFP_PROXIES
             LARGE_PARTS_FIRST = 65536,     // only with LAYOUT_SEARCH; includes SHARE_QUARTER_TURNS
-            LOOSE_ORDER = 131072, STRICT_ORDER = 262144;   // not both
+            LOOSE_ORDER = 131072, STRICT_ORDER = 262144,   // not both
+            GO_ON = 524288;                // with LAYOUT_SEARCH: the output holds an earlier layout to go on from
 
         [StructLayout(LayoutKind.Sequential)]
         public struct Parameters

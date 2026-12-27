@@ -53,6 +53,9 @@ typedef struct NcParams {
           262144 strict order: as 131072, but a part without room on the sheet being filled opens the next one
                 and no later part goes back; a part that fits on no empty sheet is left out and opens none
                 (131072 and 262144 together are rejected; with one of them 16, 64, 1024 and 8192 have no effect)
+          524288 go on: `output` holds the layout of an earlier solve of the same input on entry. The constructions are left
+                out and the layout search improves that layout for the whole time (without 8192, or on input it does
+                not belong to, no effect)
         4, 8, 32 and 128 are reserved and rejected. */
     double time_limit,scan_step,scale;
 } NcParams;

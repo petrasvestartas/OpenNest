@@ -867,6 +867,21 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
             abort.store(true);
         }
     };
+    const bool go_on = !problem.start.empty() && [&] {
+        State start; start.used.assign(quantities.size(), 0);
+        for (const Start& s : problem.start) {
+            int variant = -1;
+            for (int v : geometry.variants_for(s.part)) {
+                const Variant& known = geometry.variants()[v];
+                if (known.mirrored == s.mirrored && std::abs(std::remainder(known.angle - s.angle, 6.2831853071795864769)) < 1e-9) { variant = v; break; }
+            }
+            if (variant < 0 || s.sheet >= config.max_sheets || !geometry.valid(variant, {s.x, s.y}, start.placed, s.sheet)) return false;
+            start.placed.push_back({s.part, s.copy, s.sheet, variant, s.x, s.y});
+            ++start.used[s.part];
+        }
+        publish(start);
+        return true;
+    }();
     const unsigned hardware = std::max(1u, std::thread::hardware_concurrency());
     const int workers = std::max(1, std::min({config.workers, 32, static_cast<int>(hardware), std::max(1, config.restarts)}));
     std::vector<std::thread> threads;
@@ -877,7 +892,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
         for (auto& thread : threads) thread.join();
         threads.clear();
         if (error) std::rethrow_exception(error);
-    } else if (!(config.layout_search >= 1)) {
+    } else if (!go_on && !(config.layout_search >= 1)) {
         for (int i = 1; i < workers; ++i) threads.emplace_back(worker);
         worker();
         for (auto& thread : threads) thread.join();
@@ -923,7 +938,7 @@ Result solve(const Problem& problem, const Config& config, std::atomic<bool>& ca
                         for (const auto& p : placed) ++state.used[p.part];
                         findings.add(state, false);
                     },
-                    static_cast<std::uint64_t>(config.seed) * 0x9e3779b97f4a7c15ULL + 0x632be59bd9b4e019ULL * static_cast<std::uint64_t>(index + 1),
+                    static_cast<std::uint64_t>(config.seed) * 0x9e3779b97f4a7c15ULL + 0x632be59bd9b4e019ULL * static_cast<std::uint64_t>(index + (go_on ? 101 : 1)),
                     options);
                 const long long share = move_limit == unbounded ? unbounded : std::max(1LL, move_limit / searchers);
                 if (config.large_share > 0) {

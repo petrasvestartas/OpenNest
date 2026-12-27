@@ -35,8 +35,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - The live preview and `Progress` work for all three solvers in Grasshopper, the Rhino command, C#, C++ and Python.
 
 **Changed defaults and times**
-- `Seconds` 10 of OpenNestConstructive is the default, and the search for fewer sheets comes on top. Any other time holds for both; below 5 seconds the
-  solver gets all of it.
+- `Seconds` 10 of OpenNestConstructive is the default, and the search for fewer sheets comes on top. Any other time holds for both, and
+  the solver goes on with what the search leaves; below 5 seconds it gets all of it.
 - After OpenNestCollision and OpenNestConstructive the search for exact rows takes a few seconds, up to about 23 on large jobs on a busy computer,
   and at most as long again as a time that is given.
 - C# `Nesting` and C++ `nesting` turn parts to any angle by default (`Rotations` 0), before by quarter turns. Set 4 for the old behaviour, 2 for grain.

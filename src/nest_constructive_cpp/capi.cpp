@@ -34,9 +34,9 @@ bool is_finite(double x) { return std::isfinite(x); }
 enum Flag : int {
     SMART_ANGLES=1,PROXIES=2,PRIORITY_FEEDBACK=16,REBUILD_WORST=64,SHARE_QUARTER_TURNS=256,AREA_FIRST=512,
     COMPLETION_GUIDE=1024,STRIP_X=2048,STRIP_Y=4096,LAYOUT_SEARCH=8192,ALIGNED_ROTATIONS=16384,
-    ONE_SIDED_PROXIES=32768,LARGE_PARTS_FIRST=65536,LOOSE_ORDER=131072,STRICT_ORDER=262144,
+    ONE_SIDED_PROXIES=32768,LARGE_PARTS_FIRST=65536,LOOSE_ORDER=131072,STRICT_ORDER=262144,GO_ON=524288,
     ALL_FLAGS=SMART_ANGLES|PROXIES|PRIORITY_FEEDBACK|REBUILD_WORST|SHARE_QUARTER_TURNS|AREA_FIRST|COMPLETION_GUIDE|STRIP_X|
-              STRIP_Y|LAYOUT_SEARCH|ALIGNED_ROTATIONS|ONE_SIDED_PROXIES|LARGE_PARTS_FIRST|LOOSE_ORDER|STRICT_ORDER
+              STRIP_Y|LAYOUT_SEARCH|ALIGNED_ROTATIONS|ONE_SIDED_PROXIES|LARGE_PARTS_FIRST|LOOSE_ORDER|STRICT_ORDER|GO_ON
 };
 // Flag LAYOUT_SEARCH: the constructions get the first quarter of the time limit, the search over whole layouts the rest.
 constexpr double LAYOUT_SEARCH_SHARE=0.75;
@@ -192,6 +192,12 @@ int nc_solve(const double* xy,int point_count,
             else {require(!outer[part],"multiple outer rings for one part");outer[part]=true;p.parts[part].outer=std::move(ring);}
         }
         for(bool present:outer) require(present,"part has no outer ring");
+        if(params&&(params->flags & GO_ON)&&c.layout_search>0&&!c.part_order) for(int k=0;k<requested;++k) {
+            const NcPlacement& q=output[k];
+            if(q.sheet<0) continue;
+            require(q.part>=0&&q.part<part_count&&q.copy>=0&&q.copy<p.quantities[q.part],"invalid start layout");
+            p.start.push_back({q.part,q.copy,q.sheet,q.mirrored!=0,q.tx,q.ty,q.angle});
+        }
         for(int i=0,k=0;i<part_count;++i) for(int copy=0;copy<p.quantities[i];++copy)
             output[k++]={i,copy,-1,0,0,0,0};
         if(stats) {*stats={};stats->struct_size=sizeof(NcStats);stats->requested=requested;}

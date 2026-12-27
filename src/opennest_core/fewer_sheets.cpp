@@ -74,17 +74,10 @@ std::vector<Instance> NestJob::regroup(int batch, std::vector<Instance> parts, c
     return parts;
 }
 
-std::vector<Instance> NestJob::solve_few_parts(int batch, const CompleteSolve& solve, FewPartsSettings settings) {
-    const auto start = std::chrono::steady_clock::now();
-    const double all = settings.search.seconds;
-    const auto left = [&] { return all - std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
-    std::vector<Instance> best = solve(few_parts(batch, false) ? solver_seconds(all) : all);
-    const auto keep = [&](std::vector<Instance> made) { if (better(value(batch, made), value(batch, best))) best = std::move(made); };
+std::vector<Instance> NestJob::fewer_or_same(int batch, std::vector<Instance> best, const FewPartsSettings& settings) {
     if (stop_requested || !few_parts(batch, true)) return best;
-    if (all > 0 && (settings.search.seconds = left()) < 0.05 * all) return best;
-    keep(regroup(batch, best, settings));
-    if (all > 0 && !stop_requested && left() >= std::max(1.0, 0.05 * all)) keep(solve(left()));
-    return best;
+    std::vector<Instance> made = regroup(batch, best, settings);
+    return better(value(batch, made), value(batch, best)) ? made : best;
 }
 
 int NestJob::fewer_sheets(FewPartsSettings settings) {
@@ -113,7 +106,7 @@ int NestJob::fewer_sheets(FewPartsSettings settings) {
             given.push_back(instances[k]);
             if (given.back().sheet >= 0) given.back().sheet = used[given.back().sheet].index;
         }
-        const std::vector<Instance> made = solve_few_parts(b, [&](double) { return given; }, settings);
+        const std::vector<Instance> made = fewer_or_same(b, given, settings);
         std::set<int> had, has;
         for (const Instance& i : given) had.insert(i.sheet);
         for (const Instance& i : made) has.insert(i.sheet);

@@ -13,6 +13,7 @@ struct Bounds { double min_x=0,min_y=0,max_x=0,max_y=0; };
 struct Variant { int part=0; double angle=0; bool mirrored=false; Shape shape; Bounds bounds; double area=0;
                  int extra=0; }; // extra: 1 an added orientation of a large part (Config::large_share)
 struct Placement { int part=0,copy=0,sheet=0,variant=0; double x=0,y=0; };
+struct Start { int part=0,copy=0,sheet=0; bool mirrored=false; double x=0,y=0,angle=0; };
 struct Problem {
     std::vector<Shape> parts;
     std::vector<int> quantities;
@@ -20,6 +21,7 @@ struct Problem {
     std::vector<bool> mirror;
     std::vector<Shape> defects; // same keep-outs on each rectangular stock sheet
     double width=0,height=0;
+    std::vector<Start> start;   // a layout of the same problem to go on from: only the layout search runs. Unknown angles: as without
 };
 struct Config {
     int max_sheets=100,beam_width=3,branch_parts=4,position_limit=6;

@@ -852,6 +852,7 @@ GroupSearchReport sheet_groups(const std::vector<TidyGroup>& groups, const TidyS
     for (double sum = 0; together < count && (sum += areas[together]) <= full; together++) {}
     if (together > 0) least = std::max(least, (count + together - 1) / together);
     if (given.sheets.empty()) return report;
+    if (settings.only_fewer && given.pool.empty() && static_cast<int>(given.sheets.size()) <= least) return report;
     search.mean(area / count);
     const size_t free_before = given.pool.size();
     GroupSearch::Layout made = search.run(std::move(given), least, report.rounds);

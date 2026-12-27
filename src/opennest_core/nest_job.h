@@ -20,6 +20,8 @@ struct NpParams;        // nest_physics_capi.h
 // placements that come back. The job turns them into the arrays each engine wants and turns the engine's
 // placements into world transforms. A group is one part outline (outer ring first, then holes) with a number of
 // copies. Groups and sheets may belong to batches, which are nested one after the other on their own sheets.
+struct NcPlacement;
+
 namespace on_core {
 
 struct Point3 { double x, y, z; };
@@ -33,7 +35,6 @@ struct GroupEntry : Rings { int batch, copies, rotations, rank; };
 
 struct Instance { int group, sheet; on_placement at; };
 
-using CompleteSolve = std::function<std::vector<Instance>(double seconds)>;
 struct FewPartsSettings {
     GroupSearchSettings search;        // `other` and `stopped` are set by the job
     int rotations = 0;                 // of the groups without their own number, 0 = any angle
@@ -152,12 +153,9 @@ public:
     void assemble();
     // The finish of tidy_layout.h on the result. rotations: steps of the groups without their own number, 0 = any angle.
     TidyReport tidy(const TidySettings& settings, int rotations);
-    // Where a sheet holds only a few parts, a solve of a batch is one complete solve by any solver and then the search of
-    // sheet_groups.h; elsewhere it is the solver's alone. settings.search.seconds 0: the solver is asked for 0 seconds, that is
-    // its own full solve, and the search ends by its work. Above 0 it is the time for both: a quarter (all below 5) for the solve, then the
-    // search, and what that leaves goes to the solver once more. The best layout is kept (attempts.h). `solve` numbers the
-    // sheets as in the batch.
-    std::vector<Instance> solve_few_parts(int batch, const CompleteSolve& solve, FewPartsSettings settings);
+    // The search of sheet_groups.h on the layout of a complete solve of the batch, where a sheet holds only a few parts: its
+    // layout when it is better, elsewhere the given one. The sheets are numbered as in the batch.
+    std::vector<Instance> fewer_or_same(int batch, std::vector<Instance> best, const FewPartsSettings& settings);
     // The same with the result as the solve, batch by batch. Returns the sheets saved and the copies that found a place.
     int fewer_sheets(FewPartsSettings settings);
     bool few_parts() const;            // whether a batch is of that kind
@@ -191,11 +189,12 @@ private:
     std::vector<Instance> layout_now();                   // of all batches so far, live_mutex locked
     void show(std::vector<Instance> parts);               // for live_drawn: the layout of this batch now
     Instance exact(Instance placed) const;                // with the angle that is meant, see exact_result
-    // The search of solve_few_parts for these options; false when they leave no room for it, or no batch has few parts.
+    // The search of fewer_or_same for these options; false when they leave no room for it, or no batch has few parts.
     bool few_parts_settings(const on_nest_options& options, FewPartsSettings& settings) const;
     void finish(const on_nest_options& options, int rotations);     // the tidy finish
     void run_collision(int batch, const on_nest_options& options);
-    void run_constructive(int batch, const on_nest_options& options);
+    // go_on: the layout of the last run of the engine, in its own order; with one in it the engine goes on from it.
+    void run_constructive(int batch, const on_nest_options& options, std::vector<NcPlacement>* go_on = nullptr);
 
     struct NfpRun {                    // one batch as nfp_nest sees it
         std::vector<int> order;        // group of every engine part

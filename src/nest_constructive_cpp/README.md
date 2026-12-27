@@ -116,6 +116,7 @@ Four options were added after a study of the public record of commercial sequenc
 | 65536 | `large_share=0.1` | Large parts first (below). Ignored without value 8192. Includes value 256. |
 | 131072 | `part_order=1` | Loose order: the parts are taken in the order given, copies together. A later part may fill a gap on an earlier sheet. Replaces the constructions and the layout search (`ordered_search.hpp`): random restarts that keep the first parts of the best layout, until the time is up. |
 | 262144 | `part_order=2` | Strict order: as 131072, but a part that does not fit closes the sheet, and no later part goes back. Not together with 131072. |
+| 524288 | `Problem::start` | Go on: `output` holds the layout of an earlier solve of the same input on entry. No constructions; the layout search goes on from it for the whole time. Only with 8192. |
 
 Without a packing axis the measure of a sheet is the smaller of its used width and used height (the remnant of a cut across the sheet). On a strip benchmark that measure rewards a single row along the whole strip; use value 2048 there.
 

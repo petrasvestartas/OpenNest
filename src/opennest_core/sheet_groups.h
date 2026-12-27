@@ -25,6 +25,7 @@ inline double solver_seconds(double limit) { return limit < WHOLE_SOLVE ? limit 
 struct GroupSearchSettings {
     double work = 0;         // the end of the search: geometry work, about the number of edge pairs looked at; 0 = by GROUP_WORK
     double seconds = 0;      // > 0: the end by the clock, when that comes first; only then the computer decides about the layout
+    bool only_fewer = false; // no search at the fewest sheets by area, where only the rest could get larger
     int seed = 1;
     SheetFill other;         // asked beside the filler below; the one that places more area is taken
     std::function<bool()> stopped;

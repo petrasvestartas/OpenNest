@@ -404,6 +404,48 @@ def few_parts(lib):
         check(f"130 parts of {w} x {h}, one a sheet: the search ends soon", left == 0 and took < 30, f"{took:.1f} s, {left} left out")
 
 
+class NcParams(C.Structure):
+    _fields_ = [(n, C.c_int) for n in "struct_size max_sheets beam_width branch_parts position_limit restarts workers seed rotations flags".split()] + \
+        [(n, C.c_double) for n in ("time_limit", "scan_step", "scale")]
+
+
+NC_LAYOUT_SEARCH, NC_GO_ON = 8192, 524288
+SOLVE = C.CFUNCTYPE(C.c_int, C.c_void_p, C.c_int, *[C.c_void_p] * 4, C.c_int, C.c_void_p, C.c_void_p, C.c_int, *[C.c_void_p] * 3, C.c_int,
+                    C.c_double, C.c_double, C.POINTER(NcParams), C.c_void_p, C.c_int, C.c_void_p)
+
+
+def typed_time(lib, constructive):
+    """Few parts to a sheet and a typed time: the solve is one solve. The search between its parts does not make it start again."""
+    engine, calls = C.CDLL(constructive), []
+    engine.nc_solve.argtypes, engine.nc_solve.restype = SOLVE._argtypes_, C.c_int
+
+    @SOLVE
+    def solve(*a):
+        p = a[16].contents
+        if p.flags & NC_LAYOUT_SEARCH:                   # not the fills of single sheets, which the search over the sheets asks for
+            calls.append((p.time_limit, bool(p.flags & NC_GO_ON)))
+        return engine.nc_solve(*a)
+    given = Engines(C.sizeof(Engines), 0, None, None, None, C.cast(solve, C.c_void_p), C.cast(engine.nc_cancel, C.c_void_p), C.cast(engine.nc_last_error, C.c_void_p))
+    assert lib.on_set_engines(C.byref(given)) == 0
+    try:
+        for case, w, h in (("by area no sheet can be saved", 290, 390), ("one more could be saved by area", 410, 210)):
+            sheets = []
+            for search in (0, 1):
+                calls.clear()
+                job = Job(lib)
+                job.drawn_sheet(rectangle(600, 400), copies=12)
+                job.drawn_part(rectangle(w, h), copies=5)
+                left = job.solve(options(lib, 2, rotations=4, restarts=0, seconds=6, fewer_sheets=search))
+                sheets.append((left, len({p[2] for p in job.drawn_result()[0]})))
+            check(f"Constructive, typed time, {case}: no more sheets than without the search", sheets[1] <= sheets[0], sheets)
+            check(f"Constructive, typed time, {case}: after the search the solve goes on from its layout",
+                  [c[1] for c in calls] == [False] + [True] * (len(calls) - 1), calls)
+            if h == 390:
+                check(f"Constructive, typed time, {case}: the solve gets all of it", len(calls) == 2 and sum(c[0] for c in calls) > 0.9 * 6, calls)
+    finally:
+        lib.on_set_engines(C.byref(Engines(C.sizeof(Engines))))      # null = as before
+
+
 def one_sheet_less(lib):
     """Twelve parts with round corners fill three sheets exactly; the search has to be asked for it."""
     ring = [(x + 20 * math.cos(math.radians(turn + 15 * k)), y + 20 * math.sin(math.radians(turn + 15 * k)))
@@ -482,6 +524,7 @@ def main():
         since_22(lib)
         few_parts(lib)
         one_sheet_less(lib)
+        typed_time(lib, files[2])
         empty = Job(lib)
         check("a job without parts is refused", empty.solve(options(lib, 0)) == ERR_INPUT and "Add sheets" in empty.error(), empty.error())
         job = small(lib)
