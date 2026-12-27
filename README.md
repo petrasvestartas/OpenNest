@@ -9,7 +9,7 @@
 ## Four solvers
 
 <table>
-<tr><th colspan="2">OpenNest (in Grasshopper: OpenNest2)</th></tr>
+<tr><th colspan="2">OpenNest</th></tr>
 <tr align="center">
 <td width="50%"><img src="docs/assets/readme/cardboard_shell.svg" alt="Cardboard shell, 56 plates, 2 sheets"><br><b>Cardboard shell</b><br>56 plates, 2 sheets, 4 s</td>
 <td width="50%"><img src="docs/assets/readme/steel_parts.svg" alt="Steel parts, 71 parts, 1 sheet"><br><b>Steel parts</b><br>71 parts, 1 sheet, 6 s</td>
