@@ -51,7 +51,7 @@ and margin).
 | `limits.wall_seconds` | Time limit |
 
 Unknown keys are refused, so a typing error cannot go unnoticed. The
-[README](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/command_line/README.md) lists every parameter.
+[format page](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/command_line/FORMAT.md) lists every parameter.
 
 ## The result
 

@@ -17,7 +17,6 @@ from shapely.geometry import Polygon
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-sys.path.insert(0, str(ROOT / "tools"))
 
 
 class Nfp(C.Structure):
