@@ -57,6 +57,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   all three solvers in every language.
 - C API: `on_nest_options` has `max_sheets`, `edge_angles`, `strip`, a list of `angles` and `start_angles`; `on_nest_stage` tells what a solve
   does now (core version 23). In C# and C++: `MaxSheets`, `EdgeAngles`, `Strip`, `Angles`. Structs of older programs are still accepted.
+- `Tidy` no longer takes parts out of the holes of other parts: what lies in a hole stays in holes, unless the layout gets shorter or a sheet
+  is saved.
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets

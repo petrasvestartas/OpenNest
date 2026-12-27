@@ -1392,6 +1392,35 @@ def part_holes():
         check(not wrong, f"parts into holes, {mode}: {count} layouts on one sheet with all 16 parts in the holes, distances kept {wrong[:4]}")
 
 
+def filled_holes():
+    """What lies in a hole of another part stays in holes, though slots on open ground would hold it on three sides. The
+    parts around move too, or not at all. With distance and without, for several rotation steps."""
+    ring = [(150 + 110 * math.cos(2 * math.pi * k / 40), 150 + 110 * math.sin(2 * math.pi * k / 40)) for k in range(40)]
+    moved, wrong, r = 0, [], random.Random(5)
+    for number in range(24):
+        gap, step = (0.0, 4.0)[number % 2], (4, 2, 1, 0)[number // 2 % 4]
+        slot = [(0, 0), (130, 0), (130, 30), (60, 30), (60, 54 + 2 * gap), (130, 54 + 2 * gap), (130, 84 + 2 * gap), (0, 84 + 2 * gap)]
+        groups = [[rect(300, 300), rect(220, 220, 40, 40)], [rect(300, 300), ring], [rect(70, 24)], [slot]]
+        copies, at = [], lambda g, x, y: copies.append((g, 0, 0, 0.0, x + r.uniform(0, 6), y + r.uniform(0, 6)))
+        for k, x in enumerate((8, 330, 652)):
+            at(k % 2, x, 8)
+            for dx, dy in ((90, 80), (170, 110), (100, 190)):
+                at(2, x + dx, 8 + dy)
+        for x in (30, 300, 620):
+            at(3, x, 420)
+        sheets = [[rect(1000, 700)]]
+        code, after, _ = tidy(groups, sheets, copies, [step] * 4, gap, gap)
+        new = shapes(groups, after)
+        holes = [Polygon(q) for p in new for q in p.interiors]
+        fault = problem(groups, sheets, copies, after, gap, gap)
+        turned = any(step and abs((c[3] * step / 2 / math.pi + 0.5) % 1 - 0.5) > 1e-6 for c in after)
+        inside = sum(any(h.buffer(0.01).covers(p) for h in holes) for c, p in zip(after, new) if c[0] == 2)
+        moved += sum(a != b for a, b in zip(copies, after))
+        if code < 0 or fault or turned or inside != 9:
+            wrong.append(f"{number}: {inside} of 9 in holes {fault}{' turned' if turned else ''}")
+    check(not wrong and moved > 100, f"filled holes stay filled: 24 layouts, {moved} parts moved {wrong[:3]}")
+
+
 def main():
     engines = {name: C.CDLL(path) for name, path in zip(("collision", "constructive"), sys.argv[2:4])}
     direct()
@@ -1404,6 +1433,7 @@ def main():
     round_parts()
     blocks()
     part_holes()
+    filled_holes()
     thin_outlines()
     exact_fit()
     other_solvers(engines)
