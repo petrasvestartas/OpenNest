@@ -428,8 +428,10 @@ bool NestJob::solve_batch(int b, SolvePlan& plan) {
     const int quarters = allowed_angles.empty() ? steps_of(o) : quarter_steps(allowed_angles);
     double most = exact_fit_seconds(seconds_since(run.started));
     if (given > 0) most = std::min(most, run.few ? SOLVER_SHARE * given : given);
+    on_nfp_settings after = exact_fit_settings(quarters, o.seed, o.use_holes != 0, o.order);
+    if (o.solver == ON_SOLVER_COLLISION) after.tidy |= 4;       // Constructive has rows of its own
     if (o.exact_fit && !stop_requested && !one_sheet(o) && (quarters > 0 || allowed_angles.empty()) &&
-        exact_fit(b, exact_fit_settings(quarters, o.seed, o.use_holes != 0, o.order), most, given > 0)) {
+        exact_fit(b, after, most, given > 0)) {
         verdict = run.before;                    // that layout has no overlaps
         show(engine_results[b].parts);
     }

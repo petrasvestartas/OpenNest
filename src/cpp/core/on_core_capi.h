@@ -321,6 +321,8 @@ ON_API int on_nest_set_result(on_nest* job, int batch, const double* tx, const d
 // fewer sheets, when all are equal), then a larger rest behind one straight cut.
 // Returns 1 when it was taken, 0 when the given result stays, below 0 on an error. Costs nothing when nothing is
 // left out and the sheets are as few as the area allows.
+// settings.tidy with bit 4 (on_nest_solve sets it after Collision): many equal parts are also tried in regular rows, by a
+// second short search, even when nothing is left out and no sheet can be saved.
 // seconds > 0: a fixed amount of work ends the search, about one to four seconds of one processor, so the same seed gives the
 // same layout; the clock ends it after `seconds` only on a job far larger than that. 0: its generations end it. on_nest_stop ends it at once, and after on_nest_stop it does not start.
 // The job holds, and the search keeps: the sheets of the batch with their holes, the rotation number of every group,
@@ -410,7 +412,8 @@ typedef struct on_nest_options {
                              // goes back to an earlier sheet. Not with Collision
     int use_holes, tidy;     // 1, 1: bool. Small parts may lie in holes of others, use_holes = 2 with Collision: they go there first;
                              // loose parts are put where they touch most
-    int exact_fit;           // 1: bool. Collision, Constructive: also try the search of NFP when parts or sheets are left over
+    int exact_fit;           // 1: bool. Collision, Constructive: also try the search of NFP when parts or sheets are left over; after
+                             // Collision also regular rows of many equal parts, for a larger rest (on_nest_exact_fit)
     int seed;                // 1
     int generations;         // 10. NFP
     int placement;           // 1. NFP: 0 smallest rectangle, 1 towards one side, 2 smallest convex hull, 3 bottom left

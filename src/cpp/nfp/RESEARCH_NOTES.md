@@ -486,7 +486,15 @@ search goes on from the best. Turns are those the solver has, no free angle of t
 - Only five of the 24 development jobs get rows (strips never do). 10 s, median: stool_x10 +4.3 (5 seeds), bins_trousers +1.6 (17), bins_swim and
   three_sheet_sizes 0.0, bins_shirts -0.3 (17 seeds, mean -0.3, from -4.0 to +4.0: the clock decides more than the rows). The other 19 run the same code as before.
 
-- Not done: a given order of the parts, rows in Collision.
+- Tried and left out: comparing the usual layout, pairs and rows after the tidy finish instead of before it. Another choice in 13 of 125 solves, on the
+  benchmark jobs one run better by 0.07; 18 % more processor time. Only the best three, only with rows: 17 other jobs with rows and other parts, 5 seeds,
+  +0.32 points in the mean against +0.13 for more generations in the same time, but from two jobs alone (+4.5 and +0.9), nothing on the others.
+- Not done: a given order of the parts.
+
+Rows after Collision (`exact_fit` in `nest_job.cpp`): the search of OpenNest2 that follows Collision ran only when parts were left out or a sheet could be
+saved. Many equal parts now get three more generations of it with the rows, also when only the rest can grow. The better layout stays, so no job loses.
+- 4000 rounds, 3 seeds, through `on_nest_solve`. 10 jobs with many equal parts: +2.15 points [+0.84, +3.73], no sheet more, 7 % more time; against Collision
+  with more rounds in the same time +1.55 [+0.03, +3.21]. 23 other development jobs: 21 with the same layouts, shirts +0.37 and trousers +0.34.
 
 
 ## Several attempts (2026-12-26, `src/opennest_core/attempts.h`)

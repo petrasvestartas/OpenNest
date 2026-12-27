@@ -161,13 +161,13 @@ def apply(struct, settings):
     return struct
 
 
-def exact_fit(core, job, rotations, seed, spent, timed):
+def exact_fit(core, job, rotations, seed, spent, timed, rows=0):
     """The search of OpenNest2 when parts are left out or sheets could be saved, with the limit the engine itself gives it:
     seconds of the clock up to core version 18, a fixed amount of work since 19. With fixed work the old one gets three
     generations instead, so that a run can be repeated."""
     turns = 4 if rotations % 4 == 0 else 2 if rotations % 2 == 0 else 1
     by_work = core.on_core_version() >= 19
-    s = NfpSettings(C.sizeof(NfpSettings), turns, 1, seed, 10, 10, 20 if timed or by_work else 3, 1, 1, 1, 1, 0, 0, 2, 0.0, 0.0, 360.0)
+    s = NfpSettings(C.sizeof(NfpSettings), turns, 1, seed, 10, 10, 20 if timed or by_work else 3, 1, 1, 1, 1, 0, 0, 2 | 4 * rows, 0.0, 0.0, 360.0)
     core.on_exact_fit_seconds.restype = D
     return job.need(core.on_nest_exact_fit(job.h, 0, C.byref(s), D(core.on_exact_fit_seconds(D(spent)) if timed or by_work else 0.0)))
 
@@ -189,7 +189,7 @@ def solve(libraries, job_doc, solver, seed, work=0, seconds=0.0, settings=None):
         job.need(core.on_nest_solve_nfp(job.h, C.byref(s)))
         return job.result(), info
     if solver == COLLISION:
-        tidy, f = int(settings.pop("tidy", 1)), Flat()
+        tidy, rows, f = int(settings.pop("tidy", 1)), int(settings.pop("rows", 1)), Flat()
         job.need(core.on_nest_flatten(job.h, 0, C.byref(f)))
         s = apply(NpParams(num_rotations=3600, seed=seed, iter_mode=1, iter_budget=max(1, int(work)), n_starts=1, part_holes_mode=1, pole_max=48,
                            final_compact=1, fit_mode=0, max_sheets=f.sheet_count), settings)
@@ -208,7 +208,7 @@ def solve(libraries, job_doc, solver, seed, work=0, seconds=0.0, settings=None):
         turns = 0
         if s.fit_mode != 1:
             before = time.process_time()
-            info["exact_fit"] = exact_fit(core, job, s.num_rotations, seed, before - start, timed)
+            info["exact_fit"] = exact_fit(core, job, s.num_rotations, seed, before - start, timed, rows)
             info["exact_fit_cpu"] = round(time.process_time() - before, 3)
     else:
         tidy, engine = int(settings.pop("tidy", 1)), libs["constructive"]

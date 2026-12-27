@@ -14,6 +14,7 @@
 #include "EngineTurn.h"
 #include "NfpWorker.h"
 #include "ring_math.h"
+#include "regular_rows.h"
 #include "sheet_layout.h"
 
 namespace on_core {
@@ -27,6 +28,8 @@ constexpr double CLOSED = 1e-9;       // closing point repeats the first one wit
 // were placed with each. It takes 7 % of the time of the solver (median of 44 solves), at most 22 % on one job.
 constexpr int EXACT_FIT_WORK = 16000;
 constexpr int SHEET_LESS_WORK = 2000;            // of it for one sheet less: rows and grids are found at once, more brought nothing
+// The same for regular rows of many equal parts: a short search, so that the rows get their turn.
+constexpr int ROWS_WORK = 16000, ROWS_GENERATIONS = 3;
 constexpr double SAME = 1e-6;         // tolerance of the constructive engine's sheet checks
 
 [[noreturn]] void reject(const char* text) { throw std::invalid_argument(text); }
@@ -391,6 +394,20 @@ static std::pair<int, int> left_and_used(const std::vector<Instance>& parts) {
     return {left, static_cast<int>(seen.size())};
 }
 
+// used: what the parts need now, the last sheet up to a straight cut, in sheets as large as the first.
+bool NestJob::rows_may_help(int batch, const std::vector<Instance>& parts) const {
+    const std::vector<int> own = sheets_of_batch(batch);
+    const LayoutValue v = value(batch, parts);
+    const double sheet = own.empty() ? 0.0 : net_area(sheets[own[0]]);
+    if (sheet <= 0) return false;
+    const double used = (v.area - v.rest) / sheet;
+    return std::any_of(groups.begin(), groups.end(), [&](const GroupEntry& g) {
+        if (g.batch != batch) return false;
+        const Box box = box_of(g.rings[0]);
+        return rowsMayHelp(g.copies, ring_area(g.rings[0]), box.hi.x - box.lo.x, box.hi.y - box.lo.y, sheet, used);
+    });
+}
+
 bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double seconds, bool typed) {
     if (batch < 0 || batch >= static_cast<int>(engine_results.size()) || !engine_results[batch].given ||
         batch >= static_cast<int>(flats.size()))
@@ -406,7 +423,9 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double secon
     std::sort(largest.rbegin(), largest.rend());
     int needed = 0;                                 // the fewest sheets whose area holds the parts
     for (double sum = 0.0; needed < static_cast<int>(largest.size()) && sum < parts_area; needed++) sum += largest[needed];
-    if (left == 0 && used_now <= needed) return false;
+    const bool to_save = left > 0 || used_now > needed;
+    const bool rows = (settings.tidy & 4) != 0 && settings.input_order == 0 && rows_may_help(batch, r.parts);
+    if (!to_save && !rows) return false;
     const auto asked = std::chrono::steady_clock::now();
     const auto waited = [&] { return typed ? std::chrono::duration<double>(std::chrono::steady_clock::now() - asked).count() : 0.0; };
     const EngineTurn turn(EngineTurn::nfp, [&] { return !stop_requested && (seconds <= 0 || waited() < seconds); });
@@ -419,18 +438,23 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double secon
     attempt = {settings.seed};
     const long long begun = nest::NfpWorker::Work;
     const auto start = std::chrono::steady_clock::now();
-    std::vector<Instance> other = nfp_batch(batch, settings, false, seconds, seconds > 0 ? EXACT_FIT_WORK : 0);
-    clock_ended = clock_ended || nfp_clock_ended() != 0;
-    bool taken = better(value(batch, other), value(batch, r.parts));
-    if (!taken) other = r.parts;
+    const auto spent = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
+    std::vector<Instance> other = r.parts;
+    bool taken = false;
+    const auto take_better = [&](std::vector<Instance> made) {
+        clock_ended = clock_ended || nfp_clock_ended() != 0;
+        if (!better(value(batch, made), value(batch, other))) return false;
+        other = std::move(made);
+        return taken = true;
+    };
+    if (to_save) take_better(nfp_batch(batch, settings, false, seconds, seconds > 0 ? EXACT_FIT_WORK : 0));
     // All copies have a place, but on more sheets than their area asks for. The engine looks for exact rows and grids only while
     // copies are left out, so it gets the sheets in use without the last one, for the work that is left.
-    while (!stop_requested) {
+    while (to_save && !stop_requested) {
         const auto [out, on] = left_and_used(other);
         if (out > 0 || on <= needed) break;
         const int rest = EXACT_FIT_WORK - static_cast<int>((nest::NfpWorker::Work - begun) / 1000);
-        const std::chrono::duration<double> spent = std::chrono::steady_clock::now() - start;
-        const bool late = seconds > 0 && spent.count() >= seconds;
+        const bool late = seconds > 0 && spent() >= seconds;
         clock_ended = clock_ended || late;
         if (late || (seconds > 0 && (rest < EXACT_FIT_WORK / 20 || nfp_clock_ended()))) break;
         std::set<int> offered;
@@ -439,11 +463,14 @@ bool NestJob::exact_fit(int batch, const on_nfp_settings& settings, double secon
         const int last = *offered.rbegin();         // never an earlier one: the sheets are filled in the given order
         if (net_area(sheets[own[last]]) > room) break;
         offered.erase(last);
-        std::vector<Instance> fewer = nfp_batch(batch, settings, false, seconds > 0 ? seconds - spent.count() : 0.0, seconds > 0 ? std::min(rest, SHEET_LESS_WORK) : 0, &offered);
-        clock_ended = clock_ended || nfp_clock_ended() != 0;
-        if (!better(value(batch, fewer), value(batch, other))) break;
-        other = std::move(fewer);
-        taken = true;
+        if (!take_better(nfp_batch(batch, settings, false, seconds > 0 ? seconds - spent() : 0.0,
+                                   seconds > 0 ? std::min(rest, SHEET_LESS_WORK) : 0, &offered)))
+            break;
+    }
+    if (rows && !stop_requested && (seconds <= 0 || spent() < seconds)) {
+        on_nfp_settings few = settings;
+        few.generations = ROWS_GENERATIONS;
+        take_better(nfp_batch(batch, few, false, seconds > 0 ? seconds - spent() : 0.0, seconds > 0 ? ROWS_WORK : 0));
     }
     if (!taken) return false;
     // into the order of the given result (flats holds only the last run of sheets of different shape): a copy

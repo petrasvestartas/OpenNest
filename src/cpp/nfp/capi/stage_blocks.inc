@@ -117,9 +117,7 @@ public:
 private:
     static constexpr double kPairShare = 0.9; // of the time limit; after that nothing new begins
     static constexpr double kGain = 0.05;     // a block must fill its box by this much more than the part alone
-    static constexpr int kMany = 6;           // copies of a part from which on rows are offered
     static constexpr int kFewest = 4;         // copies in a block of rows
-    static constexpr double kCover = 0.25;    // a part in rows covers this much of a sheet
     static constexpr double kBehind = 1.01;   // the first two tries are both longer than the usual layout by this
 
     bool stopped() const { return g_cancel.load() || time.past(kPairShare); }
@@ -265,10 +263,9 @@ private:
         for (int i = 0; i < job.part_count; i++) {
             if (time.past(kPairShare)) return 0;
             const int quantity = parts[i].quantity, points = pointCount(parts[i].outer);
-            if (quantity < kMany || points > 400) continue;
+            if (points > 400) continue;
             const Extent box = boxOfPart(i);
-            if (box.area > 0.999 * box.width * box.height) continue;
-            if (box.area * quantity < kCover * first_area * std::min(1.0, usual.used)) continue;
+            if (!on_core::rowsMayHelp(quantity, box.area, box.width, box.height, first_area, usual.used)) continue;
             countRows(points);
             repeats[i].emplace(parts[i].outer, steps(i), anyAngle(i), params->spacing);
             if (repeats[i]->ok())

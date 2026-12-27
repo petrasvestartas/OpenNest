@@ -27,6 +27,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   Such jobs take about twice, at most four times as long; not with a given order of parts.
 - OpenNest2 lays parts that have other parts in their holes in rows and pairs too, and keeps such a layout when it saves height instead of length.
 - OpenNestConstructive starts from regular rows too when a job has many equal parts, within the same time.
+- OpenNestCollision also tries regular rows when a job has many equal parts, and keeps them when they leave a larger rest.
 - Parts on open ground, round ones too, go into the holes of other parts where they fit, with `Tidy` on and all three solvers. What lies in a hole
   stays in holes, unless the layout gets shorter or a sheet is saved.
 - OpenNestConstructive is faster, most of all with rings and other parts with holes drawn with many points. The same number of constructions gives

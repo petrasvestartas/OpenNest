@@ -278,6 +278,7 @@ private:
     void nfp_all_batches(const on_nfp_settings& settings, double seconds);
     void solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset, double seconds);
     std::vector<int> sheet_order(int batch) const;     // numbers within the batch, in the order of the attempt
+    bool rows_may_help(int batch, const std::vector<Instance>& parts) const;
     // wide: the wider search. Only when OpenNest2 is the solver asked for, see exact_fit.
     std::vector<Instance> nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds = 0.0, int work = 0,
                                     const std::set<int>* only = nullptr);

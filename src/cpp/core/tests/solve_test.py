@@ -492,6 +492,26 @@ def one_sheet_less(lib):
         check(f"{NAMES[solver]}: all placed, and then on one sheet less", left == 0 and len(used) == 3, (left, used, job.error()))
 
 
+def many_equal(lib):
+    """Of parts that lie on one sheet nothing can be saved but rest: many equal ones are laid in rows for it, a few are not."""
+    u = [(0, 0), (160, 0), (160, 110), (130, 110), (130, 28), (30, 28), (30, 110), (0, 110), (0, 0)]
+    for copies in (45, 5):
+        used, layouts = [], []
+        for exact_fit in (0, 1):
+            job = Job(lib)
+            job.drawn_sheet(rectangle(1000, 700))
+            job.drawn_part(u, copies=copies, rotations=2)
+            left = job.solve(options(lib, 1, exact_fit=exact_fit, spacing=3))
+            layouts.append(job.drawn_result()[0])
+            boxes = [box(p[3]) for p in layouts[-1]]
+            used.append(min(max(b[2] for b in boxes) / 1000, max(b[3] for b in boxes) / 700))
+            check(f"Collision, {copies} equal parts, exact_fit {exact_fit}: all on one sheet", left == 0 and {p[2] for p in layouts[-1]} == {0}, (left, job.error()))
+        if copies == 45:
+            check("Collision: 45 equal parts in rows leave a larger rest", used[1] < used[0] - 0.02, used)
+        else:
+            check("Collision: 5 equal parts are not tried in rows", layouts[0] == layouts[1], used)
+
+
 def set_of(sets):
     return set().union(*sets)
 
@@ -580,7 +600,7 @@ def main():
         for shared in (every_solver, drawn, max_sheets, angles_of_groups, few_parts, nothing_to_save):     # they ask for each of their pieces
             shared(lib)
         typed_time(lib, files[2])
-        for piece in (wrong_drawings, angles, strips, typed_second, one_sheet_less, refused):
+        for piece in (wrong_drawings, angles, strips, typed_second, one_sheet_less, many_equal, refused):
             if mine():
                 piece(lib)
         if mine():

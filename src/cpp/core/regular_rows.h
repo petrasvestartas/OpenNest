@@ -29,6 +29,14 @@ struct RowLayout {
     double density = 0;              // share of the plane the repeat fills
 };
 
+// Whether rows are worth a try: many copies of a part that is no rectangle and that cover much of a sheet, or of what is used
+// of a single one. used: sheets in use, the last one up to a straight cut.
+inline bool rowsMayHelp(int copies, double area, double width, double height, double sheet_area, double used) {
+    constexpr int kMany = 6;
+    constexpr double kCover = 0.25;
+    return copies >= kMany && area <= 0.999 * width * height && area * copies >= kCover * sheet_area * std::min(1.0, used);
+}
+
 class RegularRows {
 public:
     // ring: x,y without holes. rotations: the part turns by steps of 360 / rotations; any_angle: by any angle as well.
