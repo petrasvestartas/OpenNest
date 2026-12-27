@@ -1,0 +1,4 @@
+{"job": "swim", "seed": 1, "var": "K", "T": 10.0, "cpu": 10.16, "msg": "", "valid": true, "complete": true, "filled": 29.0221, "sheets": 1, "placed": 48, "parts": 48, "violations": {}, "shortfall": 0.0}
+{"job": "trousers", "seed": 1, "var": "K", "T": 10.0, "cpu": 10.31, "msg": "", "valid": true, "complete": true, "filled": 86.7362, "sheets": 1, "placed": 64, "parts": 64, "violations": {}, "shortfall": 0.0}
+{"job": "albano", "seed": 1, "var": "K", "T": 10.0, "cpu": 10.16, "msg": "", "valid": true, "complete": true, "filled": 83.6022, "sheets": 1, "placed": 24, "parts": 24, "violations": {}, "shortfall": 0.0}
+{"job": "shirts", "seed": 1, "var": "K", "T": 10.0, "cpu": 10.29, "msg": "", "valid": true, "complete": true, "filled": 30.7515, "sheets": 1, "placed": 99, "parts": 99, "violations": {}, "shortfall": 0.0}
