@@ -13,6 +13,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   sheet and turn them edge against edge. It takes typically 30, at most about 90 seconds of one processor more; the option `Fewer Sheets` turns it off.
 - After that search OpenNestCollision moves all parts at once onto one sheet fewer, typically ten seconds more. It saves sheets above all with long
   curved parts: 10 of 285 sheets on 14 test jobs with three seeds, 5 of 114 on 18 new ones, and none got worse.
+- That step tries up to five times when the parts cover 70 to 80 % of the sheets it aims at. 16 timber plates reach the fewest sheets in 37 of 40
+  solves instead of 20; other jobs of this kind take about 40 seconds of one processor more.
 - L- and U-shaped sheets, sheets with holes and slanted offcuts: all three solvers find most layouts that fill them without waste. They now place parts
   exactly as wide as an arm of the sheet, and the search above also runs for a single sheet, and for up to 30 parts a sheet that leave no waste.
 - OpenNest2 also places a part with an inner corner, such as an L, round the corner of a hole in the sheet. It never did, however much room there was.

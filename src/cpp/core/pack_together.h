@@ -7,7 +7,7 @@
 
 // The step after the search over sheet groups: the poorest sheet is dropped, and Collision moves all parts on the others
 // at the same time until none overlap. That finds sheets which a filler that lays part after part does not, above all with curved
-// parts. Again while it succeeds.
+// parts. Again while it succeeds, and with a few other seeds where it nearly could.
 namespace on_core {
 
 struct TogetherSettings {

@@ -27,6 +27,10 @@ constexpr int BY_WORK = 8; // np_nest_multi, flags: ends by work
 // short one does not; elsewhere it found nothing more.
 constexpr double SHORT_WORK = 1e8, LONG_WORK = 6e8;
 constexpr double LOOSE_FILL = 0.7; // share of the sheets that the parts cover
+// Whether a short search finds the layout depends on its seed. Up to this fill others are tried too, together with no more
+// work than one long search; on fuller sheets nothing was ever found, and one try is enough to see that.
+constexpr double DENSE_FILL = 0.8;
+constexpr int MOST_TRIES = 5;
 constexpr double TOUCH = 1e-6; // of the sheet size: parts are nested so much larger, and may lie so deep in each other
 
 struct Box {
@@ -62,6 +66,15 @@ bool fits_empty(const TidyGroup& part, const Box& sheet) {
         if (b.x1 - b.x0 <= sheet.x1 - sheet.x0 && b.y1 - b.y0 <= sheet.y1 - sheet.y0) return true;
     }
     return false;
+}
+
+struct Effort {
+    double work;
+    int tries; // each with another seed
+};
+Effort effort_at(double fill) {
+    if (fill <= LOOSE_FILL) return {LONG_WORK, 1};
+    return {SHORT_WORK, fill <= DENSE_FILL ? MOST_TRIES : 1};
 }
 
 // Asks the engine to end, again and again because it forgets a stop when it starts, once the user or the clock says so.
@@ -273,10 +286,12 @@ TogetherReport pack_together(const std::vector<TidyGroup>& groups, const TidyShe
         Clock::now() + std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(settings.seconds));
     const auto stopped = [&] { return settings.stopped && settings.stopped(); };
     const auto late = [&] { return settings.seconds > 0 && Clock::now() > end; };
+    int failed = 0; // tries for the present number of sheets
     for (int tries = 0; !stopped(); tries++) {
         const std::vector<int> sheets = goal(groups, copies);
         const double fill = parts / (static_cast<double>(sheets.size()) * stock); // infinite without a sheet
         if (fill > 1) break;
+        const Effort effort = effort_at(fill);
         std::vector<TidyCopy> made;
         const auto asked = Clock::now();
         {
@@ -284,15 +299,16 @@ TogetherReport pack_together(const std::vector<TidyGroup>& groups, const TidyShe
             report.engine_busy = report.engine_busy || Clock::now() - asked > std::chrono::milliseconds(100);
             if (turn && !late()) {
                 const Watch watch(settings, end);
-                made = try_on(sheets, in, groups, copies, fill <= LOOSE_FILL ? LONG_WORK : SHORT_WORK,
-                              settings.seed + tries, settings.engine);
+                made = try_on(sheets, in, groups, copies, effort.work, settings.seed + tries, settings.engine);
             }
         }
         if (made.empty() || !layout_is_valid(groups, sheet, made, hair)) {
             report.clock_ended = late() && !stopped();
-            break;
+            if (report.clock_ended || ++failed == effort.tries) break;
+            continue;
         }
         copies = std::move(made);
+        failed = 0;
     }
     report.engine_busy = report.engine_busy && report.clock_ended;
     return report;
