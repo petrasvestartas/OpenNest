@@ -42,6 +42,10 @@ struct Value {
         if (!is_number()) throw std::runtime_error(std::string(what) + " must be a number");
         return num;
     }
+    const std::string& as_string(const char* what) const {
+        if (!is_string()) throw std::runtime_error(std::string(what) + " must be a string");
+        return str;
+    }
     // Object member lookup; nullptr when absent (or when this is not an object).
     const Value* find(const std::string& key) const {
         if (!is_object()) return nullptr;

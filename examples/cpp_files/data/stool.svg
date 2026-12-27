@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1720 1000">
+  <!-- A stool for one sheet of plywood: seat, two legs that fit into each other, wedges, and a small tray. -->
+  <g id="sheet" fill="none" stroke="gray">
+    <path d="M 800 20 H 1700 V 640 L 1600 740 H 800 Z"/>
+  </g>
+  <g id="parts" fill="none" stroke="black">
+    <!-- the seat with a handle and four slots -->
+    <circle cx="190" cy="190" r="170"/>
+    <path d="M 150 175 h 80 a 15 15 0 0 1 0 30 h -80 a 15 15 0 0 1 0 -30 z"/>
+    <rect x="60" y="184" width="50" height="12"/>
+    <rect x="270" y="184" width="50" height="12"/>
+    <rect x="184" y="60" width="12" height="50"/>
+    <rect x="184" y="270" width="12" height="50"/>
+    <!-- the legs: one is open at the top, the other one at the bottom -->
+    <path id="leg_a" d="M 400 50 h 124 v 170 h 12 v -170 h 124 c 0 120 20 230 60 330 h -90 q -100 -110 -200 0 h -90 c 40 -100 60 -210 60 -330 z"/>
+    <path id="leg_b" d="M 400 450 h 260 c 0 120 20 230 60 330 h -90 c -30 -60 -60 -90 -94 -90 v -70 h -12 v 70 c -34 0 -64 30 -94 90 h -90 c 40 -100 60 -210 60 -330 z"/>
+    <!-- wedges, turned -->
+    <g transform="translate(60 480) rotate(-20)">
+      <polygon points="0,0 120,10 120,40 0,50"/>
+      <polygon points="0,70 120,80 120,110 0,120"/>
+    </g>
+    <!-- the tray with rounded sides -->
+    <ellipse cx="190" cy="800" rx="150" ry="90"/>
+    <ellipse cx="190" cy="800" rx="90" ry="40"/>
+    <text x="150" y="980">stool</text>
+  </g>
+</svg>

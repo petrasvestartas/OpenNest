@@ -1,7 +1,7 @@
 name: Examples (standalone C++ / C# apps)
 
 # Builds the native engines from source and the two standalone example apps (examples/cpp_console +
-# examples/csharp_console) via the CMake superbuild, then RUNS both on Windows, macOS and Linux —
+# examples/csharp_console) via the CMake superbuild, then RUNS both and the tests of examples/cpp_files on Windows, macOS and Linux —
 # so the C ABI usage shown in docs/api/cpp/ and docs/api/csharp/ is always proven to compile & run.
 
 on:
@@ -51,3 +51,20 @@ jobs:
 
       - name: Run both examples (must exit 0)
         run: cmake --build examples/build --target run_examples --config Release
+
+      - name: Test the examples that read files
+        run: ctest --test-dir examples/build/cpp_files -C Release --output-on-failure
+
+      - name: Pack the shipped model with all three solvers
+        shell: bash
+        run: |
+          program=$(find examples/build/cpp_files/bin -name 'uv_atlas*' -type f | grep -E 'uv_atlas(\.exe)?$')
+          for solver in opennest2 collision constructive; do
+            "$program" examples/cpp_files/data/annen_plates.obj --solver $solver --threads 4 --out atlas/$solver
+          done
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uv-atlas-${{ matrix.os }}
+          path: atlas

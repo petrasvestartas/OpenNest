@@ -131,6 +131,7 @@ nav:
           - "11 3D nesting": api/cpp/11_nest_3d.md
           - "12 Rotation limits and fixed order": api/cpp/12_rotation_and_order.md
           - "13 Zero distance and cut lines": api/cpp/13_cut_lines.md
+          - "Files: SVG, DXF, JSON, OBJ": api/cpp/files.md
       - "C#":
           - api/csharp/index.md
           - "01 Collision": api/csharp/01_collision.md

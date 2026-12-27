@@ -20,6 +20,8 @@ The options and defaults are those of the C# class [`Nesting`](../csharp/14_all_
 
 One header: [`opennest.hpp`](https://github.com/petrasvestartas/OpenNest/blob/main/src/api/cpp/opennest.hpp). The engine libraries lie next to the program.
 
+Real data: [nest SVG, DXF, JSON and OBJ files](files.md), with a check and a picture of the result.
+
 ## Examples with the plain C functions
 
 Four engines with plain C functions. Every example is a small project: download it and run `run.bat` (Windows) or

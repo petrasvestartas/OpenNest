@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(opennest_examples NONE)
 
-# Builds the solvers and the two example programs, in C++ and C#:
+# Builds the solvers, the two example programs in C++ and C#, and the programs of cpp_files:
 #   cmake -S examples -B examples/build        (Windows: add -A x64)
 #   cmake --build examples/build --config Release
 #   cmake --build examples/build --target run_examples --config Release   # build and run both
@@ -49,7 +49,16 @@ else()
   message(WARNING "dotnet not found - skipping the C# example (the C++ example still builds & runs).")
 endif()
 
-# --- 4) convenience target: run both examples (each prints the placements it computed) ---
+# --- 4) the programs that read files (their own CMakeLists; builds all three 2D solvers) ---
+option(OPENNEST_UV_ATLAS "Build uv_atlas, which downloads one header" ON)
+ExternalProject_Add(cpp_files
+  SOURCE_DIR  ${CMAKE_CURRENT_SOURCE_DIR}/cpp_files
+  BINARY_DIR  ${CMAKE_BINARY_DIR}/cpp_files
+  CMAKE_ARGS  -DCMAKE_BUILD_TYPE=Release -DOPENNEST_UV_ATLAS=${OPENNEST_UV_ATLAS} -DOPENNEST_FILES_TESTS=ON
+  INSTALL_COMMAND ""
+  BUILD_ALWAYS 1)
+
+# --- 5) convenience target: run both examples (each prints the placements it computed) ---
 add_custom_target(run_examples
   COMMAND ${CMAKE_COMMAND} -DCPP_BIN=${CMAKE_BINARY_DIR}/cpp_console -P ${CMAKE_CURRENT_SOURCE_DIR}/run_cpp.cmake
   VERBATIM USES_TERMINAL)

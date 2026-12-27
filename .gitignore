@@ -47,3 +47,6 @@ src/cpp/nfp/out/*
 !src/cpp/nfp/out/baseline.csv
 !src/cpp/nfp/out/part5.txt
 !src/cpp/nfp/out/tshape.txt
+
+# Models are built files elsewhere, here they belong to an example
+!examples/cpp_files/data/*.obj

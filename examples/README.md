@@ -3,6 +3,9 @@
 Two programs without Rhino, in C++ (`cpp_console`, uses [opennest.hpp](../src/api/cpp/opennest.hpp)) and in C# (`csharp_console`). Each nests a few
 parts on a sheet with a hole and prints the layout.
 
+[`cpp_files`](cpp_files/README.md) nests real data: SVG, DXF, JSON and OBJ files, or points in the source. It checks the layout and draws it. One of its
+programs downloads a header; `-DOPENNEST_UV_ATLAS=OFF` leaves it out.
+
 ```bash
 cmake -S examples -B examples/build            # Windows: add -A x64
 cmake --build examples/build --config Release

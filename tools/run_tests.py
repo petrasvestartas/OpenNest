@@ -32,6 +32,7 @@ ENGINES = {
     "job": ("src/cpp/command_line", []),
     "spectral": ("src/cpp/packing_3d", ["-DNEST_SPECTRAL_BUILD_CLI=ON"]),
     "constructive": ("src/cpp/constructive", ["-DBUILD_TESTING=ON"]),
+    "files": ("examples/cpp_files", ["-DOPENNEST_FILES_TESTS=ON"]),  # downloads one header the first time
 }
 OLD_FOLDERS = {"nfp": "opennest_cpp", "spectral": "nest_spectral_cpp"}   # in src, of a base version before the sources moved
 
@@ -89,6 +90,7 @@ def tests(full, base):
     yield "3D jobs", [[*PY, "src/cpp/packing_3d/tools/pack_bench.py", spectral, *quick]], ["spectral"], []
     yield "constructive", [["ctest", "--test-dir", str(BUILD / "constructive"), "-C", "Release", "--output-on-failure"]], \
         ["constructive"], []
+    yield "examples with files", [["ctest", "--test-dir", str(BUILD / "files"), "-C", "Release", "--output-on-failure"]], ["files"], []
     yield "constructive jobs", [[*PY, "src/cpp/core/tests/constructive_job_test.py", nfp,
                                  str(built("constructive", "nest_constructive" + LIB))]], ["nfp", "constructive"], ["shapely"]
     constructive, physics = str(built("constructive", "nest_constructive" + LIB)), str(built("physics", "nest_physics" + LIB))

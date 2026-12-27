@@ -1,0 +1,22 @@
+{
+  "schema": "opennest.job/1",
+  "units": "mm",
+  "name": "picture frames and corner blocks",
+  "spacing": 6,
+  "margin": 10,
+  "parts": [
+    { "name": "large frame", "qty": 3,
+      "outer": [[0, 0], [420, 0], [420, 320], [0, 320]],
+      "holes": [[[60, 60], [360, 60], [360, 260], [60, 260]]] },
+    { "name": "small frame", "qty": 5,
+      "outer": [[0, 0], [240, 0], [240, 180], [0, 180]],
+      "holes": [[[40, 40], [200, 40], [200, 140], [40, 140]]] },
+    { "name": "corner block", "qty": 10,
+      "outer": [[0, 0], [90, 0], [90, 30], [30, 90], [0, 90]] },
+    { "name": "stand, not turned", "qty": 4, "rotations": 1,
+      "outer": [[0, 0], [160, 0], [100, 50], [100, 190], [60, 190], [60, 50]] }
+  ],
+  "sheets": [
+    { "name": "board", "count": 2, "outer": [[0, 0], [1000, 0], [1000, 700], [0, 700]] }
+  ]
+}

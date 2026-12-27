@@ -38,6 +38,10 @@ GitHub Releases. Each entry describes what the release actually changed.
 - `Any Sheet Order` of OpenNest2, off by default (`AnySheetOrder` in the Rhino command): the largest sheets first are tried as well.
 - The live preview and `Progress` work for all three solvers in Grasshopper, the Rhino command, C#, C++ and Python.
 
+**C++ examples with real data**
+- `examples/cpp_files`: `from_memory` nests points in the source, `from_file` the shapes of SVG, DXF, JSON and OBJ files, `uv_atlas` packs the
+  texture islands of an OBJ file into one square. All check the layout without the solvers and draw it.
+
 **Changed defaults and times**
 - `Seconds` 10 of OpenNestConstructive is the default, and the search for fewer sheets comes on top. Any other time holds for both, and
   the solver goes on with what the search leaves; below 5 seconds it gets all of it.

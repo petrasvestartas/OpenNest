@@ -1,0 +1,76 @@
+cmake_minimum_required(VERSION 3.20)
+project(opennest_files LANGUAGES CXX)
+
+# Everything goes into one folder: nfp_nest looks for the two other engines next to itself.
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release)      # without it GCC and Clang build the solvers many times slower
+endif()
+
+# --- the three solvers of OpenNest, from the sources in this repository ---
+set(BUILD_TESTING OFF CACHE BOOL "The tests of the solvers" FORCE)
+get_filename_component(REPOSITORY ${CMAKE_CURRENT_SOURCE_DIR}/../.. ABSOLUTE)
+add_subdirectory(${REPOSITORY}/src/cpp/nfp nfp_nest EXCLUDE_FROM_ALL)
+add_subdirectory(${REPOSITORY}/src/cpp/collision nest_physics EXCLUDE_FROM_ALL)
+add_subdirectory(${REPOSITORY}/src/cpp/constructive nest_constructive EXCLUDE_FROM_ALL)
+
+# --- what the programs share ---
+find_package(Threads REQUIRED)
+add_library(shared STATIC
+    readers/curves.cpp readers/drawing.cpp readers/dxf_entities.cpp readers/job.cpp
+    readers/read_dxf.cpp readers/read_json.cpp readers/read_obj.cpp readers/read_svg.cpp
+    readers/svg_numbers.cpp readers/svg_path.cpp readers/svg_tags.cpp
+    shared/arguments.cpp shared/check.cpp shared/files.cpp shared/measure.cpp shared/numbers.cpp
+    shared/picture.cpp shared/report.cpp)
+target_compile_features(shared PUBLIC cxx_std_17)
+target_include_directories(shared PUBLIC readers shared ${REPOSITORY}/src/cpp/core)
+target_include_directories(shared SYSTEM PUBLIC ${REPOSITORY}/src/api/cpp)            # opennest.hpp
+target_include_directories(shared SYSTEM PRIVATE ${REPOSITORY}/src/cpp/command_line)  # json_mini.hpp
+target_link_libraries(shared PUBLIC nfp_nest Threads::Threads ${CMAKE_DL_LIBS})
+add_dependencies(shared nest_physics nest_constructive)
+if(MSVC)
+    target_compile_options(shared PUBLIC /W4)
+    # windows.h, which opennest.hpp includes, has macros "min" and "max" and a function "Polygon"
+    target_compile_definitions(shared PUBLIC NOMINMAX NOGDI)
+else()
+    target_compile_options(shared PUBLIC -Wall -Wextra)
+endif()
+
+add_executable(from_memory from_memory.cpp)
+target_link_libraries(from_memory PRIVATE shared)
+add_executable(from_file from_file.cpp)
+target_link_libraries(from_file PRIVATE shared)
+
+# --- uv_atlas: needs one header, tinyobjloader (MIT), which is downloaded once ---
+option(OPENNEST_UV_ATLAS "Build uv_atlas. OFF: nothing is downloaded" ON)
+if(OPENNEST_UV_ATLAS)
+    include(FetchContent)
+    FetchContent_Declare(tinyobjloader
+        URL      https://raw.githubusercontent.com/tinyobjloader/tinyobjloader/v2.0.1/tiny_obj_loader.h
+        URL_HASH SHA256=1d2179c6e2b477fffbe586d046d3fde02dcafe8dd4125eff61bd1d7201e62d15
+        DOWNLOAD_NO_EXTRACT TRUE)
+    FetchContent_MakeAvailable(tinyobjloader)
+
+    add_executable(uv_atlas uv_atlas/main.cpp uv_atlas/model.cpp uv_atlas/islands.cpp uv_atlas/fit.cpp uv_atlas/pack.cpp)
+    target_include_directories(uv_atlas SYSTEM PRIVATE ${tinyobjloader_SOURCE_DIR})
+    target_link_libraries(uv_atlas PRIVATE shared Clipper2)
+endif()
+
+# --- the tests: ctest --test-dir <build folder> -C Release ---
+option(OPENNEST_FILES_TESTS "Build the tests" OFF)
+if(OPENNEST_FILES_TESTS)
+    enable_testing()
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(check_test test/check_test.cpp)
+    target_link_libraries(check_test PRIVATE shared)
+    add_test(NAME check COMMAND check_test)
+    add_test(NAME from_memory COMMAND from_memory)
+    add_test(NAME from_file
+                 COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test/from_file_test.py $<TARGET_FILE:from_file>)
+    if(OPENNEST_UV_ATLAS)
+        add_test(NAME uv_atlas
+                 COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test/uv_atlas_test.py $<TARGET_FILE:uv_atlas>)
+    endif()
+endif()
