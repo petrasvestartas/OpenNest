@@ -27,7 +27,7 @@ PACKAGES = ["rh8_0-win", "rh8_0-mac", "rh9_0-win", "rh9_0-mac"]
 
 
 def run(*args, check=True):
-    return subprocess.run(args, cwd=ROOT, check=check, capture_output=True, text=True).stdout
+    return subprocess.run(args, cwd=ROOT, check=check, capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
 
 
 def get(url, accept="application/json"):
