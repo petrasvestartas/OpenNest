@@ -13,9 +13,13 @@ DATA = Path(__file__).resolve().parent.parent / "data"
 QUARTER = math.tan(math.pi / 8)  # the bulge of a quarter circle
 
 
-def run(folder, file, *options):
+# The search of OpenNest2 for the stool takes 0.7 seconds on a fast computer. With 1 second a slow one had no layout.
+ENOUGH_FOR_A_LAYOUT = 10
+
+
+def run(folder, file, *options, seconds=1):
     """Returns the exit code, what the program printed and the numbers of the JSON file."""
-    command = [PROGRAM, str(file), "--seconds", "1", "--out", folder, *options]
+    command = [PROGRAM, str(file), "--seconds", str(seconds), "--out", folder, *options]
     result = subprocess.run(command, capture_output=True, text=True, timeout=300)
     numbers = Path(folder) / (Path(file).stem + "_nested.json")
     values = json.loads(numbers.read_text(encoding="utf-8")) if numbers.exists() else None
@@ -54,7 +58,7 @@ def test_shipped_files(folder):
         ("annen_solids.obj", "opennest2", ("--spacing", "10", *size), 16),
         ("annen_plates.obj", "collision", ("--spacing", "10", *size), 16),
     ):
-        code, output, numbers = run(folder, DATA / name, "--solver", solver, *options)
+        code, output, numbers = run(folder, DATA / name, "--solver", solver, *options, seconds=ENOUGH_FOR_A_LAYOUT)
         assert code == 0 and numbers["passed"], output
         assert numbers["parts"] == numbers["placed"] == parts, output
 
@@ -63,7 +67,7 @@ def test_formats_agree(folder):
     """The same plates from every format: the same parts, the same material, no remarks but the one on slanted edges."""
     size = ("--solver", "opennest2", "--spacing", "10", "--width", "5000", "--height", "2000")
     for name in ("annen_plates.svg", "annen_plates.dxf", "annen_plates.json", "annen_solids.obj"):
-        code, output, numbers = run(folder, DATA / name, *size)
+        code, output, numbers = run(folder, DATA / name, *size, seconds=ENOUGH_FOR_A_LAYOUT)
         assert code == 0 and numbers["placed"] == 16 and numbers["passed"], output
         assert math.isclose(numbers["covered"] * numbers["sheets_used"], 1.41718, abs_tol=5e-5), output
         assert numbers["units"] == ("units" if name.endswith(".obj") else "mm"), output
