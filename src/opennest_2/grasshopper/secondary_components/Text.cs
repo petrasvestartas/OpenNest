@@ -1,16 +1,12 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Drawing.Text;
 using Grasshopper.Kernel;
 using Rhino.Geometry;
 
 namespace opennest_2
 {
     public class ComponentText : GH_Component {
-        /// <summary>
-        /// Initializes a new instance of the ComponentText class.
-        /// </summary>
         public ComponentText()
           : base("Text", "Text",
               "Builds text outlines as curves for laser-cutting or milling.",
@@ -25,9 +21,6 @@ namespace opennest_2
             pManager.AddNumberParameter("Size", "S", "Size of the text", GH_ParamAccess.item, 1);
             pManager.AddTextParameter("Font", "F", "Font, if nothing is supplied the most optimal is used \n for bold italic -> FontName True True \n for bold  -> FontName True False", GH_ParamAccess.item);
             pManager[3].Optional = true;
-            //pManager.AddBooleanParameter("Bold", "B", "True for bold font", GH_ParamAccess.item, false);
-            //pManager.AddIntegerParameter("Horizontal alignment", "H", "0=Center, 1=Left, 2=Right", GH_ParamAccess.item, 0);
-            //pManager.AddIntegerParameter("Vertical alignment", "V", "0=Center, 1=Top, 2=Bottom, 3=Baseline", GH_ParamAccess.item, 0);
         }
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager) {
@@ -91,9 +84,6 @@ namespace opennest_2
             } else {
 
     
-                //if (!DA.GetData(3, ref bold)) return;
-                //if (!DA.GetData(3, ref hAlign)) return;
-                // if (!DA.GetData(4, ref vAlign)) return;
 
                 var typeWriter = bold ? nest_rhino_lib.Typewriter.Bold : nest_rhino_lib.Typewriter.Regular;
 
@@ -116,17 +106,6 @@ namespace opennest_2
             return Properties.Resources.text;
         }
     }
-
-    internal static Bitmap GetIcon(GH_ActiveObject comp) {
-        string nickName = comp.NickName;
-        Bitmap bitmap = new Bitmap(24, 24);
-        using (Graphics graphic = Graphics.FromImage(bitmap)) {
-            graphic.TextRenderingHint = TextRenderingHint.AntiAlias;
-            graphic.DrawString(nickName, new System.Drawing.Font(FontFamily.GenericSansSerif, 6f), Brushes.Black, new RectangleF(-1f, -1f, 26f, 26f));
-        }
-        return bitmap;
-    }
-
 
         /// <summary>
         /// Gets the unique ID for this component. Do not change this ID after release.

@@ -8,9 +8,6 @@ using Rhino.Geometry;
 namespace opennest_2
 {
     public class BBoxEdges : GH_Component {
-        /// <summary>
-        /// Initializes a new instance of the ComponentText class.
-        /// </summary>
         public BBoxEdges()
           : base("Bounding Box Edges", "BBoxEdges",
               "Returns the two base edges and their lengths for an object's oriented bounding box.",
@@ -52,10 +49,6 @@ namespace opennest_2
 
             Line l0 = new Line(p0, p1);
             Line l1 = new Line(p0, p2);
-            //L0 = l0;
-            //L1 = l1;
-            //D0 = l0.Length;
-            //D1 = l1.Length;
 
             DA.SetData(0, l0);
             DA.SetData(1, l1);

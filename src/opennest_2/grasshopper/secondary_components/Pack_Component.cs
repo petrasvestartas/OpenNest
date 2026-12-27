@@ -74,7 +74,6 @@ namespace opennest_2
                 if (g.Branches[i].Count == p.Branches[i].Count) {
                     base.Message = null;
                     double massAddition = 0;
-                    double massAdditionY = 0;
                     double tempDist = 0;
 
                     Transform allTransforms;
@@ -87,8 +86,6 @@ namespace opennest_2
                         IGH_GeometricGoo g1_ = g1;
 
 
-                        //Rhino.RhinoApp.WriteLine(g1.Boundingbox.Area.ToString());
-                        //Rhino.RhinoDoc.ActiveDoc.Objects.AddBrep(g1.Boundingbox.ToBrep());
 
                         allTransforms = orientation.ToMatrix();
 
@@ -105,12 +102,9 @@ namespace opennest_2
 
 
                             IGH_GeometricGoo g1Temp = g1.DuplicateGeometry().Transform(rotation);
-                            //transform *= rotation;
                             BoundingBox tempBox = g1Temp.Boundingbox;
-                            Box bb;
                         
                             double tempVol = tempBox.Diagonal.X * tempBox.Diagonal.Y;   // turns keep the height
-                            //Line[] edges = tempBox.GetEdges();
 
                             if (k == 0.0) {
                                 vol = tempVol;
@@ -150,16 +144,13 @@ namespace opennest_2
                         Vector3d vec = Vector3d.Subtract((Vector3d)Point3d.Origin, (Vector3d)corners[3]);
                         Transform translation0 = Transform.Translation(vec);
                         g1_.Transform(translation0);
-                        //transform *= translation0;
                         allTransforms = translation0 * allTransforms;
 
 
-                        //g1_.Transform(Transform.Translation(new Vector3d(0, massAdditionY, 0)));
 
                         //Move by bbox edge length using mass addition below
                         Transform translation1 = Transform.Translation(new Vector3d(massAddition, 0, 0));
                         g1_.Transform(translation1);
-                        //transform *= translation1;
                         allTransforms = translation1 * allTransforms;
 
 
@@ -171,12 +162,9 @@ namespace opennest_2
                         //Move for dataTreeDisplay
                         double dist2 = corners[1].DistanceTo(corners[2])  ;
                         if (y < 0) dist2 = -y;
-                        //massAdditionY += dist2;
 
-                        //tempDist = Math.Max(tempDist, dist2);
                         Transform translation2 = Transform.Translation(new Vector3d(0, -tempDist2, 0));
                         g1_.Transform(translation2);
-                        //allTransforms *= translation2;
                         allTransforms = translation2 * allTransforms;
 
 

@@ -47,15 +47,11 @@ namespace nest_rhino_lib
                         Rhino.RhinoDoc.ActiveDoc.Objects.Delete(te, true);
                         var tt = txt.Geometry as Rhino.Geometry.TextEntity;
                         return tt.Explode();
-                        //DA.SetDataList(0, tt.Explode());
                     }
                 }
             }
             else
             {
-                //if (!DA.GetData(3, ref bold)) return;
-                //if (!DA.GetData(3, ref hAlign)) return;
-                // if (!DA.GetData(4, ref vAlign)) return;
 
                 var typeWriter = bold ? Typewriter.Bold : Typewriter.Regular;
 
@@ -66,7 +62,6 @@ namespace nest_rhino_lib
                 var curves = typeWriter.Write(text, position, unitX, unitZ, hAlign, vAlign);
 
                 return curves.ToArray();
-                //DA.SetDataList(0, curves);
             }
 
             return new Curve[0];

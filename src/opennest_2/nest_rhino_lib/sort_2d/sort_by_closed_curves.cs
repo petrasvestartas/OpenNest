@@ -53,9 +53,6 @@ namespace nest_rhino_lib.sort_2d
             open_proximity_search_and_alternating_flipping();
             collect_empty_closed_curves_and_assign_to_non_empty_lists();
             flat_list();
-            //Rhino.RhinoApp.WriteLine("___________");
-            //foreach(var id in curves_in_curves_flat_list)
-            //    Rhino.RhinoApp.WriteLine(id.ToString());
 
         }
 
@@ -89,7 +86,6 @@ namespace nest_rhino_lib.sort_2d
             }
 
             Array.Sort(len, closed_crvs_ids_array);
-            //closed_crvs_ids_array=closed_crvs_ids_array.Reverse().ToArray();
             closed_crvs_ids = closed_crvs_ids_array.ToList();
         }
 
@@ -125,9 +121,7 @@ namespace nest_rhino_lib.sort_2d
                             cc_and_oc.Add(oc);
                         }
                     }
-                    //Rhino.RhinoApp.WriteLine(cc_and_oc.Count.ToString());
                 }
-                //Rhino.RhinoApp.WriteLine(cc_and_oc.Count.ToString());
                 curves_in_curves.Add(cc_and_oc);
             }
         }
@@ -141,36 +135,15 @@ namespace nest_rhino_lib.sort_2d
                 int n = curves_in_curves[i].Count - 1;
                 if (n < 2)
                 {
-                    //curves_in_curves[i] = { 1};
-                    //Rhino.RhinoApp.WriteLine("Simple" + curves_in_curves[i].Count.ToString());
                     continue;
                 }
 
-                //sort curves by proximity to the closed curve
-                double[] cpt = new double[n];
-                //Tuple<int, double>[] oc_id_oc_t = new Tuple<int, double>[n];
-
-                //change curve starting point at the bottom left
-                //Point3d bottom_left = crvs[curves_in_curves[i][0]].GetBoundingBox(false).Min;
-                //Curve guide_curve = crvs[curves_in_curves[i][0]].DuplicateCurve();
-                //guide_curve.ClosestPoint(bottom_left, out double t_bottom_left);
-                //guide_curve.ChangeClosedCurveSeam(t_bottom_left);
 
 
 
-                //sort by closest point to curve
-                //for (int j = 0; j < n; j++)
-                //{
-                //    int oc = curves_in_curves[i][j + 1];
 
-                //    guide_curve.ClosestPoints(crvs[oc], out Point3d point_on_this_curve, out Point3d point_on_other_curve);
-                //    guide_curve.ClosestPoint(point_on_this_curve, out double t0);
-                //    crvs[oc].ClosestPoint(point_on_other_curve, out double t1);
-                //    cpt[j] = t0;
-                //    oc_id_oc_t[j] = Tuple.Create(oc, t1);
-                //}
 
-                //Array.Sort(cpt, oc_id_oc_t);
+
 
                 //sort by coordinates
                 Tuple<int, Point3d>[] oc_id_oc_t = new Tuple<int, Point3d>[n];
@@ -182,8 +155,6 @@ namespace nest_rhino_lib.sort_2d
                 }
                 oc_id_oc_t = oc_id_oc_t.OrderBy(p => p.Item2.X).ThenBy(p => p.Item2.Y).ToArray();
 
-                //oc_id_oc_t = oc_id_oc_t.OrderBy(p => p.Item2.DistanceToSquared(crvs.Last().PointAtStart)).ToArray();
-                //Rhino.RhinoDoc.ActiveDoc.Objects.AddPoint(oc_id_oc_t[0].Item2);
 
                 for (int j = 0; j < n; j++)
                 {
@@ -229,9 +200,6 @@ namespace nest_rhino_lib.sort_2d
                     clouds.Last().Add(crvs[curves_in_curves[i][j + 1]].PointAtEnd);
                 }
 
-                //Rhino.RhinoApp.WriteLine(curves_in_curves[i][0].ToString());
-                //Rhino.RhinoApp.WriteLine(curves_in_curves[i][1].ToString());
-                //Rhino.RhinoApp.WriteLine(curves_in_curves[i][2].ToString());
 
                 //first point
                 List<int> sorted_ids = new List<int>() { ids[0] };
@@ -246,7 +214,6 @@ namespace nest_rhino_lib.sort_2d
                 {
                     double[] dists = new double[clouds.Length];
                     Tuple<int, int>[] cloudid_pointid = new Tuple<int, int>[clouds.Length];
-                    //int[] p_ids = Enumerable.Range(0,clouds[0].Count).ToArray();
 
                     //find closest distance to division points
                     for (int k = 0; k < clouds.Length; k++)
@@ -311,9 +278,7 @@ namespace nest_rhino_lib.sort_2d
                 for (int i = 0; i < cc.Count - 1; i++)
                     ids.Add(cc[i]);
                 curves_in_curves.Add(ids);
-                // curves_in_curves.AddRange(cc.GetRange(0,cc.Count-1).ToList());
                 return;
-                //Rhino.RhinoApp.WriteLine(curves_in_curves_cleaned.Count.ToString() + " " + curves_in_curves_empty.Count.ToString() + " " + curves_in_curves[2].Count.ToString());
             }
 
             //Assign closed curves to holes
@@ -343,9 +308,7 @@ namespace nest_rhino_lib.sort_2d
 
                 if (curves_in_curves_empty[i].Count == 0) continue;
 
-                ////////////////////////////////////////////////////////////////////////////////
                 //Sort closed curves
-                ////////////////////////////////////////////////////////////////////////////////
                 int[] ids = curves_in_curves_empty[i].ToArray();
                 double[] t = new double[ids.Length];
                 for (int j = 0; j < curves_in_curves_empty[i].Count; j++)
@@ -358,9 +321,7 @@ namespace nest_rhino_lib.sort_2d
                 Array.Sort(t, ids);
                 curves_in_curves_empty[i] = ids.ToList();
 
-                ////////////////////////////////////////////////////////////////////////////////
                 //sort by searching end points
-                ////////////////////////////////////////////////////////////////////////////////
                 Rhino.Collections.Point3dList cloud = new Rhino.Collections.Point3dList();
 
                 List<int> ids_list = ids.ToList();

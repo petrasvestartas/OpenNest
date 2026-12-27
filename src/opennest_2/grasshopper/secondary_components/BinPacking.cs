@@ -49,7 +49,6 @@ namespace opennest_2
 
 
                     for (int k = 0; k < gooContainers.Count; k++) {
-                        //List<Box> b0 = new List<Box>();
 
                         double[] b0_U = new double[gooGeometry.Count];
                         double[] b0_V = new double[gooGeometry.Count];
@@ -125,7 +124,6 @@ namespace opennest_2
 
                             Point3d center_ = b0_C[i];
                             double distU_ = b0_U[i];
-                            double distV_ = b0_V[i];
 
                             Vector3d v = center - center_;
 
@@ -140,12 +138,6 @@ namespace opennest_2
                                 xforms[i] *= (Transform.Rotation(Math.PI * 0.5, Vector3d.ZAxis, center));
                                 xforms[i] *= (Transform.Translation(v));
 
-                                //center = Point3d.Origin;
-                                ////
-                                //xforms[i] *= (Transform.Rotation(Math.PI * 0.5, Vector3d.ZAxis, center));// * Transform.Translation(v)); 
-                                //Vector3d vv = new Vector3d(v);
-                                //vv.Transform(Transform.Rotation(-Math.PI * 0.5, Vector3d.ZAxis, center));
-                                //xforms[i] *= (Transform.Translation(vv));
 
                             }
                             // box is not rotated
@@ -157,8 +149,6 @@ namespace opennest_2
 
                             }
                             b0[i].Transform(Transform.Translation(new Vector3d((double)size[5], (double)size[6], (double)size[7])));
-                            //xforms[i] *= (Transform.Translation(v));
-                            //xforms[i] *= (Transform.Translation(new Vector3d((double)size[5], (double)size[6], (double)size[7])));
 
                             //Translate elements to zero point
 
