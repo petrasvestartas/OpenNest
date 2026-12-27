@@ -9,8 +9,8 @@ def read(name):
 
 
 old, new = read(sys.argv[1]), read(sys.argv[2])
-print("rows:", len(old), len(new), "(198 each); not valid:", [k for d in (old, new) for k, r in d.items() if not r["valid"]])
-adopted = len(old) == len(new) == 198 and all(r["valid"] for d in (old, new) for r in d.values())
+print("rows:", len(old), len(new), "(186 each: the 2 jobs of the source wood are not public); not valid:", [k for d in (old, new) for k, r in d.items() if not r["valid"]])
+adopted = len(old) == len(new) == 186 and all(r["valid"] for d in (old, new) for r in d.values())
 for seconds in (10.0, 20.0):
     keys = [k for k in old if k in new and k[1] == seconds]
     difference = {k: new[k]["filled"] - old[k]["filled"] for k in keys}
