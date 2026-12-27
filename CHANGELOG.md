@@ -7,7 +7,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.112.0.0] - 2026-12-27
 **Fewer sheets**
 - Jobs with few parts per sheet (up to about 13, equal sheets) need fewer sheets: after the solve all three solvers search which parts share a
   sheet and turn them edge against edge. It takes typically 30, at most about 90 seconds of one processor more; the option `Fewer Sheets` turns it off.
@@ -113,6 +113,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 - `on_nest_part_grain` and `on_nest_sheet_grain`, in degrees (core version 26). `Grain` and `SheetGrain` in C#, `grain` and `sheet_grain` in C++.
 - `on_check_create`, `on_check_run`, `on_check_finding` and the functions around them, and `on_nest_sheets_grain` (core version 27). `Check` of a result in C#,
   `check` in C++, `check_cuts` in compas_nest, `before_cutting` in the MCP server.
+
+### Commits
+- Batches that share sheets: every attempt knows the margin, and their sheets are numbered in the order they are filled
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets
