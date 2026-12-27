@@ -200,16 +200,18 @@ struct SpecializedHazardCollector {
 
 // `edge_order` = bit_reversal_order(number of vertices): edges far apart on the outline are tried first, which finds
 // the obstacles around a shape sooner than walking the outline. The caller computes it once per part, not per pose.
+// `n_all`: how many obstacles the shape collides with, if the caller knows; the search ends when all are found.
 inline void collect_poly_collisions_in_detector_custom(const CollisionEngine& engine, const Polygon& shape,
                                                        SpecializedHazardCollector& collector,
-                                                       const std::vector<usize>& edge_order) {
+                                                       const std::vector<usize>& edge_order,
+                                                       usize n_all = std::numeric_limits<usize>::max()) {
     {
         // pole pre-check up to 50% area coverage to fail fast
         f32 area_threshold = shape.area * 0.5f / PI_F;
         f32 area_sum = 0.0f;
         for (const auto& pole : shape.surrogate_ref().poles) {
             engine.quadtree.collect_collisions(pole, collector);
-            if (collector.early_terminate(shape)) return;
+            if (collector.early_terminate(shape) || collector.detected.size() == n_all) return;
             area_sum += pole.radius * pole.radius;
             if (area_sum > area_threshold) break;
         }
@@ -218,7 +220,7 @@ inline void collect_poly_collisions_in_detector_custom(const CollisionEngine& en
     for (usize idx : edge_order) {
         Edge e = shape.edge(idx);
         v->collect_collisions(e, collector);
-        if (collector.early_terminate(shape)) return;
+        if (collector.early_terminate(shape) || collector.detected.size() == n_all) return;
     }
     for (const auto& qt_obs : v->obstacles.obstacles) {
         if (qt_obs.presence == QuadtreePresence::Partial) {
@@ -315,7 +317,8 @@ struct RelaxEvaluator : SampleEvaluator {
             return SampleEval::collision(loss);
         }
 
-        collect_poly_collisions_in_detector_custom(engine, shape_buff, collector, edge_order);
+        const usize n_all = answer == Neighbours::Answer::AskOrder ? n_collisions : std::numeric_limits<usize>::max();
+        collect_poly_collisions_in_detector_custom(engine, shape_buff, collector, edge_order, n_all);
         if (collector.early_terminate(shape_buff)) {
             NP_COUNT(evals_cut);
             return SampleEval::invalid();

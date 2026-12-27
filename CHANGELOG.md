@@ -65,6 +65,7 @@ GitHub Releases. Each entry describes what the release actually changed.
   texture islands of an OBJ file into one square. All check the layout without the solvers and draw it.
 
 **Changed defaults and times**
+- OpenNestCollision needs about a sixth less time for the same layouts.
 - `Seconds` 10 of OpenNestConstructive is the default, and the search for fewer sheets comes on top. Any other time holds for both, and
   the solver goes on with what the search leaves; below 5 seconds it gets all of it.
 - After OpenNestCollision and OpenNestConstructive the search for exact rows takes a few seconds, up to about 23 on large jobs on a busy computer,
