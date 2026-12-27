@@ -16,6 +16,8 @@ original authors for the underlying techniques.
 
 ## Physics / strip‑packing (method behind `nest_physics`)
 
+OpenNestCollision is a C++ port of these two projects, with our own additions.
+
 - **jagua‑rs** — Jeroen Gardeyn. Collision‑detection engine for 2D irregular cutting & packing.
   <https://github.com/JeroenGar/jagua-rs>
 - **sparrow** — *"A fast and reliable heuristic for 2D irregular strip packing"*, Jeroen Gardeyn,
@@ -46,5 +48,4 @@ Original **OpenNest** Grasshopper plugin, the C++ translation, and all enhanceme
 ---
 
 Clipper2 is under the Boost Software License 1.0, full text in [src/opennest_cpp/src/clipper2/LICENSE](src/opennest_cpp/src/clipper2/LICENSE).
-Each dependency keeps its own license; the OpenNest engines are independent implementations of the *methods*
-above. If you redistribute OpenNest, include the upstream licenses for the components you bundle (Clipper2).
+Each project above keeps its own license. If you redistribute OpenNest, include the upstream licenses for the components you bundle (Clipper2).
