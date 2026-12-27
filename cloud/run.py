@@ -3,7 +3,7 @@ import json,os,subprocess,sys,time
 from concurrent.futures import ThreadPoolExecutor
 sys.path[:0]=["../tools/bench3dm","../tools/validation"]
 import bench
-W=""; cores=bench.Cores(); pre=W+"preload_fixed.so"; LIB=os.environ.get("LIB",W+"lib")
+W=""; cores=bench.Cores(); pre=bench.preload(); LIB=os.environ.get("LIB",W+"lib")
 out,jobs,seeds,vs,Ts,n=sys.argv[1:7]; done=set()
 if os.path.exists(out): done={(r["job"],r["seed"],r["var"],r["T"]) for r in map(json.loads,open(out))}
 def one(a):
