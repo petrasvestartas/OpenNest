@@ -193,13 +193,7 @@ std::vector<Instance> NestJob::regroup(
             parts[k].sheet = on[c.sheet];
 
         if (c.sheet < 0)
-            parts[k].at = on_placement{1,
-                0,
-                0,
-                1,
-                0,
-                0,
-                0};
+            parts[k].at = on_placement{1, 0, 0, 1, 0, 0, 0};
         else
             parts[k].at = placement(c, corner[c.sheet]);
     }

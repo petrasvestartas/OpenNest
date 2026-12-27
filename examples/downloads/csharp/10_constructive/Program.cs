@@ -86,56 +86,12 @@ static class Program
         // ringHole marks holes. A ring with part -1 is a keep-out on every sheet.
         double[] xy =
         {
-            0,
-            0,
-            420,
-            0,
-            420,
-            300,
-            0,
-            300, // ring 0: part 0, frame
-            60,
-            60,
-            360,
-            60,
-            360,
-            240,
-            60,
-            240, // ring 1: part 0, its hole
-            0,
-            0,
-            360,
-            0,
-            360,
-            110,
-            110,
-            110,
-            110,
-            320,
-            0,
-            320, // ring 2: part 1, L
-            0,
-            0,
-            240,
-            0,
-            0,
-            200, // ring 3: part 2, triangle
-            0,
-            0,
-            110,
-            0,
-            110,
-            70,
-            0,
-            70, // ring 4: part 3, small rectangle
-            0,
-            0,
-            80,
-            0,
-            80,
-            80,
-            0,
-            80,
+            0, 0, 420, 0, 420, 300, 0, 300, // ring 0: part 0, frame
+            60, 60, 360, 60, 360, 240, 60, 240, // ring 1: part 0, its hole
+            0, 0, 360, 0, 360, 110, 110, 110, 110, 320, 0, 320, // ring 2: part 1, L
+            0, 0, 240, 0, 0, 200, // ring 3: part 2, triangle
+            0, 0, 110, 0, 110, 70, 0, 70, // ring 4: part 3, small rectangle
+            0, 0, 80, 0, 80, 80, 0, 80,
         }; // ring 5: keep-out in the sheet corner
         int[] ringStart = { 0, 4, 8, 14, 17, 21 }; // first point of each ring
         int[] ringSize = { 4, 4, 6, 3, 4, 4 };

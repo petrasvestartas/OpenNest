@@ -48,12 +48,7 @@ static bool g_verbose_test = false;
 
 static void geometry() {
     // (jagua-rs) cross products of absolute coordinates cancel far from the origin
-    const Point c = poly(rect(
-                             4096,
-                             4096,
-                             1,
-                             1
-                         ))
+    const Point c = poly(rect(4096, 4096, 1, 1))
                         .centroid();
     CHECK(c.x == 4096.5f && c.y == 4096.5f);
     // (jagua-rs) hull sorted by x only loses (0,0)
@@ -69,12 +64,7 @@ static void geometry() {
     bool threw = false;
 
     try {
-        poly(rect(
-            16777216.0f,
-            0,
-            2,
-            2
-        ));
+        poly(rect(16777216.0f, 0, 2, 2));
     } catch (const std::exception&) {
         threw = true;
     }
@@ -112,39 +102,19 @@ static void geometry() {
 static void parts() {
     ROT_N_SAMPLES = 16;
     CHECK(build_part(
-        0, rect(
-               0,
-               0,
-               1000,
-               0.3f
-           )
+        0, rect(0, 0, 1000, 0.3f)
     )
             .has_value()); // was dropped: "no pole found"
     CHECK(build_part(
-        0, rect(
-               0,
-               0,
-               3000,
-               1
-           )
+        0, rect(0, 0, 3000, 1)
     )
             .has_value());
     const Part free_part = *build_part(
-        0, rect(
-               7,
-               9,
-               400,
-               1000
-           )
+        0, rect(7, 9, 400, 1000)
     );
     const Part fixed = *build_part(
         0,
-        rect(
-            7,
-            9,
-            400,
-            1000
-        ),
+        rect(7, 9, 400, 1000),
         nullptr,
         nullptr,
         1
@@ -161,12 +131,7 @@ static int initial_placement(f32 height) {
     std::vector<std::pair<Part, usize>> one;
     one.emplace_back(
         *build_part(
-            0, rect(
-                   0,
-                   0,
-                   80,
-                   80
-               )
+            0, rect(0, 0, 80, 80)
         ),
         1
     );
@@ -177,12 +142,7 @@ static int initial_placement(f32 height) {
         64
     );
     strip.set_holes(
-        {poly(rect(
-            -1,
-            60,
-            1002,
-            200
-        ))}
+        {poly(rect(-1, 60, 1002, 200))}
     );
     InitialPlacer placer(StripInstance(one, strip), Rng(1), INITIAL_SAMPLE_CONFIG);
 
@@ -228,12 +188,7 @@ static int compaction_overlaps() {
     two.emplace_back(
         *build_part(
             1,
-            rect(
-                0,
-                0,
-                2,
-                2
-            ),
+            rect(0, 0, 2, 2),
             &cs,
             nullptr,
             1
@@ -282,12 +237,7 @@ static f32 compaction_drift(bool multidir) {
     two.emplace_back(*build_part(0, round), 1);
     two.emplace_back(
         *build_part(
-            1, rect(
-                   0,
-                   0,
-                   20,
-                   20
-               )
+            1, rect(0, 0, 20, 20)
         ),
         1
     );
@@ -334,21 +284,11 @@ static bool engine_collides(const Polygon& placed, const Polygon& candidate) {
     std::vector<Obstacle> st;
     st.emplace_back(
         ObstacleRef::exterior(),
-        std::make_shared<Polygon>(poly(rect(
-            -1,
-            -1,
-            60,
-            60
-        ))),
+        std::make_shared<Polygon>(poly(rect(-1, -1, 60, 60))),
         false
     );
     CollisionEngine e(
-        Rect(
-            -2,
-            -2,
-            60,
-            60
-        ),
+        Rect(-2, -2, 60, 60),
         std::move(st), CollisionConfig{}
     );
     e.register_obstacle(Obstacle(
@@ -370,17 +310,8 @@ static void containment() {
     int engine_missed = 0;
     int brute_missed = 0;
 
-    for (f32 dy : {0.0f,
-             1.5e-8f,
-             4e-8f,
-             1.5e-7f,
-             2.5e-7f,
-             5e-7f,
-             1e-6f})
-        for (f32 x : {2.0f,
-                 2.000001f,
-                 2.0000067f,
-                 2.00002f}) {
+    for (f32 dy : {0.0f, 1.5e-8f, 4e-8f, 1.5e-7f, 2.5e-7f, 5e-7f, 1e-6f})
+        for (f32 x : {2.0f, 2.000001f, 2.0000067f, 2.00002f}) {
             const Polygon square = poly(rect(
                 x,
                 dy,
@@ -397,20 +328,10 @@ static void containment() {
     ); // --old: the vertex-0 probe misses the squares within a rounding error of the edge
     CHECK(
         !brute_overlap(
-            host(0), poly(rect(
-                         0,
-                         3,
-                         1,
-                         1
-                     ))
+            host(0), poly(rect(0, 3, 1, 1))
         ) &&
         !brute_overlap(
-            poly(rect(
-                6,
-                0,
-                2,
-                2
-            )),
+            poly(rect(6, 0, 2, 2)),
             host(0)
         )
     );
@@ -418,40 +339,15 @@ static void containment() {
     CHECK(compaction_drift(false) < 5e-4f); // the distance of neighbouring numbers near 4100
     CHECK(compaction_drift(true) < 5e-4f);
     CHECK(engine_collides(
-        poly(rect(
-            10,
-            10,
-            3,
-            3
-        )),
-        poly(rect(
-            10,
-            10,
-            3,
-            3
-        ))
+        poly(rect(10, 10, 3, 3)),
+        poly(rect(10, 10, 3, 3))
     )); // coincident twins
     CHECK(!engine_collides(
-        poly(rect(
-            10,
-            10,
-            3,
-            3
-        )),
-        poly(rect(
-            13.001f,
-            10,
-            3,
-            3
-        ))
+        poly(rect(10, 10, 3, 3)),
+        poly(rect(13.001f, 10, 3, 3))
     ));
     CHECK(!engine_collides(
-        host(0), poly(rect(
-                     0,
-                     3,
-                     1,
-                     1
-                 ))
+        host(0), poly(rect(0, 3, 1, 1))
     )); // in the bbox, outside the part
 }
 
@@ -504,12 +400,7 @@ static void outline() {
     );
     const Part strip = *build_part(
         1,
-        rect(
-            0,
-            0,
-            0.8f,
-            300
-        ),
+        rect(0, 0, 0.8f, 300),
         &cs,
         nullptr,
         1
@@ -531,12 +422,7 @@ static void outline() {
     CHECK(
         outline_deviation(
             placed,
-            poly(rect(
-                0,
-                0,
-                3000,
-                1500
-            )),
+            poly(rect(0, 0, 3000, 1500)),
             0.1f
         ) > 399.0f
     );
@@ -594,12 +480,7 @@ static void outline() {
 
     const Part sq = *build_part(
         1,
-        rect(
-            0,
-            0,
-            12,
-            12
-        ),
+        rect(0, 0, 12, 12),
         &cs,
         nullptr,
         1
@@ -627,18 +508,8 @@ static void contact_skin() {
     );
     const std::optional<Polygon> plate_skin = shrink_verified(plate);
     CHECK(!plate_skin.has_value());
-    const Polygon touching = poly(rect(
-        3000,
-        100,
-        200,
-        300
-    ));
-    const Polygon inside = poly(rect(
-        2995,
-        100,
-        200,
-        300
-    ));
+    const Polygon touching = poly(rect(3000, 100, 200, 300));
+    const Polygon inside = poly(rect(2995, 100, 200, 300));
     const std::optional<Polygon> ts = shrink_verified(touching);
     const std::optional<Polygon> is = shrink_verified(inside);
     CHECK(ts.has_value() && is.has_value());
@@ -656,12 +527,7 @@ static void contact_skin() {
     )); // 5 units deep: an overlap either way
     CHECK(!real_overlap(
         touching,
-        poly(rect(
-            3200,
-            100,
-            50,
-            50
-        )),
+        poly(rect(3200, 100, 50, 50)),
         ts ? &*ts : nullptr,
         nullptr
     ));

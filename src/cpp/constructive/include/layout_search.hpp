@@ -751,10 +751,7 @@ private:
             );
         }
 
-        double best[4] = {0,
-            0,
-            0,
-            0};
+        double best[4] = {0, 0, 0, 0};
         ++counters_.queries;
 
         if (in_refill_)

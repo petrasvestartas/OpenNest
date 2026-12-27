@@ -1,4 +1,5 @@
 # The style of the C++ sources in src/. Use it on the lines you change:  git clang-format
+# Coordinates stay in rows of x, y pairs: take that part of its changes back.
 # Vendored and generated files are left out: .clang-format-ignore
 Language: Cpp
 Standard: c++20

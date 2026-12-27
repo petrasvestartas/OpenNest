@@ -80,40 +80,10 @@ static class Program
         int[] pvc = { 4, 6, 3, 4 };
         double[] pxy =
         {
-            0,
-            0,
-            60,
-            0,
-            60,
-            20,
-            0,
-            20, // 0 plate with a grain direction
-            0,
-            0,
-            50,
-            0,
-            50,
-            20,
-            20,
-            20,
-            20,
-            50,
-            0,
-            50, // 1 corner piece
-            0,
-            0,
-            45,
-            0,
-            0,
-            35, // 2 triangle
-            0,
-            0,
-            80,
-            0,
-            80,
-            45,
-            0,
-            45,
+            0, 0, 60, 0, 60, 20, 0, 20, // 0 plate with a grain direction
+            0, 0, 50, 0, 50, 20, 20, 20, 20, 50, 0, 50, // 1 corner piece
+            0, 0, 45, 0, 0, 35, // 2 triangle
+            0, 0, 80, 0, 80, 45, 0, 45,
         }; // 3 large plate
         int[] pqty = { 3, 3, 3, 2 }; // 11 instances
         int[] prot = { 1, 4, 0, 2 }; // 1 = never turned, 4 = quarter turns, 2 = half turns,

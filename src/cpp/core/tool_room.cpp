@@ -465,10 +465,7 @@ private:
             SPARE * tol_ * d_ / 2
         ); // so near to each other that the spare reaches to the next one
 
-        for (const double f : {0.25,
-                 0.5,
-                 0.75,
-                 1.0})
+        for (const double f : {0.25, 0.5, 0.75, 1.0})
             for (const Path64& in : level(f * yes))
                 for (size_t i = 0, j = in.size() - 1; i < in.size(); j = i++) {
                     const Point2a a = from_grid(in[j]);

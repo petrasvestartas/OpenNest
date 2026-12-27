@@ -650,9 +650,7 @@ private:
 
             Spot best{std::numeric_limits<double>::infinity(),
                 k,
-                0,
-                0,
-                0,
+                0, 0, 0,
                 false};
             const int m = static_cast<int>(t.nodes.size());
 

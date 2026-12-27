@@ -3173,12 +3173,7 @@ private:
             );
 
         if (p.empty())
-            return Rect64(
-                0,
-                0,
-                0,
-                0
-            );
+            return Rect64(0, 0, 0, 0);
 
         return GetBounds(p);
     }
@@ -3186,10 +3181,7 @@ private:
     Load load(int s) {
         Load out;
         const Rect64 on = sheet_box(s);
-        double far[4] = {0,
-            0,
-            0,
-            0};
+        double far[4] = {0, 0, 0, 0};
 
         for (const TidyCopy& c : copies_) {
             if (c.sheet != s || c.group < 0 || c.group >= int(groups_.size()))

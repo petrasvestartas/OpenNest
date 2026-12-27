@@ -220,10 +220,7 @@ private:
         for (int c = 0; c < count; c++)
             boxes.push_back(
                 straight(c) ? box_of({lines[c].front(), lines[c].back()})
-                            : Box{0,
-                                  0,
-                                  0,
-                                  0}
+                            : Box{0, 0, 0, 0}
             );
 
         for (int l = 0; l < loops.count(); l++)

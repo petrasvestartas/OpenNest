@@ -115,13 +115,7 @@ on_placement turn_about_first(
     return p;
 }
 
-const on_placement IDENTITY{1,
-    0,
-    0,
-    1,
-    0,
-    0,
-    0};
+const on_placement IDENTITY{1, 0, 0, 1, 0, 0, 0};
 
 // The engines take a pointer even when there is nothing to point at.
 const int NO_INT = 0;
@@ -1588,14 +1582,7 @@ void NestJob::constructive(
             false
         );
 
-    static const double EIGHTHS[] = {0,
-        45,
-        90,
-        135,
-        180,
-        225,
-        270,
-        315};
+    static const double EIGHTHS[] = {0, 45, 90, 135, 180, 225, 270, 315};
     const bool given = degrees && angle_count > 0;
     const std::vector<double> requested(
         given ? degrees : EIGHTHS, given ? degrees + angle_count : EIGHTHS + 8

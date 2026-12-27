@@ -400,12 +400,7 @@ SurfacePoint NurbsSurface::at(
     );
     static const int ORDERS[6][2] = {{0, 0}, {1, 0}, {0, 1}, {2, 0}, {1, 1}, {0, 2}};
     V3 a[6];
-    double w[6] = {0,
-        0,
-        0,
-        0,
-        0,
-        0};
+    double w[6] = {0, 0, 0, 0, 0, 0};
 
     for (int i = 0; i <= degree_u; i++)
         for (int j = 0; j <= degree_v; j++) {

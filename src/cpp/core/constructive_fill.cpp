@@ -138,12 +138,7 @@ SheetFill constructive_fill(
         // one-sided simplified outlines, and the even steps also from where the part's rectangle
         // lies straight
         const NcParams p{sizeof(NcParams),
-            1,
-            8,
-            4,
-            32,
-            1,
-            1,
+            1, 8, 4, 32, 1, 1,
             seed,
             8,
             32768 | 16384,

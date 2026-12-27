@@ -25,10 +25,7 @@ constexpr double PI = 3.14159265358979323846;
 constexpr double CORNER = 0.25;
 constexpr double SLOT =
     1; // more than a whole kerf: the tool does not get into the slot or notch at all, or not far
-constexpr double HEIGHTS[] = {0,
-    0.25,
-    0.5,
-    0.75,
+constexpr double HEIGHTS[] = {0, 0.25, 0.5, 0.75,
     1}; // walls and tool are straight between the faces: the ends are what counts
 constexpr double GRAIN =
     0.1; // degrees: 1.7 on a length of 1000. The solvers keep the grain to rounding

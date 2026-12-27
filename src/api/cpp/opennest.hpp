@@ -2132,9 +2132,7 @@ private:
         out.sheet_grains.resize(out.sheets.size());
         job.call("on_nest_sheets_grain", (int)out.sheets.size(), out.sheet_grains.data());
         detail::on_message told{(int)sizeof(detail::on_message),
-            0,
-            0,
-            0,
+            0, 0, 0,
             nullptr};
 
         for (int i = 0; i < job.call(

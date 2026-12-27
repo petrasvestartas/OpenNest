@@ -9,39 +9,13 @@
 
 int main(void) {
     int pvc[] = {4, 3, 4}; // 3 parts
-    double pxy[] = {0,
-        0,
-        40,
-        0,
-        40,
-        20,
-        0,
-        20, // 0 rectangle
-        0,
-        0,
-        40,
-        0,
-        0,
-        30, // 1 triangle
-        0,
-        0,
-        50,
-        0,
-        40,
-        20,
-        10,
-        20}; // 2 trapezoid
+    double pxy[] = {0, 0, 40, 0, 40, 20, 0, 20, // 0 rectangle
+        0, 0, 40, 0, 0, 30, // 1 triangle
+        0, 0, 50, 0, 40, 20, 10, 20}; // 2 trapezoid
     int pqty[] = {6, 4, 4};
     int phc[] = {0, 0, 0}; // 14 instances
     const int N = 14;
-    double sheet[] = {0,
-        0,
-        160,
-        0,
-        160,
-        120,
-        0,
-        120};
+    double sheet[] = {0, 0, 160, 0, 160, 120, 0, 120};
     int svc[] = {4};
     int shc[] = {0};
 

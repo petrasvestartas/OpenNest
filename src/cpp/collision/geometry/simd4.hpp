@@ -131,10 +131,7 @@ struct Mask4 {
     }
 
     int bits() const {
-        static const uint32_t bit[4] = {1,
-            2,
-            4,
-            8};
+        static const uint32_t bit[4] = {1, 2, 4, 8};
         return (int)vaddvq_u32(vandq_u32(v, vld1q_u32(bit)));
     }
 };

@@ -642,22 +642,7 @@ Plates find_plates(
     out.state.resize(n);
     out.thickness.assign(n, 0);
     out.move.assign(
-        n, {1,
-               0,
-               0,
-               0,
-               0,
-               1,
-               0,
-               0,
-               0,
-               0,
-               1,
-               0,
-               0,
-               0,
-               0,
-               1}
+        n, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
     );
     std::vector<Shape> shapes(n);
     std::vector<int> order;

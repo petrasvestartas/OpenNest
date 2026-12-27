@@ -1022,16 +1022,8 @@ inline GfSheet gf_remnant(const GfEnv& env, const GfSheet& sh, uint64_t seed) {
         hmin = max_f(hmin, min_bounding_height(*env.part(p.gid).collision_shape, 90));
     }
 
-    const double fr[] = {0.875,
-        0.75,
-        0.625,
-        0.5,
-        0.4375,
-        0.375,
-        0.3125,
-        0.25,
-        0.1875,
-        0.125};
+    const double fr[] = {0.875, 0.75, 0.625, 0.5, 0.4375, 0.375, 0.3125, 0.25,
+        0.1875, 0.125};
     int k = 0;
 
     for (double f : fr) {

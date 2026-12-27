@@ -1138,16 +1138,7 @@ private:
     static double round_up(double v) {
         const double ten = std::pow(10, std::floor(std::log10(v)));
 
-        for (double step : {1.0,
-                 1.2,
-                 1.5,
-                 2.0,
-                 2.5,
-                 3.0,
-                 4.0,
-                 5.0,
-                 6.0,
-                 8.0})
+        for (double step : {1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0})
             if (step * ten >= 1.001 * v)
                 return step * ten;
 
@@ -1453,10 +1444,7 @@ private:
     const std::vector<DrawingPiece>& input_;
     double tol_;
     double least_;
-    double inner_[4] = {0,
-        0,
-        0,
-        0};
+    double inner_[4] = {0, 0, 0, 0};
     std::vector<int> own_;
     bool found_ = false;
 };

@@ -128,109 +128,41 @@ int main() {
                 return ring;
             };
             const Path64 square = grid(MakePath(
-                {0,
-                    0,
-                    12,
-                    0,
-                    12,
-                    12,
-                    0,
-                    12}
+                {0, 0, 12, 0, 12, 12, 0, 12}
             ));
             // two holes that touch at a point, one that touches the outline, one with level edges
             // beside one with a slope
             check(
                 {square,
                     grid(MakePath(
-                        {2,
-                            4,
-                            4,
-                            6,
-                            6,
-                            4,
-                            4,
-                            2}
+                        {2, 4, 4, 6, 6, 4, 4, 2}
                     )),
                     grid(MakePath(
-                        {6,
-                            4,
-                            8,
-                            6,
-                            10,
-                            4,
-                            8,
-                            2}
+                        {6, 4, 8, 6, 10, 4, 8, 2}
                     ))}
             );
             check(
                 {square, grid(MakePath(
-                             {0,
-                                 6,
-                                 3,
-                                 9,
-                                 6,
-                                 6,
-                                 3,
-                                 3}
+                             {0, 6, 3, 9, 6, 6, 3, 3}
                          ))}
             );
             check(
                 {square,
                     grid(MakePath(
-                        {2,
-                            2,
-                            2,
-                            5,
-                            5,
-                            5,
-                            5,
-                            2}
+                        {2, 2, 2, 5, 5, 5, 5, 2}
                     )),
                     grid(MakePath(
-                        {7,
-                            2,
-                            7,
-                            5,
-                            11,
-                            4,
-                            10,
-                            2}
+                        {7, 2, 7, 5, 11, 4, 10, 2}
                     ))}
             );
             check(
                 {grid(MakePath(
-                    {0,
-                        0,
-                        3,
-                        0,
-                        3,
-                        2,
-                        6,
-                        2,
-                        6,
-                        0,
-                        9,
-                        0,
-                        9,
-                        5,
-                        7,
-                        5,
-                        7,
-                        8,
-                        2,
-                        8,
-                        2,
-                        5,
-                        0,
-                        5}
+                    {0, 0, 3, 0, 3, 2, 6, 2, 6, 0, 9, 0, 9, 5, 7, 5, 7, 8, 2, 8, 2, 5, 0, 5}
                 ))}
             );
         }
 
-        for (double size : {30.,
-                 1e4,
-                 1e6,
-                 1e12})
+        for (double size : {30., 1e4, 1e6, 1e12})
             for (int k = 0; k < 100; ++k) {
                 Paths64 holes;
                 const I count = pick(1, 4);
@@ -258,24 +190,10 @@ int main() {
 
         // crossing rings: covered as well
         const Paths64 crossing{MakePath(
-                                   {0,
-                                       0,
-                                       10,
-                                       1,
-                                       9,
-                                       11,
-                                       1,
-                                       9}
+                                   {0, 0, 10, 1, 9, 11, 1, 9}
                                ),
             MakePath(
-                {5,
-                    5,
-                    17,
-                    4,
-                    15,
-                    16,
-                    4,
-                    14}
+                {5, 5, 17, 4, 15, 16, 4, 14}
             )};
         const Paths64 pieces = constructive::trapezoids(crossing);
 

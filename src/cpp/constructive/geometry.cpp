@@ -1590,9 +1590,7 @@ struct Geometry::Impl {
                     turns.push_back(quarter);
                     turned.push_back(
                         {self,
-                            -1,
-                            -1,
-                            -1}
+                            -1, -1, -1}
                     );
 
                     if (family != self)

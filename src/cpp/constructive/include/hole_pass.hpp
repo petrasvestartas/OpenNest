@@ -86,10 +86,7 @@ private:
     ) const {
         Placement added{part,
             copy,
-            0,
-            0,
-            0,
-            0};
+            0, 0, 0, 0};
 
         for (int sheet = 0; sheet < sheets && !stop_(); ++sheet) {
             if (!place(

@@ -105,28 +105,9 @@ static class Program
         int[] pvc = { 4, 3, 4 };
         double[] pxy =
         {
-            0,
-            0,
-            40,
-            0,
-            40,
-            20,
-            0,
-            20, // 0 rectangle
-            0,
-            0,
-            40,
-            0,
-            0,
-            30, // 1 triangle
-            0,
-            0,
-            50,
-            0,
-            40,
-            20,
-            10,
-            20,
+            0, 0, 40, 0, 40, 20, 0, 20, // 0 rectangle
+            0, 0, 40, 0, 0, 30, // 1 triangle
+            0, 0, 50, 0, 40, 20, 10, 20,
         }; // 2 trapezoid
         int[] pqty = { 6, 4, 4 }; // 14 instances
         const int N = 14;

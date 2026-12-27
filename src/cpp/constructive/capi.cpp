@@ -425,11 +425,7 @@ int nc_solve(
             for (int copy = 0; copy < p.quantities[i]; ++copy)
                 output[k++] = {i,
                     copy,
-                    -1,
-                    0,
-                    0,
-                    0,
-                    0};
+                    -1, 0, 0, 0, 0};
 
         if (stats) {
             *stats = {};

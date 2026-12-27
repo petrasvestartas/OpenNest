@@ -371,10 +371,7 @@ inline std::vector<usize> convex_hull_indices(const Polygon& shape) {
 // Depths of the search for the pole of inaccessibility (jagua-rs 2.0.0, #138): a thin shape can lie
 // between all nodes of a shallow tree, so the search goes deeper until it finds one. Beyond 24
 // levels f32 cannot represent the middle of a node.
-constexpr usize POI_TREE_DEPTHS[4] = {10,
-    14,
-    18,
-    22};
+constexpr usize POI_TREE_DEPTHS[4] = {10, 14, 18, 22};
 
 // The widest circle inside an outline, clear of other circles: squares are divided as long as one
 // can hold a wider circle than the best so far. The result is that of sparrow's search level by

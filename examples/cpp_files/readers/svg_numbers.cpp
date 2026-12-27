@@ -82,10 +82,7 @@ Matrix one_transform(const std::string& name, const std::vector<double>& n) {
             n[5]};
 
     if (name == "translate")
-        return {1,
-            0,
-            0,
-            1,
+        return {1, 0, 0, 1,
             value(0, 0),
             value(1, 0)};
 
@@ -101,17 +98,12 @@ Matrix one_transform(const std::string& name, const std::vector<double>& n) {
         return {1,
             0,
             std::tan(angle),
-            1,
-            0,
-            0};
+            1, 0, 0};
 
     if (name == "skewY")
         return {1,
             std::tan(angle),
-            0,
-            1,
-            0,
-            0};
+            0, 1, 0, 0};
 
     if (name == "rotate") {
         const Matrix turn{std::cos(angle),
@@ -120,16 +112,10 @@ Matrix one_transform(const std::string& name, const std::vector<double>& n) {
             std::cos(angle),
             0,
             0};
-        const Matrix there{1,
-            0,
-            0,
-            1,
+        const Matrix there{1, 0, 0, 1,
             value(1, 0),
             value(2, 0)};
-        const Matrix back{1,
-            0,
-            0,
-            1,
+        const Matrix back{1, 0, 0, 1,
             -value(1, 0),
             -value(2, 0)};
 

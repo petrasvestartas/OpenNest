@@ -483,14 +483,8 @@ Corners corners(const Label& l, TextBox text, double margin) {
     const double hw = (text.width / 2 + margin) * l.height;
     const double hh = (text.height / 2 + margin) * l.height;
     Corners c;
-    const double sx[4] = {-1,
-        1,
-        1,
-        -1};
-    const double sy[4] = {-1,
-        -1,
-        1,
-        1};
+    const double sx[4] = {-1, 1, 1, -1};
+    const double sy[4] = {-1, -1, 1, 1};
 
     for (int i = 0; i < 4; i++) {
         c.x[i] = l.x + sx[i] * hw * l.dx - sy[i] * hh * l.dy;

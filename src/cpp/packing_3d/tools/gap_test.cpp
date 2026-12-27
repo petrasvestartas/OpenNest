@@ -448,9 +448,7 @@ static Outcome run(const Job& job) {
     std::vector<int> part(n);
     NsParams q{job.resolution,
         job.turns,
-        0,
-        1,
-        1,
+        0, 1, 1,
         job.clearance};
     int used = 0;
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
@@ -530,14 +528,8 @@ int main(int argc, char** argv) {
               << std::setw(9) << "ms" << "\n";
 
     for (int resolution : quick ? std::vector<int>{20}
-                                : std::vector<int>{16,
-                                      24,
-                                      32,
-                                      48})
-        for (double clearance : {0.0,
-                 1.0,
-                 3.0,
-                 7.0}) {
+                                : std::vector<int>{16, 24, 32, 48})
+        for (double clearance : {0.0, 1.0, 3.0, 7.0}) {
             Outcome all;
             const double voxel = 100.0 / resolution;
 
@@ -611,9 +603,7 @@ int main(int argc, char** argv) {
     // size and place.
     for (double side : {24.0, 10.0, 0.7}) {
         Job job{{box(side / 6, side / 4, side / 3)}, {72}, {side, side, side},
-            24,
-            1,
-            0};
+            24, 1, 0};
 
         for (V& p : job.parts[0].v)
             for (double& c : p)
@@ -631,9 +621,7 @@ int main(int argc, char** argv) {
     for (double thick : {1.0, 1.2}) {
         const Outcome o =
             run(Job{{box(30, 20, thick)}, {6}, {100, 100, 1.1},
-                24,
-                1,
-                0});
+                24, 1, 0});
         const bool ok = o.placed == (thick < 1.1 ? 6 : 0);
         bad += !ok;
         std::cout << "flat container, part " << std::fixed << std::setprecision(1) << thick

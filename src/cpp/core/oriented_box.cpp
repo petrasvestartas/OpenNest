@@ -282,9 +282,7 @@ std::array<Vec3, 8> oriented_box(
     if (n == 1)
         return corners(
             {at(0), {1, 0, 0}, {0, 1, 0}, {0, 0, 1},
-                0,
-                0,
-                0}
+                0, 0, 0}
         );
 
     Vec3 lo = at(0);

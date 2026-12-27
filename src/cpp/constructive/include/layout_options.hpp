@@ -24,14 +24,7 @@ inline detail::LayoutSearch::Options layout_options(const Config& config, bool t
     else if (config.pack_axis == 2)
         options.corners = std::vector<int>{0, 1};
     else
-        options.corners = std::vector<int>{0,
-            1,
-            2,
-            3,
-            4,
-            5,
-            6,
-            7};
+        options.corners = std::vector<int>{0, 1, 2, 3, 4, 5, 6, 7};
 
     if (config.layout_force >= 0)
         options.force = config.layout_force;

@@ -440,10 +440,7 @@ Point2a point_inside(const NurbsSurface& surface, const std::vector<ParameterLoo
         high = std::max(high, p[1]);
     }
 
-    const double SHARES[5] = {0.5,
-        0.382,
-        0.618,
-        0.25,
+    const double SHARES[5] = {0.5, 0.382, 0.618, 0.25,
         0.75}; // several places: the first may lie on an edge or a knot
     Point2a best = loops[0][0];
     double widest = -1;

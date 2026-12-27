@@ -229,22 +229,10 @@ ON_API void on_sampling_settings(int coarse, on_sampling* out) {
     // 12 escape probes per chord under-read a chord's peak by at most 5%, hence the 1.05.
     if (coarse)
         *out = on_sampling{24.0 * kPi / 180.0,
-            0.012,
-            3.5e-6,
-            1.05,
-            128,
-            3,
-            12,
-            64};
+            0.012, 3.5e-6, 1.05, 128, 3, 12, 64};
     else
         *out = on_sampling{12.0 * kPi / 180.0,
-            0.004,
-            3.5e-6,
-            1.05,
-            256,
-            3,
-            12,
-            64};
+            0.004, 3.5e-6, 1.05, 256, 3, 12, 64};
 }
 
 ON_API double on_sagitta_budget(
@@ -3505,11 +3493,7 @@ ON_API int on_kerf_lines(
         n,
         points,
         2 * kerf,
-        0,
-        0,
-        -1,
-        -1,
-        0,
+        0, 0, -1, -1, 0,
         r.cores};
 
     for (const KerfGap& gap : r.gaps) {
@@ -3732,13 +3716,7 @@ ON_API int on_check_place(
         check->in.placed.push_back(
             {part, sheet,
                 at ? *at
-                   : on_placement{1,
-                         0,
-                         0,
-                         1,
-                         0,
-                         0,
-                         0}}
+                   : on_placement{1, 0, 0, 1, 0, 0, 0}}
         );
         return 0;
     });

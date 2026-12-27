@@ -210,13 +210,7 @@ Vec point_inside(const std::vector<std::vector<Vec>>& rings) {
     Vec best = rings[0][0];
     double widest = -1;
 
-    for (double t : {0.5,
-             0.37,
-             0.63,
-             0.21,
-             0.79,
-             0.08,
-             0.92}) {
+    for (double t : {0.5, 0.37, 0.63, 0.21, 0.79, 0.08, 0.92}) {
         const double y = b.y0 + t * (b.y1 - b.y0);
         std::vector<double> xs;
 
@@ -1099,11 +1093,7 @@ private:
 
             const double hi = border(k * step, (k + 1) * step);
 
-            for (double t : {0.0,
-                     0.25,
-                     0.5,
-                     0.75,
-                     1.0})
+            for (double t : {0.0, 0.25, 0.5, 0.75, 1.0})
                 angles.push_back(lo + t * (hi - lo));
         }
 
@@ -1279,10 +1269,7 @@ private:
                     bool ok = free(*m, at);
 
                     if (!ok && (bent || part.bent))
-                        for (double k : {0.25,
-                                 0.5,
-                                 1.0,
-                                 2.0}) {
+                        for (double k : {0.25, 0.5, 1.0, 2.0}) {
                             at = spots[n] + Vec{-f.dir.y, f.dir.x} * (k * 5e-4 * size_);
 
                             if ((ok = free(*m, at)))
@@ -2177,9 +2164,7 @@ GroupSearchReport sheet_groups(
             {g,
                 -1,
                 false,
-                0,
-                0,
-                0}
+                0, 0, 0}
         );
 
     for (size_t s = made.sheets.size(); s-- > 0;)

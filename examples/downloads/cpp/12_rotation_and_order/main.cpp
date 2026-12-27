@@ -5,52 +5,13 @@
 #include <stdio.h>
 
 int main(void) {
-    int pvc[] = {4,
-        6,
-        3,
-        4}; // 4 parts
-    double pxy[] = {0,
-        0,
-        60,
-        0,
-        60,
-        20,
-        0,
-        20, // 0 plate with a grain direction
-        0,
-        0,
-        50,
-        0,
-        50,
-        20,
-        20,
-        20,
-        20,
-        50,
-        0,
-        50, // 1 corner piece
-        0,
-        0,
-        45,
-        0,
-        0,
-        35, // 2 triangle
-        0,
-        0,
-        80,
-        0,
-        80,
-        45,
-        0,
-        45}; // 3 large plate
-    int pqty[] = {3,
-        3,
-        3,
-        2}; // 11 instances
-    int prot[] = {1,
-        4,
-        0,
-        2}; // 1 = never turned, 4 = quarter turns, 2 = half turns,
+    int pvc[] = {4, 6, 3, 4}; // 4 parts
+    double pxy[] = {0, 0, 60, 0, 60, 20, 0, 20, // 0 plate with a grain direction
+        0, 0, 50, 0, 50, 20, 20, 20, 20, 50, 0, 50, // 1 corner piece
+        0, 0, 45, 0, 0, 35, // 2 triangle
+        0, 0, 80, 0, 80, 45, 0, 45}; // 3 large plate
+    int pqty[] = {3, 3, 3, 2}; // 11 instances
+    int prot[] = {1, 4, 0, 2}; // 1 = never turned, 4 = quarter turns, 2 = half turns,
 
     // 0 = no own limit: params.rotations decides
     enum {
@@ -58,23 +19,13 @@ int main(void) {
         SHEETS = 4
     };
 
-    int svc[SHEETS] = {4,
-        4,
-        4,
-        4};
+    int svc[SHEETS] = {4, 4, 4, 4};
     int shc[SHEETS] = {0};
     int phc[4] = {0};
     double sxy[SHEETS * 8];
 
     for (int s = 0; s < SHEETS; s++) {
-        double r[] = {0,
-            0,
-            150,
-            0,
-            150,
-            100,
-            0,
-            100};
+        double r[] = {0, 0, 150, 0, 150, 100, 0, 100};
 
         for (int k = 0; k < 8; k++)
             sxy[8 * s + k] = r[k];

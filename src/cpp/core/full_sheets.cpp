@@ -241,10 +241,7 @@ public:
     ) {
         // Which short edges are a rounded corner and which are drawn? With the right answer the
         // areas agree.
-        for (double rounded : {0.02,
-                 0.005,
-                 0.002,
-                 0.0}) {
+        for (double rounded : {0.02, 0.005, 0.002, 0.0}) {
             sheet_.clear();
 
             for (size_t k = 0; k < sheet.rings.size(); k++)

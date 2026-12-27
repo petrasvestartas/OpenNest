@@ -101,11 +101,7 @@ static void layout_does_not_depend_on_threads() {
         {{{0, 0}, {31, 4}, {9, 27}}, {}}, {{{0, 0}, {26, 0}, {34, 15}, {8, 19}}, {}},
         {{{0, 0}, {44, 0}, {44, 40}, {0, 40}}, {{{8, 8}, {36, 8}, {36, 32}, {8, 32}}}},
         rectangle(22, 9)};
-    p.quantities = {3,
-        4,
-        3,
-        1,
-        4};
+    p.quantities = {3, 4, 3, 1, 4};
 
     for (int kind = 0; kind < 4; ++kind) {
         Config c = cfg();
@@ -247,28 +243,13 @@ static void sheet_patterns_respect_quantities_and_stay_bounded() {
     detail::SheetPatterns pool({2, 1}, {1, 1}, {1, 1});
     pool.insert(
         true,
-        {{0,
-            0,
-            0,
-            0,
-            3,
-            4}},
+        {{0, 0, 0, 0, 3, 4}},
         0
     );
     pool.insert(
         true,
-        {{0,
-             0,
-             0,
-             0,
-             3,
-             4},
-            {1,
-                0,
-                0,
-                1,
-                8,
-                4}},
+        {{0, 0, 0, 0, 3, 4},
+            {1, 0, 0, 1, 8, 4}},
         0
     );
     auto choices = pool.combine(3, [] {
@@ -306,14 +287,7 @@ static void sheet_patterns_respect_quantities_and_stay_bounded() {
     require(rejected, "composition accepted duplicated demand");
     detail::SheetPatterns small(
         std::vector<int>(8, 1),
-        {100,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1,
-            1},
+        {100, 1, 1, 1, 1, 1, 1, 1},
         std::vector<double>(8, 1),
         3
     );
@@ -346,48 +320,23 @@ static void sheet_patterns_respect_quantities_and_stay_bounded() {
     );
     rare.insert(
         true,
-        {{0,
-            0,
-            0,
-            0,
-            0,
-            0}},
+        {{0, 0, 0, 0, 0, 0}},
         0
     );
     rare.insert(
         true,
-        {{1,
-            0,
-            0,
-            1,
-            0,
-            0}},
+        {{1, 0, 0, 1, 0, 0}},
         0
     );
     rare.insert(
         true,
-        {{1,
-             0,
-             0,
-             1,
-             0,
-             0},
-            {2,
-                0,
-                0,
-                2,
-                10,
-                0}},
+        {{1, 0, 0, 1, 0, 0},
+            {2, 0, 0, 2, 10, 0}},
         0
     );
     rare.insert(
         true,
-        {{2,
-            0,
-            0,
-            2,
-            0,
-            0}},
+        {{2, 0, 0, 2, 0, 0}},
         0
     );
     require(
@@ -407,10 +356,7 @@ static void prefix_archive_keeps_different_remainders() {
         !prefixes.insert(
             false,
             {false,
-                20,
-                3,
-                2.8,
-                9,
+                20, 3, 2.8, 9,
                 .8},
             {20, 0},
             1
@@ -421,10 +367,7 @@ static void prefix_archive_keeps_different_remainders() {
         prefixes.insert(
             true,
             {false,
-                20,
-                3,
-                2.8,
-                9,
+                20, 3, 2.8, 9,
                 .8},
             {20, 0},
             2
@@ -434,10 +377,7 @@ static void prefix_archive_keeps_different_remainders() {
     prefixes.insert(
         true,
         {false,
-            40,
-            5,
-            3.1,
-            12,
+            40, 5, 3.1, 12,
             .9},
         {20, 20},
         3
@@ -451,10 +391,7 @@ static void prefix_archive_keeps_different_remainders() {
         !prefixes.insert(
             true,
             {false,
-                20,
-                3,
-                2.8,
-                9,
+                20, 3, 2.8, 9,
                 .1},
             {20, 0},
             4
@@ -465,10 +402,7 @@ static void prefix_archive_keeps_different_remainders() {
         prefixes.insert(
             true,
             {false,
-                20,
-                3,
-                2.8,
-                9,
+                20, 3, 2.8, 9,
                 .8},
             {0, 20},
             5
@@ -539,19 +473,13 @@ static void coverage_archive_keeps_large_and_many() {
     detail::CoverageArchive<int> archive(4);
     archive.insert(
         {false,
-            10,
-            2,
-            10,
-            1,
+            10, 2, 10, 1,
             .9},
         10
     ); // many small/easy parts
     archive.insert(
         {false,
-            2,
-            1,
-            90,
-            9,
+            2, 1, 90, 9,
             .8},
         2
     ); // fewer large/difficult parts
@@ -559,9 +487,7 @@ static void coverage_archive_keeps_large_and_many() {
     require(
         !archive.insert(
             {false,
-                1,
-                1,
-                5,
+                1, 1, 5,
                 .5,
                 .1},
             1
@@ -592,10 +518,7 @@ static void coverage_archive_keeps_large_and_many() {
     require(large && count, "archive lost coverage extremes");
     archive.insert(
         {true,
-            60,
-            5,
-            120,
-            20,
+            60, 5, 120, 20,
             .9},
         60
     );
@@ -843,10 +766,7 @@ static void blame_and_densest_sheets() {
         2
     );
     require(
-        label == std::vector<int>({0,
-                     -1,
-                     1,
-                     -1}),
+        label == std::vector<int>({0, -1, 1, -1}),
         "densest sheets not kept in stable order"
     );
     require(
@@ -931,10 +851,7 @@ static void completion_guide_finds_the_full_sheet() {
         rectangle(8, 20),
         rectangle(12, 8),
         rectangle(6, 6)};
-    p.quantities = {1,
-        1,
-        1,
-        2};
+    p.quantities = {1, 1, 1, 2};
     p.angles = {{0}, {0}, {0}, {0}};
     Config c = cfg();
     c.max_sheets = 1;
@@ -1020,11 +937,7 @@ static void layout_search_never_gets_worse() {
         rectangle(4, 5),
         rectangle(7, 3),
         rectangle(3, 7)};
-    p.quantities = {2,
-        3,
-        4,
-        3,
-        3};
+    p.quantities = {2, 3, 4, 3, 3};
     p.angles = {{0}, {0}, {0}, {0}, {0}};
     const auto area = [&](const Result& r) {
         double sum = 0;
@@ -1076,10 +989,7 @@ static void layout_search_never_gets_worse() {
         rectangle(3, 7),
         rectangle(5, 5),
         rectangle(2, 9)};
-    s.quantities = {3,
-        3,
-        2,
-        2};
+    s.quantities = {3, 3, 2, 2};
     Config sc = cfg();
     sc.max_sheets = 1;
     sc.restarts = 1;
@@ -1120,11 +1030,7 @@ static void forced_entry_of_a_waiting_part() {
         rectangle(4, 5),
         rectangle(7, 3),
         rectangle(3, 7)};
-    p.quantities = {3,
-        3,
-        4,
-        3,
-        3};
+    p.quantities = {3, 3, 4, 3, 3};
     p.angles = {{0}, {0}, {0}, {0}, {0}};
     const auto area = [&](const Result& r) {
         double sum = 0;
@@ -1379,26 +1285,17 @@ static void given_order_loose_and_strict() {
         return at;
     };
     require(
-        sheets(1) == std::vector<int>{0,
-                         -1,
-                         1,
-                         0},
+        sheets(1) == std::vector<int>{0, -1, 1, 0},
         "loose order"
     );
     require(
-        sheets(2) == std::vector<int>{0,
-                         -1,
-                         1,
-                         1},
+        sheets(2) == std::vector<int>{0, -1, 1, 1},
         "strict order"
     );
     p.parts = {rectangle(3, 3), rectangle(9.5, 6), rectangle(9, 9)};
     p.quantities = {2, 1, 1};
     require(
-        sheets(2) == std::vector<int>{0,
-                         0,
-                         0,
-                         1},
+        sheets(2) == std::vector<int>{0, 0, 0, 1},
         "strict order closed a sheet with room"
     );
 }

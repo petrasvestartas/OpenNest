@@ -191,21 +191,9 @@ inline BenchData makeRects(uint32_t seed) {
         int defs;
     };
 
-    Cls classes[3] = {{260,
-                          420,
-                          160,
-                          260,
-                          3},
-        {140,
-            240,
-            90,
-            160,
-            4},
-        {60,
-            120,
-            40,
-            90,
-            3}};
+    Cls classes[3] = {{260, 420, 160, 260, 3},
+        {140, 240, 90, 160, 4},
+        {60, 120, 40, 90, 3}};
 
     for (Cls& c : classes) {
         for (int i = 0; i < c.defs; i++) {

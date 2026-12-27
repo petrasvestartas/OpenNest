@@ -251,10 +251,7 @@ int main() {
                     Shape{square(500), {square(200, 150, 150)}},
                     Shape{square(390), {}},
                     Shape{square(190), {}}};
-                p.quantities = {1,
-                    1,
-                    1,
-                    1};
+                p.quantities = {1, 1, 1, 1};
                 Config c = cfg(layout_search);
                 c.max_sheets = 1;
                 const Count n = count(
@@ -349,14 +346,7 @@ int main() {
             };
             size_t compared = 0;
 
-            for (int part : {0,
-                     1,
-                     0,
-                     2,
-                     1,
-                     2,
-                     0,
-                     1}) {
+            for (int part : {0, 1, 0, 2, 1, 2, 0, 1}) {
                 const int variant = used.variants_for(part).front();
 
                 for (int direction = 0; direction < 24; ++direction) {

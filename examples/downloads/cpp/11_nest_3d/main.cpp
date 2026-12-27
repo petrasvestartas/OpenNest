@@ -53,18 +53,7 @@ int main(void) {
     std::vector<int> tris; // indices are local to each part
     std::vector<double> xyz;
     add_prism(
-        {0,
-            0,
-            40,
-            0,
-            40,
-            15,
-            15,
-            15,
-            15,
-            40,
-            0,
-            40},
+        {0, 0, 40, 0, 40, 15, 15, 15, 15, 40, 0, 40},
         20,
         vcount,
         xyz,
@@ -72,12 +61,7 @@ int main(void) {
         tris
     ); // L block
     add_prism(
-        {0,
-            0,
-            30,
-            0,
-            0,
-            30},
+        {0, 0, 30, 0, 0, 30},
         30,
         vcount,
         xyz,
@@ -85,14 +69,7 @@ int main(void) {
         tris
     ); // wedge
     add_prism(
-        {0,
-            0,
-            20,
-            0,
-            20,
-            20,
-            0,
-            20},
+        {0, 0, 20, 0, 20, 20, 0, 20},
         20,
         vcount,
         xyz,

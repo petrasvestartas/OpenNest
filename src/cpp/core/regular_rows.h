@@ -1252,10 +1252,7 @@ private:
         for (int k = 0; k < (r.pair ? 2 : 1); k++) {
             Member m{k ? turned(r.q, turn) : Vec{0, 0},
                 turn + k * kPi,
-                1e300,
-                1e300,
-                -1e300,
-                -1e300};
+                1e300, 1e300, -1e300, -1e300};
 
             for (const nest::Point& p : shape_) {
                 const Vec c = turned({p.x, p.y}, m.angle);

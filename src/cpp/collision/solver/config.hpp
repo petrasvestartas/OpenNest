@@ -62,19 +62,13 @@ inline SolverConfig default_solver_config() {
         9.0 * 60.0,
         std::nullopt,
         0.25f,
-        RelaxConfig{200,
-            3,
-            3,
-            0,
+        RelaxConfig{200, 3, 3, 0,
             SampleConfig{50, 25, 3}},
         0.75f};
     c.cmpr_cfg = CompressionConfig{{0.0005f, 0.00001f},
         60.0,
         ShrinkDecayStrategy::time_based(),
-        RelaxConfig{100,
-            5,
-            3,
-            0,
+        RelaxConfig{100, 5, 3, 0,
             SampleConfig{50, 25, 3}}};
     c.collision_config = CollisionConfig{};
     c.collision_config.quadtree_depth = 4;
