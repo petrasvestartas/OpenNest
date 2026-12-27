@@ -79,7 +79,7 @@ if(OPENNEST_FILES_TESTS)
     add_executable(check_test test/check_test.cpp)
     target_link_libraries(check_test PRIVATE shared)
     add_test(NAME check COMMAND check_test)
-    add_test(NAME hello COMMAND hello)
+    add_test(NAME hello COMMAND hello WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/../..)
     add_test(NAME from_memory COMMAND from_memory)
     # the two puzzles: they have to fill their sheets again
     set(DATA ${CMAKE_CURRENT_SOURCE_DIR}/data)

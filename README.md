@@ -55,17 +55,44 @@ cmake --build build/files --config Release
 build/files/bin/hello
 ```
 
-30 triangles, 1 apart, on sheets of 100 x 50:
+It nests the steel parts of the picture. They are in the file [steel_parts.txt](examples/hello/steel_parts.txt), beside the program: one line for each sheet or part, first its outline, then its holes.
+
+```text
+sheet; 0 0 1200 0 1200 900 0 900
+part; outline as x y x y ...; hole; hole
+```
 
 ```cpp
+#include <fstream>
 #include <iostream>
+#include <sstream>
 #include "opennest.hpp"
+
+opennest::Ring ring(const std::string& text) {
+    std::istringstream numbers(text);
+    opennest::Ring points;
+    for (opennest::Point p; numbers >> p.x >> p.y;)
+        points.push_back(p);
+    return points;
+}
 
 int main() {
     opennest::nesting nest;
-    nest.spacing = 1;
-    nest.add_sheet({{0, 0}, {100, 0}, {100, 50}, {0, 50}});
-    nest.add_part({{0, 0}, {20, 0}, {0, 10}}, {}, 30);
+    nest.spacing = 4;
+    std::ifstream file("examples/hello/steel_parts.txt");
+    for (std::string line; std::getline(file, line);) {
+        std::istringstream rings(line);
+        std::string kind, outline, hole;
+        std::vector<opennest::Ring> holes;
+        std::getline(rings, kind, ';');
+        std::getline(rings, outline, ';');
+        while (std::getline(rings, hole, ';'))
+            holes.push_back(ring(hole));
+        if (kind == "sheet")
+            nest.add_sheet(ring(outline), holes);
+        else
+            nest.add_part(ring(outline), holes);
+    }
 
     auto result = nest.solve(opennest::solver::opennest);
     for (auto& p : result.parts)
@@ -84,18 +111,29 @@ For Python 3.12 and newer, on Windows, Mac and Linux.
 pip install compas_nest
 ```
 
-The same 30 triangles:
+The same parts. Save [steel_parts.txt](examples/hello/steel_parts.txt) next to your script:
 
 ```python
 from compas.geometry import Polyline
 from compas_nest import nest_geo, nest_sheets, opennest
 
-triangle = [[0, 0, 0], [20, 0, 0], [0, 10, 0], [0, 0, 0]]
-parts = nest_geo()
-parts.add_part(Polyline(triangle), copies=30)
-sheets = nest_sheets.from_size(100, 50)
 
-solver = opennest(spacing=1, verbose=False)
+def ring(text):
+    n = [float(number) for number in text.split()]
+    points = [[x, y, 0] for x, y in zip(n[::2], n[1::2])]
+    return Polyline(points + points[:1])
+
+
+parts, sheets = nest_geo(), nest_sheets()
+for line in open("steel_parts.txt"):
+    kind, *rings = line.split(";")
+    outline, *holes = [ring(text) for text in rings]
+    if kind == "sheet":
+        sheets.add_sheet(outline, holes)
+    else:
+        parts.add_part(outline, holes)
+
+solver = opennest(spacing=4, verbose=False)
 result = solver.solve(parts, sheets)
 for p in result.placements:
     print(p["sheet_id"], p["tx"], p["ty"], p["angle"])
@@ -115,19 +153,33 @@ cmake --build build/files --config Release
 dotnet run --project examples/hello
 ```
 
-The same 30 triangles:
+The same parts, from the same file [steel_parts.txt](examples/hello/steel_parts.txt):
 
 ```csharp
 using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
 using OpenNestCore;
 
-var nest = new Nesting { Spacing = 1 };
-nest.AddSheet(new double[] { 0,0, 100,0, 100,50, 0,50 });
-nest.AddPart(new double[] { 0,0, 20,0, 0,10 }, copies: 30);
+var nest = new Nesting { Spacing = 4 };
+var file = "examples/hello/steel_parts.txt";
+foreach (var line in File.ReadLines(file))
+{
+    var text = line.Split(';');
+    var rings = text.Skip(1).Select(Ring).ToArray();
+    if (text[0] == "sheet") nest.AddSheet(rings[0], rings[1..]);
+    else nest.AddPart(rings[0], rings[1..]);
+}
 
 var result = nest.Solve(Solver.OpenNest);
 foreach (var p in result.Parts)
     Console.WriteLine($"{p.Sheet} {p.X} {p.Y} {p.Angle}");
+
+static double[] Ring(string text) => text
+    .Split(' ', StringSplitOptions.RemoveEmptyEntries)
+    .Select(n => double.Parse(n, CultureInfo.InvariantCulture))
+    .ToArray();
 ```
 
 Other solvers: `Solver.Collision`, `Solver.Constructive`.
