@@ -30,8 +30,8 @@ STRIP = [[(0, 0), (180, 0), (180, 25), (0, 25)]]
 RECTANGLE = {"copies": 3, "rings": [[(0, 0), (600, 0), (600, 400), (0, 400)]]}
 OFFCUT = {"copies": 1, "rings": [[(100, 50), (500, 50), (500, 250), (250, 250), (250, 450), (100, 450)]]}
 HOLED = {"copies": 4, "rings": [[(1000, 0), (1600, 0), (1600, 400), (1000, 400)], [(1500, 300), (1560, 300), (1560, 360), (1500, 360)]]}
-SETTINGS = {"seed": 7, "spacing": 0, "margin": 0, "rotations": 4, "order": 0, "use_holes": 1, "mirror": 0, "rounds": 1000, "generations": 5,
-            "restarts": 12, "threads": 1, "layout_search": 0, "tidy": 1, "exact_fit": 1}
+SETTINGS = {"seed": 7, "spacing": 0, "margin": 0, "rotations": 4, "order": 0, "use_holes": 1, "mirror": 0, "rounds": 200, "generations": 2,
+            "restarts": 3, "threads": 1, "layout_search": 0, "tidy": 1, "exact_fit": 1}
 NAMES = ["NFP", "Collision", "Constructive"]
 TOL = 1e-9
 SMALL = {"copies": 1, "rings": [[(-200, 0), (-170, 0), (-170, 30), (-200, 30)]]}

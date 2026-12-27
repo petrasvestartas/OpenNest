@@ -1,6 +1,6 @@
 """The same input, seed and settings must give the same layout, bit by bit, whatever the threads do.
 
-    python same_seed_test.py path/to/nfp_nest.so
+    python same_seed_test.py path/to/nfp_nest.so [--part 1/4]
 
 The job makes the candidates of one generation meet in the shared caches: small parts with holes, sheets with a
 hole, all rotations. A result that depends on thread timing shows up in some of the runs only, so each seed is
@@ -13,7 +13,9 @@ import random
 import subprocess
 import sys
 
-from part_rotations_test import Params
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "tests"))
+from part_rotations_test import Params  # noqa: E402
+from shares import mine  # noqa: E402
 
 RUNS = 20
 SEEDS = (1, 2, 3, 4, 5, 6)
@@ -111,6 +113,48 @@ def many(lib, points, copies, work, seconds):
 LARGE = {"many different parts": (100, 1, 500), "many copies": (30, 20, 3000)}      # points, copies, limit
 
 
+def child(what, threads, **variables):
+    """The output of this file for one thread count."""
+    return subprocess.run([sys.executable, __file__, sys.argv[1], what], stdout=subprocess.PIPE, text=True, check=True,
+                          env={**os.environ, "NFP_THREADS": str(threads), **variables}).stdout
+
+
+def small_jobs(name, extended, work):
+    first, bad = {}, 0
+    for threads in (1, 2, 8):
+        lines = child("child", threads, NFP_X_EXTENDEDSEARCH=str(extended), WORK=str(work)).splitlines()
+        different = 0
+        for seed, line in zip(SEEDS, lines, strict=True):
+            count, layout = line.split(" ", 1)
+            different += count != "1" or first.setdefault(seed, layout) != layout
+        bad += different
+        print(f"{'FAIL' if different else 'ok  '} {name} search, {threads} threads: "
+              f"{different} of {len(SEEDS)} seeds not repeatable")
+    return bad
+
+
+def large_jobs():
+    first, bad = {}, 0
+    for threads in (1, 2, 8):
+        *lines, told = child("large", threads).splitlines()
+        for name, line in zip(LARGE, lines, strict=True):
+            count, clock, layout = line.split(" ", 2)
+            fine = count == "1" and clock == "0" and first.setdefault(name, layout) == layout
+            bad += not fine
+            print(f"{'ok  ' if fine else 'FAIL'} limited search, {name}, {threads} threads: {count} layouts in 5 runs, ended by the clock {clock} times")
+        bad += told != "1"
+        print(f"{'ok  ' if told == '1' else 'FAIL'} nfp_clock_ended tells it when the time was too short, {threads} threads")
+    return bad
+
+
+def holes():
+    found = [child("frames", threads) for threads in (1, 2, 8)]
+    fine = found[0].startswith("1 ") and len(set(found)) == 1
+    print(f"{'ok  ' if fine else 'FAIL'} limited search with holes in parts: the same as first solve of a process, later, after jobs with other limits "
+          "and without a limit; 1, 2 and 8 threads")
+    return not fine
+
+
 def main():
     if len(sys.argv) > 2:                       # one thread count: the library reads it once
         lib = C.CDLL(sys.argv[1])
@@ -134,38 +178,9 @@ def main():
             found = {solve(lib, seed, int(os.environ["WORK"])) for _ in range(RUNS if os.environ["NFP_THREADS"] != "1" else 2)}
             print(len(found), min(found))
         return 0
-    bad = 0
     # the classic search, NfpOptions.extendedSearch, and a search that NfpOptions.workLimit ends
-    for name, extended, work in (("classic", 0, 0), ("extended", 1, 0), ("limited", 0, 100)):
-        first = {}
-        for threads in (1, 2, 8):
-            run = subprocess.run([sys.executable, __file__, sys.argv[1], "child"], stdout=subprocess.PIPE, text=True, check=True,
-                                 env={**os.environ, "NFP_THREADS": str(threads), "NFP_X_EXTENDEDSEARCH": str(extended), "WORK": str(work)})
-            different = 0
-            for seed, line in zip(SEEDS, run.stdout.splitlines(), strict=True):
-                count, layout = line.split(" ", 1)
-                different += count != "1" or first.setdefault(seed, layout) != layout
-            bad += different
-            print(f"{'FAIL' if different else 'ok  '} {name} search, {threads} threads: "
-                  f"{different} of {len(SEEDS)} seeds not repeatable")
-    first = {}
-    for threads in (1, 2, 8):
-        run = subprocess.run([sys.executable, __file__, sys.argv[1], "large"], stdout=subprocess.PIPE, text=True, check=True,
-                             env={**os.environ, "NFP_THREADS": str(threads)})
-        *lines, told = run.stdout.splitlines()
-        for name, line in zip(LARGE, lines, strict=True):
-            count, clock, layout = line.split(" ", 2)
-            fine = count == "1" and clock == "0" and first.setdefault(name, layout) == layout
-            bad += not fine
-            print(f"{'ok  ' if fine else 'FAIL'} limited search, {name}, {threads} threads: {count} layouts in 5 runs, ended by the clock {clock} times")
-        bad += told != "1"
-        print(f"{'ok  ' if told == '1' else 'FAIL'} nfp_clock_ended tells it when the time was too short, {threads} threads")
-    lines = [subprocess.run([sys.executable, __file__, sys.argv[1], "frames"], stdout=subprocess.PIPE, text=True, check=True,
-                            env={**os.environ, "NFP_THREADS": str(threads)}).stdout for threads in (1, 2, 8)]
-    fine = lines[0].startswith("1 ") and len(set(lines)) == 1
-    bad += not fine
-    print(f"{'ok  ' if fine else 'FAIL'} limited search with holes in parts: the same as first solve of a process, later, after jobs with other limits "
-          "and without a limit; 1, 2 and 8 threads")
+    pieces = [lambda options=options: small_jobs(*options) for options in (("classic", 0, 0), ("extended", 1, 0), ("limited", 0, 100))]
+    bad = sum(piece() for piece in (*pieces, large_jobs, holes) if mine())
     return 1 if bad else 0
 
 

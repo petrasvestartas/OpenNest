@@ -1,6 +1,6 @@
 """Tests of the tidy finish (on_tidy_layout, on_nest_tidy, on_nfp_settings.tidy).
 
-    python tidy_test.py path/to/nfp_nest.so [path/to/nest_physics.so path/to/nest_constructive.so]
+    python tidy_test.py path/to/nfp_nest.so [path/to/nest_physics.so path/to/nest_constructive.so] [--part 1/4]
 
 A finished layout must keep its sheets and the box around its parts, stay valid, and share more length.
 """
@@ -13,10 +13,11 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from shapely import affinity
-from shapely.geometry import Polygon, box
+from shapely.geometry import LineString, Polygon, box
 from shapely.ops import unary_union
 
 from fair_time import Clock, load
+from shares import mine
 
 lib = C.CDLL(sys.argv[1])
 lib.on_nest_create.restype = C.c_void_p
@@ -687,12 +688,15 @@ def thin_outlines():
           f"thin outlines: {rc} rounded plates of 300 x 200 in a column, {touching} pairs share their straight edge exactly, {nearly} lie a little apart")
 
 
-def exact_fit():
-    """NfpOptions.exactFit, as on_nest_solve_nfp sets it: parts that fill their sheet as a plain grid are all placed, in
-    millimetres, metres and inches, with and without a distance; more angles never cost a sheet; notches a part can
-    enter stay open in the thinned outlines; under a time limit pairs and finish cost no placed part."""
-    from shapely.geometry import LineString
-    arc = lambda cx, cy, r, a0, a1, n=24: [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / n)), cy + r * math.sin(math.radians(a0 + (a1 - a0) * i / n))) for i in range(n + 1)]
+def arc(cx, cy, r, a0, a1, n=24):
+    turns = [math.radians(a0 + (a1 - a0) * i / n) for i in range(n + 1)]
+    return [(cx + r * math.cos(t), cy + r * math.sin(t)) for t in turns]
+
+
+# NfpOptions.exactFit, as on_nest_solve_nfp sets it: the next four tests
+
+def exact_grids():
+    """Parts that fill their sheet as a plain grid are all placed, in millimetres, metres and inches, with and without a distance."""
     rounded = lambda w, h, r: arc(w - r, r, r, -90, 0, 48) + arc(w - r, h - r, r, 0, 90, 48) + arc(r, h - r, r, 90, 180, 48) + arc(r, r, r, 180, 270, 48)
     half_round = [(0.0, 0.0)] + arc(200, 100, 100, -90, 90, 48) + [(0.0, 200.0)]        # reaches x = 300 at one point
     reach = (300 * 300 / 4 + 200 * 200 / 4) / 200
@@ -726,6 +730,9 @@ def exact_fit():
                         missed.append(f"{kind} {unit} {cols}x{rows} {mode}: {len(placed)} of {n}, overlap {over:.2g}, off {off:.2g}")
     check(not missed, f"exact fit: {cases} sheets filled as a plain grid, all parts placed, none off the sheet by more than 1e-6 {missed[:3]}")
 
+
+def frames_at_all_angles():
+    """More angles never cost a sheet."""
     def band(width, leg, radius, sweep, rise, n, start):
         """A long frame: a straight leg that runs into an arc."""
         a = math.radians(rise)
@@ -749,30 +756,35 @@ def exact_fit():
             all_angles, plain = sheets_used(ring, copies, 1), sheets_used(ring, copies, 0)
             check(all_angles <= plain and (copies > 2 or all_angles == 1), f"{copies} of {name}: {all_angles} sheets with all angles tried, {plain} with the plain angles only")
 
-    def nest(parts, sheet, thin=1, unit=1.0, seconds=0.0, tidy=0, sheets=1, generations=6):
-        parts = [([(x * unit, y * unit) for x, y in r], q) for r, q in parts]
-        on = [(x * unit, y * unit) for x, y in sheet]
-        n = sum(q for _, q in parts)
-        par = NfpParams(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=1, curveTolerance=unit, clipperScale=1e5 / unit,
-                        rotationLimit=360, clipByRects=1, exploreConcave=1, mode=1, generations=generations, useParallel=1, edgeSamples=-1,
-                        tryAllRotations=1, exactNfp=1, stagnationGens=30, smartRotations=1, timeBudgetSecs=seconds)
-        tx, ty, an = ((D * n)() for _ in range(3))
-        sid, idx = (C.c_int * n)(), (C.c_int * n)()
-        ns, fit = C.c_int(), D()
-        start = time.time()
-        lib.nfp_nest_ex(len(parts), ints([len(r) for r, _ in parts]), dbls([v for r, _ in parts for q in r for v in q]), ints([q for _, q in parts]),
-                        ints([0] * len(parts)), ints([0] * len(parts)), ints([]), dbls([]), sheets, ints([len(on)] * sheets),
-                        dbls([v for _ in range(sheets) for q in on for v in q]), ints([0] * sheets), ints([]), dbls([]), C.byref(par),
-                        C.byref(NfpOptions(36, 0, 0, 0, 0, tidy, tidy, thin, 1)), tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
-        order = [k for k, (_, q) in enumerate(parts) for _ in range(q)]
-        return [affinity.scale(affinity.translate(affinity.rotate(Polygon(parts[order[k]][0]), an[k], origin=(0, 0)), tx[k], ty[k]), 1 / unit, 1 / unit, origin=(0, 0))
-                for k in range(n) if sid[k] >= 0], time.time() - start
 
-    def sound(placed, sheet, count):
-        on = Polygon(sheet).buffer(1e-6 * max(x for x, y in sheet))
-        inner = [q.buffer(-1e-6 * max(x for x, y in sheet)) for q in placed]
-        return len(placed) == count and all(on.covers(q) for q in placed) and not any(inner[i].intersection(inner[j]).area > 0 for i in range(len(placed)) for j in range(i))
+def nest_exact(parts, sheet, thin=1, unit=1.0, seconds=0.0, tidy=0, sheets=1, generations=6):
+    parts = [([(x * unit, y * unit) for x, y in r], q) for r, q in parts]
+    on = [(x * unit, y * unit) for x, y in sheet]
+    n = sum(q for _, q in parts)
+    par = NfpParams(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=1, curveTolerance=unit, clipperScale=1e5 / unit,
+                    rotationLimit=360, clipByRects=1, exploreConcave=1, mode=1, generations=generations, useParallel=1, edgeSamples=-1,
+                    tryAllRotations=1, exactNfp=1, stagnationGens=30, smartRotations=1, timeBudgetSecs=seconds)
+    tx, ty, an = ((D * n)() for _ in range(3))
+    sid, idx = (C.c_int * n)(), (C.c_int * n)()
+    ns, fit = C.c_int(), D()
+    start = time.time()
+    lib.nfp_nest_ex(len(parts), ints([len(r) for r, _ in parts]), dbls([v for r, _ in parts for q in r for v in q]), ints([q for _, q in parts]),
+                    ints([0] * len(parts)), ints([0] * len(parts)), ints([]), dbls([]), sheets, ints([len(on)] * sheets),
+                    dbls([v for _ in range(sheets) for q in on for v in q]), ints([0] * sheets), ints([]), dbls([]), C.byref(par),
+                    C.byref(NfpOptions(36, 0, 0, 0, 0, tidy, tidy, thin, 1)), tx, ty, an, sid, idx, C.byref(ns), C.byref(fit))
+    order = [k for k, (_, q) in enumerate(parts) for _ in range(q)]
+    return [affinity.scale(affinity.translate(affinity.rotate(Polygon(parts[order[k]][0]), an[k], origin=(0, 0)), tx[k], ty[k]), 1 / unit, 1 / unit, origin=(0, 0))
+            for k in range(n) if sid[k] >= 0], time.time() - start
 
+
+def sound(placed, sheet, count):
+    on = Polygon(sheet).buffer(1e-6 * max(x for x, y in sheet))
+    inner = [q.buffer(-1e-6 * max(x for x, y in sheet)) for q in placed]
+    return len(placed) == count and all(on.covers(q) for q in placed) and not any(inner[i].intersection(inner[j]).area > 0 for i in range(len(placed)) for j in range(i))
+
+
+def narrow_slots():
+    """Notches a part can enter stay open in the thinned outlines."""
     # a slot far narrower than the thinning allowance (0.5 for this plate): the tongue still goes in
     w, h, r = 400.0, 300.0, 40.0
     closed = []
@@ -781,7 +793,7 @@ def exact_fit():
             slot = share * math.hypot(w, h)
             plate = arc(w - r, r, r, -90, 0) + arc(w - r, h - r, r, 0, 90) + [(w / 2 + slot / 2, h), (w / 2 + slot / 2, h - 120), (w / 2 - slot / 2, h - 120), (w / 2 - slot / 2, h)] + \
                 arc(r, h - r, r, 90, 180) + arc(r, r, r, 180, 270)
-            if not sound(nest([(plate, 1), (rect(0.8 * slot, 100.0), 1)], rect(w, h), unit=unit)[0], rect(w, h), 2):
+            if not sound(nest_exact([(plate, 1), (rect(0.8 * slot, 100.0), 1)], rect(w, h), unit=unit)[0], rect(w, h), 2):
                 closed.append(f"slot {slot:.2f} at unit {unit}")
         for gap in (0.05, 1.0):                                                        # a dovetail: tail and socket, `gap` apart
             a, b, d, half = 30.0, 50.0, 40.0, 150.0
@@ -791,20 +803,24 @@ def exact_fit():
             tail = tail.difference(Polygon(socket).buffer(gap, join_style="mitre", mitre_limit=10))
             tail = max(tail.geoms, key=lambda g: g.area) if tail.geom_type == "MultiPolygon" else tail
             ring = [(x - tail.bounds[0], y - tail.bounds[1]) for x, y in tail.exterior.coords[:-1]][::(1 if tail.exterior.is_ccw else -1)]
-            if not sound(nest([(socket, 1), (ring, 1)], rect(w, 2 * half + gap), unit=unit)[0], rect(w, 2 * half + gap), 2):
+            if not sound(nest_exact([(socket, 1), (ring, 1)], rect(w, 2 * half + gap), unit=unit)[0], rect(w, 2 * half + gap), 2):
                 closed.append(f"dovetail {gap} at unit {unit}")
     check(not closed, f"thinned outlines: slots of 0.05 to 1 % of the diagonal and dovetails stay open, in mm and m {closed}")
 
-    # short of time: the usual search comes first and gets all of it
+
+def short_of_time():
+    """The usual search comes first and gets all of the time: pairs and finish cost no placed part."""
     rng = random.Random(7)
     many = []
     for _ in range(200):
         n, a, b = rng.randint(5, 9), rng.uniform(60, 220), rng.uniform(40, 160)
         many.append(([(a * math.cos(t) * rng.uniform(0.6, 1.0), b * math.sin(t) * rng.uniform(0.6, 1.0)) for t in sorted(rng.uniform(0, 2 * math.pi) for _ in range(n))], 2))
     for seconds in (2.0, 6.0, 8.0):
-        plain, usual = nest(many, rect(2500, 1250), seconds=seconds, sheets=12, generations=100000)
+        if not mine():
+            continue
+        plain, usual = nest_exact(many, rect(2500, 1250), seconds=seconds, sheets=12, generations=100000)
         without = len(plain)
-        placed, took = nest(many, rect(2500, 1250), seconds=seconds, tidy=1, sheets=12, generations=100000)
+        placed, took = nest_exact(many, rect(2500, 1250), seconds=seconds, tidy=1, sheets=12, generations=100000)
         check(len(placed) >= without - 8 and took <= max(seconds, usual) + 0.8 * load(),
               f"limit {seconds:g} s, 400 parts: {len(placed)} placed with pairs and finish, {without} without, in {took:.2f} s and {usual:.2f} s")
 
@@ -1446,23 +1462,14 @@ def empty_holes():
 
 def main():
     engines = {name: C.CDLL(path) for name, path in zip(("collision", "constructive"), sys.argv[2:4])}
-    direct()
-    jobs()
-    free_places()
-    sheet_holes(engines)
-    long_parts()
-    rotation_limits()
-    busy_computer()
-    round_parts()
-    blocks()
-    part_holes()
-    filled_holes()
-    empty_holes()
-    thin_outlines()
-    exact_fit()
-    other_solvers(engines)
-    live_layouts(engines)
-    options_struct()
+    for test in (direct, jobs, free_places, long_parts, rotation_limits, busy_computer, round_parts, blocks, part_holes, filled_holes, empty_holes,
+                 thin_outlines, exact_grids, frames_at_all_angles, narrow_slots, options_struct):
+        if mine():
+            test()
+    for test in (sheet_holes, other_solvers, live_layouts):
+        if mine():
+            test(engines)
+    short_of_time()                     # asks for each of its limits
     print("passed" if not bad else f"{bad} failed")
     return bad > 0
 

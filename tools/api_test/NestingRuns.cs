@@ -35,7 +35,7 @@ internal static class NestingRuns
     // counted: the offcut once and 5 sheets, otherwise the offcut once and both sheets as often as needed, drawn at the same place.
     private static Nesting Job(bool counted = true)
     {
-        var nest = new Nesting { Seconds = 3, Rounds = 1000 };
+        var nest = new Nesting { Seconds = 1, Rounds = 200 };
         nest.AddSheet(new double[] { 100, 50, 500, 50, 500, 250, 250, 250, 250, 450, 100, 450 }, copies: 1);     // an offcut
         nest.AddSheet(new double[] { 1000, 0, 1600, 0, 1600, 400, 1000, 400 }, new[] { new double[] { 1500, 300, 1560, 300, 1560, 360, 1500, 360 } }, copies: counted ? 5 : 0);
         if (!counted) nest.AddSheet(new double[] { 1000, 0, 1400, 0, 1400, 300, 1000, 300 });
@@ -68,7 +68,7 @@ internal static class NestingRuns
     private static object TooSmall(Solver solver, bool counted)
     {
         double[] Box(double x, double w, double h) => new double[] { x, 0, x + w, 0, x + w, h, x, h };
-        var nest = new Nesting { Seconds = 2, Rounds = 1000, Spacing = 4, Margin = 20 };
+        var nest = new Nesting { Seconds = 1, Rounds = 200, Spacing = 4, Margin = 20 };
         nest.AddSheet(Box(0, 30, 30), copies: counted ? 1 : 0);
         nest.AddSheet(Box(100, 400, 300));
         nest.AddSheet(Box(600, 600, 400), new[] { new double[] { 700, 100, 710, 100, 720, 100 } }, copies: counted ? 1 : 0);

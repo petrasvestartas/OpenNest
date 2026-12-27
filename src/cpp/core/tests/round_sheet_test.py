@@ -1,6 +1,6 @@
 """Sheets that are no upright rectangle, with holes, a margin and a spacing, for the three solvers as the interfaces call them.
 
-    python round_sheet_test.py <nfp_nest library> <nest_constructive library> <nest_physics library> [--quick]
+    python round_sheet_test.py <nfp_nest library> <nest_constructive library> <nest_physics library> [--quick] [--part 1/4]
 
 The engines of Collision and Constructive pack into the box of a sheet; what the outline leaves of the box reaches them as
 keep-outs (on_frame_keepouts). The layouts are checked against the outlines as given, with shapely: no part outside the sheet
@@ -16,6 +16,8 @@ import time
 
 from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
+
+from shares import mine
 
 core, constructive, physics = (C.CDLL(p) for p in sys.argv[1:4])
 D, I, P = C.c_double, C.c_int, C.c_void_p
@@ -276,7 +278,7 @@ def test_round_sheet_with_holes():
     parts = [([circle(0, 0, 70, 64), circle(0, 0, 45, 64)], 3), ([rect(110, 45)], 5), ([circle(0, 0, 30, 64)], 4)]
     for margin, spacing in ((120, 4), (120, 0), (0, 30)):
         for solver in SOLVERS:
-            if QUICK and solver == "Constructive" and spacing != 4:
+            if QUICK and solver == "Constructive" and spacing != 4 or not mine():
                 continue
             # turned a little, as a circle from Rhino is: its points do not lie mirrored
             sheet = [circle(0, 0, 600, 256, 3e-7), circle(-150, 60, 60, 256, 3e-7), circle(230, -120, 25, 256, 3e-7)]
@@ -318,6 +320,8 @@ def test_small_margins():
     first, last = (int(v) for v in os.environ.get("SMALL_MARGIN_SEEDS", "0-4" if QUICK else "0-14").split("-"))
     os.environ["NC_LS_MOVES"] = "20"        # the layout search of Constructive, which takes most of the time
     for seed in range(first, last):
+        if not mine():
+            continue
         sheets, parts, spacing = small_margin_job(seed)
         for share in (0, 0.25, 0.5):
             for solver in SOLVERS if seed < first + 4 or "SMALL_MARGIN_SEEDS" in os.environ else SOLVERS[:2]:
@@ -362,6 +366,8 @@ if __name__ == "__main__":
     watchdog.daemon = True
     watchdog.start()
     for name, test in sorted((k, v) for k, v in globals().items() if k.startswith("test_")):
+        if test not in (test_round_sheet_with_holes, test_small_margins) and not mine():        # those two share their jobs
+            continue
         start = time.monotonic()
         test()
         print(f"ok {name} {time.monotonic() - start:.1f} s", flush=True)

@@ -1,6 +1,6 @@
 """on_nest_solve: every step of a nest in one call, with all three solvers.
 
-    python src/cpp/core/tests/solve_test.py NFP_NEST NEST_PHYSICS NEST_CONSTRUCTIVE
+    python src/cpp/core/tests/solve_test.py NFP_NEST NEST_PHYSICS NEST_CONSTRUCTIVE [--part 1/4]
 
 The core looks for the two other libraries in the folder of the first one, so all three are copied into one folder.
 """
@@ -14,6 +14,8 @@ import tempfile
 import threading
 import time
 from pathlib import Path
+
+from shares import mine
 
 NAMES = ["OpenNest2", "Collision", "Constructive"]
 INTS = ("solver rotations order use_holes tidy exact_fit seed generations placement mutation population all_rotations rounds starts poles compact "
@@ -167,6 +169,8 @@ def distance(a, b):
 
 def drawn(lib):
     for solver, name in enumerate(NAMES):
+        if not mine():
+            continue
         # rectangles in quarter turns: every distance can be read from the boxes
         for spacing, margin in ((0, -1), (6, -1), (6, 20), (6, 1), (6, 0)):
             job = Job(lib)
@@ -232,6 +236,8 @@ def drawn(lib):
                     off.append((seed, p[:3], round(far, 3)))
         check(f"{name}: batches with a margin, every part on a sheet of its batch", not off, off[:3])
 
+
+def wrong_drawings(lib):
     job = Job(lib)
     job.drawn_sheet(rectangle(30, 30))
     job.drawn_part(rectangle(5, 5))
@@ -247,16 +253,26 @@ def turned(points):
     return round(math.degrees(math.atan2(y1 - y0, x1 - x0)), 3) % 360
 
 
-def since_22(lib):
-    triangle = [(0, 0), (120, 0), (30, 70), (0, 0)]
+def little_time(solver):
+    """For a job where the search for fewer sheets has nothing to find and would do all of its work, about 30 seconds."""
+    return {"restarts": 0, "seconds": 5} if solver == 2 else {"time_limit": 5}
+
+
+def max_sheets(lib):
     for solver, name in enumerate(NAMES):
+        if not mine():
+            continue
         job = Job(lib)
         job.drawn_sheet(rectangle(10, 10), copies=1)
         job.drawn_sheet(rectangle(300, 200, 100), copies=3)
         job.drawn_part(rectangle(200, 150), copies=3)
-        left = job.solve(options(lib, solver, max_sheets=2, margin=5))
+        left = job.solve(options(lib, solver, max_sheets=2, margin=5, **little_time(solver)))
         used = sorted({p[2] for p in job.drawn_result()[0]})
         check(f"{name}: at most two of the sheets that can be used", left == 1 and used == [-1, 1, 2], (left, used, job.error()))
+
+
+def angles(lib):
+    triangle = [(0, 0), (120, 0), (30, 70), (0, 0)]
 
     def angles_of(changed, number=0, solver=2):
         job = Job(lib)
@@ -277,14 +293,18 @@ def since_22(lib):
         found = angles_of({"edge_angles": 1, "rotations": 4, "tidy": 0}, solver=solver)
         check(f"{NAMES[solver]}: quarter turns and the directions of the edges", all(min(abs(f - e) for e in edges | {360}) < 0.01 for f in found), found - edges)
 
-    # the search which parts share a sheet: with edge angles steps are no limit, half turns and the number of a part are
+
+def angles_of_groups(lib):
+    """The search which parts share a sheet: with edge angles steps are no limit, half turns and the number of a part are."""
     for solver in (0, 2):
         for steps, number, free in ((4, 0, True), (2, 0, False), (4, 4, False)):
+            if not mine():
+                continue
             job = Job(lib)
             job.drawn_sheet(rectangle(600, 400), copies=12)
             for p in quarters(1, 4, 0):
                 job.drawn_part(p, rotations=number)
-            left = job.solve(options(lib, solver, rotations=steps, edge_angles=1, attempts=1))
+            left = job.solve(options(lib, solver, rotations=steps, edge_angles=1, attempts=1, **({} if free else little_time(solver))))
             layout = job.drawn_result()[0]
             used = len({p[2] for p in layout if p[2] >= 0})
             allowed = number or steps
@@ -292,6 +312,8 @@ def since_22(lib):
                 math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]) - math.atan2(d[1] - c[1], d[0] - c[0])) for part, _, _, (a, b, *_) in layout for c, d, *_ in job.parts[part]))
             check(f"{NAMES[solver]}, edge angles, rotations {steps}, own number {number}: {used} sheets", left == 0 and (used <= 5 if free else exact or number == 0), (left, used, exact))
 
+
+def strips(lib):
     for strip in (1, 2):
         job = Job(lib)
         job.drawn_sheet(rectangle(*((3000, 200) if strip == 1 else (200, 3000))), copies=1)
@@ -299,7 +321,9 @@ def since_22(lib):
         left = job.solve(options(lib, 2, strip=strip, rotations=4))
         length = max(box(p[3])[strip + 1] for p in job.drawn_result()[0])
         check(f"Constructive: a strip, length in {'xy'[strip - 1]}", left == 0 and length < 420, (left, length, job.error()))
-    job = small(lib)
+
+
+def typed_second(lib):
     # a second is not enough for the search for exact rows, whatever the computer
     for solver in (1, 2):
         job = Job(lib)
@@ -312,7 +336,7 @@ def since_22(lib):
         said = [m[3] for m in job.drawn_result()[2] if m[0] == 4]
         check(f"{NAMES[solver]}: a typed time ends the search after the solve, and a message says so", len(said) == 1 and "time given" in said[0], said)
 
-    check("a list of angles that is not there is refused", job.solve(options(lib, 2, angle_count=2)) == ERR_INPUT, job.error())
+
 def quarters(seed, sheets, steps):
     """Four convex parts of every full sheet of 600 x 400, turned: by any angle or in steps."""
     r, parts = random.Random(seed), []
@@ -354,6 +378,8 @@ def few(lib, solver, seed=1, **changed):
 
 def few_parts(lib):
     for solver, name in enumerate(NAMES):
+        if not mine():
+            continue
         # the limit by work counts from the beginning of every solve
         alone = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--few", str(solver), lib._name], capture_output=True, text=True)
         job, o, first = few(lib, solver)
@@ -393,8 +419,12 @@ def few_parts(lib):
             job, left, took = nest(**limit)
             check(f"{name}, few parts a sheet: 4 seconds hold", left == 0 and took < 8, f"{took:.1f} s, {left} left out")
 
-    # nothing can be saved: by area two never share a sheet, or only their shape forbids it
+
+def nothing_to_save(lib):
+    """By area two never share a sheet, or only their shape forbids it."""
     for w, h in ((500, 300), (410, 210)):
+        if not mine():
+            continue
         job = Job(lib)
         job.drawn_sheet(rectangle(600, 400), copies=130)
         job.drawn_part(rectangle(w, h), copies=130)
@@ -429,6 +459,8 @@ def typed_time(lib, constructive):
     assert lib.on_set_engines(C.byref(given)) == 0
     try:
         for case, w, h in (("by area no sheet can be saved", 290, 390), ("one more could be saved by area", 410, 210)):
+            if not mine():
+                continue
             sheets = []
             for search in (0, 1):
                 calls.clear()
@@ -443,7 +475,8 @@ def typed_time(lib, constructive):
             if h == 390:
                 check(f"Constructive, typed time, {case}: the solve gets all of it", len(calls) == 2 and sum(c[0] for c in calls) > 0.9 * 6, calls)
     finally:
-        lib.on_set_engines(C.byref(Engines(C.sizeof(Engines))))      # null = as before
+        given.nc_solve = C.cast(engine.nc_solve, C.c_void_p)         # null would leave the function above, which ends here
+        lib.on_set_engines(C.byref(given))
 
 
 def one_sheet_less(lib):
@@ -463,82 +496,95 @@ def set_of(sets):
     return set().union(*sets)
 
 
+def every_solver(lib):
+    for solver, name in enumerate(NAMES):
+        if not mine():
+            continue
+        job = small(lib)
+        o = options(lib, solver)
+        left = job.solve(o)
+        first = job.result()
+        check(f"{name}: all parts are placed", left == 0 and all(p[1] >= 0 for p in first), f"{left} left out {job.error()}")
+        overlaps = C.c_int(-1)
+        check(f"{name}: no overlaps", lib.on_nest_verdict(job.job, C.byref(overlaps), None) == 0 and overlaps.value == 0, overlaps.value)
+        check(f"{name}: a second solve of the job begins afresh", job.solve(o) == 0 and job.result() == first)
+        check(f"{name}: another job, the same layout", (again := small(lib)).solve(o) == 0 and again.result() == first)
+        other = options(lib, (solver + 1) % 3)
+        check(f"{name}: then another solver", job.solve(other) == 0 and job.solve(o) == 0 and job.result() == first)
+
+        # a struct that ends after `solver` leaves everything to the defaults
+        short, whole = Options(struct_size=8, solver=solver, rotations=1, rounds=-7), Options(struct_size=C.sizeof(Options))
+        lib.on_nest_options_default(solver, C.byref(whole))
+        two = [Job(lib), Job(lib)]
+        for j in two:
+            j.sheet(rectangle(300, 200))
+            j.part(rectangle(100, 90), copies=2)
+        check(f"{name}: a shorter struct has the defaults", two[0].solve(short) == two[1].solve(whole) == 0 and
+              (solver == 2 or two[0].result() == two[1].result()), two[0].error())
+
+        # batches: the second one gets a copy of the sheets
+        job = Job(lib)
+        job.sheet(rectangle(300, 200))
+        for batch in (0, 1):
+            job.part(rectangle(100, 90), copies=3, batch=batch)
+        check(f"{name}: batches have their own sheets", job.solve(o) == 0 and [p[1] for p in job.result()] == [0] * 3 + [1] * 3, job.result())
+
+        # parts left out
+        job = Job(lib)
+        job.sheet(rectangle(300, 200))
+        job.part(rectangle(290, 190), copies=3)
+        check(f"{name}: parts left out are counted", job.solve(o) == 2 and sorted(p[1] for p in job.result()) == [-1, -1, 0], job.error())
+
+        # stop, before the solve and in the middle of it
+        long = options(lib, solver, rounds=100000000, generations=100000000, restarts=0, seconds=60, exact_fit=1, layout_search=1)
+        for wait in (None, 0.5):
+            job = Job(lib)
+            job.sheet(rectangle(1000, 700))
+            for k in range(8):
+                job.part([(0, 0), (90 + 7 * k, 0), (70, 40 + 5 * k), (10, 80), (0, 0)], copies=12)
+            if wait is None:
+                lib.on_nest_stop(job.job)
+            else:
+                threading.Timer(wait, lib.on_nest_stop, [job.job]).start()
+            started = time.monotonic()
+            code = job.solve(long)
+            took = time.monotonic() - started
+            check(f"{name}: a stop {'before the solve' if wait is None else 'in the solve'} ends it soon", code >= 0 and took < 20, f"{took:.1f} s, {code}")
+
+
+def refused(lib):
+    empty = Job(lib)
+    check("a job without parts is refused", empty.solve(options(lib, 0)) == ERR_INPUT and "Add sheets" in empty.error(), empty.error())
+    job = small(lib)
+    check("Collision with an order is refused", job.solve(options(lib, 1, order=1)) == ERR_INPUT and "order" in job.error(), job.error())
+    check("no such solver", job.solve(options(lib, 7)) == ERR_INPUT, job.error())
+    check("options without a size are refused", job.solve(Options()) == ERR_INPUT)
+    check("a list of angles that is not there is refused", small(lib).solve(options(lib, 2, angle_count=2)) == ERR_INPUT)
+
+
+def engines_in_other_folders(files, folder):
+    """Each in a process of its own: a library that is loaded already would be found."""
+    alone = Path(folder) / "alone"
+    alone.mkdir()
+    core = shutil.copy(files[0], alone)
+    for where, cwd, physics in (("nowhere", alone, ""), ("in the working folder", folder, ""), ("given by the program", alone, files[1])):
+        p = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--elsewhere", core, physics], cwd=cwd, capture_output=True, text=True)
+        check(f"an engine {where}", p.stdout.strip() == ("missing" if where == "nowhere" else "0"), p.stdout + p.stderr)
+
+
 def main():
     folder = tempfile.mkdtemp()
     try:
         files = [shutil.copy(f, folder) for f in sys.argv[1:4]]
         lib = load(files[0])
-        for solver, name in enumerate(NAMES):
-            job = small(lib)
-            o = options(lib, solver)
-            left = job.solve(o)
-            first = job.result()
-            check(f"{name}: all parts are placed", left == 0 and all(p[1] >= 0 for p in first), f"{left} left out {job.error()}")
-            overlaps = C.c_int(-1)
-            check(f"{name}: no overlaps", lib.on_nest_verdict(job.job, C.byref(overlaps), None) == 0 and overlaps.value == 0, overlaps.value)
-            check(f"{name}: a second solve of the job begins afresh", job.solve(o) == 0 and job.result() == first)
-            check(f"{name}: another job, the same layout", (again := small(lib)).solve(o) == 0 and again.result() == first)
-            other = options(lib, (solver + 1) % 3)
-            check(f"{name}: then another solver", job.solve(other) == 0 and job.solve(o) == 0 and job.result() == first)
-
-            # a struct that ends after `solver` leaves everything to the defaults
-            short, whole = Options(struct_size=8, solver=solver, rotations=1, rounds=-7), Options(struct_size=C.sizeof(Options))
-            lib.on_nest_options_default(solver, C.byref(whole))
-            two = [Job(lib), Job(lib)]
-            for j in two:
-                j.sheet(rectangle(300, 200))
-                j.part(rectangle(100, 90), copies=2)
-            check(f"{name}: a shorter struct has the defaults", two[0].solve(short) == two[1].solve(whole) == 0 and
-                  (solver == 2 or two[0].result() == two[1].result()), two[0].error())
-
-            # batches: the second one gets a copy of the sheets
-            job = Job(lib)
-            job.sheet(rectangle(300, 200))
-            for batch in (0, 1):
-                job.part(rectangle(100, 90), copies=3, batch=batch)
-            check(f"{name}: batches have their own sheets", job.solve(o) == 0 and [p[1] for p in job.result()] == [0] * 3 + [1] * 3, job.result())
-
-            # parts left out
-            job = Job(lib)
-            job.sheet(rectangle(300, 200))
-            job.part(rectangle(290, 190), copies=3)
-            check(f"{name}: parts left out are counted", job.solve(o) == 2 and sorted(p[1] for p in job.result()) == [-1, -1, 0], job.error())
-
-            # stop, before the solve and in the middle of it
-            long = options(lib, solver, rounds=100000000, generations=100000000, restarts=0, seconds=60, exact_fit=1, layout_search=1)
-            for wait in (None, 0.5):
-                job = Job(lib)
-                job.sheet(rectangle(1000, 700))
-                for k in range(8):
-                    job.part([(0, 0), (90 + 7 * k, 0), (70, 40 + 5 * k), (10, 80), (0, 0)], copies=12)
-                if wait is None:
-                    lib.on_nest_stop(job.job)
-                else:
-                    threading.Timer(wait, lib.on_nest_stop, [job.job]).start()
-                started = time.monotonic()
-                code = job.solve(long)
-                took = time.monotonic() - started
-                check(f"{name}: a stop {'before the solve' if wait is None else 'in the solve'} ends it soon", code >= 0 and took < 20, f"{took:.1f} s, {code}")
-
-        drawn(lib)
-        since_22(lib)
-        few_parts(lib)
-        one_sheet_less(lib)
+        for shared in (every_solver, drawn, max_sheets, angles_of_groups, few_parts, nothing_to_save):     # they ask for each of their pieces
+            shared(lib)
         typed_time(lib, files[2])
-        empty = Job(lib)
-        check("a job without parts is refused", empty.solve(options(lib, 0)) == ERR_INPUT and "Add sheets" in empty.error(), empty.error())
-        job = small(lib)
-        check("Collision with an order is refused", job.solve(options(lib, 1, order=1)) == ERR_INPUT and "order" in job.error(), job.error())
-        check("no such solver", job.solve(options(lib, 7)) == ERR_INPUT, job.error())
-        check("options without a size are refused", job.solve(Options()) == ERR_INPUT)
-
-        # the engines elsewhere, each in a process of its own: a library that is loaded already would be found
-        alone = Path(folder) / "alone"
-        alone.mkdir()
-        core = shutil.copy(files[0], alone)
-        for where, cwd, physics in (("nowhere", alone, ""), ("in the working folder", folder, ""), ("given by the program", alone, files[1])):
-            p = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--elsewhere", core, physics], cwd=cwd, capture_output=True, text=True)
-            check(f"an engine {where}", p.stdout.strip() == ("missing" if where == "nowhere" else "0"), p.stdout + p.stderr)
+        for piece in (wrong_drawings, angles, strips, typed_second, one_sheet_less, refused):
+            if mine():
+                piece(lib)
+        if mine():
+            engines_in_other_folders(files, folder)
     finally:
         shutil.rmtree(folder, ignore_errors=True)
     print("passed" if not failed else f"{failed} failed")

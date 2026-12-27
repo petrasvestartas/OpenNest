@@ -1,6 +1,6 @@
 """Tests the order of parts (NfpOptions.inputOrder: 0 off, 1 loose, 2 strict) on random jobs. Needs shapely.
 
-    python strict_order_test.py NFP_LIB [--quick] [--base OLD_LIB] [--table]
+    python strict_order_test.py NFP_LIB [--quick] [--part 1/4] [--base OLD_LIB] [--table]
 
 Strict, on the final result of nfp_nest_ex with every mix of the other options:
   - the sheet number never falls from one part (or copy) to the next
@@ -20,7 +20,9 @@ from pathlib import Path
 from shapely.geometry import Polygon
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
+sys.path.append(str(Path(__file__).resolve().parents[2] / "core" / "tests"))
 from input_order_test import DEFAULTS, Params, ell, ngon, rect  # noqa: E402
+from shares import mine  # noqa: E402
 
 FIELDS = "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy blocks thinOutlines exactFit".split()
 FAILS = []
@@ -182,6 +184,8 @@ def check(ok, what):
 def test_strict(lib, count):
     for kind in KINDS:
         for metres in (False, True):
+            if not mine():
+                continue
             bad, out, limited_runs, left = [], 0, 0, 0
             for k in range(count):
                 rng = random.Random(f"{kind} {k}")
@@ -207,7 +211,7 @@ def test_strict(lib, count):
 def passed_sheets(lib, kind, numbers):
     """Settings of the plug-in on sheets that are not alike. The searches that try every part as its box or at one
     angle, and parts of which only 8 of their 12 angles were tried, passed sheets that take the part."""
-    bad = []
+    bad, numbers = [], [k for k in numbers if mine()]
     for k in numbers:
         rng = random.Random(f"extended {kind} {k}")
         parts, sheets = job(rng, kind)
@@ -366,8 +370,9 @@ def main():
     load = lambda path: C.CDLL(str(Path(path).resolve()))
     lib = load(a.lib)
     if not a.only_base:
-        test_rules(lib)
-        rare_steps(lib)
+        for test in (test_rules, rare_steps):
+            if mine():
+                test(lib)
         few = 10 if a.quick else 150
         passed_sheets(lib, "holes", [80, 124, 192, 211, 341, 344, 876, 1063, *range(few)])
         passed_sheets(lib, "unequal sheets", [54, 141, 207, 320, 719, 1169, *range(few)])

@@ -1,6 +1,6 @@
 """Builds the engines and runs the tests: a quick set for every change, everything before a release.
 
-    python tools/run_tests.py                 quick: about a minute after the build
+    python tools/run_tests.py                 quick: about ten minutes after the build
     python tools/run_tests.py --full          every test with all its seeds
     python tools/run_tests.py --base REF      also: the NFP and 3D engines give the layouts of git version REF
     python tools/run_tests.py --only NAME     only the tests whose name contains NAME; --list shows the names
@@ -43,6 +43,12 @@ def built(engine, file, base=False):
     return next((p for p in (folder / "Release" / file, folder / file) if p.exists()), folder / file)
 
 
+def shared(parts, name, command, *needs):
+    """A long test as several, so that --jobs runs them side by side: each does its part of the pieces, see shares.py."""
+    for part in range(1, parts + 1):
+        yield f"{name}, {part} of {parts}", [[*command, "--part", f"{part}/{parts}"]], *needs
+
+
 def tests(full, base):
     """(name, commands, engines, Python packages or programs it needs)"""
     nfp, job = str(built("nfp", "nfp_nest" + LIB)), str(built("job", "opennest_job" + EXE))
@@ -62,14 +68,15 @@ def tests(full, base):
     yield "offcuts", [[*PY, "src/cpp/core/tests/offcuts_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)),
                        str(built("physics", "nest_physics" + LIB)), *quick]], ["nfp", "constructive", "physics"], ["shapely"]
     yield "report", [[*PY, "src/cpp/core/tests/report_test.py", nfp, *quick]], ["nfp"], ["shapely"]
-    yield "tidy layouts", [[*PY, "src/cpp/core/tests/tidy_test.py", nfp, str(built("physics", "nest_physics" + LIB)),
-                            str(built("constructive", "nest_constructive" + LIB))]], ["nfp", "physics", "constructive"], ["shapely"]
+    yield from shared(4, "tidy layouts", [*PY, "src/cpp/core/tests/tidy_test.py", nfp, str(built("physics", "nest_physics" + LIB)),
+                                          str(built("constructive", "nest_constructive" + LIB))], ["nfp", "physics", "constructive"], ["shapely"])
     yield "fewer sheets", [[*PY, "src/cpp/core/tests/sheet_groups_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)), *quick]], \
         ["nfp", "constructive"], ["shapely"]
-    yield "two solves at once", [[*PY, "src/cpp/core/tests/two_solves_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)),
-                                  str(built("physics", "nest_physics" + LIB)), *quick]], ["nfp", "constructive", "physics"], ["shapely"]
+    yield from shared(4, "two solves at once", [*PY, "src/cpp/core/tests/two_solves_test.py", nfp,
+                                                str(built("constructive", "nest_constructive" + LIB)), str(built("physics", "nest_physics" + LIB)),
+                                                *quick], ["nfp", "constructive", "physics"], ["shapely"])
     yield "part rotations", [[*PY, "src/cpp/nfp/tests/part_rotations_test.py", nfp]], ["nfp"], []
-    yield "same seed, same layout", [[*PY, "src/cpp/nfp/tests/same_seed_test.py", nfp]], ["nfp"], []
+    yield from shared(5, "same seed, same layout", [*PY, "src/cpp/nfp/tests/same_seed_test.py", nfp], ["nfp"], [])
     yield "mixed sheets", [[*PY, "src/cpp/nfp/tests/mixed_sheets_test.py", nfp]], ["nfp"], []
     yield "round parts", [[*PY, "src/cpp/nfp/tests/round_parts_test.py", nfp]], ["nfp"], []
     yield "nfp regressions", [[str(built("nfp", "nfp_tests" + EXE))]], ["nfp"], []
@@ -77,7 +84,7 @@ def tests(full, base):
         yield "input order, " + part, [[*order, "--only", part]], ["nfp"], []
     yield "extended search", [[*PY, "src/cpp/nfp/tests/extended_search_test.py", nfp, *quick]], ["nfp"], ["shapely"]
     yield "regular rows", [[*PY, "src/cpp/nfp/tests/rows_test.py", nfp]], ["nfp"], ["shapely"]
-    yield "input order, strict", [[*PY, "src/cpp/nfp/tests/strict_order_test.py", nfp, *quick]], ["nfp"], ["shapely"]
+    yield from shared(4, "input order, strict", [*PY, "src/cpp/nfp/tests/strict_order_test.py", nfp, *quick], ["nfp"], ["shapely"])
     yield "nfp layouts are valid", [[*sweep, *(("60", "3") if full else ("20", "2"))],
                                     [*sweep, *(("30", "2") if full else ("6", "1")), "curved"]], ["nfp"], ["shapely"]
     yield "collision geometry and threads", [[str(built("physics", "np_geom_test" + EXE))]], ["physics"], []
@@ -95,9 +102,9 @@ def tests(full, base):
                                  str(built("constructive", "nest_constructive" + LIB))]], ["nfp", "constructive"], ["shapely"]
     constructive, physics = str(built("constructive", "nest_constructive" + LIB)), str(built("physics", "nest_physics" + LIB))
     api = ["nfp", "physics", "constructive"]
-    yield "whole solve", [[*PY, "src/cpp/core/tests/solve_test.py", nfp, physics, constructive]], api, []
-    yield "batches on their sheets", [[*PY, "src/cpp/core/tests/batch_sheets_test.py", nfp, physics, constructive, *quick]], api, []
-    yield "round sheets", [[*PY, "src/cpp/core/tests/round_sheet_test.py", nfp, constructive, physics, *quick]], api, ["shapely"]
+    yield from shared(4, "whole solve", [*PY, "src/cpp/core/tests/solve_test.py", nfp, physics, constructive], api, [])
+    yield from shared(4, "batches on their sheets", [*PY, "src/cpp/core/tests/batch_sheets_test.py", nfp, physics, constructive, *quick], api, [])
+    yield from shared(4, "round sheets", [*PY, "src/cpp/core/tests/round_sheet_test.py", nfp, constructive, physics, *quick], api, ["shapely"])
     yield "API in step", [[*PY, "tools/api_test/consistency_test.py"]], [], []
     # one command after the other: they share build folders
     yield "C# API", [[*PY, "tools/api_test/api_test.py"], [*PY, "tools/api_test/nesting_test.py", nfp, physics, constructive],

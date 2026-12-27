@@ -138,7 +138,7 @@ def exact_fit(job, order=0):
     return taken
 
 
-def constructive(job, copies, seconds=1.5, order=0, only_first=False):
+def constructive(job, copies, seconds=0.5, order=0, only_first=False):
     """All runs of one batch as the interfaces make them. Returns the number of runs."""
     runs, f, settings = 0, nc.Batch(), nc.Settings(24, 4, 0, 1, 1, order)
     while True:

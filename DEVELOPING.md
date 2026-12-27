@@ -136,14 +136,17 @@ where users load it by hand, because nobody has tried the root there.
 None of them needs Rhino. The solvers are built into `build/tests`.
 
 ```bash
-python tools/run_tests.py                 # after every change, about a minute plus the build
-python tools/run_tests.py --full          # before a release: more seeds and jobs, about ten minutes
+python tools/run_tests.py                 # after every change, about ten minutes plus the build
+python tools/run_tests.py --full          # before a release: more seeds and jobs, about 16 minutes on four cores
 python tools/run_tests.py --base main     # also: the layouts are the same as in main
 python tools/run_tests.py --only labels   # some of them; --list shows the names
 ```
 
 Python needs `numpy`, `scipy`, `shapely` and `rhino3dm`. A test that lacks something is listed as `NOT RUN`, and then `--full` does not pass.
 After a change that must only make things faster use `--base`: it compares the layouts of the NFP and 3D solvers number for number.
+
+Long tests are split: `whole solve, 2 of 4` does the second of every four pieces of `solve_test.py`, called with `--part 2/4`
+(`src/cpp/core/tests/shares.py`). So `--jobs` runs them side by side; without `--part` a test does all of its pieces.
 
 Documentation: `python tools/check_docs.py`, then `mkdocs build --strict`.
 

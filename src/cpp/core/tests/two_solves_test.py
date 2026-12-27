@@ -1,6 +1,6 @@
 """Two solves at once in one process: every pair of the three solvers, a stop of either one, and a time limit.
 
-    python two_solves_test.py path/to/nfp_nest.so path/to/nest_constructive.so path/to/nest_physics.so [--quick]
+    python two_solves_test.py path/to/nfp_nest.so path/to/nest_constructive.so path/to/nest_physics.so [--quick] [--part 1/4]
 
 Every engine makes one solve at a time, and a solve uses up to three of them: its own, OpenNest2 for exact rows and Constructive in
 the search over sheet groups. No solve may fail, no layout may depend on the other solve, and a stop ends only the solve it is for.
@@ -11,6 +11,7 @@ import threading
 import time
 
 import sheet_groups_test as s
+from shares import mine
 from sheet_groups_test import Job, cut_parts
 from solve_test import Options
 from tidy_test import check, lib, rect
@@ -84,11 +85,15 @@ def main():
         for b in range(a if "--quick" in sys.argv else 0, 3):
             pair = f"{NAMES[a]} and then {NAMES[b]}"
             for begin, name in ((ENGINE, "at the start"), (SEARCH, "in the search over sheet groups")):
+                if not mine():
+                    continue
                 x, y = Solve(a), Solve(b)
                 at_once(x, y, begin=begin)
                 check(not as_alone(x) and not as_alone(y), f"{pair}, {name} of the first: both as alone. {as_alone(x)} / {as_alone(y)}")
             for when, name in ((ENGINE, "at the start"), (SEARCH, "in the search over sheet groups")):
                 for k in range(2):
+                    if not mine():
+                        continue
                     x, y = both = Solve(a), Solve(b)
                     at_once(x, y, both[k], when)
                     kept = both[1 - k]
@@ -96,6 +101,8 @@ def main():
 
     # A time limit holds while another solve has an engine that is needed late, and begins only when the own engine is there.
     for solver in range(3):
+        if not mine():
+            continue
         long, short = Solve(0, large=True), Solve(solver, seconds=3)
         ended = threading.Timer(12, lambda: lib.on_nest_stop(long.job.h))
         ended.start()

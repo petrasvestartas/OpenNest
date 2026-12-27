@@ -1,22 +1,28 @@
-"""Several batches on one set of sheets: python batch_sheets_test.py nfp_nest.so nest_physics.so nest_constructive.so [--quick]
+"""Several batches on one set of sheets: python batch_sheets_test.py nfp_nest.so nest_physics.so nest_constructive.so [--quick] [--part 1/4]
 
 Further batches get copies of the last set, moved to the side. Every part has to lie inside the sheet it is given, the margin
 included, and no sheet may hold parts of two batches. OpenNest2 runs its attempts on copies of the job. With the strict order
 the numbers of the sheets follow the order of the parts, also when they are added in another one.
 """
+import argparse
 import ctypes as C
 import itertools
 import math
+import os
 import random
 import shutil
 import sys
 import tempfile
 
+from shares import mine
 from solve_test import Job, load, options, rectangle
 
-QUICK = "--quick" in sys.argv
 NAMES = "OpenNest2", "Collision", "Constructive"
 EPS = 1e-4
+COPIES = 2               # of each of the 8 parts of a batch; with these sheets a batch needs two or more
+# The least work with which the attempts still find different layouts: the test is about where they end up, not how good they are.
+LITTLE_WORK = dict(rounds=100, restarts=1, generations=2, population=2)
+os.environ["NC_LS_MOVES"] = "300"       # of the layout search of Constructive, enough to change most layouts; without it 100 per part
 
 
 def shapes(seed, count):
@@ -39,9 +45,9 @@ def fault(lib, solver, seed, batches, sheets, rows, margin, spacing, order=0, **
         ranks = list(range(8))
         random.Random(seed + b).shuffle(ranks)
         for ring, rank in zip(shapes(100 * seed + b, 8), ranks):
-            assert job.drawn_part(ring, copies=3, batch=b, rank=rank) >= 0, job.error()
+            assert job.drawn_part(ring, copies=COPIES, batch=b, rank=rank) >= 0, job.error()
             parts.append((b, rank))
-    if job.solve(options(lib, solver, seed=seed, margin=margin, spacing=spacing, order=order, rounds=100, **changed)) < 0:
+    if job.solve(options(lib, solver, seed=seed, margin=margin, spacing=spacing, order=order, **LITTLE_WORK, **changed)) < 0:
         return job.error()
     placed, result, _ = job.drawn_result()
     placed = [p for p in placed if p[2] >= 0]
@@ -69,17 +75,26 @@ def fault(lib, solver, seed, batches, sheets, rows, margin, spacing, order=0, **
     return ""
 
 
+def arguments():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("libraries", nargs=3)
+    parser.add_argument("--quick", action="store_true")
+    return parser.parse_args()
+
+
 def main():
+    given = arguments()
+    quick = given.quick
     failed = 0
     with tempfile.TemporaryDirectory() as folder:
-        lib = load([shutil.copy(f, folder) for f in sys.argv[1:4]][0])
+        lib = load([shutil.copy(f, folder) for f in given.libraries][0])
         lib.on_nest_batch_rows.argtypes = [C.c_void_p, C.c_int]
-        kinds = {"equal sheets": [(600, 400, 0)], "sheets of different size": [(600, 400, 0), (450, 300, 0), (300, 500, 0)],
-                 "two sets": [(600, 400, 0), (500, 350, 1), (400, 450, 1)]}
+        kinds = {"equal sheets": [(480, 330, 0)], "sheets of different size": [(480, 330, 0), (360, 250, 0), (250, 400, 0)],
+                 "two sets": [(480, 330, 0), (400, 290, 1), (330, 360, 1)]}
 
         def row(name, solver, batches, kind, cases):
             nonlocal failed
-            cases = list(cases)
+            cases = [case for case in cases if mine()]
             bad = [(c, f) for c in cases for f in [fault(lib, solver, batches=batches, sheets=kinds[kind], **c)] if f]
             failed += bool(bad)
             print("FAIL" if bad else "ok  ", f"{NAMES[solver]}, {batches} batches, {kind}, {name}: {len(cases) - len(bad)} of {len(cases)} right", flush=True)
@@ -87,20 +102,21 @@ def main():
                 print("        " + ", ".join(f"{k} {v}" for k, v in case.items()) + ": " + text)
 
         for solver, batches, kind in itertools.product(range(3), (1, 2, 4), kinds):
-            if kind == "two sets" and batches == 1 or QUICK and (batches, kind) not in ((2, "equal sheets"), (4, "two sets")):
+            if kind == "two sets" and batches == 1 or quick and (batches, kind) not in ((2, "equal sheets"), (4, "two sets")):
                 continue
-            below = (int(batches == 4),) if QUICK else (0, 1) if batches > 1 else (0,)
-            tries = (1,) if solver != 0 else (3,) if QUICK else (1, 3)
+            below = (int(batches == 4),) if quick else (0, 1) if batches > 1 else (0,)
+            tries = (1,) if solver != 0 else (3,) if quick else (1, 3)
             row("any order", solver, batches, kind, (
-                dict(seed=seed, rows=rows, margin=margin, spacing=spacing, attempts=attempts, fewer_sheets=few)
-                for (margin, spacing), rows in itertools.product(((10, 0), (-1, 8)) if QUICK else ((0, 4), (10, 0), (10, 4), (-1, 8)), below)
+                dict(seed=seed, rows=rows, margin=margin, spacing=spacing, attempts=attempts, fewer_sheets=few,
+                     layout_search=int(not quick or margin == 10))
+                for (margin, spacing), rows in itertools.product(((10, 0), (-1, 8)) if quick else ((0, 4), (10, 0), (10, 4), (-1, 8)), below)
                 for attempts in tries
-                for seed in range(1, 2 if attempts == 1 else 3 if QUICK else 5)
-                for few in ((0,) if QUICK or seed > 1 else (0, 1))))
+                for seed in range(1, 2 if attempts == 1 else 3 if quick else 5)
+                for few in ((0,) if quick or seed > 1 else (0, 1))))
             if solver != 1:             # Collision has no order
                 row("strict order", solver, batches, kind, (
                     dict(seed=seed, rows=0, margin=10, spacing=4, attempts=attempts, order=2, fewer_sheets=0)
-                    for attempts in tries for seed in range(1, 3 if QUICK else 5)))
+                    for attempts in tries for seed in range(1, 3 if quick else 5)))
     print("FAILED" if failed else "passed")
     return bool(failed)
 
