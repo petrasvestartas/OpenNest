@@ -44,7 +44,7 @@ $bin/pack_3d machine_parts.stl 180 180 180 0 36
 $bin/pack_3d blocks.stl 100 100 70 2
 ```
 
-The strips are the hard one: the layout in the picture, all 48 on one sheet, took 19 minutes. Short runs leave a few for a second sheet.
+The strips are the hard one. The picture shows all 48 on one sheet, from a run of 19 minutes with the same solver; the command above took 6 minutes and placed 44.
 
 ## What `from_file` reads
 
