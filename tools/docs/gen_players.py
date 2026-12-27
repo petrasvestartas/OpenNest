@@ -2,11 +2,11 @@
 """Generates the interactive examples of the component pages.
 
     pip install rhino3dm shapely compas_nest==0.3.0 playwright
-    python tools/gen_players.py [name ...]           data and include fragments
-    python tools/gen_players.py --pictures [name ...]   also the static pictures (needs Google Chrome)
+    python tools/docs/gen_players.py [name ...]           data and include fragments
+    python tools/docs/gen_players.py --pictures [name ...]   also the static pictures (needs Google Chrome)
 
 Input:   the .ghx files under docs/components/files (components, bounds, wires, values, geometry), the input tables of the
-         pages (explanations), and tools/players/examples.py (steps, sentences, values the reader can change).
+         pages (explanations), and tools/docs/players/examples.py (steps, sentences, values the reader can change).
 Output:  docs/assets/players/<name>.json, <name>.webp and docs/_figures/player_<name>.html (include it with --8<--).
 Layouts are results of the real solvers, checked with shapely before they are written: no overlap, inside the sheet, gap kept.
 """
@@ -20,8 +20,8 @@ import re
 import shutil
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(ROOT, "tools", "players"), os.path.join(ROOT, "tools")]
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path[:0] = [os.path.join(ROOT, "tools", "docs", "players"), os.path.join(ROOT, "tools", "docs")]
 import align  # noqa: E402
 import geo  # noqa: E402
 import ghx  # noqa: E402
@@ -255,14 +255,14 @@ class Example:
         kinds = rhino.kinds(self)
         if kinds:
             data["wires"] = [[*w, k] for w, k in zip(self.wires, kinds)]
-        photos = os.path.join(OUT, self.name + "_gh1.json")   # tools/players/photos.py
+        photos = os.path.join(OUT, self.name + "_gh1.json")   # tools/docs/players/photos.py
         if os.path.exists(photos):
             data["photo"] = json.load(open(photos, encoding="utf-8"))
         return {k: v for k, v in data.items() if v not in ({}, None)}
 
     def write(self):
         data = self.data()
-        two = os.path.join(OUT, self.name + "_gh2.json")   # tools/players/gh2.py
+        two = os.path.join(OUT, self.name + "_gh2.json")   # tools/docs/players/gh2.py
         if os.path.exists(two):
             data["gh2"] = f"{self.name}_gh2.json?{hashlib.sha1(open(two, 'rb').read()).hexdigest()[:8]}"
         nodes = data["nodes"]

@@ -1,14 +1,14 @@
 """Draws docs/components/img/fixed_order/off_loose_strict.svg: the same numbered parts nested with Input Order
 Off, Loose and Strict. The layouts come from the engine, with the settings of OpenNest2.
 
-    python tools/gen_order_picture.py NFP_LIB
+    python tools/docs/gen_order_picture.py NFP_LIB
 """
 import ctypes as C
 import math
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src/cpp/nfp/tests"))
 from strict_order_test import solve  # noqa: E402
 

@@ -17,7 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gh2_file  # noqa: E402
 import ghx_version  # noqa: E402
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FILES = os.path.join(ROOT, "docs", "components", "files")
 MARGIN, COLUMN, ROW, BAND, CLEAR = 40, 80, 20, 60, 8    # page margin, gap between columns, in a column, between definitions and groups, beside a wire
 VIEW = (1100, 620)                              # canvas for which the opening view is set

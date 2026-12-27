@@ -1,6 +1,6 @@
 """The job of the page "Nest in a given order": 26 different parts for a small pavilion, cut and put together in the order 1, 2, 3 ...
 
-Large and small parts are mixed, as an order of assembly mixes them. Plain numbers only, so that tools/derive_ghx.py can use it too.
+Large and small parts are mixed, as an order of assembly mixes them. Plain numbers only, so that tools/docs/derive_ghx.py can use it too.
 """
 import math
 

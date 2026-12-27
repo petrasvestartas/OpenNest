@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compares the components in the interactive examples with the source. No packages needed:  python tools/check_players.py
+"""Compares the components in the interactive examples with the source. No packages needed:  python tools/docs/check_players.py
 
 Every OpenNest component of docs/assets/players/*.json must have the inputs and outputs that the present source gives it, in the
 same order, in Grasshopper 1 and in Grasshopper 2. A fault means that the photos of that example are older than the component.
@@ -10,7 +10,7 @@ import os
 import re
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 STRING = r'"((?:[^"\\]|\\.)*)"'
 NAMES = {"PackingBoxes": "Box Packing", "InscribeCircle": "Inscribed Circle", "PCA": "Principal Component Analysis", "Project": "Project to Plane", "BBoxEdges": "Bounding Box Edges"}   # name in old files: present name
 
@@ -129,7 +129,7 @@ def check():
 
 
 def pages():
-    text = open(os.path.join(ROOT, "tools", "gen_players.py"), encoding="utf-8").read()
+    text = open(os.path.join(ROOT, "tools", "docs", "gen_players.py"), encoding="utf-8").read()
     return set(re.findall(r'"([^"]+)": \("', text[text.index("PAGES = {"):text.index("OPTION_ROWS")]))
 
 

@@ -1,4 +1,4 @@
-// Interactive Grasshopper examples. The data (docs/assets/players/*.json) comes from tools/gen_players.py: components, wires and
+// Interactive Grasshopper examples. The data (docs/assets/players/*.json) comes from tools/docs/gen_players.py: components, wires and
 // bounds as they stand in the example file, and layouts of the real solver. No libraries.
 (() => {
   'use strict';

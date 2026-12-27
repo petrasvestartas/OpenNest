@@ -3,12 +3,12 @@
 
 ONE zip per example (not per OS): CMake/.NET build natively on every platform from the SAME sources,
 so a single project serves Windows, macOS and Linux. The zip just carries both convenience launchers
-(run.bat for Windows, run.command for macOS/Linux). Run from the repo root: python tools/pack_examples.py
+(run.bat for Windows, run.command for macOS/Linux). Run from the repo root: python tools/docs/pack_examples.py
 """
 import os
 import zipfile
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 SLUGS = ["01_collision", "02_nfp", "03_live", "04_offset", "05_attributes",
          "06_pack_array", "07_pack_distance", "08_text", "09_multi_sheet", "10_constructive", "11_nest_3d",

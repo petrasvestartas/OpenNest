@@ -357,14 +357,14 @@ The **Docs** workflow (`.github/workflows/docs.yml`) builds and deploys this sit
 
 - **Trigger:** push to `main` touching `docs/**`, `mkdocs.yml`, or the workflow (also `workflow_dispatch`).
 - **What it does:** on `ubuntu-latest`, installs `mkdocs-material` and runs `mkdocs gh-deploy --force --no-history`, force-pushing a single-commit `gh-pages` branch that GitHub Pages serves.
-- **Example pages are generated:** the C++/C# example pages + the per-language download zips are produced by `tools/gen_example_docs.py` and `tools/pack_examples.py` — run them after changing an example under `examples/downloads/`.
-- **Figures are generated:** `python tools/gen_figures.py --libs <folder with the engine libraries>` runs the solvers on made-up parts and draws the results. The output in `docs/_figures/` is committed. The script needs the Python package `shapely`.
+- **Example pages are generated:** the C++/C# example pages + the per-language download zips are produced by `tools/docs/gen_example_docs.py` and `tools/docs/pack_examples.py` — run them after changing an example under `examples/downloads/`.
+- **Figures are generated:** `python tools/docs/gen_figures.py --libs <folder with the engine libraries>` runs the solvers on made-up parts and draws the results. The output in `docs/_figures/` is committed. The script needs the Python package `shapely`.
 - **Interactive examples are generated:** see [below](#interactive-examples).
 - **Live solvers in the pages:** the engines are compiled to WebAssembly in `docs/javascripts/wasm/`, about 1 MB each, loaded only when a reader presses Run. After a change in an engine run `tools/web/wasm.sh` (needs Emscripten, see the first lines of the script), then `python tools/web/check.py`, which compares the layouts with the native engines. The hooks in the engines are compiled only with `OPENNEST_WEB`. Pages call `OpenNestLive.nest({...})`, described at the top of `docs/javascripts/opennest_live.js`.
 - **One pattern for every page:** title, one sentence, one figure, then closed rows (`## Inputs { .fold }`) and the example files. `tools/docs_hooks.py`
-  makes the rows and keeps the addresses of joined pages. `python tools/gen_home_pictures.py` draws the three pictures of the home page.
+  makes the rows and keeps the addresses of joined pages. `python tools/docs/gen_home_pictures.py` draws the three pictures of the home page.
 - **Figures of the solver pages:** `docs/javascripts/solver_figures*.js` draw them. `node tools/web/figures.mjs` and `python tools/web/compare.py` make the stored results, `node tools/web/stills.mjs` writes the snippets `docs/_figures/solver_*.html`. `python tools/web/test_figures.py --site site --live` uses every figure in headless Chrome.
-- **Grasshopper 1 examples saved in Rhino 9:** run `python tools/ghx_version.py`. It writes the version 1.0.0008 into every `.ghx`; Rhino 8 asks a question
+- **Grasshopper 1 examples saved in Rhino 9:** run `python tools/docs/ghx_version.py`. It writes the version 1.0.0008 into every `.ghx`; Rhino 8 asks a question
   about each file of a newer version. `pack_grasshopper_examples.py`, `align_grasshopper.py` and `derive_ghx.py` do the same.
 - **Check before you push:** `python tools/check_docs.py`, then `mkdocs build --strict`. For a preview in the browser run `mkdocs serve` (`pip install mkdocs-material` first).
 
@@ -372,28 +372,28 @@ The published site is at <https://petrasvestartas.github.io/OpenNest/>.
 
 ### Interactive examples
 
-`python tools/gen_players.py [name ...] --libs <engines> --rhino <results>` reads the graph from the `.ghx` of the example and the
+`python tools/docs/gen_players.py [name ...] --libs <engines> --rhino <results>` reads the graph from the `.ghx` of the example and the
 layouts from results of Rhino, checks every layout for overlap, gap and edge distance, and writes
 `docs/assets/players/<name>.json` and `docs/_figures/player_<name>.html`. Both are committed. A page includes one with
 `--8<-- "player_<name>.html"`.
 
 - **Behaviour:** the finished definition with its result comes first; Play builds it in about seven seconds with a still camera, or the reader
   connects the wires. `data.apart` splits a file with several nests; the reader switches between them.
-- **Steps and texts** are in `tools/players/examples.py` and `examples_rhino.py`. The help on the inputs comes from the tables of the
+- **Steps and texts** are in `tools/docs/players/examples.py` and `examples_rhino.py`. The help on the inputs comes from the tables of the
   component pages, so run the generator again after changing a table.
 - **Results from Rhino** (not committed): `rhino_jobs.py` lists the files and the values to try, `dump.cs` holds the C# functions that
   set a value in an open definition and write every parameter to JSON. Call them from any Rhino plug-in once the solver has finished.
 - **Needs** `compas_nest`, `shapely`, `rhino3dm`; `--pictures` (the still picture without JavaScript) also `playwright` and Chrome.
-- **Components** are photos from Grasshopper 1, one per state (value, toggle, message). `tools/players/photos.py` lists the photos a player
+- **Components** are photos from Grasshopper 1, one per state (value, toggle, message). `tools/docs/players/photos.py` lists the photos a player
   needs and packs them into `docs/assets/players/<name>_gh1.webp`; positions and wires are the numbers of Grasshopper. Without photos a player draws simple boxes.
-- **Grasshopper 2:** the `.ghz` has the same objects as the `.ghx`. `tools/players/gh2.py` writes `<name>_gh2.json` and `.webp` from the photos and results
+- **Grasshopper 2:** the `.ghz` has the same objects as the `.ghx`. `tools/docs/players/gh2.py` writes `<name>_gh2.json` and `.webp` from the photos and results
   of Grasshopper 2; the player loads them when a reader chooses it. Layouts are stored twice only where the two versions give another one.
 - **Not screenshots:** the page draws the wires, grips and marks. A picture called a screenshot is a capture of the running program, only cropped or
   scaled. Allowed: a white canvas set in the program and results baked as black hatches. One repair for Grasshopper 1 under Wine: the picture tool paints
   the S-shaped wires (Wine draws them straight) and the left edge of the components (Wine leaves it out). No other change, no texts of our own.
-- **Places:** `tools/players/align.py` puts the components in columns: inputs, sheets and parts, options, solver, results. The places in the example file do not matter.
-- **Pins:** `python tools/check_players.py` compares the inputs and outputs of every example with the C# source. After a new pin: new photos.
-- **Test:** `mkdocs build --strict -d site`, then `python tools/test_players.py site`. It drags every wire, presses every Run and
+- **Places:** `tools/docs/players/align.py` puts the components in columns: inputs, sheets and parts, options, solver, results. The places in the example file do not matter.
+- **Pins:** `python tools/docs/check_players.py` compares the inputs and outputs of every example with the C# source. After a new pin: new photos.
+- **Test:** `mkdocs build --strict -d site`, then `python tools/docs/test_players.py site`. It drags every wire, presses every Run and
   every value, with mouse and touch, light and dark.
 
 ## 10. Contributing

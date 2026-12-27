@@ -17,12 +17,13 @@ import sys
 import xml.etree.ElementTree as ET
 import zipfile
 
-import align_grasshopper
-import check_players
-import ghx_version
-import pack_grasshopper_examples
-
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "tools", "docs"))
+import align_grasshopper  # noqa: E402
+import check_players  # noqa: E402
+import ghx_version  # noqa: E402
+import pack_grasshopper_examples  # noqa: E402
+
 DOCS = os.path.join(ROOT, "docs")
 errors = []
 rel = lambda p: os.path.relpath(p, ROOT)
@@ -65,9 +66,9 @@ for f in walk(DOCS, ".ghz"):
     if re.search(rb"(?i)[a-z]:\\+users\\|/home/", document):
         errors.append(f"{rel(f)}: a private path inside")
 
-# Every definition lies inside the page, no component on another or on a wire (tools/align_grasshopper.py puts them in columns).
+# Every definition lies inside the page, no component on another or on a wire (tools/docs/align_grasshopper.py puts them in columns).
 for f in walk(DOCS, ".ghx", ".ghz"):
-    errors += [f"{rel(f)}: {fault}, run tools/align_grasshopper.py" for fault in align_grasshopper.faults(align_grasshopper.read(f))]
+    errors += [f"{rel(f)}: {fault}, run tools/docs/align_grasshopper.py" for fault in align_grasshopper.faults(align_grasshopper.read(f))]
 
 errors += ghx_version.faults()
 
@@ -78,7 +79,7 @@ for gh in (1, 2):
         packed = {n: z.read(n) for n in z.namelist()}
     for n in sorted(wanted.keys() | packed.keys()):
         if unix(wanted.get(n, b"")) != unix(packed.get(n, b"")):
-            errors.append(f"{name}: {n} is out of date, run tools/pack_grasshopper_examples.py")
+            errors.append(f"{name}: {n} is out of date, run tools/docs/pack_grasshopper_examples.py")
 
 source, classes = {}, {}
 for f in walk(os.path.join(ROOT, "src", "api", "dotnet"), ".cs") + walk(os.path.join(ROOT, "src", "api", "grasshopper1"), ".cs"):
@@ -109,12 +110,12 @@ for lang, src in main.items():
     for slug in sorted(d for d in os.listdir(base) if d != "_shared"):
         path = os.path.join(out, slug + ".zip")
         if not os.path.exists(path):
-            errors.append(f"{rel(path)}: missing, run tools/pack_examples.py")
+            errors.append(f"{rel(path)}: missing, run tools/docs/pack_examples.py")
             continue
         with zipfile.ZipFile(path) as z:
             for n in z.namelist():
                 if z.read(n) != read(os.path.join(base, slug if n == src else "_shared", n)):
-                    errors.append(f"{rel(path)}: {n} is out of date, run tools/pack_examples.py")
+                    errors.append(f"{rel(path)}: {n} is out of date, run tools/docs/pack_examples.py")
 
 # the package server refuses the whole release for one keyword with a space
 for system in ("win", "mac"):

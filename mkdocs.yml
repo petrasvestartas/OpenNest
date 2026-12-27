@@ -48,7 +48,7 @@ theme:
 hooks:
   - tools/docs_hooks.py             # addresses of joined pages
 
-# Not pages: figure fragments that pages include with --8<-- (tools/gen_figures.py).
+# Not pages: figure fragments that pages include with --8<-- (tools/docs/gen_figures.py).
 exclude_docs: |
   _figures/
 

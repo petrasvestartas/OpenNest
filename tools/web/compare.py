@@ -32,7 +32,7 @@ def fair(native, job):
 
 def cut(native):
     """Length saved by Cut Lines with its default tolerance: mean, smallest, largest of ten seeds."""
-    sys.path.insert(0, str(ROOT / "tools/players"))
+    sys.path.insert(0, str(ROOT / "tools/docs/players"))
     from cut import cut_lines
     for name, parts in JOBS.items():
         if sys.argv[2:] and name not in sys.argv[2:]: continue

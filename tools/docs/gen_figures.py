@@ -2,7 +2,7 @@
 """Generate the figures under docs/_figures/ (HTML/SVG fragments the pages include with --8<--).
 
     pip install shapely
-    python tools/gen_figures.py --libs <folder with the built engine libraries> [name ...]
+    python tools/docs/gen_figures.py --libs <folder with the built engine libraries> [name ...]
 
 Layouts are real solver output on made-up parts; every one is checked with shapely (no overlap, inside the
 sheet, clearance kept) before it is written. The colours are in docs/stylesheets/extra.css (.f-...): black parts
@@ -19,7 +19,7 @@ import time
 from shapely import affinity
 from shapely.geometry import Polygon
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "docs", "_figures")
 LIBS = {}
 

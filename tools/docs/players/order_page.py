@@ -10,7 +10,7 @@ import ghx
 import order_job as job
 from examples import grid, moved, nfp
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 Q = 10      # units per mm in the data
 
 

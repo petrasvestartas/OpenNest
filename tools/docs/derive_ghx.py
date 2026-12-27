@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Derive the example files for components that have none yet, from existing Grasshopper 1 examples.
 
-    python tools/derive_ghx.py
+    python tools/docs/derive_ghx.py
 
   files/nest_options/nest_options.ghx                    <- opennest2.ghx + a NestOptions component
   files/cut_lines/cut_lines.ghx                                   <- rotation_per_part.ghx, opennest2.ghx + Cut Lines
@@ -22,7 +22,7 @@ import zlib
 
 import ghx_version
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FILES = os.path.join(ROOT, "docs", "components", "files")
 LIB = "69663e7d-f412-4b90-ba83-520c906eaeec"      # opennest_2 assembly id
 CODES = {"gh_bool": 1, "gh_int32": 3, "gh_double": 6, "gh_guid": 9, "gh_string": 10}

@@ -2,7 +2,7 @@
 """Turn the recorded talks in docs/assets/mcp/sessions/*.json into docs/_figures/mcp_<id>.html, which docs/mcp.md includes.
 
     pip install markdown
-    python tools/gen_mcp_sessions.py
+    python tools/docs/gen_mcp_sessions.py
 
 A talk is a real session of an AI assistant with opennest-mcp. The page holds all of its text and drawings, so it can be
 read without a script; docs/javascripts/mcp-replay.js only plays it step by step.
@@ -15,7 +15,7 @@ import re
 
 import markdown
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA = os.path.join(ROOT, "docs", "assets", "mcp", "sessions")
 OUT = os.path.join(ROOT, "docs", "_figures")
 esc = html.escape

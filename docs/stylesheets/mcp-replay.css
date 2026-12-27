@@ -1,4 +1,4 @@
-/* The recorded talks of docs/mcp.md (tools/gen_mcp_sessions.py, docs/javascripts/mcp-replay.js). Flat, one accent. */
+/* The recorded talks of docs/mcp.md (tools/docs/gen_mcp_sessions.py, docs/javascripts/mcp-replay.js). Flat, one accent. */
 .md-typeset .talk { --talk-line: #d9d9d9; --talk-soft: #f2f2f2; --talk-accent: #d81b60; margin: 1.2em 0 2em; border: 1px solid var(--talk-line); border-radius: 0; scroll-margin-top: 3.4rem; }
 [data-md-color-scheme="slate"] .md-typeset .talk { --talk-line: #4d4d4d; --talk-soft: #2e2e2e; }
 .md-typeset .talk-steps { list-style: none; margin: 0; padding: .9rem 1rem .2rem; }

@@ -1,5 +1,5 @@
 // "Nest in a given order": the parts stand in a row, go to the sheets one after another, and can be put into another order.
-// First stored results of the solver (docs/assets/players/fixed_order_page.json, tools/gen_players.py), after a change the same solver in the browser.
+// First stored results of the solver (docs/assets/players/fixed_order_page.json, tools/docs/gen_players.py), after a change the same solver in the browser.
 (() => {
   'use strict';
   const { el, num, clamp, lerp, ease, ring, CALM } = window.OpenNestPlayer, wait = ms => new Promise(r => setTimeout(r, ms));

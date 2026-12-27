@@ -268,7 +268,7 @@ a[href*="ko-fi.com"] img:hover {
 }
 .md-typeset .worldmap-img { width: 100%; height: auto; display: block; }
 
-/* Generated figures (tools/gen_figures.py, included with --8<-- from docs/_figures). Panels stack on narrow screens. */
+/* Generated figures (tools/docs/gen_figures.py, included with --8<-- from docs/_figures). Panels stack on narrow screens. */
 .md-typeset .fig { margin: 1.5em 0; width: 100%; max-width: 100%; text-align: left; }
 .md-typeset .fig-panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1rem 1.5rem; }
 .md-typeset .fig-wide .fig-panels { grid-template-columns: 1fr; }

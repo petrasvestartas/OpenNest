@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Generate docs/api/{cpp,csharp}/*.md (one page per download example) + the two index pages,
 from the verified example sources under examples/downloads/. Keeps the docs in lockstep with the
-code that actually compiles + runs. Run from the repo root:  python tools/gen_example_docs.py
+code that actually compiles + runs. Run from the repo root:  python tools/docs/gen_example_docs.py
 """
 import os
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 # (number, slug, title, one-line description) — 01-08 mirror the compas_nest set; 10 to 13 have no Python version.
 EXAMPLES = [

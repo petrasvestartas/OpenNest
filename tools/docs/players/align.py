@@ -190,7 +190,7 @@ def save(path_, data):
 
 
 if __name__ == "__main__":
-    docs = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "docs")
+    docs = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))), "docs")
     out = os.path.join(docs, "assets", "players")
     for f in sorted(glob.glob(os.path.join(out, (sys.argv[1] if sys.argv[1:] else "*") + ".json"))):
         name = os.path.basename(f)[:-5]

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Pictures of the home page, from the stored Rhino results of the interactive examples:  python tools/gen_home_pictures.py
+"""Pictures of the home page, from the stored Rhino results of the interactive examples:  python tools/docs/gen_home_pictures.py
 
 docs/assets/home/<name>.svg: black parts on a light sheet, one picture for each solver.
 """
 import json, math, os
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "docs", "assets", "home")
 
 

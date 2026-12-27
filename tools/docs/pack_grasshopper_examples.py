@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack the Grasshopper examples for the website and Food4Rhino:  python tools/pack_grasshopper_examples.py
+"""Pack the Grasshopper examples for the website and Food4Rhino:  python tools/docs/pack_grasshopper_examples.py
 
 Writes docs/components/files/opennestexamplesgh1.zip (Grasshopper 1) and opennestexamplesgh2.zip (Grasshopper 2)
 from the single files beside them, after giving all .ghx the same Grasshopper version (ghx_version.py). The same files always give the same zips. No packages needed.
@@ -9,7 +9,7 @@ import zipfile
 
 import ghx_version
 
-FILES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "docs", "components", "files")
+FILES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "docs", "components", "files")
 VERSION = "2.112"
 DATE = (2026, 12, 26, 0, 0, 0)
 
