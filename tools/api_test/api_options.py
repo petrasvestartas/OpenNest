@@ -1,5 +1,5 @@
 """Every option of every solver in every interface, and every result. Read by consistency_test.py and printed as
-research/API_CONSISTENCY.md.
+tools/api_test/API_CONSISTENCY.md.
 
 One row per option. A cell is the name in the code and its default, `name=default`; without `=` the interface has no default
 (a C struct field). A cell that starts with ~ is a remark, the test does not look it up. A missing cell means the interface

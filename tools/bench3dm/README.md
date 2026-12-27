@@ -14,7 +14,7 @@ python tools/bench3dm/bench.py compare --a OLD --b NEW --solver collision --work
 `constructive`. For one build with two settings give it twice and add `--b-set KEY=VALUE` (any field of the settings in
 `gh_solvers.py`, also `extendedSearch=1`) or `--b-env NP_X=1`.
 
-The rules, the instances and when a change stays: [research/solvers/measuring.md](../../research/solvers/measuring.md). In short: every layout is checked on the
+The rules, the instances and when a change stays: [tools/bench3dm/MEASURING.md](MEASURING.md). In short: every layout is checked on the
 outlines as drawn, old and new run in turn on 24 instances, `keep` needs at least 5 seeds and a gain that is not chance, `not sure` means out.
 
 `run` measures one build at several budgets, `table` prints the rows, `sparrow` adds the free program sparrow (MIT) on the

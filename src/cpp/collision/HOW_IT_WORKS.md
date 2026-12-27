@@ -105,7 +105,7 @@ build/np/np_speed_equiv_test              # every speed shortcut against its pla
 python tools/bench3dm/np_versions.py ...  # quality and CPU time of several versions on one fixed public set
 ```
 
-`research/speed/collision.md` says where the time goes, `research/EXPERIMENT_LOG_COLLISION.md` what was tried.
+[collision.md](https://github.com/petrasvestartas/OpenNest/blob/research/research/speed/collision.md) says where the time goes, [EXPERIMENT_LOG_COLLISION.md](https://github.com/petrasvestartas/OpenNest/blob/research/research/EXPERIMENT_LOG_COLLISION.md) what was tried.
 
 ## Build
     g++ -std=c++20 -O3 -march=native -pthread -fopenmp-simd nest_physics.cpp -o nest_physics.exe
@@ -121,7 +121,7 @@ root of a pole-pair overlap AREA proxy times a size penalty (Algorithms 3 and 4 
 `solver/overlap.hpp`). It replaced a penetration-DEPTH proxy of our own, which is still available
 (`NP_PAIR_LOSS=depth`, and under `NP_LEGACY=1`). On sparrow's 15 benchmark instances x 5 seeds at equal round
 budgets the area loss packs +1.41 percentage points denser (59 runs better, 1 equal, 15 worse) at 0.75 x the CPU
-time per round; see `research/EXPERIMENT_LOG_COLLISION.md`. The depth proxy added a squared length to
+time per round; see [EXPERIMENT_LOG_COLLISION.md](https://github.com/petrasvestartas/OpenNest/blob/research/research/EXPERIMENT_LOG_COLLISION.md). The depth proxy added a squared length to
 a length, so its behaviour depended on the document unit.
 
 ## Multi-sheet modes (`NpParams.fit_mode`)
@@ -244,7 +244,7 @@ switched off the library is byte-identical to the 2026-10 defaults on the np_ben
 - `NP_EXPL_STEP0=<fraction>` (default off) coarse-to-fine strip shrink: start with this step (0.02 = 2 %), halve it
   on every failed separation until it is back at 0.1 %. About +1.4 points of strip density at equal CPU when a
   pass has fewer than about a thousand rounds, level with the default on longer runs, about 35 % more CPU per
-  round (`research/EXPERIMENT_LOG_COLLISION.md` E12).
+  round ([EXPERIMENT_LOG_COLLISION.md](https://github.com/petrasvestartas/OpenNest/blob/research/research/EXPERIMENT_LOG_COLLISION.md) E12).
 - `NP_ALL_PASSES=0` (sheet-by-sheet mode) the first pass whose layout fits the sheet is the last, so parts that all lie on one
   sheet got 0.65 / 3 = 22 % of the budget. Default: the passes go on, for a larger rest. 33 jobs, 3 seeds, 4000 rounds: +2.6 points
   of filled material on the 19 jobs of one sheet, +0.3 on the others, none worse, 13 % more time in all. A job of one sheet takes about
@@ -280,8 +280,8 @@ Mirrors: `NestPhysicsWrapper.np_nest_prio` / `np_last_prio`, `tools/bench3dm/eng
 calls `np_nest_prio`).
 
 ## Upstream sync (sparrow 07f8bf5 / jagua-rs 2.0.0, compared Dec 2026)
-Full side-by-side table with file references: `research/ALGORITHM_COMPARISON.md`; measurements and failed experiments:
-`research/EXPERIMENT_LOG_COLLISION.md`. Regression tests: `np_geom_test`
+Full side-by-side table with file references: [ALGORITHM_COMPARISON.md](https://github.com/petrasvestartas/OpenNest/blob/research/research/ALGORITHM_COMPARISON.md); measurements and failed experiments:
+[EXPERIMENT_LOG_COLLISION.md](https://github.com/petrasvestartas/OpenNest/blob/research/research/EXPERIMENT_LOG_COLLISION.md). Regression tests: `np_geom_test`
 (`bench/np_geom_test.cpp`, built with `-DNEST_PHYSICS_BUILD_BENCH=ON`; exit code 0 = passed; `--old` runs the
 pre-2026-12 behaviour and shows the defects as failing checks). A/B bench on sparrow's instance files:
 `tools/bench3dm/bench.py`.

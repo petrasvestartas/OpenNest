@@ -9,7 +9,7 @@ cmake --build build/constructive --parallel 2
 ctest --test-dir build/constructive --output-on-failure
 ```
 
-How it works, search options and switches: [research/solvers/constructive.md](../../../research/solvers/constructive.md)
+How it works, search options and switches: [src/cpp/constructive/HOW_IT_WORKS.md](HOW_IT_WORKS.md)
 
 ## Reference provenance
 

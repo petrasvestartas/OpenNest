@@ -69,7 +69,7 @@ def log(msg: str) -> None:
 
 
 def _kill_tree(p) -> None:
-    """Force-kill a process AND all its descendants (research/nest_physics/research_loop.py pattern)."""
+    """Force-kill a process AND all its descendants."""
     try:
         if os.name == "nt":
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True, timeout=60)

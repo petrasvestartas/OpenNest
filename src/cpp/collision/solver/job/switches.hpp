@@ -1,5 +1,5 @@
 // Switches of one solve: NpParams and the NP_ environment variables, read at its start into the globals of the solver.
-// research/solvers/collision.md lists the variables. NP_LEGACY=1 goes back to the engine before 2026-10, bit for bit; the variable of a
+// src/cpp/collision/HOW_IT_WORKS.md lists the variables. NP_LEGACY=1 goes back to the engine before 2026-10, bit for bit; the variable of a
 // switch turns that one on or off.
 #pragma once
 #include "../contact_skin.hpp"

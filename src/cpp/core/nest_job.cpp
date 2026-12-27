@@ -323,7 +323,7 @@ std::vector<Instance> NestJob::nfp_batch(int batch, const on_nfp_settings& setti
     // the regular rows of equal parts hardly depend on the start: once per order of the sheets is enough
     options.blocks = !(settings.tidy & 2) ? 0 : attempt.sheets != SheetOrder::as_best ? 1 : 2;
     // Denser at the same processor time with the gravity placement; box and squeeze lose on some jobs
-    // (RESEARCH_NOTES.md, "extendedSearch in the interfaces"). The engine leaves it out with a strict order.
+    // (branch research, src/cpp/nfp/RESEARCH_NOTES.md, "extendedSearch in the interfaces"). The engine leaves it out with a strict order.
     options.extendedSearch = wide && std::clamp(settings.placement, 0, 3) == 1;
     options.exactFit = 1;                       // parts that fill the sheet exactly are placed
     options.workLimit = work;

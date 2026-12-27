@@ -112,7 +112,7 @@ Return status zero from the DLL means every requested copy was placed within its
 
 ## Packing axis, layout search, aligned rotations and one-sided proxies
 
-Four options were added after a study of the public record of commercial sequence-based nesting (sources, measurements, wins and losses: `research/nestfab_public/STUDY.md`). All are off by default; with none of them set the solver returns the same layouts as before.
+Four options were added after a study of the public record of commercial sequence-based nesting (sources, measurements, wins and losses: [STUDY.md](https://github.com/petrasvestartas/OpenNest/blob/research/research/nestfab_public/STUDY.md)). All are off by default; with none of them set the solver returns the same layouts as before.
 
 | `NcParams.flags` value | `Config` field | Effect |
 | ---: | --- | --- |

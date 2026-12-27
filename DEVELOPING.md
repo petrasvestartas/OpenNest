@@ -55,10 +55,10 @@ All of this except the engines is in `src/cpp/core/`. It calls `nfp_nest` direct
 | You want to know | Read, in this order |
 | --- | --- |
 | what a solve does | `src/cpp/core/on_core_capi.h` (nesting job), then `NestJob::solve_once` in `src/cpp/core/nest_solve.cpp` |
-| how `nfp_nest` works | [how it works](research/solvers/nfp.md), then `placeParts` in `src/cpp/nfp/worker/place_parts.inc` |
-| how `nest_physics` works | [how it works](research/solvers/collision.md), then `solve_steps` in `src/cpp/collision/solver/job/solve_job.hpp` and `run_strip` in `src/cpp/collision/solver/driver.hpp` |
-| how `nest_constructive` works | [how it works](research/solvers/constructive.md), then `solve` in `src/cpp/constructive/engine.cpp` and `construct` in `src/cpp/constructive/include/construction.hpp` |
-| how `nest_spectral` works | [how it works](research/solvers/packing_3d.md), then `src/cpp/packing_3d/spectral/packer.hpp` |
+| how `nfp_nest` works | [how it works](src/cpp/nfp/HOW_IT_WORKS.md), then `placeParts` in `src/cpp/nfp/worker/place_parts.inc` |
+| how `nest_physics` works | [how it works](src/cpp/collision/HOW_IT_WORKS.md), then `solve_steps` in `src/cpp/collision/solver/job/solve_job.hpp` and `run_strip` in `src/cpp/collision/solver/driver.hpp` |
+| how `nest_constructive` works | [how it works](src/cpp/constructive/HOW_IT_WORKS.md), then `solve` in `src/cpp/constructive/engine.cpp` and `construct` in `src/cpp/constructive/include/construction.hpp` |
+| how `nest_spectral` works | [how it works](src/cpp/packing_3d/HOW_IT_WORKS.md), then `src/cpp/packing_3d/spectral/packer.hpp` |
 | how two layouts are compared | `src/cpp/core/layout_value.h` |
 
 The `.inc` files of `nfp_nest` are parts of one source file each: `NfpWorker.cpp` and `nfp_nest_capi.cpp` include them.
@@ -73,7 +73,7 @@ Other projects list the sources of the engines by name, so a new `.cpp` file bre
 | `docs` | the website |
 | `examples` | programs that use OpenNest, also the ones to download |
 | `grasshopper_plugin` | manifests of the Rhino packages |
-| `research` | how the solvers work, experiments, measurements |
+| [branch `research`](https://github.com/petrasvestartas/OpenNest/tree/research/research) | experiments, studies, long measurements; not in main |
 | `tools` | tests, benchmarks, release; `tools/docs` makes the website's pictures and examples |
 
 [compas_nest](https://github.com/petrasvestartas/compas_nest) has this repository as a submodule and compiles the same C++ files.
@@ -223,7 +223,7 @@ The style follows [COMPAS](https://github.com/compas-dev/compas_framework/tree/c
 - **Names** say what a thing is: `free_area`, not `fa`. The same thing has the same name everywhere. C++: types `CamelCase`,
   the rest `snake_case` (`camelCase` in `src/cpp/nfp`), private members end with `_`.
 - **Comments** say why, with the number that proves it: "without this the part is lost, because ...". What the code was before
-  belongs in the commit message, long measurements in `research/`.
+  belongs in the commit message, long measurements on the branch `research`.
 - **Layouts are results.** A cleanup changes no layout, not even the last digit: keep the order of floating-point operations,
   random numbers and containers. The C interfaces only grow.
 - **Commits** do one thing: move, rename, format or change behaviour. A changed rule or a repaired fault comes with a test.

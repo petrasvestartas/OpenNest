@@ -14,4 +14,4 @@ build/physics/np_geom_test
 build/physics/np_speed_equiv_test
 ```
 
-How it works, defaults, switches and the state of the upstream code: [research/solvers/collision.md](../../../research/solvers/collision.md)
+How it works, defaults, switches and the state of the upstream code: [src/cpp/collision/HOW_IT_WORKS.md](HOW_IT_WORKS.md)

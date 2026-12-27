@@ -165,7 +165,7 @@ typedef struct NfpOptions {
     int workLimit;
     // The order the search starts from; it changes it as it goes. 0: largest area first (default), 1: longest part first,
     // 2: longest outline first. None is better in general, but trying several finds better layouts than several seeds do
-    // (RESEARCH_NOTES.md, "Several attempts"). Not with inputOrder.
+    // (branch research, src/cpp/nfp/RESEARCH_NOTES.md, "Several attempts"). Not with inputOrder.
     int startOrder;
 } NfpOptions;
 

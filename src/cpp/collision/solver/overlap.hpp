@@ -123,7 +123,7 @@ inline f32 shape_size_penalty(const Polygon& s1, const Polygon& s2) {
 
 // NP_PAIR_LOSS=area (default) | depth. area: sqrt(area) x hull length, as sparrow; a length^2 like the loss at the container,
 // so both stay in balance in any unit. depth: length^1.5, whose constant depends on the unit.
-// Measured in research/EXPERIMENT_LOG_COLLISION.md.
+// Measured in research/EXPERIMENT_LOG_COLLISION.md on the branch research.
 inline bool g_area_loss = true;
 
 // Algorithm 4

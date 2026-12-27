@@ -108,4 +108,4 @@ would move the complexity, not remove it, so the split stops there.
 A refactoring commit must pass `same`; a commit that changes layouts shows its table. CPU seconds under load
 differ by 5 % between two runs: for smaller claims count work (`NFP_PROFILE`) or repeat in turn (`--reps`). `NFP_PROFILE=1` prints the time per phase of `placeParts`; `NFP_THREADS=N` limits threads.
 
-`RESEARCH_NOTES.md` is the log of experiments, [speed/nfp.md](../speed/nfp.md) the speed study.
+[RESEARCH_NOTES.md](https://github.com/petrasvestartas/OpenNest/blob/research/src/cpp/nfp/RESEARCH_NOTES.md) is the log of experiments, [speed/nfp.md](https://github.com/petrasvestartas/OpenNest/blob/research/research/speed/nfp.md) the speed study.

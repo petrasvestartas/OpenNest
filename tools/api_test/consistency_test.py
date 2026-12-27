@@ -7,7 +7,7 @@
 api_options.py       every option in every interface, with the reason for every difference. Edit it when an option changes.
 c_api.txt            the C functions and structs. New lines come from --write; a line is never changed or removed.
 compas_nest_api.json parameters of the compas_nest solvers and the C fields it binds, from --write --compas FOLDER.
-research/API_CONSISTENCY.md   the table for people, from --write.
+tools/api_test/API_CONSISTENCY.md   the table for people, from --write.
 
 api_test.py compares the C headers with C# to the byte, with the .NET SDK. same_layout_test.py compares layouts.
 """
@@ -34,7 +34,7 @@ NESTING = "src/api/dotnet/nest_lib/OpenNestCore/Nesting.cs"
 CATALOG = "src/api/grasshopper1/components/nest_options_catalog.cs"
 COMMAND = "src/api/rhino_command/OpenNestCommand.cs"
 SERVER = "src/api/mcp/src/opennest_mcp/server.py"
-C_LIST, COMPAS_LIST, TABLE = HERE / "c_api.txt", HERE / "compas_nest_api.json", ROOT / "research" / "API_CONSISTENCY.md"
+C_LIST, COMPAS_LIST, TABLE = HERE / "c_api.txt", HERE / "compas_nest_api.json", HERE / "API_CONSISTENCY.md"
 SOLVERS = {"NFP": "opennest", "Collision": "opennest_collision", "Constructive": "opennest_constructive"}
 GH1, GH2 = "src/api/grasshopper1/components/", "src/api/grasshopper2/components/"
 BUDGET = {
@@ -416,7 +416,7 @@ def main():
     if a.write:
         TABLE.write_text(table(), encoding="utf-8", newline="\n")
     elif not TABLE.exists() or TABLE.read_text(encoding="utf-8") != table():
-        faults.append("research/API_CONSISTENCY.md is older than api_options.py: run consistency_test.py --write")
+        faults.append("tools/api_test/API_CONSISTENCY.md is older than api_options.py: run consistency_test.py --write")
     for text in faults:
         print("FAIL  " + text)
     print(f"{len(faults)} differences without a reason" if faults else f"ok    {len(OPTIONS)} options and {len(header.functions)} C functions are in step")

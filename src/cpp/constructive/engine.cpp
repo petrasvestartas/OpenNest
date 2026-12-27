@@ -1,4 +1,4 @@
-// The stages of a solve, in their order. research/solvers/constructive.md describes them.
+// The stages of a solve, in their order. src/cpp/constructive/HOW_IT_WORKS.md describes them.
 #include "constructive.hpp"
 #include "best_layouts.hpp"
 #include "hole_pass.hpp"

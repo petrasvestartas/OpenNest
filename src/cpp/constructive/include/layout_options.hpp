@@ -6,7 +6,7 @@
 namespace constructive::detail {
 
 // Options of the layout search for this configuration. The NC_LS_* variables are experiment switches and no
-// part of the interface (research/solvers/constructive.md lists them).
+// part of the interface (src/cpp/constructive/HOW_IT_WORKS.md lists them).
 inline detail::LayoutSearch::Options layout_options(const Config& config, bool trace) {
     detail::LayoutSearch::Options options;
     options.directions = config.pack_axis == 1   ? std::vector<int>{4}

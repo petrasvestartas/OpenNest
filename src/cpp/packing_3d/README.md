@@ -16,7 +16,7 @@ build/spectral/correlator_test
 build/spectral/gap_test --quick
 ```
 
-How it works, limits and the version for NVIDIA cards: [research/solvers/packing_3d.md](../../../research/solvers/packing_3d.md)
+How it works, limits and the version for NVIDIA cards: [src/cpp/packing_3d/HOW_IT_WORKS.md](HOW_IT_WORKS.md)
 
 Provenance: algorithm from *Dense, Interlocking-Free and Scalable Spectral Packing of Generic 3D Objects*
 (Cui, Rong, Chen, Matusik; MIT/Inkbit). Reference implementation Vrroom/psacking (MIT). FFT by pocketfft

@@ -9,4 +9,4 @@ cmake --build build/nfp --parallel 2
 build/nfp/nfp_tests
 ```
 
-How it works, the stages of a call and what always holds: [research/solvers/nfp.md](../../../research/solvers/nfp.md)
+How it works, the stages of a call and what always holds: [src/cpp/nfp/HOW_IT_WORKS.md](HOW_IT_WORKS.md)
