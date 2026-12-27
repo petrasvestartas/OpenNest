@@ -1,0 +1,6 @@
+rows: 186 186 (186 each: the 2 jobs of the source wood are not public); not valid: []
+10 s: median +0.00, mean +0.29, worst [(-6.33, 'hides5'), (-2.24, 'few_cut_10_holes'), (-1.78, 'bins_mao')]
+  processor time 11.3 9.9 more sheets in the median: [('hides5', 11, 12)]
+20 s: median +0.00, mean -1.77, worst [(-33.48, 'gardeyn2'), (-11.18, 'gardeyn9'), (-9.1, 'deer_2')]
+  processor time 21.0 19.1 more sheets in the median: []
+not adopted

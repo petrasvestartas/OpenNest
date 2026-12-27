@@ -1,0 +1,5 @@
+{"job": "hides5", "seed": 1, "var": "K", "T": 10.0, "cpu": 12.93, "msg": "", "valid": true, "complete": false, "filled": 50.2737, "sheets": 12, "placed": 56, "parts": 58, "violations": {}, "shortfall": 0.0}
+{"job": "hides5", "seed": 2, "var": "K", "T": 10.0, "cpu": 12.93, "msg": "", "valid": true, "complete": false, "filled": 50.2737, "sheets": 12, "placed": 56, "parts": 58, "violations": {}, "shortfall": 0.0}
+{"job": "hides5", "seed": 3, "var": "K", "T": 10.0, "cpu": 12.93, "msg": "", "valid": true, "complete": false, "filled": 50.2737, "sheets": 12, "placed": 56, "parts": 58, "violations": {}, "shortfall": 0.0}
+{"job": "deer_2", "seed": 2, "var": "K", "T": 20.0, "cpu": 20.08, "msg": "", "valid": true, "complete": true, "filled": 44.6933, "sheets": 1, "placed": 26, "parts": 26, "violations": {}, "shortfall": 0.0}
+{"job": "gardeyn2", "seed": 2, "var": "K", "T": 20.0, "cpu": 20.07, "msg": "", "valid": true, "complete": true, "filled": 30.4742, "sheets": 1, "placed": 50, "parts": 50, "violations": {}, "shortfall": 0.0}
