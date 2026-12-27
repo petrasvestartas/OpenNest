@@ -3,6 +3,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -132,7 +133,7 @@ public:
     TidyReport tidy(const TidySettings& settings, int rotations);
     // Where a sheet holds only a few parts, a solve of a batch is one complete solve by any solver and then the search of
     // sheet_groups.h; elsewhere it is the solver's alone. settings.search.seconds 0: the solver is asked for 0 seconds, that is
-    // its own full solve, and the search ends by its work. Above 0 it is the time for both: a quarter for the solve, then the
+    // its own full solve, and the search ends by its work. Above 0 it is the time for both: a quarter (all below 5) for the solve, then the
     // search, and what that leaves goes to the solver once more. The best layout is kept (attempts.h). `solve` numbers the
     // sheets as in the batch.
     std::vector<Instance> solve_few_parts(int batch, const CompleteSolve& solve, FewPartsSettings settings);
@@ -201,7 +202,8 @@ private:
     void solve_nfp_batch(int batch, const on_nfp_settings& settings, int sheet_offset, double seconds);
     std::vector<int> sheet_order(int batch) const;     // numbers within the batch, in the order of the attempt
     // wide: the wider search. Only when OpenNest2 is the solver asked for, see exact_fit.
-    std::vector<Instance> nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds = 0.0, int work = 0);
+    std::vector<Instance> nfp_batch(int batch, const on_nfp_settings& settings, bool wide, double seconds = 0.0, int work = 0,
+                                    const std::set<int>* only = nullptr);
 
     std::vector<SheetEntry> drawn_sheets, all_sheets;     // as given, then with copies in their places; spare: as many as needed
     std::vector<GroupEntry> drawn_parts;

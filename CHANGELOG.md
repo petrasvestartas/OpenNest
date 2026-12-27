@@ -26,7 +26,9 @@ GitHub Releases. Each entry describes what the release actually changed.
   `on_nest_message` says what a user should know, for example that a sheet was too small (core version 19).
 - Changed: `Nesting` in C# and `nesting` in C++ keep a margin below half of the spacing, as everywhere else. Before, they raised it to that half.
 - Fixed: OpenNestCollision with the same seed sometimes gave another layout on a busy computer, when parts were left over and the search of
-  OpenNest2 was tried as well: a time limit ended it. Now a fixed amount of work does. It leaves fewer parts out and uses fewer sheets; the search takes a few seconds longer, up to about ten.
+  OpenNest2 was tried as well: a time limit ended it. Now a fixed amount of work does. It leaves fewer parts out and uses fewer sheets; the search usually takes a few seconds,
+  up to about 16 seconds of processor time on large jobs. When all parts are placed it also tries one sheet less, and finds exact rows and grids
+  that were missed before.
 - Fixed: OpenNestConstructive with a fixed number of constructions gives the same layout for every number of threads, and every time. Before,
   the same seed gave different layouts with two threads or more. With a time limit the clock still decides how far it gets.
 - C API: `NfpOptions.workLimit`, a limit in steps of work instead of seconds. `nfp_clock_ended` tells when the time ended the search after all,
@@ -39,8 +41,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - `on_nest_options.sheet_order` 1 (`AnySheetOrder` in C#, `any_sheet_order` in C++): the sheets may be used in any order, so OpenNest2 also tries
   the largest first. Off by default: the sheets are filled in the given order.
 - Jobs with few parts per sheet (up to about 13, equal sheets) need fewer sheets: after any of the three solvers `on_nest_solve` searches which
-  parts share a sheet and turns them edge against edge. It takes typically 15, at most about 50 seconds more, ends by work, and gains most with Rotations 0.
-  `seconds` 0 is the default of Constructive now: 10 seconds, the search comes on top. A time that is given holds for both.
+  parts share a sheet and turns them edge against edge. It takes typically 30, at most about 90 seconds of one processor more, a few seconds when by area no sheet can be saved, ends by work, and gains most with Rotations 0.
+  `seconds` 0 is the default of Constructive now: 10 seconds, the search comes on top. A time that is given holds for both; below 5 seconds the solver gets all of it.
   `on_nest_options.fewer_sheets` 0 (`FewerSheets` in C#, `fewer_sheets` in C++) leaves it out (core version 21).
 - OpenNestCollision and OpenNestConstructive: the short OpenNest2 search after them is also taken when it leaves a larger rest with the same sheet
   area. About one Collision layout in four gets a larger rest.
