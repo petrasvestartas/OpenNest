@@ -11,6 +11,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 **Fewer sheets**
 - Jobs with few parts per sheet (up to about 13, equal sheets) need fewer sheets: after the solve all three solvers search which parts share a
   sheet and turn them edge against edge. It takes typically 30, at most about 90 seconds of one processor more; the option `Fewer Sheets` turns it off.
+- After that search OpenNestCollision moves all parts at once onto one sheet fewer, typically ten seconds more. It saves sheets above all with long
+  curved parts: 10 of 285 sheets on 14 test jobs with three seeds, 5 of 114 on 18 new ones, and none got worse.
 - OpenNest2 makes three searches from different orders of the parts and keeps the best layout, in Grasshopper and the Rhino command too. Jobs of
   more than 1000 parts have one.
 - OpenNestCollision and OpenNestConstructive also try one sheet less when all parts are placed, and find exact rows and grids that they missed

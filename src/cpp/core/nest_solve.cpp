@@ -262,7 +262,8 @@ void NestJob::tell() {
         messages.push_back({ON_MESSAGE_OVERLAPS, -1, verdict.overlaps, std::to_string(verdict.overlaps) +
                             (verdict.overlaps == 1 ? " pair of parts overlaps." : " pairs of parts overlap.")});
     if (clock_ended)
-        messages.push_back({ON_MESSAGE_CLOCK_ENDED, -1, 1, std::string(time_given ? "The time given ended the search after the solve early"
+        messages.push_back({ON_MESSAGE_CLOCK_ENDED, -1, 1, std::string(engine_busy ? "Another solve used Collision until the time given was over, so a search after the solve was cut short"
+                            : time_given ? "The time given ended the search after the solve early"
                             : "The computer was too busy for the whole search after the solve") + ": the same seed may give another layout."});
 }
 
@@ -273,7 +274,7 @@ void NestJob::solve(const on_nest_options& options) {
         throw std::invalid_argument("OpenNestCollision cannot keep an order of the parts.");
     if (options.strip < 0 || options.strip > 2 || options.angle_count < 0 || (options.angle_count > 0 && !options.angles))
         throw std::invalid_argument("The direction of the strip or the list of angles cannot be used.");
-    clock_ended = false;
+    clock_ended = engine_busy = false;
     tidied = 0;
     stage = ON_STAGE_ENGINE;
     struct Solving {
@@ -309,6 +310,7 @@ bool NestJob::few_parts_settings(const on_nest_options& o, FewPartsSettings& set
         settings.nc_solve = reinterpret_cast<const void*>(engine.nc_solve);
         settings.nc_cancel = engine.nc_cancel;
     } catch (const std::runtime_error&) {}                   // without that library its own filler has to do
+    settings.together = true;
     return true;
 }
 

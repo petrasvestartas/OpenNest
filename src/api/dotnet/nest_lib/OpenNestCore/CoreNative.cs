@@ -465,7 +465,7 @@ namespace OpenNestCore
 
         // For a program that does not have the libraries nest_physics and nest_constructive next to nfp_nest.
         [StructLayout(LayoutKind.Sequential)]
-        public struct Engines { public int struct_size, reserved; public IntPtr np_nest, np_cancel, np_last_quality, nc_solve, nc_cancel, nc_last_error, np_poll_layout, np_progress, nc_poll; }
+        public struct Engines { public int struct_size, reserved; public IntPtr np_nest, np_cancel, np_last_quality, nc_solve, nc_cancel, nc_last_error, np_poll_layout, np_progress, nc_poll, np_nest_multi; }
 
         // struct_size has to be set before.
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]

@@ -20,7 +20,8 @@ struct GivenLayout {
 };
 
 struct LegSettings {
-    int flags;        // bit 0: go on from the layout with the largest valid subset, not from the least-loss one
+    int flags;        // bit 0: go on from the layout with the largest valid subset, not from the least-loss one;
+                      // bit 3: a step of another solve, limited by work: it prints nothing
     int legs;         // searches in all, those of the file included
     const char* file; // may be null
 };
@@ -58,6 +59,8 @@ class LegSearch {
         }
         return areas;
     }
+
+    bool quiet() const { return (settings.flags & 8) != 0; }
 
     Placed placed(const GivenLayout& layout) const {
         Placed sum;
@@ -118,7 +121,7 @@ class LegSearch {
                 best.known = true;
                 solved = parts == in.part_count;
             }
-            std::fprintf(stderr, "[ms] incumbent: valid part holds %d/%d parts\n", parts, in.part_count);
+            if (!quiet()) std::fprintf(stderr, "[ms] incumbent: valid part holds %d/%d parts\n", parts, in.part_count);
         }
         g_ms_resume = Sheets();
     }
@@ -154,8 +157,10 @@ class LegSearch {
         take_state_of_search();
         ++legs_done;
         write_file();
-        std::fprintf(stderr, "[ms] leg %d/%d: valid layout %d/%d parts, best %d/%d%s\n", legs_done, settings.legs,
-                     placed(layout).parts, in.part_count, placed(best).parts, in.part_count, solved ? ", SOLVED" : "");
+        if (!quiet())
+            std::fprintf(stderr, "[ms] leg %d/%d: valid layout %d/%d parts, best %d/%d%s\n", legs_done, settings.legs,
+                         placed(layout).parts, in.part_count, placed(best).parts, in.part_count,
+                         solved ? ", SOLVED" : "");
         stopped = layout.cancelled == 1;
         if (stopped) best.cancelled = 1;
         return true;

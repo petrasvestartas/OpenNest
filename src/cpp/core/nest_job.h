@@ -42,6 +42,7 @@ struct FewPartsSettings {
     bool solid_parts = false;          // the holes of parts stay empty
     const void* nc_solve = nullptr;    // the constructive engine, see constructive_fill.h,
     void (*nc_cancel)() = nullptr;     // and how a stop ends it
+    bool together = false;             // then the step of pack_together.h, when Collision is there
 };
 
 enum class SheetOrder { given, largest_first, as_best };       // as_best: as in the best attempt so far
@@ -132,7 +133,8 @@ public:
     std::vector<Message> messages;                        // of the last solve()
     std::atomic<int> stage{0};                            // ON_STAGE_... of solve(), 0 = it does not run
     int tidied = 0;                                       // copies the finish of the last solve() moved; NFP does it in the engine: 0
-    bool clock_ended = false;                             // the clock ended a search after the solve, not the work
+    bool clock_ended = false;                             // the clock ended a search after the solve, not the work,
+    bool engine_busy = false;                             // because another solve used Collision
     bool time_given = false;                              // by the user, for the last solve()
 
     // Several attempts, see plan_attempts. seconds > 0: they all end after that time.

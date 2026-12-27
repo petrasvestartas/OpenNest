@@ -44,7 +44,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 
 } // namespace
 
-ON_API int on_core_version(void) { return 23; }
+ON_API int on_core_version(void) { return 24; }
 
 ON_API double on_ring_area(int n, const double* xy) {
     return n >= 3 && xy ? ring_area({n, xy}) : 0.0;
@@ -1182,6 +1182,7 @@ ON_API int on_nest_fewer_sheets(on_nest* job, const on_groups_settings* settings
         FewPartsSettings s;
         s.search.seed = settings->seed; s.search.seconds = settings->seconds; s.search.work = settings->work;
         s.rotations = settings->rotations; s.solid_parts = settings->solid_parts != 0; s.nc_solve = settings->nc_solve;
+        s.together = (settings->reserved & 1) != 0;
         return job->fewer_sheets(s);
     });
 }

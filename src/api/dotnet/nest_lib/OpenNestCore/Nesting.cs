@@ -54,7 +54,7 @@ namespace OpenNestCore
         // When parts are left out, or more sheets are used than their area asks for, Collision and Constructive also try the
         // search of NoFitPolygon. That one always looks for parts that fill a sheet exactly.
         public bool ExactFit = true;
-        // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, typically 30 seconds more, at most about 90.
+        // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, then move all parts at once onto one sheet fewer: typically 40 seconds more, at most about two minutes.
         // Within Seconds of Constructive, when set, and within TimeLimit; below 5 seconds the solver gets all of it.
         // It turns parts to any angle when Rotations is 0, and gains most then.
         public bool FewerSheets = true;

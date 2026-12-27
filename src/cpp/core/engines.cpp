@@ -71,6 +71,7 @@ void load_collision() {
         find(library, "np_last_quality", table.np_last_quality);
         find(library, "np_poll_layout", table.np_poll_layout);
         find(library, "np_progress", table.np_progress);
+        find(library, "np_nest_multi", table.np_nest_multi);
     }
 }
 void load_constructive() {
@@ -117,6 +118,7 @@ void set_engines(const on_engines& given) {
     take(given.np_poll_layout, table.np_poll_layout);
     take(given.np_progress, table.np_progress);
     take(given.nc_poll, table.nc_poll);
+    take(given.np_nest_multi, table.np_nest_multi);
 }
 
 } // namespace on_core

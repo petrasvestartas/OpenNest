@@ -193,6 +193,7 @@ inline std::optional<std::pair<RigidTransform, SampleEval>> ms_search(
     std::optional<std::pair<RigidTransform, SampleEval>> out;
     if (auto b = best.best()) out = refine_coord_desc(*b, ev, final_refine_cd_config(part), rng);
     if (n_evals) *n_evals += ev.n_evals();
+    g_sample_work += (double)ev.n_evals() * (double)(part.collision_shape->n_vertices() + 16);
     return out;
 }
 
@@ -1132,11 +1133,13 @@ inline Sheets ms_emit(const StripSolution& sol, const StripInstance& inst, const
 // a later call (overlapping, or in columns wider than the sheet; Sheets::ok false): the least-loss one
 // (squeeze: the narrowest overlap-free one), or with `flags` bit 0 the one holding the largest valid subset.
 // `flags` bit 2: no search at all, the result is the valid part of the seeds (how good is the incumbent?).
+// `flags` bit 3: `budget` is work, not rounds (WorkTerminator).
 inline Sheets multi_sheet_search(const std::vector<std::pair<Part, usize>>& parts, const CollisionConfig& engine,
                                  f32 W, f32 H, int k, const std::vector<std::vector<Polygon>>& per_sheet_holes,
                                  const std::vector<MsSeed>& seeds, double budget, uint64_t seed,
                                  int flags, Sheets* resume_out) {
     const bool resume_subset = (flags & 1) != 0;
+    const bool by_work = (flags & 8) != 0;
     const bool seed_only = (flags & 4) != 0;   // no search: return the valid part of the seeds as they are
     Sheets fail;
     fail.ok = false;
@@ -1291,7 +1294,8 @@ inline Sheets multi_sheet_search(const std::vector<std::pair<Part, usize>>& part
         MsChain& ch = *chains[ci];
         BasicTerminator bt;
         IterationTerminator it;
-        Terminator& term = g_iter_mode ? static_cast<Terminator&>(it) : static_cast<Terminator&>(bt);
+        WorkTerminator wt;
+        Terminator& term = !g_iter_mode ? static_cast<Terminator&>(bt) : by_work ? static_cast<Terminator&>(wt) : static_cast<Terminator&>(it);
         term.new_timeout(deadline_secs);
         ch.term = &term;
         Rng rng(seed + 0x9E3779B97F4A7C15ull * (uint64_t)ci);

@@ -99,6 +99,20 @@ def main():
                     kept = both[1 - k]
                     check(both[k].code >= 0 and not as_alone(kept), f"{pair}: a stop of the {('first', 'second')[k]} {name} leaves the other alone. {both[k].error} {as_alone(kept)}")
 
+    # Constructive fills single sheets for the search of another job, a short while each: solves that come at any moment have to wait.
+    if mine():
+        x, failed = Solve(0), []
+        search = threading.Thread(target=x.run)
+        search.start()
+        while search.is_alive():
+            if x.stage() == SEARCH:
+                y = Solve(2)
+                y.o.restarts, y.o.fewer_sheets, y.o.exact_fit = 1, 0, 0
+                y.run()
+                failed.append(y.error)
+        search.join()
+        check(len(failed) > 1 and not any(failed) and not as_alone(x), f"{len(failed)} solves of Constructive during one search over sheet groups: {sum(map(bool, failed))} failed {max(failed, default='')} {as_alone(x)}")
+
     # A time limit holds while another solve has an engine that is needed late, and begins only when the own engine is there.
     for solver in range(3):
         if not mine():

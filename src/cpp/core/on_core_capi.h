@@ -440,7 +440,9 @@ typedef struct on_nest_options {
     // Since version 21:
     int fewer_sheets;        // 1: bool. When all sheets are equal and hold up to about 13 parts each, a search over which parts share a sheet
                              // comes after the whole solve: typically 30, at most about 90 seconds of one processor more, a few when by
-                             // area no sheet can be saved. It ends by work, so the same seed gives the same layout. Only a time limit
+                             // area no sheet can be saved. Then, since version 24, Collision moves all parts at once onto one sheet
+                             // fewer, typically 10 seconds more, longer with outlines of many points. Both end by work, so the same
+                             // seed gives the same layout. Only a time limit
                              // that is given (seconds above 0 of Constructive, time_limit) is divided between the solve and the search;
                              // below 5 seconds the solve gets all of it. Not with an order of the parts, nor with fit 1 and 2 of
                              // Collision. It turns parts to any angle with rotations 0, which gains most, and with edge_angles and
@@ -458,7 +460,7 @@ typedef struct on_nest_options {
 // Writes the defaults above. struct_size has to be set before; no more than that is written.
 ON_API int on_nest_options_default(int solver, on_nest_options* options);
 // Blocks until done or stopped by on_nest_stop, and may be called again, also with another solver. Every solver runs one nest
-// at a time in a process, and Collision and Constructive use the search of NFP as well, fewer_sheets Constructive. Solves on several
+// at a time in a process, and Collision and Constructive use the search of NFP as well, fewer_sheets the other two. Solves on several
 // threads wait for each other where they need the same one, in the order they came; no layout depends on that. A time limit begins
 // when the solve has its solver; a later wait counts and ends with it. on_nest_stop ends a wait too, and never the solve of
 // another job. Arrays of on_nest_flatten and on_nest_constructive_run end with it. Returns the number of copies left out.
@@ -513,6 +515,7 @@ typedef struct on_engines {
     void* np_nest; void* np_cancel; void* np_last_quality;       // nest_physics_capi.h
     void* nc_solve; void* nc_cancel; void* nc_last_error;        // nest_constructive.h
     void* np_poll_layout; void* np_progress; void* nc_poll;      // since version 23
+    void* np_nest_multi;                                         // since version 24: the step of fewer_sheets in which Collision moves all parts at once
 } on_engines;
 ON_API int on_set_engines(const on_engines* engines);
 
@@ -825,7 +828,8 @@ typedef struct on_groups_settings {
     int rotations;           // steps of the groups without their own number, 0 = any angle
     int input_order;         // not 0: the order of the parts matters, nothing happens
     int solid_parts;         // 1: the holes of parts stay empty
-    int reserved;            // 0
+    int reserved;            // sum of: 1 = afterwards the poorest sheet is dropped and Collision (nest_physics) moves all parts on the
+                             // others at once, again while it succeeds; typically ten seconds (since version 24)
     double seconds;          // > 0: the end by the clock when that comes first (then the same seed need not give the same layout)
     double work;             // where the search ends: geometry work, 0 = default, typically 30, at most about 90 seconds. Also with a time limit
     const void* nc_solve;    // address of nc_solve of nest_constructive, used as a second filler, or null

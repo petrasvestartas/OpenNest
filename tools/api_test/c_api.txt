@@ -319,6 +319,7 @@ struct on_engines: void* nc_last_error
 struct on_engines: void* np_poll_layout
 struct on_engines: void* np_progress
 struct on_engines: void* nc_poll
+struct on_engines: void* np_nest_multi
 struct on_cut_report: double length_before
 struct on_cut_report: double length_after
 struct on_cut_report: double sheet_edge

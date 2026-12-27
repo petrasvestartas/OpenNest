@@ -41,7 +41,7 @@ NestJob        solve() -> solve_once(), the same steps for every solver
    |                 nfp_nest           order and angles by a genetic search
    |                 nest_physics       parts overlap first, then move apart
    |                 nest_constructive  one part after another, many tries
-   |  3. improve   exact fit, a search for fewer sheets (fewer_sheets.cpp, sheet_groups.cpp),
+   |  3. improve   exact fit, a search for fewer sheets (fewer_sheets.cpp, sheet_groups.cpp, pack_together.cpp),
    |               a tidy finish (tidy_layout.cpp)
    |
 result         one transform per copy, and the sheet it lies on (on_nest_result_drawn)

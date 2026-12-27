@@ -162,6 +162,15 @@ struct IterationTerminator : Terminator {
     std::optional<double> timeout_at() const override { return static_cast<double>(kill_at); }
 };
 
+// The search at a fixed number of sheets can end by its work instead: samples looked at, each times the points of its outline.
+inline thread_local double g_sample_work = 0;
+struct WorkTerminator : Terminator {
+    double end = 0;
+    bool kill() const override { return g_cancel.load(std::memory_order_relaxed) || g_sample_work >= end; }
+    void new_timeout(double work) override { end = g_sample_work + work; }
+    std::optional<double> timeout_at() const override { return end; }
+};
+
 // ---- listener.rs ----
 enum class ReportType { ExplFeas, ExplInfeas, ExplImproving, CmprFeas, Final };
 

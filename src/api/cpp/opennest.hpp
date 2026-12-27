@@ -663,7 +663,7 @@ public:
     // nfp: complete searches from different orders of the parts, the best layout is kept. 0 = 3, and 1 for more than 1000 copies
     int    attempts = 0;
     double time_limit = 0;              // nfp: seconds for all attempts, 0 = none
-    // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, typically 30 seconds more, at most about 90.
+    // Few parts per sheet (up to about 13, equal sheets): after the solve, search which parts share a sheet, then move all parts at once onto one sheet fewer: typically 40 seconds more, at most about two minutes.
     // It turns parts to any angle when rotations is 0, and gains most then
     bool   fewer_sheets = true;
     bool   any_sheet_order = false;     // nfp: the largest sheets first are tried as well. false: in the order they were added

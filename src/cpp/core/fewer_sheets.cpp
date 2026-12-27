@@ -4,9 +4,12 @@
 #include <chrono>
 #include <optional>
 #include <set>
+#include <stdexcept>
 
 #include "attempts.h"
 #include "constructive_fill.h"
+#include "engines.h"
+#include "pack_together.h"
 
 // Solves of jobs in which a sheet holds only a few parts: a short solve by any solver, then the search over sheet groups.
 namespace on_core {
@@ -35,6 +38,7 @@ bool NestJob::few_parts() const {
 
 // The search on a layout of the batch; the parts come back in another order within their group.
 std::vector<Instance> NestJob::regroup(int batch, std::vector<Instance> parts, const FewPartsSettings& settings) {
+    const auto start = std::chrono::steady_clock::now();
     const std::vector<int> own = sheets_of_batch(batch);
     const Point3 move = batch_move(batch);
     std::set<int> loaded;
@@ -65,8 +69,18 @@ std::vector<Instance> NestJob::regroup(int batch, std::vector<Instance> parts, c
         if (runs && settings.nc_cancel) now.emplace(*this, settings.nc_cancel, nullptr);
         else now.reset();
     });
-    {
-        clock_ended = sheet_groups(shapes, sheet, copies, search).clock_ended || clock_ended;
+    clock_ended = sheet_groups(shapes, sheet, copies, search).clock_ended || clock_ended;
+    if (settings.together) {
+        TogetherSettings together;
+        together.seed = search.seed;
+        together.stopped = search.stopped;
+        if (search.seconds > 0) together.seconds = search.seconds - std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+        try { together.engine = collision_engine(); } catch (const std::runtime_error&) {}         // without that library no such step
+        if (search.seconds <= 0 || together.seconds >= std::max(1.0, 0.05 * search.seconds)) {
+            const TogetherReport made = pack_together(shapes, sheet, copies, together);
+            clock_ended = clock_ended || made.clock_ended;
+            engine_busy = engine_busy || made.engine_busy;
+        }
     }
     for (size_t k = 0; k < copies.size(); k++) {
         const TidyCopy& c = copies[k];

@@ -18,6 +18,8 @@ struct Engines {
     decltype(&::np_poll_layout) np_poll_layout = nullptr;
     decltype(&::np_progress) np_progress = nullptr;
     decltype(&::nc_poll) nc_poll = nullptr;
+    // may be missing in an older library: pack_together.h
+    decltype(&::np_nest_multi) np_nest_multi = nullptr;
 };
 
 // Those that were set, otherwise those of the libraries next to this one. Throws when the engine is not there.

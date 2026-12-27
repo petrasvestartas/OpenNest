@@ -151,6 +151,7 @@ NP_EXPORT int np_nest_warm_one(
 //   warm_*           optional incumbent: warm_sheet[i] = sheet or -1, pose in the output frame; NULL = cold;
 //   flags            bit 0: later legs continue from the layout holding the largest valid subset instead of
 //                    the least-loss one;
+//                    bit 3: iter_budget is work (samples looked at x points of their outline), and nothing is printed;
 //   legs             bounded searches run one after the other (budget in `params` each, seed + 7919 * leg);
 //   checkpoint_path  optional file: resumed from when it exists, rewritten after every leg (`legs` = total);
 //   state_*          optional outputs, part_count each: the state to continue from (overlaps allowed).

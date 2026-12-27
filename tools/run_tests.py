@@ -72,6 +72,10 @@ def tests(full, base):
                                           str(built("constructive", "nest_constructive" + LIB))], ["nfp", "physics", "constructive"], ["shapely"])
     yield "fewer sheets", [[*PY, "src/cpp/core/tests/sheet_groups_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)), *quick]], \
         ["nfp", "constructive"], ["shapely"]
+    yield "all parts at once onto fewer sheets", [[*PY, "src/cpp/core/tests/pack_together_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)),
+                                                  str(built("physics", "nest_physics" + LIB))]], ["nfp", "constructive", "physics"], ["shapely"]
+    yield "timber plates onto fewer sheets", [[*PY, "src/cpp/core/tests/timber_plates_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)),
+                                               str(built("physics", "nest_physics" + LIB))]], ["nfp", "constructive", "physics"], ["shapely"]
     yield from shared(4, "two solves at once", [*PY, "src/cpp/core/tests/two_solves_test.py", nfp,
                                                 str(built("constructive", "nest_constructive" + LIB)), str(built("physics", "nest_physics" + LIB)),
                                                 *quick], ["nfp", "constructive", "physics"], ["shapely"])
