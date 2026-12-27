@@ -60,7 +60,10 @@ inline CornerType corner_type(const Point& p1, const Point& p2, const Point& p3)
     return CornerType::Collinear;
 }
 
-inline int rem_euclid(int a, int n) { int r = a % n; return r < 0 ? r + n : r; }
+inline int rem_euclid(int a, int n) {
+    int r = a % n;
+    return r < 0 ? r + n : r;
+}
 
 enum class CandKind { Concave, ConvexConvex, Collinear };
 struct Candidate {
@@ -108,7 +111,8 @@ inline Edge edge_at(const std::vector<Point>& pts, int i) {
 }
 
 inline bool contains_point(const Point arr[], int n, const Point& p) {
-    for (int i = 0; i < n; ++i) if (arr[i] == p) return true;
+    for (int i = 0; i < n; ++i)
+        if (arr[i] == p) return true;
     return false;
 }
 
@@ -173,8 +177,7 @@ inline Polygon simplify_shape(const Polygon& shape, ShapeModifyMode mode, f32 ma
         if (n < 4) break;
         std::vector<Corner> corners;
         corners.reserve(n);
-        for (int i = 0; i < n; ++i)
-            corners.push_back(Corner{rem_euclid(i - 1, n), i, rem_euclid(i + 1, n)});
+        for (int i = 0; i < n; ++i) corners.push_back(Corner{rem_euclid(i - 1, n), i, rem_euclid(i + 1, n)});
         if (mode == ShapeModifyMode::Deflate) {
             std::reverse(corners.begin(), corners.end());
             for (auto& c : corners) c.flip();
@@ -182,11 +185,14 @@ inline Polygon simplify_shape(const Polygon& shape, ShapeModifyMode mode, f32 ma
 
         std::vector<Candidate> candidates;
         Corner prev_corner = corners.back();
-        CornerType prev_type = corner_type(ref_points[prev_corner.a], ref_points[prev_corner.b], ref_points[prev_corner.c]);
+        CornerType prev_type =
+            corner_type(ref_points[prev_corner.a], ref_points[prev_corner.b], ref_points[prev_corner.c]);
         for (const auto& corner : corners) {
             CornerType ct = corner_type(ref_points[corner.a], ref_points[corner.b], ref_points[corner.c]);
-            if (ct == CornerType::Concave) candidates.push_back({CandKind::Concave, corner, corner});
-            else if (ct == CornerType::Collinear) candidates.push_back({CandKind::Collinear, corner, corner});
+            if (ct == CornerType::Concave)
+                candidates.push_back({CandKind::Concave, corner, corner});
+            else if (ct == CornerType::Collinear)
+                candidates.push_back({CandKind::Collinear, corner, corner});
             else if (ct == CornerType::Convex && prev_type == CornerType::Convex)
                 candidates.push_back({CandKind::ConvexConvex, prev_corner, corner});
             prev_corner = corner;
@@ -214,20 +220,24 @@ inline Polygon simplify_shape(const Polygon& shape, ShapeModifyMode mode, f32 ma
             return rv && !(a.sq_distance_to(*rv) < min_sq) && !(rv->sq_distance_to(ref_points[c.c2.c]) < min_sq);
         };
         for (usize i = 0; i < candidates.size(); ++i)
-            if (candidate_is_valid(ref_points, candidates[i]) && in_bbox(candidates[i]) && edges_ok(candidates[i])) { best = (int)i; break; }
+            if (candidate_is_valid(ref_points, candidates[i]) && in_bbox(candidates[i]) && edges_ok(candidates[i])) {
+                best = (int)i;
+                break;
+            }
         if (best < 0) break;
 
         std::vector<Point> new_shape = execute_candidate(ref_points, candidates[best]);
         f32 new_area = Polygon::calculate_area(new_shape);
         f32 delta = std::fabs(new_area - original_area) / original_area;
-        if (delta <= max_area_change_ratio) ref_points = std::move(new_shape);
-        else break;
+        if (delta <= max_area_change_ratio)
+            ref_points = std::move(new_shape);
+        else
+            break;
     }
     return Polygon::create(std::move(ref_points));
 }
 
-inline Polygon close_narrow_concavities(const Polygon& orig_shape, ShapeModifyMode mode,
-                                         std::pair<f32, f32> cutoff) {
+inline Polygon close_narrow_concavities(const Polygon& orig_shape, ShapeModifyMode mode, std::pair<f32, f32> cutoff) {
     f32 cutoff_distance_ratio = cutoff.first, cutoff_area_ratio = cutoff.second;
     Polygon shape = orig_shape;
 
@@ -242,28 +252,35 @@ inline Polygon close_narrow_concavities(const Polygon& orig_shape, ShapeModifyMo
                 Edge c_edge = Edge::try_new(shape.vertex(i), shape.vertex(j)).scale(0.9999f);
                 if (c_edge.length() > cutoff_distance_ratio * shape.diameter) continue;
                 if (g_geom_fixes && c_edge.length() < MIN_EDGE_LENGTH_RATIO * shape.diameter) continue;
-                if (mode == ShapeModifyMode::Inflate &&
-                    (collides(shape, c_edge.start) || collides(shape, c_edge.end))) continue;
-                if (mode == ShapeModifyMode::Deflate &&
-                    !(collides(shape, c_edge.start) && collides(shape, c_edge.end))) continue;
+                if (mode == ShapeModifyMode::Inflate && (collides(shape, c_edge.start) || collides(shape, c_edge.end)))
+                    continue;
+                if (mode == ShapeModifyMode::Deflate && !(collides(shape, c_edge.start) && collides(shape, c_edge.end)))
+                    continue;
                 bool hits = false;
                 for (int e = 0; e < (int)shape.n_vertices(); ++e)
-                    if (collides(shape.edge(e), c_edge)) { hits = true; break; }
+                    if (collides(shape.edge(e), c_edge)) {
+                        hits = true;
+                        break;
+                    }
                 if (hits) continue;
                 // The region cut off by the closing edge j -> i. jagua-rs 2.0.0 (#138): it includes vertex j (without it
                 // the sign can flip and the shape is replaced by its own concavity) and is positive when deflating.
                 const int last = g_geom_fixes ? 1 : 0;
                 std::vector<Point> sub;
-                if (j > i) sub.assign(shape.vertices.begin() + i, shape.vertices.begin() + j + last);
+                if (j > i)
+                    sub.assign(shape.vertices.begin() + i, shape.vertices.begin() + j + last);
                 else {
                     sub.assign(shape.vertices.begin() + i, shape.vertices.end());
                     sub.insert(sub.end(), shape.vertices.begin(), shape.vertices.begin() + j + last);
                 }
                 f32 sub_area = Polygon::calculate_area(sub);
-                if (g_geom_fixes && mode == ShapeModifyMode::Deflate) { if (sub_area <= 0.0f) continue; }
-                else if (sub_area >= 0.0f) continue;
+                if (g_geom_fixes && mode == ShapeModifyMode::Deflate) {
+                    if (sub_area <= 0.0f) continue;
+                } else if (sub_area >= 0.0f)
+                    continue;
                 if (std::fabs(sub_area) > cutoff_area_ratio * shape.area) continue;
-                if (!best_candidate || calc_vert_elim(i, j) > calc_vert_elim(best_candidate->first, best_candidate->second))
+                if (!best_candidate ||
+                    calc_vert_elim(i, j) > calc_vert_elim(best_candidate->first, best_candidate->second))
                     best_candidate = std::make_pair(i, j);
             }
         }

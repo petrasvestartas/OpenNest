@@ -16,7 +16,7 @@ struct Polygon {
     Rect bbox;
     f32 area = 0.0f;
     f32 diameter = 0.0f;
-    Circle poi;                          // pole of inaccessibility
+    Circle poi; // pole of inaccessibility
     std::optional<Surrogate> surrogate;
 
     Polygon() = default;
@@ -36,8 +36,10 @@ struct Polygon {
     static Rect generate_bounding_box(const std::vector<Point>& points) {
         f32 x_min = F32_MAX, y_min = F32_MAX, x_max = F32_MIN, y_max = F32_MIN;
         for (const auto& p : points) {
-            x_min = min_f(x_min, p.x); y_min = min_f(y_min, p.y);
-            x_max = max_f(x_max, p.x); y_max = max_f(y_max, p.y);
+            x_min = min_f(x_min, p.x);
+            y_min = min_f(y_min, p.y);
+            x_max = max_f(x_max, p.x);
+            y_max = max_f(y_max, p.y);
         }
         return Rect::try_new(x_min, y_min, x_max, y_max);
     }
@@ -46,8 +48,7 @@ struct Polygon {
         std::vector<Point> ch = convex_hull_from_points(std::move(points));
         f32 sq_diam = 0.0f;
         for (usize i = 0; i < ch.size(); ++i)
-            for (usize j = i + 1; j < ch.size(); ++j)
-                sq_diam = max_f(sq_diam, ch[i].sq_distance_to(ch[j]));
+            for (usize j = i + 1; j < ch.size(); ++j) sq_diam = max_f(sq_diam, ch[i].sq_distance_to(ch[j]));
         return std::sqrt(sq_diam);
     }
 
@@ -60,12 +61,16 @@ struct Polygon {
     // inaccessibility cost much more than the comparison with the last few outlines. The result depends on the points
     // alone, so a repeated outline gets a copy of the first result.
     static Polygon create(std::vector<Point> points) {
-        struct Recent { std::vector<Point> points; Polygon result; };
+        struct Recent {
+            std::vector<Point> points;
+            Polygon result;
+        };
         thread_local std::array<Recent, 4> recent;
         thread_local usize oldest = 0;
         for (const Recent& r : recent)
             if (r.points.size() == points.size() && !points.empty() &&
-                std::memcmp(r.points.data(), points.data(), points.size() * sizeof(Point)) == 0) return r.result;
+                std::memcmp(r.points.data(), points.data(), points.size() * sizeof(Point)) == 0)
+                return r.result;
         Polygon result = create_new(points);
         recent[oldest] = Recent{std::move(points), result};
         oldest = (oldest + 1) % recent.size();
@@ -82,7 +87,10 @@ struct Polygon {
 
         f32 area = calculate_area(points);
         if (area == 0.0f) throw std::runtime_error("Simple polygon has no area");
-        if (area < 0.0f) { std::reverse(points.begin(), points.end()); area = -area; }
+        if (area < 0.0f) {
+            std::reverse(points.begin(), points.end());
+            area = -area;
+        }
 
         Polygon sp;
         sp.diameter = calculate_diameter(points);
@@ -95,8 +103,8 @@ struct Polygon {
     }
 
     static Polygon from_rect(const Rect& r) {
-        return create({Point(r.x_min, r.y_min), Point(r.x_max, r.y_min),
-                       Point(r.x_max, r.y_max), Point(r.x_min, r.y_max)});
+        return create(
+            {Point(r.x_min, r.y_min), Point(r.x_max, r.y_min), Point(r.x_max, r.y_max), Point(r.x_min, r.y_max)});
     }
 
     void generate_surrogate(const SurrogateConfig& config); // after Surrogate::make
@@ -115,7 +123,7 @@ struct Polygon {
     Point centroid() const {
         f32 cx = 0.0f, cy = 0.0f;
         usize n = n_vertices();
-        if (g_geom_fixes) {   // jagua-rs 2.0.0 (#138): absolute coordinates cancel far from the origin
+        if (g_geom_fixes) { // jagua-rs 2.0.0 (#138): absolute coordinates cancel far from the origin
             const Point o = vertices[0];
             for (usize i = 0; i < n; ++i) {
                 usize j = (i == n - 1) ? 0 : i + 1;
@@ -165,7 +173,11 @@ struct Polygon {
         if (surrogate) surrogate->transform_from(ref.surrogate_ref(), t);
         bbox = generate_bounding_box(vertices);
     }
-    Polygon transform_clone(const AffineTransform& t) const { Polygon s = *this; s.transform(t); return s; }
+    Polygon transform_clone(const AffineTransform& t) const {
+        Polygon s = *this;
+        s.transform(t);
+        return s;
+    }
 };
 
 // ---- Polygon point collision / distance (ray casting) ----
@@ -202,7 +214,9 @@ inline f32 sq_distance_to(const Polygon& poly, const Point& point) {
     for (usize i = 0; i < poly.n_vertices(); ++i) best = min_f(best, sq_distance_to(poly.edge(i), point));
     return best;
 }
-inline f32 distance_to(const Polygon& poly, const Point& point) { return std::sqrt(sq_distance_to(poly, point)); }
+inline f32 distance_to(const Polygon& poly, const Point& point) {
+    return std::sqrt(sq_distance_to(poly, point));
+}
 
 inline std::pair<GeoPosition, f32> sq_separation_distance(const Polygon& poly, const Point& point) {
     f32 d = F32_MAX;
@@ -221,7 +235,10 @@ inline std::vector<usize> convex_hull_indices(const Polygon& shape) {
     indices.reserve(ch.size());
     for (const auto& p : ch) {
         for (usize i = 0; i < shape.vertices.size(); ++i)
-            if (shape.vertices[i] == p) { indices.push_back(i); break; }
+            if (shape.vertices[i] == p) {
+                indices.push_back(i);
+                break;
+            }
     }
     return indices;
 }
@@ -249,7 +266,8 @@ constexpr usize POI_TREE_DEPTHS[4] = {10, 14, 18, 22};
 class PoleSearch {
 public:
     // once: `next` is called a single time, so squares that cannot win any more are not kept.
-    PoleSearch(const Polygon& shape_, usize depth_, bool once_ = false) : shape(shape_), depth(depth_), once(once_), root(shape_.bbox.inflate_to_square()) {
+    PoleSearch(const Polygon& shape_, usize depth_, bool once_ = false)
+        : shape(shape_), depth(depth_), once(once_), root(shape_.bbox.inflate_to_square()) {
         const f32 radius = root.diameter() / 2.0f;
         const f32 reach = max_f(max_f(-root.x_min, root.x_max), max_f(-root.y_min, root.y_max)) + radius;
         slack = 64.0f * std::numeric_limits<f32>::epsilon() * reach;
@@ -272,10 +290,14 @@ public:
             while (open == NONE && !bounds.empty() && bounds.front().value > best) {
                 const uint32_t i = pop(bounds).node;
                 see(i, poles);
-                if (nodes[i].bound() > best) open = i;
-                else push(bounds, {nodes[i].bound(), nodes[i].path, i});
+                if (nodes[i].bound() > best)
+                    open = i;
+                else
+                    push(bounds, {nodes[i].bound(), nodes[i].path, i});
             }
-            if (open == NONE) return winner == NONE ? std::nullopt : std::optional<Circle>(Circle::try_new(nodes[winner].box.centroid(), best));
+            if (open == NONE)
+                return winner == NONE ? std::nullopt
+                                      : std::optional<Circle>(Circle::try_new(nodes[winner].box.centroid(), best));
             split(Node(nodes[open]), poles);
         }
     }
@@ -284,14 +306,14 @@ private:
     static constexpr uint32_t NONE = 0xffffffffu;
     struct Node {
         Rect box;
-        f32 radius, dist;                 // half the diagonal; from the centre to the outline and the circles seen so far
-        uint32_t edges_at, n_edges;       // edges that can be nearest to a point of the box
-        uint32_t seen = 0;                // circles looked at
-        uint32_t first = NONE;            // of its four quadrants
+        f32 radius, dist;           // half the diagonal; from the centre to the outline and the circles seen so far
+        uint32_t edges_at, n_edges; // edges that can be nearest to a point of the box
+        uint32_t seen = 0;          // circles looked at
+        uint32_t first = NONE;      // of its four quadrants
         uint64_t path;
         uint8_t level;
-        bool free;                        // centre inside the outline and outside the circles seen so far
-        signed char side;                 // the outline does not enter the box: 1 = all inside, -1 = all outside, 0 = not known
+        bool free;        // centre inside the outline and outside the circles seen so far
+        signed char side; // the outline does not enter the box: 1 = all inside, -1 = all outside, 0 = not known
         f32 width() const { return free ? dist : -dist; }
         f32 bound() const { return radius + width(); }
     };
@@ -304,16 +326,19 @@ private:
     const Polygon& shape;
     usize depth;
     bool once;
-    f32 least = 0.0f;                     // once: the widest circle so far, else zero
+    f32 least = 0.0f; // once: the widest circle so far, else zero
     Rect root;
     f32 slack = 0.0f;
-    bool rounded = false, by_level = false;  // rounded: squares as small as the rounding
+    bool rounded = false, by_level = false; // rounded: squares as small as the rounding
     std::vector<Node> nodes;
     std::vector<uint32_t> edges, queue;
     std::vector<f32> sq_dist;
-    std::vector<Entry> widths, bounds;    // heaps: the widths above zero, and the bounds of the boxes not opened yet
+    std::vector<Entry> widths, bounds; // heaps: the widths above zero, and the bounds of the boxes not opened yet
 
-    static void push(std::vector<Entry>& heap, Entry e) { heap.push_back(e); std::push_heap(heap.begin(), heap.end()); }
+    static void push(std::vector<Entry>& heap, Entry e) {
+        heap.push_back(e);
+        std::push_heap(heap.begin(), heap.end());
+    }
     static Entry pop(std::vector<Entry>& heap) {
         std::pop_heap(heap.begin(), heap.end());
         const Entry e = heap.back();
@@ -350,14 +375,15 @@ private:
             const Point m = n.box.centroid();
             if (n.width() > (best ? best->radius : 0.0f)) best = Circle::try_new(m, n.width());
             // far from the origin the midpoint can round onto a side: no area left to split
-            return n.level > 0 && n.bound() > (best ? best->radius : 0.0f) &&
-                   n.box.x_min < m.x && m.x < n.box.x_max && n.box.y_min < m.y && m.y < n.box.y_max;
+            return n.level > 0 && n.bound() > (best ? best->radius : 0.0f) && n.box.x_min < m.x && m.x < n.box.x_max &&
+                   n.box.y_min < m.y && m.y < n.box.y_max;
         };
-        if (once) {                       // no later search: one level at a time is enough
+        if (once) { // no later search: one level at a time is enough
             for (std::vector<Node> level; !nodes.empty();) {
                 level.swap(nodes);
                 nodes.clear();
-                for (const Node& n : level) if (look(n)) split(n, poles);
+                for (const Node& n : level)
+                    if (look(n)) split(n, poles);
             }
             return best;
         }
@@ -375,9 +401,10 @@ private:
         return best;
     }
 
-    void split(const Node& n, const std::vector<Circle>& poles) {   // n: not in `nodes`, which grows
+    void split(const Node& n, const std::vector<Circle>& poles) { // n: not in `nodes`, which grows
         const auto quadrants = n.box.quadrants();
-        for (uint32_t q = 0; q < 4; ++q) add(quadrants[q], n.level - 1, 4 * n.path + q, n.edges_at, n.n_edges, n.side, poles);
+        for (uint32_t q = 0; q < 4; ++q)
+            add(quadrants[q], n.level - 1, 4 * n.path + q, n.edges_at, n.n_edges, n.side, poles);
     }
 
     // edges_at, n_edges: the edges the box around this one has kept.
@@ -405,7 +432,10 @@ private:
             n.edges_at = (uint32_t)edges.size();
             const f32 sq_far = sq(1.001f * (n.dist + 2.0f * n.radius) + slack);
             for (uint32_t k = 0; k < n_edges; ++k)
-                if (sq_dist[k] <= sq_far) { const uint32_t e = edges[edges_at + k]; edges.push_back(e); }
+                if (sq_dist[k] <= sq_far) {
+                    const uint32_t e = edges[edges_at + k];
+                    edges.push_back(e);
+                }
             n.n_edges = (uint32_t)edges.size() - n.edges_at;
         }
         const uint32_t i = (uint32_t)nodes.size();
@@ -425,8 +455,8 @@ inline Circle compute_pole(const Polygon& shape, const std::vector<Circle>& pole
     throw std::runtime_error("no pole found");
 }
 
-inline std::vector<Circle> generate_surrogate_poles(const Polygon& shape,
-                                                    const std::array<std::pair<usize, f32>, N_POLE_LIMITS>& n_pole_limits) {
+inline std::vector<Circle> generate_surrogate_poles(
+    const Polygon& shape, const std::array<std::pair<usize, f32>, N_POLE_LIMITS>& n_pole_limits) {
     std::vector<Circle> all_poles = {shape.poi};
     f32 total_pole_area = shape.poi.area();
     PoleSearch search(shape, POI_TREE_DEPTHS[0]);
@@ -444,7 +474,10 @@ inline std::vector<Circle> generate_surrogate_poles(const Polygon& shape,
         usize active_limit = 0;
         for (const auto& [n_poles, threshold] : n_pole_limits) {
             if (coverage > threshold) {
-                if (!have_limit || n_poles < active_limit) { active_limit = n_poles; have_limit = true; }
+                if (!have_limit || n_poles < active_limit) {
+                    active_limit = n_poles;
+                    have_limit = true;
+                }
             }
         }
         if (have_limit && all_poles.size() >= active_limit) break;
@@ -464,13 +497,17 @@ constexpr f32 ACTION_RADIUS_RATIO = 0.10f;
 inline std::vector<f32> linspace(f32 a, f32 b, usize n) {
     std::vector<f32> v;
     v.reserve(n);
-    if (n == 1) { v.push_back(a); return v; }
+    if (n == 1) {
+        v.push_back(a);
+        return v;
+    }
     f32 step = (b - a) / static_cast<f32>(n - 1);
     for (usize i = 0; i < n; ++i) v.push_back(a + step * static_cast<f32>(i));
     return v;
 }
 
-inline std::vector<AffineTransform> generate_ray_transformations(const Rect& bbox, usize rays_per_angle, usize n_angles) {
+inline std::vector<AffineTransform> generate_ray_transformations(const Rect& bbox, usize rays_per_angle,
+                                                                 usize n_angles) {
     f32 dx = bbox.width() / static_cast<f32>(rays_per_angle);
     std::vector<AffineTransform> translations;
     translations.reserve(rays_per_angle);
@@ -511,15 +548,18 @@ inline std::vector<Point> generate_unrepresented_point_grid(const Rect& bbox, co
             Point p(x, y);
             if (!collides(shape, p)) continue;
             bool clear = true;
-            for (const auto& c : poles) if (collides(c, p)) { clear = false; break; }
+            for (const auto& c : poles)
+                if (collides(c, p)) {
+                    clear = false;
+                    break;
+                }
             if (clear) out.push_back(p);
         }
     return out;
 }
 
-inline f32 loss_function(const Edge& new_ray, const std::vector<Point>& grid,
-                         const std::vector<f32>& min_dist_rays, const std::vector<f32>& min_dist_poles,
-                         f32 radius_influence) {
+inline f32 loss_function(const Edge& new_ray, const std::vector<Point>& grid, const std::vector<f32>& min_dist_rays,
+                         const std::vector<f32>& min_dist_poles, f32 radius_influence) {
     f32 sum = 0.0f;
     for (usize i = 0; i < grid.size(); ++i) {
         f32 d_new = distance_to(new_ray, grid[i]);
@@ -530,7 +570,8 @@ inline f32 loss_function(const Edge& new_ray, const std::vector<Point>& grid,
     return sum;
 }
 
-inline std::vector<f32> min_distances_to_rays(const std::vector<Point>& points, const std::vector<Edge>& rays, f32 forfeit) {
+inline std::vector<f32> min_distances_to_rays(const std::vector<Point>& points, const std::vector<Edge>& rays,
+                                              f32 forfeit) {
     std::vector<f32> out;
     out.reserve(points.size());
     for (const auto& p : points) {
@@ -540,7 +581,8 @@ inline std::vector<f32> min_distances_to_rays(const std::vector<Point>& points, 
     }
     return out;
 }
-inline std::vector<f32> min_distances_to_poles(const std::vector<Point>& points, const std::vector<Circle>& poles, f32 forfeit) {
+inline std::vector<f32> min_distances_to_poles(const std::vector<Point>& points, const std::vector<Circle>& poles,
+                                               f32 forfeit) {
     std::vector<f32> out;
     out.reserve(points.size());
     for (const auto& p : points) {
@@ -560,7 +602,8 @@ inline std::vector<Edge> generate_piers(const Polygon& shape, usize n, const std
     Point centroid = shape.centroid();
     Edge base_ray = Edge::try_new(Point(centroid.x, centroid.y - 2.0f * expanded_bbox.height()),
                                   Point(centroid.x, centroid.y + 2.0f * expanded_bbox.height()));
-    std::vector<AffineTransform> transformations = generate_ray_transformations(expanded_bbox, RAYS_PER_ANGLE, N_ANGLES);
+    std::vector<AffineTransform> transformations =
+        generate_ray_transformations(expanded_bbox, RAYS_PER_ANGLE, N_ANGLES);
     std::vector<Edge> clipped_rays;
     for (const auto& t : transformations) {
         Edge ray = base_ray.transform_clone(t);
@@ -579,7 +622,10 @@ inline std::vector<Edge> generate_piers(const Polygon& shape, usize n, const std
         int best_idx = -1;
         for (usize i = 0; i < clipped_rays.size(); ++i) {
             f32 l = loss_function(clipped_rays[i], grid, mdsr, mdp, radius_influence);
-            if (l < best_loss) { best_loss = l; best_idx = (int)i; }
+            if (l < best_loss) {
+                best_loss = l;
+                best_idx = (int)i;
+            }
         }
         if (best_idx < 0) throw std::runtime_error("no ray found");
         selected_piers.push_back(clipped_rays[best_idx]);

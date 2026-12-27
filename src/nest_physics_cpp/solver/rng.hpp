@@ -27,7 +27,10 @@ struct Rng {
     explicit Rng(uint64_t seed = 0) { seed_u64(seed); }
     void seed_u64(uint64_t seed) {
         SplitMix64 sm(seed);
-        s[0] = sm.next(); s[1] = sm.next(); s[2] = sm.next(); s[3] = sm.next();
+        s[0] = sm.next();
+        s[1] = sm.next();
+        s[2] = sm.next();
+        s[3] = sm.next();
     }
 
     static uint64_t rotl(uint64_t x, int k) { return (x << k) | (x >> (64 - k)); }
@@ -35,7 +38,10 @@ struct Rng {
     uint64_t next_u64() {
         uint64_t result = rotl(s[0] + s[3], 23) + s[0];
         uint64_t t = s[1] << 17;
-        s[2] ^= s[0]; s[3] ^= s[1]; s[1] ^= s[2]; s[0] ^= s[3];
+        s[2] ^= s[0];
+        s[3] ^= s[1];
+        s[1] ^= s[2];
+        s[0] ^= s[3];
         s[2] ^= t;
         s[3] = rotl(s[3], 45);
         return result;
@@ -58,7 +64,9 @@ struct Rng {
     }
 
     template <class T>
-    const T& choose(const std::vector<T>& v) { return v[random_range_usize(0, v.size())]; }
+    const T& choose(const std::vector<T>& v) {
+        return v[random_range_usize(0, v.size())];
+    }
 
     // Fisher-Yates shuffle (back-to-front): yields a uniform permutation. NOTE: this is NOT
     // bit-identical to rand 0.10's SliceRandom::shuffle, which iterates front-to-back via a

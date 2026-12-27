@@ -3,7 +3,7 @@
 // versions give the same bits.
 #pragma once
 #include <cmath>
-#if defined(NP_PLAIN_F4)   // tests: the plain version on every processor
+#if defined(NP_PLAIN_F4) // tests: the plain version on every processor
 #elif defined(__SSE2__) || defined(_M_X64)
 #include <emmintrin.h>
 #define NP_SIMD4_SSE 1
@@ -30,7 +30,8 @@ struct Mask4 {
     static Mask4 none() { return {_mm_setzero_ps()}; }
     bool any() const { return _mm_movemask_ps(v) != 0; }
     bool all() const { return _mm_movemask_ps(v) == 15; }
-    int bits() const { return _mm_movemask_ps(v); }   // lane l -> bit l
+    // lane l -> bit l
+    int bits() const { return _mm_movemask_ps(v); }
 };
 struct F4 {
     __m128 v;
@@ -43,8 +44,10 @@ struct F4 {
     friend F4 operator/(F4 a, F4 b) { return {_mm_div_ps(a.v, b.v)}; }
     friend Mask4 operator<(F4 a, F4 b) { return {_mm_cmplt_ps(a.v, b.v)}; }
     friend Mask4 operator<=(F4 a, F4 b) { return {_mm_cmple_ps(a.v, b.v)}; }
-    friend F4 min(F4 a, F4 b) { return {_mm_min_ps(a.v, b.v)}; }   // a < b ? a : b
-    friend F4 max(F4 a, F4 b) { return {_mm_max_ps(a.v, b.v)}; }   // a > b ? a : b
+    // a < b ? a : b
+    friend F4 min(F4 a, F4 b) { return {_mm_min_ps(a.v, b.v)}; }
+    // a > b ? a : b
+    friend F4 max(F4 a, F4 b) { return {_mm_max_ps(a.v, b.v)}; }
     friend F4 sqrt(F4 a) { return {_mm_sqrt_ps(a.v)}; }
 };
 #elif defined(NP_SIMD4_NEON)
@@ -77,7 +80,7 @@ struct F4 {
 };
 #else
 struct Mask4 {
-    int v;   // one bit per lane
+    int v; // one bit per lane
     friend Mask4 operator&(Mask4 a, Mask4 b) { return {a.v & b.v}; }
     friend Mask4 operator|(Mask4 a, Mask4 b) { return {a.v | b.v}; }
     static Mask4 none() { return {0}; }
@@ -87,14 +90,27 @@ struct Mask4 {
 };
 struct F4 {
     float v[4];
-    template <class Op> static F4 lanes(Op op) { return {{op(0), op(1), op(2), op(3)}}; }
+    template <class Op>
+    static F4 lanes(Op op) {
+        return {{op(0), op(1), op(2), op(3)}};
+    }
     static F4 of(float x) { return {{x, x, x, x}}; }
     static F4 load(const float* p) { return {{p[0], p[1], p[2], p[3]}}; }
-    void store(float* p) const { for (int l = 0; l < 4; ++l) p[l] = v[l]; }
-    friend F4 operator+(F4 a, F4 b) { return lanes([&](int l) { return a.v[l] + b.v[l]; }); }
-    friend F4 operator-(F4 a, F4 b) { return lanes([&](int l) { return a.v[l] - b.v[l]; }); }
-    friend F4 operator*(F4 a, F4 b) { return lanes([&](int l) { return a.v[l] * b.v[l]; }); }
-    friend F4 operator/(F4 a, F4 b) { return lanes([&](int l) { return a.v[l] / b.v[l]; }); }
+    void store(float* p) const {
+        for (int l = 0; l < 4; ++l) p[l] = v[l];
+    }
+    friend F4 operator+(F4 a, F4 b) {
+        return lanes([&](int l) { return a.v[l] + b.v[l]; });
+    }
+    friend F4 operator-(F4 a, F4 b) {
+        return lanes([&](int l) { return a.v[l] - b.v[l]; });
+    }
+    friend F4 operator*(F4 a, F4 b) {
+        return lanes([&](int l) { return a.v[l] * b.v[l]; });
+    }
+    friend F4 operator/(F4 a, F4 b) {
+        return lanes([&](int l) { return a.v[l] / b.v[l]; });
+    }
     friend Mask4 operator<(F4 a, F4 b) {
         int m = 0;
         for (int l = 0; l < 4; ++l) m |= (a.v[l] < b.v[l]) << l;
@@ -105,9 +121,15 @@ struct F4 {
         for (int l = 0; l < 4; ++l) m |= (a.v[l] <= b.v[l]) << l;
         return {m};
     }
-    friend F4 min(F4 a, F4 b) { return lanes([&](int l) { return a.v[l] < b.v[l] ? a.v[l] : b.v[l]; }); }
-    friend F4 max(F4 a, F4 b) { return lanes([&](int l) { return a.v[l] > b.v[l] ? a.v[l] : b.v[l]; }); }
-    friend F4 sqrt(F4 a) { return lanes([&](int l) { return std::sqrt(a.v[l]); }); }
+    friend F4 min(F4 a, F4 b) {
+        return lanes([&](int l) { return a.v[l] < b.v[l] ? a.v[l] : b.v[l]; });
+    }
+    friend F4 max(F4 a, F4 b) {
+        return lanes([&](int l) { return a.v[l] > b.v[l] ? a.v[l] : b.v[l]; });
+    }
+    friend F4 sqrt(F4 a) {
+        return lanes([&](int l) { return std::sqrt(a.v[l]); });
+    }
 };
 #endif
 

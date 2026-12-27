@@ -25,7 +25,8 @@ using namespace nest_physics;
 // ---- minimal SVG <polyline points="..."> parser (from main_nest.cpp) ----
 static std::vector<std::vector<Point>> parse_polylines(const std::string& path) {
     std::ifstream f(path);
-    std::stringstream ss; ss << f.rdbuf();
+    std::stringstream ss;
+    ss << f.rdbuf();
     std::string txt = ss.str();
     std::vector<std::vector<Point>> out;
     const std::string key = "points=\"";
@@ -55,7 +56,8 @@ static std::vector<std::vector<Point>> parse_polylines(const std::string& path) 
 // "parts" and scale the coordinates (e.g. 0.01 to map the 51000x63500 instance to 510x635).
 static std::vector<std::vector<Point>> parse_json_parts(const std::string& path, f32 scale) {
     std::ifstream f(path);
-    std::stringstream ss; ss << f.rdbuf();
+    std::stringstream ss;
+    ss << f.rdbuf();
     std::string txt = ss.str();
     std::vector<std::vector<Point>> out;
     const std::string key = "\"data\"";
@@ -68,15 +70,30 @@ static std::vector<std::vector<Point>> parse_json_parts(const std::string& path,
         int depth = 0;
         std::vector<f32> nums;
         std::string num;
-        auto flush = [&]() { if (!num.empty()) { nums.push_back((f32)std::atof(num.c_str())); num.clear(); } };
+        auto flush = [&]() {
+            if (!num.empty()) {
+                nums.push_back((f32)std::atof(num.c_str()));
+                num.clear();
+            }
+        };
         size_t i = open;
         for (; i < txt.size(); ++i) {
             char c = txt[i];
-            if (c == '[') ++depth;
-            else if (c == ']') { flush(); --depth; if (depth == 0) { ++i; break; } }
-            else if (c == ',') flush();
-            else if ((c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E') num.push_back(c);
-            else flush();
+            if (c == '[')
+                ++depth;
+            else if (c == ']') {
+                flush();
+                --depth;
+                if (depth == 0) {
+                    ++i;
+                    break;
+                }
+            } else if (c == ',')
+                flush();
+            else if ((c >= '0' && c <= '9') || c == '-' || c == '+' || c == '.' || c == 'e' || c == 'E')
+                num.push_back(c);
+            else
+                flush();
         }
         pos = i;
         std::vector<Point> pts;
@@ -86,8 +103,8 @@ static std::vector<std::vector<Point>> parse_json_parts(const std::string& path,
     return out;
 }
 
-static void export_svg(const std::string& out_path, const std::vector<SheetPlacement>& placements,
-                       int n_sheets, f32 sheet_w, f32 sheet_h) {
+static void export_svg(const std::string& out_path, const std::vector<SheetPlacement>& placements, int n_sheets,
+                       f32 sheet_w, f32 sheet_h) {
     const f32 GAP = 40.0f, MARGIN = 20.0f;
     f32 total_w = MARGIN * 2 + n_sheets * sheet_w + (n_sheets - 1) * GAP;
     f32 total_h = MARGIN * 2 + sheet_h + 30;
@@ -96,16 +113,16 @@ static void export_svg(const std::string& out_path, const std::vector<SheetPlace
     std::ofstream svg(out_path);
     svg.precision(8); // faithfully represent f32 coords (avoid spurious near-edge crossings)
     svg << "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
-    svg << "<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.1\" width=\"" << (int)total_w
-        << "\" height=\"" << (int)total_h << "\">\n";
+    svg << "<svg xmlns=\"http://www.w3.org/2000/svg\" version=\"1.1\" width=\"" << (int)total_w << "\" height=\""
+        << (int)total_h << "\">\n";
     svg << "<rect width=\"" << (int)total_w << "\" height=\"" << (int)total_h << "\" fill=\"#1a1a2e\"/>\n";
     for (int b = 0; b < n_sheets; ++b) {
         f32 ox = MARGIN + b * (sheet_w + GAP);
         svg << "<rect x=\"" << ox << "\" y=\"" << MARGIN << "\" width=\"" << sheet_w << "\" height=\"" << sheet_h
             << "\" fill=\"#16213e\" stroke=\"#9a8c98\" stroke-width=\"1.5\"/>\n";
         svg << "<text x=\"" << (ox + sheet_w / 2) << "\" y=\"" << (MARGIN + sheet_h + 20)
-            << "\" font-size=\"14\" font-family=\"monospace\" text-anchor=\"middle\" fill=\"#c9ada7\">Sheet "
-            << (b + 1) << " (510x635)</text>\n";
+            << "\" font-size=\"14\" font-family=\"monospace\" text-anchor=\"middle\" fill=\"#c9ada7\">Sheet " << (b + 1)
+            << " (510x635)</text>\n";
     }
     for (auto& po : placements) {
         f32 ox = MARGIN + po.sheet * (sheet_w + GAP);
@@ -119,10 +136,8 @@ static void export_svg(const std::string& out_path, const std::vector<SheetPlace
 }
 
 int main(int argc, char** argv) {
-    std::string svg_in = (argc > 1) ? argv[1]
-        : "C:/pc/3_code/code_cpp/shadoks-CGSHOP2024/sample_polygons.svg";
-    std::string svg_out = (argc > 2) ? argv[2]
-        : "C:/pc/3_code/code_cpp/shadoks-CGSHOP2024/nest_output.svg";
+    std::string svg_in = (argc > 1) ? argv[1] : "C:/pc/3_code/code_cpp/shadoks-CGSHOP2024/sample_polygons.svg";
+    std::string svg_out = (argc > 2) ? argv[2] : "C:/pc/3_code/code_cpp/shadoks-CGSHOP2024/nest_output.svg";
     // Budget arg: "120" = 120 SECONDS (anytime, wall-clock). "3000i" = 3000 RELAXATION ROUNDS
     // (deterministic, machine-independent, fully reproducible). Iteration mode is the way to get
     // identical results every run regardless of CPU speed.
@@ -178,11 +193,19 @@ int main(int argc, char** argv) {
     bool is_json = svg_in.size() >= 5 && svg_in.substr(svg_in.size() - 5) == ".json";
     std::vector<std::vector<Point>> polylines;
     usize first_part;
-    if (is_json) { polylines = parse_json_parts(svg_in, 0.01f); first_part = 0; }
-    else { polylines = parse_polylines(svg_in); first_part = 1; }
-    std::printf("parsed %zu %s from %s\n", polylines.size(),
-                is_json ? "real-geometry parts" : "polylines", svg_in.c_str());
-    if (polylines.size() < (is_json ? 1u : 2u)) { std::printf("not enough geometry\n"); return 1; }
+    if (is_json) {
+        polylines = parse_json_parts(svg_in, 0.01f);
+        first_part = 0;
+    } else {
+        polylines = parse_polylines(svg_in);
+        first_part = 1;
+    }
+    std::printf("parsed %zu %s from %s\n", polylines.size(), is_json ? "real-geometry parts" : "polylines",
+                svg_in.c_str());
+    if (polylines.size() < (is_json ? 1u : 2u)) {
+        std::printf("not enough geometry\n");
+        return 1;
+    }
 
     std::vector<std::pair<Part, usize>> parts;
     for (usize i = first_part; i < polylines.size(); ++i) {
@@ -193,10 +216,13 @@ int main(int argc, char** argv) {
 
     f32 total_material = 0.0f;
     for (auto& pr : parts) total_material += pr.first.area();
-    std::printf("total material area = %.1f (%.2f%% of one 510x635 sheet)\n",
-                total_material, 100.0 * total_material / (SHEET_W * SHEET_H));
+    std::printf("total material area = %.1f (%.2f%% of one 510x635 sheet)\n", total_material,
+                100.0 * total_material / (SHEET_W * SHEET_H));
 
-    CollisionConfig engine; engine.quadtree_depth = 4; engine.cd_threshold = 16; engine.part_surrogate_config = surrogate_config();
+    CollisionConfig engine;
+    engine.quadtree_depth = 4;
+    engine.cd_threshold = 16;
+    engine.part_surrogate_config = surrogate_config();
 
     // Greedy sequential bin fill: fill each 510x635 sheet as much as possible, spill the rest to
     // the next sheet (one strip pack of the remainder per sheet, take the first 510-wide column).
@@ -223,15 +249,16 @@ int main(int argc, char** argv) {
             });
         for (auto& t : pool) t.join();
         auto better = [](const Sheets& a, const Sheets& b) {
-            if (a.ok != b.ok) return a.ok;                            // valid solves first
+            if (a.ok != b.ok) return a.ok; // valid solves first
             if (a.n_sheets != b.n_sheets) return a.n_sheets < b.n_sheets;
             f32 wa = 0.0f, wb = 0.0f;
             for (f32 w : a.widths) wa += w;
             for (f32 w : b.widths) wb += w;
-            return wa < wb;                                           // then smallest total used width
+            return wa < wb; // then smallest total used width
         };
         int best = 0;
-        for (int k = 1; k < portfolio_k; ++k) if (better(results[(usize)k], results[(usize)best])) best = k;
+        for (int k = 1; k < portfolio_k; ++k)
+            if (better(results[(usize)k], results[(usize)best])) best = k;
         std::printf("portfolio: %d basins (seeds %llu..%llu), winner seed %llu\n", portfolio_k,
                     (unsigned long long)base_seed, (unsigned long long)(base_seed + portfolio_k - 1),
                     (unsigned long long)(base_seed + best));
@@ -245,10 +272,10 @@ int main(int argc, char** argv) {
     std::printf("\n=== RESULT ===\n");
     std::printf("%d sheet%s for %zu parts:\n", n_sheets, n_sheets == 1 ? "" : "s", parts.size());
     for (int s = 0; s < n_sheets; ++s)
-        std::printf("  sheet %d: %zu parts, used width %.1f / %.0f (%.0f%% of sheet width)\n",
-                    s + 1, res.counts[s], res.widths[s], SHEET_W, 100.0f * res.widths[s] / SHEET_W);
-    std::printf("  bounds violations = %d | brute-force overlaps = %d | all parts placed: %s\n",
-                res.inf, res.bf, res.ok ? "YES" : "NO");
+        std::printf("  sheet %d: %zu parts, used width %.1f / %.0f (%.0f%% of sheet width)\n", s + 1, res.counts[s],
+                    res.widths[s], SHEET_W, 100.0f * res.widths[s] / SHEET_W);
+    std::printf("  bounds violations = %d | brute-force overlaps = %d | all parts placed: %s\n", res.inf, res.bf,
+                res.ok ? "YES" : "NO");
     std::printf("  total material = %.1f%% of one sheet | wall time %.1fs\n",
                 100.0 * total_material / (SHEET_W * SHEET_H), elapsed);
 

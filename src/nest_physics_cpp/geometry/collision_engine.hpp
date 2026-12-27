@@ -51,7 +51,9 @@ struct CollisionEngine {
 
     Obstacle deregister_obstacle_by_entity(const ObstacleRef& hazard_entity) {
         ObstacleKey okey = NULL_KEY;
-        obstacles_map.for_each([&](ObstacleKey k, const Obstacle& h) { if (h.entity == hazard_entity) okey = k; });
+        obstacles_map.for_each([&](ObstacleKey k, const Obstacle& h) {
+            if (h.entity == hazard_entity) okey = k;
+        });
         assert(!okey.is_null() && "Cannot deregister obstacle that is not registered");
         quadtree.deregister_obstacle(okey);
         return std::move(*obstacles_map.remove(okey));
@@ -82,7 +84,9 @@ struct CollisionEngine {
 
     CollisionSnapshot save() const {
         CollisionSnapshot snap;
-        obstacles_map.for_each([&](ObstacleKey, const Obstacle& h) { if (h.dynamic) snap.dynamic_hazards.push_back(h); });
+        obstacles_map.for_each([&](ObstacleKey, const Obstacle& h) {
+            if (h.dynamic) snap.dynamic_hazards.push_back(h);
+        });
         return snap;
     }
 
@@ -97,7 +101,7 @@ struct CollisionEngine {
         obstacles_map.for_each([&](ObstacleKey k, const Obstacle& h) {
             if (h.dynamic) hazards_to_remove.emplace_back(k, h.entity);
         });
-        std::vector<int> position_of_part;   // part key slot -> index in hazards_to_remove, -1 = none
+        std::vector<int> position_of_part; // part key slot -> index in hazards_to_remove, -1 = none
         auto note_position = [&](usize i) {
             const ObstacleRef& e = hazards_to_remove[i].second;
             if (e.kind != ObstacleKind::PlacedPart) return;
@@ -175,9 +179,15 @@ struct CollisionEngine {
         GeoRelation rel = haz_shape.bbox.almost_relation_to(shape.bbox);
         bool contained;
         switch (rel) {
-            case GeoRelation::Surrounding: contained = collides(haz_shape, shape.poi.center); break;
-            case GeoRelation::Enclosed: contained = collides(shape, haz_shape.poi.center); break;
-            default: contained = false; break;
+            case GeoRelation::Surrounding:
+                contained = collides(haz_shape, shape.poi.center);
+                break;
+            case GeoRelation::Enclosed:
+                contained = collides(shape, haz_shape.poi.center);
+                break;
+            default:
+                contained = false;
+                break;
         }
         GeoPosition scope = haz_entity.scope();
         if (scope == GeoPosition::Interior && contained) return true;
@@ -224,9 +234,14 @@ struct CollisionEngine {
         while (v_root->children) {
             const QuadtreeNode* surrounding = nullptr;
             for (const auto& child : *v_root->children)
-                if (child.bbox.relation_to(b) == GeoRelation::Surrounding) { surrounding = &child; break; }
-            if (surrounding) v_root = surrounding;
-            else break;
+                if (child.bbox.relation_to(b) == GeoRelation::Surrounding) {
+                    surrounding = &child;
+                    break;
+                }
+            if (surrounding)
+                v_root = surrounding;
+            else
+                break;
         }
         return v_root;
     }

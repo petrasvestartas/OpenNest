@@ -9,14 +9,14 @@ namespace nest_physics {
 // deep inside one). An inner circle of the part that reaches into them by more than a cell and the rounding
 // is an overlap; every other position gets the exact test.
 class SheetMap {
-    static constexpr int CELLS = 96;                // along the longer side
-    static constexpr usize CIRCLES = 12;            // of each outline, the widest first
-    const std::vector<Polygon>* keepouts;           // of the sheet, or null
+    static constexpr int CELLS = 96;      // along the longer side
+    static constexpr usize CIRCLES = 12;  // of each outline, the widest first
+    const std::vector<Polygon>* keepouts; // of the sheet, or null
     std::vector<Polygon> parts;
     f32 cell = 1.0f, slack = 0.0f;
     int nx = 1, ny = 1;
-    std::vector<f32> reach;                         // empty until the first question
-    usize mapped = 0, last = 0;                     // outlines in the map; the outline that clashed last is asked first
+    std::vector<f32> reach;     // empty until the first question
+    usize mapped = 0, last = 0; // outlines in the map; the outline that clashed last is asked first
 
     usize fixed() const { return keepouts ? keepouts->size() : 0; }
     usize size() const { return fixed() + parts.size(); }
@@ -38,8 +38,9 @@ public:
         const f32 side = max_f(w, h);
         if (!(side > 0.0f)) return;
         cell = side / (f32)CELLS;
-        nx = std::max(1, (int)std::ceil(w / cell)); ny = std::max(1, (int)std::ceil(h / cell));
-        slack = 0.7072f * cell + 1e-4f * side;      // from the middle of a cell to its corner, and the rounding
+        nx = std::max(1, (int)std::ceil(w / cell));
+        ny = std::max(1, (int)std::ceil(h / cell));
+        slack = 0.7072f * cell + 1e-4f * side; // from the middle of a cell to its corner, and the rounding
     }
     void add(Polygon p) { parts.push_back(std::move(p)); }
 
@@ -53,7 +54,8 @@ public:
     // Is a part with these circles, moved by (tx, ty), certain to overlap?
     bool surely_clashes(const std::vector<Circle>& circles, f32 tx, f32 ty) {
         if (reach.empty()) reach.assign((usize)nx * (usize)ny, F32_MAX);
-        for (; mapped < size(); ++mapped) for (const Circle& c : circles_of(at(mapped))) enter(c);
+        for (; mapped < size(); ++mapped)
+            for (const Circle& c : circles_of(at(mapped))) enter(c);
         for (const Circle& c : circles) {
             const f32 x = (c.center.x + tx) / cell, y = (c.center.y + ty) / cell;
             if (!(x >= 0.0f && y >= 0.0f && x < (f32)nx && y < (f32)ny)) continue;
@@ -65,7 +67,10 @@ public:
         auto hits = [&](const Polygon& o) { return bbox_overlap(cand.bbox, o.bbox) && brute_overlap(cand, o); };
         if (last < size() && hits(at(last))) return true;
         for (usize i = 0; i < size(); ++i)
-            if (i != last && hits(at(i))) { last = i; return true; }
+            if (i != last && hits(at(i))) {
+                last = i;
+                return true;
+            }
         return false;
     }
 };

@@ -51,42 +51,74 @@
 namespace nest_physics {
 
 inline double gf_env_d(const char* n, double d) {
-    if (const char* e = std::getenv(n)) { char* end = nullptr; double v = std::strtod(e, &end); if (end != e) return v; }
+    if (const char* e = std::getenv(n)) {
+        char* end = nullptr;
+        double v = std::strtod(e, &end);
+        if (end != e) return v;
+    }
     return d;
 }
 inline int gf_env_i(const char* n, int d) {
-    if (const char* e = std::getenv(n)) { char* end = nullptr; long v = std::strtol(e, &end, 10); if (end != e) return (int)v; }
+    if (const char* e = std::getenv(n)) {
+        char* end = nullptr;
+        long v = std::strtol(e, &end, 10);
+        if (end != e) return (int)v;
+    }
     return d;
 }
-inline bool gf_verbose() { return gf_env_i("NP_FM3_VERBOSE", 0) != 0; }
+inline bool gf_verbose() {
+    return gf_env_i("NP_FM3_VERBOSE", 0) != 0;
+}
 
-struct GfSlot { f32 W = 0.0f, H = 0.0f; std::vector<Polygon> holes; int type = 0; double usable = 0.0; };
-struct GfPlaced { usize gid = 0; RigidTransform dt; std::vector<Point> verts; };
-struct GfSheet { int slot = -1; std::vector<GfPlaced> parts; };
+struct GfSlot {
+    f32 W = 0.0f, H = 0.0f;
+    std::vector<Polygon> holes;
+    int type = 0;
+    double usable = 0.0;
+};
+struct GfPlaced {
+    usize gid = 0;
+    RigidTransform dt;
+    std::vector<Point> verts;
+};
+struct GfSheet {
+    int slot = -1;
+    std::vector<GfPlaced> parts;
+};
 struct GfLayout {
     std::vector<GfSheet> sheets;
     std::vector<usize> unplaced;
     std::string tag;
     bool valid = false;
 };
-struct GfGroup { uint32_t mask = 0; int type = 0; double area = 0.0; f32 w = 0.0f; };
-struct GfPartition { std::vector<GfGroup> groups; std::vector<int> extra_types; double score = 0.0; int nb = 0; };
+struct GfGroup {
+    uint32_t mask = 0;
+    int type = 0;
+    double area = 0.0;
+    f32 w = 0.0f;
+};
+struct GfPartition {
+    std::vector<GfGroup> groups;
+    std::vector<int> extra_types;
+    double score = 0.0;
+    int nb = 0;
+};
 
 struct GfEnv {
     const std::vector<std::pair<Part, usize>>* parts = nullptr;
     const CollisionConfig* engine = nullptr;
     std::vector<GfSlot> slots;
     int n_types = 0;
-    std::vector<int> type_rep;                 // representative slot per type
-    std::vector<int> type_count;               // slots per type
-    std::vector<std::vector<char>> fits;       // [type][gid]: fits the sheet bbox at some allowed orientation
-    std::vector<double> area;                  // per gid
-    const std::vector<std::vector<Polygon>>* part_holes = nullptr;   // centered part holes per gid (may be null)
+    std::vector<int> type_rep;           // representative slot per type
+    std::vector<int> type_count;         // slots per type
+    std::vector<std::vector<char>> fits; // [type][gid]: fits the sheet bbox at some allowed orientation
+    std::vector<double> area;            // per gid
+    const std::vector<std::vector<Polygon>>* part_holes = nullptr; // centered part holes per gid (may be null)
     bool iter = true;
-    double B = 4000.0;                         // per-pack budget unit (rounds, or seconds in time mode)
-    double deadline = 0.0;                     // time mode: absolute wall deadline (0 = none)
+    double B = 4000.0;     // per-pack budget unit (rounds, or seconds in time mode)
+    double deadline = 0.0; // time mode: absolute wall deadline (0 = none)
     f32 long_thr = 0.0f;
-    std::vector<usize> plates;                 // gids, area descending
+    std::vector<usize> plates; // gids, area descending
     std::vector<char> is_plate, is_long;
     double total_area = 0.0;
     int prio_retries = 2;
@@ -110,13 +142,20 @@ struct GfEnv {
 };
 
 inline double gf_area_of(const GfEnv& E, const GfSheet& s) {
-    double a = 0.0; for (const auto& p : s.parts) a += E.area[p.gid]; return a;
+    double a = 0.0;
+    for (const auto& p : s.parts) a += E.area[p.gid];
+    return a;
 }
 
 inline std::vector<Polygon> gf_polys(const std::vector<GfPlaced>& ps) {
     std::vector<Polygon> out;
     out.reserve(ps.size());
-    for (const auto& p : ps) { try { out.push_back(Polygon::create(p.verts)); } catch (...) {} }
+    for (const auto& p : ps) {
+        try {
+            out.push_back(Polygon::create(p.verts));
+        } catch (...) {
+        }
+    }
     return out;
 }
 
@@ -124,26 +163,36 @@ inline std::vector<Polygon> gf_polys(const std::vector<GfPlaced>& ps) {
 // slot's keep-outs (strict brute_overlap, like the final verification), of the frozen parts and of every part kept
 // before it (contact skin, like the final verification). A part that fails is dropped (stays in the pool). Packs
 // come from loss-0 strip layouts, so this practically never fires.
-inline std::vector<GfPlaced> gf_clean(const GfEnv& E, const GfSlot& S, std::vector<GfPlaced> in, const std::vector<Polygon>& frozen) {
+inline std::vector<GfPlaced> gf_clean(const GfEnv& E, const GfSlot& S, std::vector<GfPlaced> in,
+                                      const std::vector<Polygon>& frozen) {
     std::vector<GfPlaced> keep;
     std::vector<Polygon> kp;
     std::vector<std::optional<Polygon>> ks;
     std::vector<std::optional<Polygon>> fs;
     for (const auto& f : frozen) fs.push_back(E.shrink ? E.shrink(f) : std::nullopt);
-    auto pair_hit = [](const Polygon& a, const std::optional<Polygon>& sa, const Polygon& b, const std::optional<Polygon>& sb) {
+    auto pair_hit = [](const Polygon& a, const std::optional<Polygon>& sa, const Polygon& b,
+                       const std::optional<Polygon>& sb) {
         if (!bbox_overlap(a.bbox, b.bbox)) return false;
         if (sa && sb) return brute_overlap(*sa, *sb);
         return brute_overlap(a, b);
     };
     for (auto& p : in) {
         Polygon poly;
-        try { poly = Polygon::create(p.verts); } catch (...) { continue; }
+        try {
+            poly = Polygon::create(p.verts);
+        } catch (...) {
+            continue;
+        }
         std::optional<Polygon> sp = E.shrink ? E.shrink(poly) : std::nullopt;
         const f32 tol = bounds_tol(S.W, S.H, poly.diameter);
-        bool ok = poly.bbox.x_min >= -tol && poly.bbox.y_min >= -tol && poly.bbox.x_max <= S.W + tol && poly.bbox.y_max <= S.H + tol;
-        for (const auto& h : S.holes) if (ok && bbox_overlap(poly.bbox, h.bbox) && brute_overlap(poly, h)) ok = false;
-        for (usize i = 0; i < frozen.size() && ok; ++i) if (pair_hit(poly, sp, frozen[i], fs[i])) ok = false;
-        for (usize i = 0; i < kp.size() && ok; ++i) if (pair_hit(poly, sp, kp[i], ks[i])) ok = false;
+        bool ok = poly.bbox.x_min >= -tol && poly.bbox.y_min >= -tol && poly.bbox.x_max <= S.W + tol &&
+                  poly.bbox.y_max <= S.H + tol;
+        for (const auto& h : S.holes)
+            if (ok && bbox_overlap(poly.bbox, h.bbox) && brute_overlap(poly, h)) ok = false;
+        for (usize i = 0; i < frozen.size() && ok; ++i)
+            if (pair_hit(poly, sp, frozen[i], fs[i])) ok = false;
+        for (usize i = 0; i < kp.size() && ok; ++i)
+            if (pair_hit(poly, sp, kp[i], ks[i])) ok = false;
         if (!ok) continue;
         kp.push_back(std::move(poly));
         ks.push_back(std::move(sp));
@@ -156,11 +205,12 @@ inline std::vector<GfPlaced> gf_clean(const GfEnv& E, const GfSlot& S, std::vect
 // AREA, drop policy + insertion); else the plain fit-1 run (count objective). `frozen` = placed parts that stay
 // put (sheet keep-outs). Returns the kept placements (gids, sheet-local), exactly re-checked.
 inline std::vector<GfPlaced> gf_pack(const GfEnv& E, int slot, const std::vector<usize>& ids_in,
-                                     const std::vector<char>* mand, const std::vector<Polygon>& frozen,
-                                     double budget, uint64_t seed, bool prio) {
+                                     const std::vector<char>* mand, const std::vector<Polygon>& frozen, double budget,
+                                     uint64_t seed, bool prio) {
     const GfSlot& S = E.slots[(usize)slot];
     std::vector<usize> ids;
-    for (usize g : ids_in) if (E.fits[(usize)S.type][g]) ids.push_back(g);
+    for (usize g : ids_in)
+        if (E.fits[(usize)S.type][g]) ids.push_back(g);
     if (ids.empty() || E.out_of_time()) return {};
     auto sub = subset_items(*E.parts, ids);
     for (usize i = 0; i < sub.size(); ++i) sub[i].first.priority = (mand && (*mand)[ids[i]]) ? 1 : 0;
@@ -171,10 +221,13 @@ inline std::vector<GfPlaced> gf_pack(const GfEnv& E, int slot, const std::vector
         holes[0].insert(holes[0].end(), frozen.begin(), frozen.end());
     }
     Sheets r;
-    try {      // on a thread of the portfolio: an exception would end the whole program
+    try { // on a thread of the portfolio: an exception would end the whole program
         r = prio ? prio_fill_one(sub, *E.engine, S.W, S.H, budget, holes, seed, false, nullptr)
                  : greedy_fill(sub, *E.engine, S.W, S.H, budget, 1, holes, seed, false, nullptr);
-    } catch (const std::exception&) { return {}; }     // no pack, as when nothing fits
+    } catch (const std::exception&) {
+        // no pack, as when nothing fits
+        return {};
+    }
     std::vector<GfPlaced> out;
     for (auto& pl : r.placements)
         if (pl.sheet == 0 && pl.color_id < ids.size()) out.push_back({ids[pl.color_id], pl.d_transf, pl.verts});
@@ -186,7 +239,8 @@ inline std::vector<GfPlaced> gf_pack(const GfEnv& E, int slot, const std::vector
 inline GroupTest gf_test(const GfEnv& E, int type, const std::vector<usize>& gids, usize rounds, uint64_t seed) {
     GroupTest t;
     const GfSlot& S = E.slots[(usize)E.type_rep[(usize)type]];
-    for (usize g : gids) if (!E.fits[(usize)type][g]) return t;
+    for (usize g : gids)
+        if (!E.fits[(usize)type][g]) return t;
     auto gp = subset_items(*E.parts, gids);
     Strip s(S.H, *E.engine, part_modify(), S.W);
     if (!S.holes.empty()) s.set_holes(S.holes);
@@ -226,7 +280,8 @@ inline void gf_parallel(int n_threads, usize n_jobs, const std::function<void(us
     std::atomic<usize> next{0};
     ThreadErrors errors;
     auto run = [&]() {
-        g_n_workers_tl = workers; g_quiet_tl = true;
+        g_n_workers_tl = workers;
+        g_quiet_tl = true;
         g_prio_alone_cap_tl = std::max(0, gf_env_i("NP_FM3_ALONE_CAP", 4));
         errors.guard([&] {
             for (;;) {
@@ -235,24 +290,30 @@ inline void gf_parallel(int n_threads, usize n_jobs, const std::function<void(us
                 job(i);
             }
         });
-        g_n_workers_tl = 0; g_quiet_tl = false; g_prio_alone_cap_tl = -1; g_prio_retries_tl = -1;
+        g_n_workers_tl = 0;
+        g_quiet_tl = false;
+        g_prio_alone_cap_tl = -1;
+        g_prio_retries_tl = -1;
     };
     int nt = std::max(1, std::min<int>(n_threads, (int)n_jobs));
     std::vector<std::thread> th;
     for (int t = 0; t < nt; ++t) th.emplace_back(run);
     for (auto& t : th) t.join();
-    errors.rethrow();      // on the calling thread, where the C interface catches it
+    errors.rethrow(); // on the calling thread, where the C interface catches it
 }
 
 inline uint64_t gf_hash(uint64_t seed, int type, const std::vector<usize>& ids) {
     uint64_t h = 1469598103934665603ull ^ (seed * 0x9E3779B97F4A7C15ull) ^ (uint64_t)(type + 1) * 0xBF58476D1CE4E5B9ull;
-    for (usize v : ids) { h ^= (uint64_t)v + 0x9E3779B97F4A7C15ull + (h << 6) + (h >> 2); h *= 1099511628211ull; }
+    for (usize v : ids) {
+        h ^= (uint64_t)v + 0x9E3779B97F4A7C15ull + (h << 6) + (h >> 2);
+        h *= 1099511628211ull;
+    }
     return h;
 }
 
 // ---------------------------------------------------------------------------------------------- group tests
 struct GfTests {
-    std::map<std::pair<int, uint32_t>, GroupTest> cache;   // (type, plate-index mask) -> result
+    std::map<std::pair<int, uint32_t>, GroupTest> cache; // (type, plate-index mask) -> result
     int n_tests = 0, n_upgrades = 0, n_feasible = 0;
     bool capped = false;
 };
@@ -265,30 +326,49 @@ inline GfTests gf_group_tests(const GfEnv& E, int n_threads, uint64_t seed) {
     const int max_up = std::max(0, gf_env_i("NP_FM3_MAX_UPGRADES", 400));
     const usize rounds = (usize)std::max(0, gf_env_i("NP_FM3_TEST_ROUNDS", 150));
     const int gmax = std::max(1, std::min(4, gf_env_i("NP_FM3_GROUP_SIZE", 4)));
-    auto mask_area = [&](uint32_t mk) { double a = 0; for (usize j = 0; j < m; ++j) if (mk >> j & 1u) a += E.area[E.plates[j]]; return a; };
-    auto feasible = [&](int t, uint32_t mk) { auto it = R.cache.find({t, mk}); return it != R.cache.end() && it->second.feasible; };
+    auto mask_area = [&](uint32_t mk) {
+        double a = 0;
+        for (usize j = 0; j < m; ++j)
+            if (mk >> j & 1u) a += E.area[E.plates[j]];
+        return a;
+    };
+    auto feasible = [&](int t, uint32_t mk) {
+        auto it = R.cache.find({t, mk});
+        return it != R.cache.end() && it->second.feasible;
+    };
     auto run_batch = [&](std::vector<std::pair<int, uint32_t>>& todo, usize rnds) {
         // largest area first; deterministic order; cap
         std::stable_sort(todo.begin(), todo.end(), [&](const auto& a, const auto& b) {
             double xa = mask_area(a.second), xb = mask_area(b.second);
             if (xa != xb) return xa > xb;
-            return a < b; });
+            return a < b;
+        });
         if (rnds == 0) {
-            if ((int)todo.size() > max_tests - R.n_tests) { todo.resize((usize)std::max(0, max_tests - R.n_tests)); R.capped = true; }
+            if ((int)todo.size() > max_tests - R.n_tests) {
+                todo.resize((usize)std::max(0, max_tests - R.n_tests));
+                R.capped = true;
+            }
             R.n_tests += (int)todo.size();
         } else {
-            if ((int)todo.size() > max_up - R.n_upgrades) { todo.resize((usize)std::max(0, max_up - R.n_upgrades)); R.capped = true; }
+            if ((int)todo.size() > max_up - R.n_upgrades) {
+                todo.resize((usize)std::max(0, max_up - R.n_upgrades));
+                R.capped = true;
+            }
             R.n_upgrades += (int)todo.size();
         }
         std::vector<GroupTest> res(todo.size());
         gf_parallel(n_threads, todo.size(), [&](usize i) {
             if (E.out_of_time()) return;
             std::vector<usize> ids;
-            for (usize j = 0; j < m; ++j) if (todo[i].second >> j & 1u) ids.push_back(E.plates[j]);
+            for (usize j = 0; j < m; ++j)
+                if (todo[i].second >> j & 1u) ids.push_back(E.plates[j]);
             // A group that cannot be laid out (a plate that fits the sheet by its size but nowhere between the
             // keep-outs makes the first placement give up) is a group that does not fit, not a failed solve.
-            try { res[i] = gf_test(E, todo[i].first, ids, rnds, gf_hash(seed, todo[i].first, ids)); }
-            catch (const std::exception&) { res[i] = GroupTest(); }
+            try {
+                res[i] = gf_test(E, todo[i].first, ids, rnds, gf_hash(seed, todo[i].first, ids));
+            } catch (const std::exception&) {
+                res[i] = GroupTest();
+            }
         });
         for (usize i = 0; i < todo.size(); ++i) {
             auto& slot = R.cache[todo[i]];
@@ -310,28 +390,36 @@ inline GfTests gf_group_tests(const GfEnv& E, int n_threads, uint64_t seed) {
         const GfSlot& S = E.slots[(usize)E.type_rep[(usize)t]];
         const double cap = 0.98 * S.usable;
         std::vector<std::pair<int, uint32_t>> lvl;
-        for (usize i = 0; i < m; ++i) if (E.fits[(usize)t][E.plates[i]] && E.area[E.plates[i]] <= cap) lvl.push_back({t, 1u << i});
-        run_batch(lvl, 0); upgrade(lvl);
+        for (usize i = 0; i < m; ++i)
+            if (E.fits[(usize)t][E.plates[i]] && E.area[E.plates[i]] <= cap) lvl.push_back({t, 1u << i});
+        run_batch(lvl, 0);
+        upgrade(lvl);
         for (int size = 2; size <= gmax; ++size) {
             lvl.clear();
             std::vector<usize> g((usize)size);
             std::function<void(usize, int)> gen = [&](usize from, int d) {
                 if (d == size) {
-                    uint32_t mk = 0; for (usize j : g) mk |= 1u << j;
+                    uint32_t mk = 0;
+                    for (usize j : g) mk |= 1u << j;
                     if (mask_area(mk) > cap) return;
                     for (int drop = 0; drop < size; ++drop)
                         if (!feasible(t, mk & ~(1u << g[(usize)drop]))) return;
                     lvl.push_back({t, mk});
                     return;
                 }
-                for (usize i = from; i < m; ++i) { g[(usize)d] = i; gen(i + 1, d + 1); }
+                for (usize i = from; i < m; ++i) {
+                    g[(usize)d] = i;
+                    gen(i + 1, d + 1);
+                }
             };
             gen(0, 0);
             if (lvl.empty()) break;
-            run_batch(lvl, 0); upgrade(lvl);
+            run_batch(lvl, 0);
+            upgrade(lvl);
         }
     }
-    for (const auto& [k, v] : R.cache) if (v.feasible) R.n_feasible++;
+    for (const auto& [k, v] : R.cache)
+        if (v.feasible) R.n_feasible++;
     return R;
 }
 
@@ -342,26 +430,36 @@ inline std::vector<GfPartition> gf_covers(const GfEnv& E, const GfTests& T, int 
     std::vector<int> types_by_area(E.n_types);
     for (int t = 0; t < E.n_types; ++t) types_by_area[(usize)t] = t;
     std::stable_sort(types_by_area.begin(), types_by_area.end(), [&](int a, int b) {
-        return E.slots[(usize)E.type_rep[(usize)a]].usable > E.slots[(usize)E.type_rep[(usize)b]].usable; });
+        return E.slots[(usize)E.type_rep[(usize)a]].usable > E.slots[(usize)E.type_rep[(usize)b]].usable;
+    });
     const std::vector<int>& avail = E.type_count;
     double max_usable = E.slots[(usize)E.type_rep[(usize)types_by_area[0]]].usable;
     const int k_lb = std::max(1, (int)std::ceil(E.total_area * (1.0 + slack) / max_usable - 1e-9));
     std::vector<GfGroup> groups;
     int gsz = 1;
-    for (const auto& [key, t] : T.cache) if (t.feasible) {
-        GfGroup g; g.type = key.first; g.mask = key.second; g.w = t.w;
-        for (usize j = 0; j < m; ++j) if (g.mask >> j & 1u) g.area += E.area[E.plates[j]];
-        gsz = std::max(gsz, bin_popcount(g.mask));
-        groups.push_back(g);
-    }
+    for (const auto& [key, t] : T.cache)
+        if (t.feasible) {
+            GfGroup g;
+            g.type = key.first;
+            g.mask = key.second;
+            g.w = t.w;
+            for (usize j = 0; j < m; ++j)
+                if (g.mask >> j & 1u) g.area += E.area[E.plates[j]];
+            gsz = std::max(gsz, bin_popcount(g.mask));
+            groups.push_back(g);
+        }
     std::vector<std::vector<int>> by_low(m);
     for (int gi = 0; gi < (int)groups.size(); ++gi) {
-        uint32_t mk = groups[(usize)gi].mask; int low = 0; while (!((mk >> low) & 1u)) ++low;
+        uint32_t mk = groups[(usize)gi].mask;
+        int low = 0;
+        while (!((mk >> low) & 1u)) ++low;
         by_low[(usize)low].push_back(gi);
     }
-    for (auto& v : by_low) std::stable_sort(v.begin(), v.end(), [&](int x, int y) {
-        if (groups[(usize)x].area != groups[(usize)y].area) return groups[(usize)x].area > groups[(usize)y].area;
-        return groups[(usize)x].w < groups[(usize)y].w; });
+    for (auto& v : by_low)
+        std::stable_sort(v.begin(), v.end(), [&](int x, int y) {
+            if (groups[(usize)x].area != groups[(usize)y].area) return groups[(usize)x].area > groups[(usize)y].area;
+            return groups[(usize)x].w < groups[(usize)y].w;
+        });
     auto band = [&](const GfGroup& g) {
         const GfSlot& S = E.slots[(usize)E.type_rep[(usize)g.type]];
         return (double)std::max(0.0f, S.W - g.w) * (double)S.H;
@@ -373,7 +471,11 @@ inline std::vector<GfPartition> gf_covers(const GfEnv& E, const GfTests& T, int 
     std::vector<usize> coverable;
     for (usize j = 0; j < m; ++j) {
         bool ok = false;
-        for (const auto& g : groups) if (g.mask == (1u << j)) { ok = true; break; }
+        for (const auto& g : groups)
+            if (g.mask == (1u << j)) {
+                ok = true;
+                break;
+            }
         if (ok) coverable.push_back(j);
     }
     const usize mc = coverable.size();
@@ -395,23 +497,29 @@ inline std::vector<GfPartition> gf_covers(const GfEnv& E, const GfTests& T, int 
                 const double need = E.total_area * (1.0 + slack);
                 for (int t : types_by_area)
                     while (cap < need && n_sh < k && u[(usize)t] < avail[(usize)t]) {
-                        u[(usize)t]++; n_sh++; extra.push_back(t);
+                        u[(usize)t]++;
+                        n_sh++;
+                        extra.push_back(t);
                         cap += E.slots[(usize)E.type_rep[(usize)t]].usable;
                     }
                 if (cap < need) return;
-                GfPartition p; p.nb = (int)nb; p.extra_types = extra;
+                GfPartition p;
+                p.nb = (int)nb;
+                p.extra_types = extra;
                 for (int gi : chosen) p.groups.push_back(groups[(usize)gi]);
                 p.score = score;
                 for (int t : extra) p.score += (double)E.slots[(usize)E.type_rep[(usize)t]].usable;
                 pool.push_back(std::move(p));
-                std::stable_sort(pool.begin(), pool.end(), [](const GfPartition& a, const GfPartition& b) { return a.score > b.score; });
+                std::stable_sort(pool.begin(), pool.end(),
+                                 [](const GfPartition& a, const GfPartition& b) { return a.score > b.score; });
                 if ((int)pool.size() > pool_n) pool.pop_back();
                 return;
             }
             const uint32_t open = full & ~cov;
             int rem = bin_popcount(open);
             if ((int)chosen.size() + (rem + gsz - 1) / gsz > k) return;
-            int low = 0; while (!((open >> low) & 1u)) ++low;
+            int low = 0;
+            while (!((open >> low) & 1u)) ++low;
             for (int gi : by_low[(usize)low]) {
                 const GfGroup& g = groups[(usize)gi];
                 if (g.mask & (cov | ~full)) continue;
@@ -427,13 +535,18 @@ inline std::vector<GfPartition> gf_covers(const GfEnv& E, const GfTests& T, int 
         return pool;
     };
     std::vector<GfPartition> A, B;
-    int kA = -1; usize nbA = 0;
+    int kA = -1;
+    usize nbA = 0;
     const int k_max = std::max(k_lb, max_bins);
     // A: the fewest sheets first; at that k the most (largest-first) plates covered
     for (int k = k_lb; k <= k_max && A.empty(); ++k)
         for (usize nb = mc; nb >= 1; --nb) {
             A = search(k, nb);
-            if (!A.empty()) { kA = k; nbA = nb; break; }
+            if (!A.empty()) {
+                kA = k;
+                nbA = nb;
+                break;
+            }
         }
     // B: when A leaves plates uncovered, also a FULL cover with at most one more sheet (portfolio diversity)
     if (!A.empty() && nbA < mc)
@@ -450,9 +563,14 @@ inline std::vector<GfPartition> gf_covers(const GfEnv& E, const GfTests& T, int 
 // Seat leftover parts into the holes of placed parts (part_holes_mode >= 1): fill_cavities' certificate (every
 // vertex inside the hole ring, no edge crossing it, no clash with what already sits in it), 36 orientations x a
 // 24 x 24 position grid, largest leftover first.
-inline std::vector<usize> gf_seat_in_holes(const GfEnv& E, std::vector<GfSheet>& sheets, const std::vector<usize>& left) {
+inline std::vector<usize> gf_seat_in_holes(const GfEnv& E, std::vector<GfSheet>& sheets,
+                                           const std::vector<usize>& left) {
     if (!E.part_holes || left.empty()) return left;
-    struct Cav { usize sheet; Polygon poly; std::vector<Polygon> occ; };
+    struct Cav {
+        usize sheet;
+        Polygon poly;
+        std::vector<Polygon> occ;
+    };
     std::vector<Cav> cavs;
     for (usize si = 0; si < sheets.size(); ++si) {
         std::vector<Polygon> placed = gf_polys(sheets[si].parts);
@@ -460,7 +578,8 @@ inline std::vector<usize> gf_seat_in_holes(const GfEnv& E, std::vector<GfSheet>&
             if (p.gid >= E.part_holes->size()) continue;
             for (const auto& h : (*E.part_holes)[p.gid]) {
                 Cav c{si, h.transform_clone(p.dt.compose()), {}};
-                for (const auto& q : placed) if (bbox_overlap(q.bbox, c.poly.bbox) && brute_overlap(q, c.poly)) c.occ.push_back(q);
+                for (const auto& q : placed)
+                    if (bbox_overlap(q.bbox, c.poly.bbox) && brute_overlap(q, c.poly)) c.occ.push_back(q);
                 cavs.push_back(std::move(c));
             }
         }
@@ -482,8 +601,13 @@ inline std::vector<usize> gf_seat_in_holes(const GfEnv& E, std::vector<GfSheet>&
                 f32 ang = TWO_PI * (f32)r / (f32)NROT;
                 if (E.part(g).allowed_rotation.kind != RotationKind::Continuous) {
                     const auto& d = E.part(g).allowed_rotation.discrete;
-                    if (E.part(g).allowed_rotation.kind == RotationKind::None) { if (r) break; ang = 0.0f; }
-                    else { if ((usize)r >= d.size()) break; ang = d[(usize)r]; }
+                    if (E.part(g).allowed_rotation.kind == RotationKind::None) {
+                        if (r) break;
+                        ang = 0.0f;
+                    } else {
+                        if ((usize)r >= d.size()) break;
+                        ang = d[(usize)r];
+                    }
                 }
                 Polygon srot = shp.transform_clone(RigidTransform(ang, 0.0f, 0.0f).compose());
                 if (srot.bbox.width() > cv.poly.bbox.width() || srot.bbox.height() > cv.poly.bbox.height()) continue;
@@ -494,13 +618,24 @@ inline std::vector<usize> gf_seat_in_holes(const GfEnv& E, std::vector<GfSheet>&
                         f32 ty = cv.poly.bbox.y_min - srot.bbox.y_min + sy * (f32)iy / (f32)G;
                         Polygon cand = srot.transform_clone(AffineTransform::from_translation(tx, ty));
                         bool ok = true;
-                        for (const auto& v : cand.vertices) if (!collides(cv.poly, v)) { ok = false; break; }
+                        for (const auto& v : cand.vertices)
+                            if (!collides(cv.poly, v)) {
+                                ok = false;
+                                break;
+                            }
                         if (!ok) continue;
                         for (usize a = 0; a < cand.n_vertices() && ok; ++a)
                             for (usize b = 0; b < cv.poly.n_vertices(); ++b)
-                                if (collides(cand.edge(a), cv.poly.edge(b))) { ok = false; break; }
+                                if (collides(cand.edge(a), cv.poly.edge(b))) {
+                                    ok = false;
+                                    break;
+                                }
                         if (!ok) continue;
-                        for (const auto& o : cv.occ) if (bbox_overlap(o.bbox, cand.bbox) && brute_overlap(cand, o)) { ok = false; break; }
+                        for (const auto& o : cv.occ)
+                            if (bbox_overlap(o.bbox, cand.bbox) && brute_overlap(cand, o)) {
+                                ok = false;
+                                break;
+                            }
                         if (!ok) continue;
                         sheets[cv.sheet].parts.push_back({g, RigidTransform(ang, tx, ty), cand.vertices});
                         cv.occ.push_back(std::move(cand));
@@ -522,14 +657,24 @@ inline GfSheet gf_remnant(const GfEnv& E, const GfSheet& sh, uint64_t seed) {
     const GfSlot& S = E.slots[(usize)sh.slot];
     auto bbox_of = [](const std::vector<GfPlaced>& ps) {
         f32 x = 0.0f, y = 0.0f;
-        for (const auto& p : ps) for (const auto& v : p.verts) { x = max_f(x, v.x); y = max_f(y, v.y); }
+        for (const auto& p : ps)
+            for (const auto& v : p.verts) {
+                x = max_f(x, v.x);
+                y = max_f(y, v.y);
+            }
         return std::make_pair(x, y);
     };
     auto [x0, y0] = bbox_of(sh.parts);
     double best = (double)x0 * (double)y0;
     GfSheet out = sh;
-    std::vector<usize> ids; double A = 0.0; f32 hmin = 0.0f;
-    for (const auto& p : sh.parts) { ids.push_back(p.gid); A += E.area[p.gid]; hmin = max_f(hmin, min_bounding_height(*E.part(p.gid).collision_shape, 90)); }
+    std::vector<usize> ids;
+    double A = 0.0;
+    f32 hmin = 0.0f;
+    for (const auto& p : sh.parts) {
+        ids.push_back(p.gid);
+        A += E.area[p.gid];
+        hmin = max_f(hmin, min_bounding_height(*E.part(p.gid).collision_shape, 90));
+    }
     const double fr[] = {0.875, 0.75, 0.625, 0.5, 0.4375, 0.375, 0.3125, 0.25, 0.1875, 0.125};
     int k = 0;
     for (double f : fr) {
@@ -540,21 +685,35 @@ inline GfSheet gf_remnant(const GfEnv& E, const GfSheet& sh, uint64_t seed) {
         ++k;
         auto sub = subset_items(*E.parts, ids);
         std::vector<Polygon> holes = S.holes;
-        try { holes.push_back(Polygon::create({Point(-1.0f, h), Point(S.W + 1.0f, h), Point(S.W + 1.0f, S.H + 1.0f), Point(-1.0f, S.H + 1.0f)})); }
-        catch (...) { continue; }
+        try {
+            holes.push_back(Polygon::create(
+                {Point(-1.0f, h), Point(S.W + 1.0f, h), Point(S.W + 1.0f, S.H + 1.0f), Point(-1.0f, S.H + 1.0f)}));
+        } catch (...) {
+            continue;
+        }
         StripResult R;
-        try { R = run_strip(sub, *E.engine, S.H, S.W, E.pack_budget(0.35), seed + 31ull * (uint64_t)k, 2, &holes, nullptr); }
-        catch (const std::exception&) { break; }      // a part does not fit the band at its allowed angles
-        if (!R.fits) break;   // a lower band will not fit either
+        try {
+            R = run_strip(sub, *E.engine, S.H, S.W, E.pack_budget(0.35), seed + 31ull * (uint64_t)k, 2, &holes,
+                          nullptr);
+        }
+        // a part does not fit the band at its allowed angles
+        catch (const std::exception&) {
+            break;
+        }
+        if (!R.fits) break; // a lower band will not fit either
         Layout live = Layout::from_snapshot(R.sol.layout_snapshot);
         compact_left(live, S.W, S.H, &holes);
         std::vector<GfPlaced> ps;
-        live.placed_parts.for_each([&](PartKey, const PlacedPart& pi) { ps.push_back({ids[pi.part_id], pi.d_transf, pi.shape->vertices}); });
+        live.placed_parts.for_each(
+            [&](PartKey, const PlacedPart& pi) { ps.push_back({ids[pi.part_id], pi.d_transf, pi.shape->vertices}); });
         if (ps.size() != ids.size()) continue;
         ps = gf_clean(E, S, std::move(ps), {});
         if (ps.size() != ids.size()) continue;
         auto [x, y] = bbox_of(ps);
-        if ((double)x * (double)y < best) { best = (double)x * (double)y; out.parts = std::move(ps); }
+        if ((double)x * (double)y < best) {
+            best = (double)x * (double)y;
+            out.parts = std::move(ps);
+        }
     }
     return out;
 }
@@ -566,37 +725,68 @@ inline GfLayout gf_chain(const GfEnv& E, const GfPartition& P, uint64_t seed, in
     const bool verbose = gf_verbose();
     std::vector<char> used_slot(E.slots.size(), 0);
     auto take_slot = [&](int type) -> int {
-        for (usize s = 0; s < E.slots.size(); ++s) if (!used_slot[s] && E.slots[s].type == type) { used_slot[s] = 1; return (int)s; }
+        for (usize s = 0; s < E.slots.size(); ++s)
+            if (!used_slot[s] && E.slots[s].type == type) {
+                used_slot[s] = 1;
+                return (int)s;
+            }
         return -1;
     };
-    struct WS { GfSheet sh; std::vector<usize> plates; std::vector<usize> longs; double plate_area = 0.0; };
+    struct WS {
+        GfSheet sh;
+        std::vector<usize> plates;
+        std::vector<usize> longs;
+        double plate_area = 0.0;
+    };
     std::vector<WS> ws;
     std::vector<char> in_group(N, 0);
     for (const auto& g : P.groups) {
-        WS w; w.sh.slot = take_slot(g.type);
+        WS w;
+        w.sh.slot = take_slot(g.type);
         if (w.sh.slot < 0) continue;
-        for (usize j = 0; j < E.plates.size(); ++j) if (g.mask >> j & 1u) { w.plates.push_back(E.plates[j]); in_group[E.plates[j]] = 1; w.plate_area += E.area[E.plates[j]]; }
+        for (usize j = 0; j < E.plates.size(); ++j)
+            if (g.mask >> j & 1u) {
+                w.plates.push_back(E.plates[j]);
+                in_group[E.plates[j]] = 1;
+                w.plate_area += E.area[E.plates[j]];
+            }
         ws.push_back(std::move(w));
     }
-    for (int t : P.extra_types) { WS w; w.sh.slot = take_slot(t); if (w.sh.slot >= 0) ws.push_back(std::move(w)); }
+    for (int t : P.extra_types) {
+        WS w;
+        w.sh.slot = take_slot(t);
+        if (w.sh.slot >= 0) ws.push_back(std::move(w));
+    }
     // tightest first (plate area / usable), then by slot index
     std::stable_sort(ws.begin(), ws.end(), [&](const WS& a, const WS& b) {
-        double fa = a.plate_area / E.slots[(usize)a.sh.slot].usable, fb = b.plate_area / E.slots[(usize)b.sh.slot].usable;
+        double fa = a.plate_area / E.slots[(usize)a.sh.slot].usable,
+               fb = b.plate_area / E.slots[(usize)b.sh.slot].usable;
         if (fa != fb) return fa > fb;
-        return a.sh.slot < b.sh.slot; });
+        return a.sh.slot < b.sh.slot;
+    });
     // pool = every part not in a group that fits at least one sheet type
     std::vector<char> in_pool(N, 0);
     for (usize g = 0; g < N; ++g) {
         if (in_group[g]) continue;
         bool any = false;
-        for (int t = 0; t < E.n_types; ++t) if (E.fits[(usize)t][g]) { any = true; break; }
-        if (any) in_pool[g] = 1; else L.unplaced.push_back(g);
+        for (int t = 0; t < E.n_types; ++t)
+            if (E.fits[(usize)t][g]) {
+                any = true;
+                break;
+            }
+        if (any)
+            in_pool[g] = 1;
+        else
+            L.unplaced.push_back(g);
     }
     // long parts -> sheets, longest first, worst-fit by free area, area <= 0.6 x free, must fit the sheet
     {
         std::vector<usize> longs;
-        for (usize g = 0; g < N; ++g) if (in_pool[g] && E.is_long[g]) longs.push_back(g);
-        std::stable_sort(longs.begin(), longs.end(), [&](usize a, usize b) { return E.part(a).collision_shape->diameter > E.part(b).collision_shape->diameter; });
+        for (usize g = 0; g < N; ++g)
+            if (in_pool[g] && E.is_long[g]) longs.push_back(g);
+        std::stable_sort(longs.begin(), longs.end(), [&](usize a, usize b) {
+            return E.part(a).collision_shape->diameter > E.part(b).collision_shape->diameter;
+        });
         std::vector<double> fr(ws.size());
         for (usize i = 0; i < ws.size(); ++i) fr[i] = E.slots[(usize)ws[i].sh.slot].usable - ws[i].plate_area;
         for (usize g : longs) {
@@ -606,15 +796,26 @@ inline GfLayout gf_chain(const GfEnv& E, const GfPartition& P, uint64_t seed, in
                 if (E.area[g] > 0.6 * fr[i]) continue;
                 if (bi < 0 || fr[i] > fr[(usize)bi]) bi = (int)i;
             }
-            if (bi >= 0) { ws[(usize)bi].longs.push_back(g); fr[(usize)bi] -= E.area[g]; }
+            if (bi >= 0) {
+                ws[(usize)bi].longs.push_back(g);
+                fr[(usize)bi] -= E.area[g];
+            }
         }
     }
     std::vector<char> mand(N, 0);
     std::vector<usize> carried;
     std::vector<char> released(N, 0);
-    auto pool_list = [&]() { std::vector<usize> v; for (usize g = 0; g < N; ++g) if (in_pool[g]) v.push_back(g); return v; };
+    auto pool_list = [&]() {
+        std::vector<usize> v;
+        for (usize g = 0; g < N; ++g)
+            if (in_pool[g]) v.push_back(g);
+        return v;
+    };
     auto commit = [&](WS& w, const std::vector<GfPlaced>& ps) {
-        for (const auto& p : ps) { in_pool[p.gid] = 0; w.sh.parts.push_back(p); }
+        for (const auto& p : ps) {
+            in_pool[p.gid] = 0;
+            w.sh.parts.push_back(p);
+        }
     };
     for (usize wi = 0; wi < ws.size(); ++wi) {
         if (E.out_of_time()) break;
@@ -629,10 +830,14 @@ inline GfLayout gf_chain(const GfEnv& E, const GfPartition& P, uint64_t seed, in
         std::set<usize> offered(offer.begin(), offer.end());
         auto add = [&](usize g) {
             if (!in_pool[g] || offered.count(g) || !E.fits[(usize)S.type][g]) return false;
-            offer.push_back(g); offered.insert(g); acc += E.area[g]; return true;
+            offer.push_back(g);
+            offered.insert(g);
+            acc += E.area[g];
+            return true;
         };
         for (usize g : w.longs) add(g);
-        for (usize g : carried) if (acc + E.area[g] <= E.target * S.usable) add(g);
+        for (usize g : carried)
+            if (acc + E.area[g] <= E.target * S.usable) add(g);
         int n_small = 0;
         std::vector<usize> pl = pool_list();
         std::stable_sort(pl.begin(), pl.end(), [&](usize a, usize b) { return E.area[a] > E.area[b]; });
@@ -643,13 +848,36 @@ inline GfLayout gf_chain(const GfEnv& E, const GfPartition& P, uint64_t seed, in
         }
         g_prio_retries_tl = E.prio_retries;
         std::vector<GfPlaced> got = gf_pack(E, w.sh.slot, offer, &mand, {}, E.pack_budget(1.0), sd, true);
-        int miss = 0; for (usize g : w.plates) { bool f = false; for (auto& p : got) if (p.gid == g) { f = true; break; } if (!f) ++miss; }
+        int miss = 0;
+        for (usize g : w.plates) {
+            bool f = false;
+            for (auto& p : got)
+                if (p.gid == g) {
+                    f = true;
+                    break;
+                }
+            if (!f) ++miss;
+        }
         if (miss > 0 && !E.out_of_time()) {
             // plates + long parts only (the robust floor of the prototype's pack_plates)
-            std::vector<usize> o2 = w.plates; for (usize g : w.longs) if (in_pool[g] && E.fits[(usize)S.type][g]) o2.push_back(g);
+            std::vector<usize> o2 = w.plates;
+            for (usize g : w.longs)
+                if (in_pool[g] && E.fits[(usize)S.type][g]) o2.push_back(g);
             std::vector<GfPlaced> g2 = gf_pack(E, w.sh.slot, o2, &mand, {}, E.pack_budget(1.0), sd + 1, true);
-            int miss2 = 0; for (usize g : w.plates) { bool f = false; for (auto& p : g2) if (p.gid == g) { f = true; break; } if (!f) ++miss2; }
-            if (miss2 < miss) { got = std::move(g2); miss = miss2; }
+            int miss2 = 0;
+            for (usize g : w.plates) {
+                bool f = false;
+                for (auto& p : g2)
+                    if (p.gid == g) {
+                        f = true;
+                        break;
+                    }
+                if (!f) ++miss2;
+            }
+            if (miss2 < miss) {
+                got = std::move(g2);
+                miss = miss2;
+            }
         }
         // plates that did not land go back to the pool as ordinary parts
         for (usize g : w.plates) in_pool[g] = 1;
@@ -657,27 +885,32 @@ inline GfLayout gf_chain(const GfEnv& E, const GfPartition& P, uint64_t seed, in
         // long parts assigned to a finished sheet but not placed: carry them to the next sheet's joint pack
         for (usize g : w.longs) released[g] = 1;
         carried.clear();
-        for (usize g = 0; g < N; ++g) if (in_pool[g] && E.is_long[g] && released[g]) carried.push_back(g);
+        for (usize g = 0; g < N; ++g)
+            if (in_pool[g] && E.is_long[g] && released[g]) carried.push_back(g);
         std::stable_sort(carried.begin(), carried.end(), [&](usize a, usize b) { return E.area[a] > E.area[b]; });
         double area_now = gf_area_of(E, w.sh);
         // insertion of the remaining (non-long) parts into the frozen layout
         if (!E.out_of_time()) {
             double free = S.usable - area_now;
             std::vector<usize> ins;
-            for (usize g : pool_list()) if (E.fits[(usize)S.type][g] && E.area[g] <= free) ins.push_back(g);
+            for (usize g : pool_list())
+                if (E.fits[(usize)S.type][g] && E.area[g] <= free) ins.push_back(g);
             std::stable_sort(ins.begin(), ins.end(), [&](usize a, usize b) { return E.area[a] > E.area[b]; });
             if (ins.size() > 40) ins.resize(40);
             if (!ins.empty()) {
                 std::vector<Polygon> frozen = gf_polys(w.sh.parts);
                 g_prio_retries_tl = 1;
-                std::vector<GfPlaced> add2 = gf_pack(E, w.sh.slot, ins, nullptr, frozen, E.pack_budget(0.5), sd + 2, true);
+                std::vector<GfPlaced> add2 =
+                    gf_pack(E, w.sh.slot, ins, nullptr, frozen, E.pack_budget(0.5), sd + 2, true);
                 commit(w, add2);
             }
         }
         if (verbose)
-            std::fprintf(stderr, "[fm3] chain %d sheet %zu (slot %d): plates %zu (%.1f%%) + offered %zu -> kept %zu, missing plates %d, util %.1f%%, pool %zu\n",
-                         chain_id, wi, w.sh.slot, w.plates.size(), 100.0 * w.plate_area / S.usable, offer.size(), w.sh.parts.size(), miss,
-                         100.0 * gf_area_of(E, w.sh) / S.usable, pool_list().size());
+            std::fprintf(stderr,
+                         "[fm3] chain %d sheet %zu (slot %d): plates %zu (%.1f%%) + offered %zu -> kept %zu, missing "
+                         "plates %d, util %.1f%%, pool %zu\n",
+                         chain_id, wi, w.sh.slot, w.plates.size(), 100.0 * w.plate_area / S.usable, offer.size(),
+                         w.sh.parts.size(), miss, 100.0 * gf_area_of(E, w.sh) / S.usable, pool_list().size());
     }
     // leftover repack: every current part mandatory + leftovers normal, most free sheet first
     std::vector<usize> left = pool_list();
@@ -685,7 +918,9 @@ inline GfLayout gf_chain(const GfEnv& E, const GfPartition& P, uint64_t seed, in
         std::vector<usize> order(ws.size());
         for (usize i = 0; i < ws.size(); ++i) order[i] = i;
         std::stable_sort(order.begin(), order.end(), [&](usize a, usize b) {
-            return E.slots[(usize)ws[a].sh.slot].usable - gf_area_of(E, ws[a].sh) > E.slots[(usize)ws[b].sh.slot].usable - gf_area_of(E, ws[b].sh); });
+            return E.slots[(usize)ws[a].sh.slot].usable - gf_area_of(E, ws[a].sh) >
+                   E.slots[(usize)ws[b].sh.slot].usable - gf_area_of(E, ws[b].sh);
+        });
         for (usize oi : order) {
             left = pool_list();
             if (left.empty() || E.out_of_time()) break;
@@ -693,26 +928,49 @@ inline GfLayout gf_chain(const GfEnv& E, const GfPartition& P, uint64_t seed, in
             const GfSlot& S = E.slots[(usize)w.sh.slot];
             double free = S.usable - gf_area_of(E, w.sh);
             std::vector<usize> cand;
-            for (usize g : left) if (E.fits[(usize)S.type][g] && E.area[g] <= free) cand.push_back(g);
+            for (usize g : left)
+                if (E.fits[(usize)S.type][g] && E.area[g] <= free) cand.push_back(g);
             if (cand.empty()) continue;
             std::fill(mand.begin(), mand.end(), 0);
             std::vector<usize> offer;
-            for (const auto& p : w.sh.parts) { offer.push_back(p.gid); mand[p.gid] = 1; }
+            for (const auto& p : w.sh.parts) {
+                offer.push_back(p.gid);
+                mand[p.gid] = 1;
+            }
             offer.insert(offer.end(), cand.begin(), cand.end());
             g_prio_retries_tl = 1;
-            std::vector<GfPlaced> got = gf_pack(E, w.sh.slot, offer, &mand, {}, E.pack_budget(1.0), seed + 104729ull * (oi + 1), true);
+            std::vector<GfPlaced> got =
+                gf_pack(E, w.sh.slot, offer, &mand, {}, E.pack_budget(1.0), seed + 104729ull * (oi + 1), true);
             bool all_cur = true;
-            for (const auto& p : w.sh.parts) { bool f = false; for (auto& q : got) if (q.gid == p.gid) { f = true; break; } if (!f) { all_cur = false; break; } }
-            double a_new = 0.0; for (auto& q : got) a_new += E.area[q.gid];
+            for (const auto& p : w.sh.parts) {
+                bool f = false;
+                for (auto& q : got)
+                    if (q.gid == p.gid) {
+                        f = true;
+                        break;
+                    }
+                if (!f) {
+                    all_cur = false;
+                    break;
+                }
+            }
+            double a_new = 0.0;
+            for (auto& q : got) a_new += E.area[q.gid];
             if (all_cur && a_new > gf_area_of(E, w.sh) + 1e-9) {
                 w.sh.parts = got;
                 for (auto& q : got) in_pool[q.gid] = 0;
-                if (verbose) std::fprintf(stderr, "[fm3] chain %d repack sheet slot %d: now %zu parts, util %.1f%%\n", chain_id, w.sh.slot, got.size(), 100.0 * a_new / S.usable);
+                if (verbose)
+                    std::fprintf(stderr, "[fm3] chain %d repack sheet slot %d: now %zu parts, util %.1f%%\n", chain_id,
+                                 w.sh.slot, got.size(), 100.0 * a_new / S.usable);
             }
         }
     }
     std::vector<GfSheet> sheets;
-    for (auto& w : ws) if (!w.sh.parts.empty()) sheets.push_back(std::move(w.sh)); else used_slot[(usize)w.sh.slot] = 0;
+    for (auto& w : ws)
+        if (!w.sh.parts.empty())
+            sheets.push_back(std::move(w.sh));
+        else
+            used_slot[(usize)w.sh.slot] = 0;
     left = pool_list();
     // part-in-hole seating of the leftovers
     if (!left.empty()) {
@@ -724,26 +982,49 @@ inline GfLayout gf_chain(const GfEnv& E, const GfPartition& P, uint64_t seed, in
     // leftovers -> further sheets (greedy strip-and-cut over the unused slots, smallest that holds them first)
     if (!left.empty()) {
         std::vector<int> unused;
-        for (usize s = 0; s < E.slots.size(); ++s) if (!used_slot[s]) unused.push_back((int)s);
-        double la = 0.0; for (usize g : left) la += E.area[g];
+        for (usize s = 0; s < E.slots.size(); ++s)
+            if (!used_slot[s]) unused.push_back((int)s);
+        double la = 0.0;
+        for (usize g : left) la += E.area[g];
         std::stable_sort(unused.begin(), unused.end(), [&](int a, int b) {
             bool ha = E.slots[(usize)a].usable >= 1.15 * la, hb = E.slots[(usize)b].usable >= 1.15 * la;
             if (ha != hb) return ha;
             if (ha) return E.slots[(usize)a].usable < E.slots[(usize)b].usable;
-            return E.slots[(usize)a].usable > E.slots[(usize)b].usable; });
+            return E.slots[(usize)a].usable > E.slots[(usize)b].usable;
+        });
         if (!unused.empty() && !E.out_of_time()) {
-            SheetDims dims; std::vector<std::vector<Polygon>> hs; bool any_h = false;
-            for (int s : unused) { dims.push_back({E.slots[(usize)s].W, E.slots[(usize)s].H}); hs.push_back(E.slots[(usize)s].holes); any_h |= !E.slots[(usize)s].holes.empty(); }
+            SheetDims dims;
+            std::vector<std::vector<Polygon>> hs;
+            bool any_h = false;
+            for (int s : unused) {
+                dims.push_back({E.slots[(usize)s].W, E.slots[(usize)s].H});
+                hs.push_back(E.slots[(usize)s].holes);
+                any_h |= !E.slots[(usize)s].holes.empty();
+            }
             if (!any_h) hs.clear();
             std::vector<usize> fit_any;
-            for (usize g : left) { bool f = false; for (int s : unused) if (E.fits[(usize)E.slots[(usize)s].type][g]) { f = true; break; } if (f) fit_any.push_back(g); }
+            for (usize g : left) {
+                bool f = false;
+                for (int s : unused)
+                    if (E.fits[(usize)E.slots[(usize)s].type][g]) {
+                        f = true;
+                        break;
+                    }
+                if (f) fit_any.push_back(g);
+            }
             auto sub = subset_items(*E.parts, fit_any);
-            Sheets r = greedy_fill(sub, *E.engine, dims[0].first, dims[0].second, E.pack_budget(1.0), (int)unused.size(), hs, seed + 17ull, false, &dims);
+            Sheets r = greedy_fill(sub, *E.engine, dims[0].first, dims[0].second, E.pack_budget(1.0),
+                                   (int)unused.size(), hs, seed + 17ull, false, &dims);
             std::map<int, usize> at;
             for (auto& pl : r.placements) {
                 if (pl.sheet < 0 || pl.sheet >= (int)unused.size() || pl.color_id >= fit_any.size()) continue;
                 int slot = unused[(usize)pl.sheet];
-                if (!at.count(slot)) { at[slot] = sheets.size(); GfSheet s; s.slot = slot; sheets.push_back(std::move(s)); }
+                if (!at.count(slot)) {
+                    at[slot] = sheets.size();
+                    GfSheet s;
+                    s.slot = slot;
+                    sheets.push_back(std::move(s));
+                }
                 sheets[at[slot]].parts.push_back({fit_any[pl.color_id], pl.d_transf, pl.verts});
             }
             for (auto& [slot, idx] : at) {
@@ -756,10 +1037,14 @@ inline GfLayout gf_chain(const GfEnv& E, const GfPartition& P, uint64_t seed, in
     }
     // remnant: least-filled sheet -> minimal bounding rectangle of its used region
     if (!sheets.empty() && !E.out_of_time() && gf_env_i("NP_FM3_REMNANT", 1) != 0) {
-        usize li = 0; double lf = 2.0;
+        usize li = 0;
+        double lf = 2.0;
         for (usize i = 0; i < sheets.size(); ++i) {
             double f = gf_area_of(E, sheets[i]) / E.slots[(usize)sheets[i].slot].usable;
-            if (f < lf) { lf = f; li = i; }
+            if (f < lf) {
+                lf = f;
+                li = i;
+            }
         }
         sheets[li] = gf_remnant(E, sheets[li], seed + 3ull);
     }
@@ -768,9 +1053,12 @@ inline GfLayout gf_chain(const GfEnv& E, const GfPartition& P, uint64_t seed, in
     for (int t = 0; t < E.n_types; ++t) {
         std::vector<usize> idx;
         std::vector<int> slots_t;
-        for (usize i = 0; i < sheets.size(); ++i) if (E.slots[(usize)sheets[i].slot].type == t) idx.push_back(i);
-        for (usize sl = 0; sl < E.slots.size() && slots_t.size() < idx.size(); ++sl) if (E.slots[sl].type == t) slots_t.push_back((int)sl);
-        std::stable_sort(idx.begin(), idx.end(), [&](usize a, usize b) { return gf_area_of(E, sheets[a]) > gf_area_of(E, sheets[b]); });
+        for (usize i = 0; i < sheets.size(); ++i)
+            if (E.slots[(usize)sheets[i].slot].type == t) idx.push_back(i);
+        for (usize sl = 0; sl < E.slots.size() && slots_t.size() < idx.size(); ++sl)
+            if (E.slots[sl].type == t) slots_t.push_back((int)sl);
+        std::stable_sort(idx.begin(), idx.end(),
+                         [&](usize a, usize b) { return gf_area_of(E, sheets[a]) > gf_area_of(E, sheets[b]); });
         for (usize q = 0; q < idx.size(); ++q) sheets[idx[q]].slot = slots_t[q];
     }
     std::stable_sort(sheets.begin(), sheets.end(), [](const GfSheet& a, const GfSheet& b) { return a.slot < b.slot; });
@@ -782,7 +1070,12 @@ inline GfLayout gf_chain(const GfEnv& E, const GfPartition& P, uint64_t seed, in
 }
 
 // ---------------------------------------------------------------------------------------------- portfolio
-struct GfRank { int unplaced = 0; int sheets = 0; double used_area = 0.0; double min_fill = 0.0; };
+struct GfRank {
+    int unplaced = 0;
+    int sheets = 0;
+    double used_area = 0.0;
+    double min_fill = 0.0;
+};
 inline bool gf_rank_better(const GfRank& a, const GfRank& b) {
     if (a.unplaced != b.unplaced) return a.unplaced < b.unplaced;
     if (a.sheets != b.sheets) return a.sheets < b.sheets;
@@ -794,11 +1087,19 @@ inline GfRank gf_rank_sheets(const Sheets& r, usize n_parts, const std::vector<d
     GfRank k;
     std::map<int, double> a;
     usize placed = 0;
-    for (const auto& p : r.placements) if (p.sheet >= 0 && p.color_id < area.size()) { a[p.sheet] += area[p.color_id]; ++placed; }
+    for (const auto& p : r.placements)
+        if (p.sheet >= 0 && p.color_id < area.size()) {
+            a[p.sheet] += area[p.color_id];
+            ++placed;
+        }
     k.unplaced = (int)(n_parts - placed);
     k.sheets = (int)a.size();
     k.min_fill = a.empty() ? 0.0 : 1e300;
-    for (auto& [s, v] : a) { auto d = dims_of(s); k.used_area += (double)d.first * d.second; k.min_fill = std::min(k.min_fill, v); }
+    for (auto& [s, v] : a) {
+        auto d = dims_of(s);
+        k.used_area += (double)d.first * d.second;
+        k.min_fill = std::min(k.min_fill, v);
+    }
     return k;
 }
 
@@ -810,7 +1111,11 @@ inline Sheets gf_to_sheets(const GfEnv& E, const GfLayout& L) {
     out.widths.assign((usize)ns, 0.0f);
     for (const auto& s : L.sheets)
         for (const auto& p : s.parts) {
-            SheetPlacement sp; sp.verts = p.verts; sp.color_id = p.gid; sp.sheet = s.slot; sp.d_transf = p.dt;
+            SheetPlacement sp;
+            sp.verts = p.verts;
+            sp.color_id = p.gid;
+            sp.sheet = s.slot;
+            sp.d_transf = p.dt;
             out.counts[(usize)s.slot]++;
             for (const auto& v : p.verts) out.widths[(usize)s.slot] = max_f(out.widths[(usize)s.slot], v.x);
             out.placements.push_back(std::move(sp));
@@ -826,9 +1131,8 @@ inline Sheets gf_to_sheets(const GfEnv& E, const GfLayout& L) {
 // verification (overlap pairs + out-of-bounds) of a candidate in this part index space.
 inline Sheets group_fill(const std::vector<std::pair<Part, usize>>& parts, const CollisionConfig& engine,
                          const std::vector<std::pair<f32, f32>>& slot_dims,
-                         const std::vector<std::vector<Polygon>>& slot_holes,
-                         double budget, uint64_t seed, int n_threads, bool iter_mode,
-                         const std::vector<std::vector<Polygon>>* part_holes,
+                         const std::vector<std::vector<Polygon>>& slot_holes, double budget, uint64_t seed,
+                         int n_threads, bool iter_mode, const std::vector<std::vector<Polygon>>* part_holes,
                          const std::function<Sheets(double)>& baseline,
                          const std::function<int(const Sheets&)>& defects,
                          const std::function<std::optional<Polygon>(const Polygon&)>& shrink = {}) {
@@ -836,54 +1140,85 @@ inline Sheets group_fill(const std::vector<std::pair<Part, usize>>& parts, const
     const bool verbose = gf_verbose();
     n_threads = std::max(1, n_threads);
     GfEnv E;
-    E.parts = &parts; E.engine = &engine; E.iter = iter_mode;
+    E.parts = &parts;
+    E.engine = &engine;
+    E.iter = iter_mode;
     E.part_holes = part_holes;
     E.shrink = shrink;
     const usize N = parts.size();
     // slots and types (identical size + identical keep-outs => same type)
     for (usize s = 0; s < slot_dims.size(); ++s) {
-        GfSlot S; S.W = slot_dims[s].first; S.H = slot_dims[s].second;
+        GfSlot S;
+        S.W = slot_dims[s].first;
+        S.H = slot_dims[s].second;
         if (s < slot_holes.size()) S.holes = slot_holes[s];
-        double ha = 0.0; for (const auto& h : S.holes) ha += h.area;
+        double ha = 0.0;
+        for (const auto& h : S.holes) ha += h.area;
         S.usable = std::max(0.05 * (double)S.W * S.H, (double)S.W * S.H - ha);
         S.type = -1;
         for (usize r = 0; r < E.type_rep.size() && S.type < 0; ++r) {
             const GfSlot& Q = E.slots[(usize)E.type_rep[r]];
-            if (std::fabs(Q.W - S.W) > 1e-4f || std::fabs(Q.H - S.H) > 1e-4f || Q.holes.size() != S.holes.size()) continue;
+            if (std::fabs(Q.W - S.W) > 1e-4f || std::fabs(Q.H - S.H) > 1e-4f || Q.holes.size() != S.holes.size())
+                continue;
             bool same = true;
             for (usize i = 0; i < S.holes.size() && same; ++i) {
-                if (Q.holes[i].n_vertices() != S.holes[i].n_vertices()) { same = false; break; }
+                if (Q.holes[i].n_vertices() != S.holes[i].n_vertices()) {
+                    same = false;
+                    break;
+                }
                 for (usize k = 0; k < S.holes[i].n_vertices(); ++k)
-                    if (!(Q.holes[i].vertices[k] == S.holes[i].vertices[k])) { same = false; break; }
+                    if (!(Q.holes[i].vertices[k] == S.holes[i].vertices[k])) {
+                        same = false;
+                        break;
+                    }
             }
             if (same) S.type = (int)r;
         }
-        if (S.type < 0) { S.type = (int)E.type_rep.size(); E.type_rep.push_back((int)s); E.type_count.push_back(0); }
+        if (S.type < 0) {
+            S.type = (int)E.type_rep.size();
+            E.type_rep.push_back((int)s);
+            E.type_count.push_back(0);
+        }
         E.type_count[(usize)S.type]++;
         E.slots.push_back(std::move(S));
     }
     E.n_types = (int)E.type_rep.size();
     E.area.resize(N);
-    for (usize g = 0; g < N; ++g) { E.area[g] = parts[g].first.area(); E.total_area += E.area[g]; }
+    for (usize g = 0; g < N; ++g) {
+        E.area[g] = parts[g].first.area();
+        E.total_area += E.area[g];
+    }
     E.fits.assign((usize)E.n_types, std::vector<char>(N, 0));
     for (int t = 0; t < E.n_types; ++t) {
         const GfSlot& S = E.slots[(usize)E.type_rep[(usize)t]];
         for (usize g = 0; g < N; ++g)
-            E.fits[(usize)t][g] = (parts[g].first.collision_shape && E.area[g] <= S.usable && fits_column(parts[g].first, S.W, S.H)) ? 1 : 0;
+            E.fits[(usize)t][g] =
+                (parts[g].first.collision_shape && E.area[g] <= S.usable && fits_column(parts[g].first, S.W, S.H)) ? 1
+                                                                                                                   : 0;
     }
     // budget: in iteration mode every joint pack gets the caller's iteration budget (a fit-1 call's worth); in
     // time mode the caller's seconds are the WHOLE run (deadline), split over the expected number of packs.
-    double max_usable = 0.0; f32 max_dim = 0.0f;
-    for (const auto& S : E.slots) { max_usable = std::max(max_usable, S.usable); max_dim = max_f(max_dim, max_f(S.W, S.H)); }
+    double max_usable = 0.0;
+    f32 max_dim = 0.0f;
+    for (const auto& S : E.slots) {
+        max_usable = std::max(max_usable, S.usable);
+        max_dim = max_f(max_dim, max_f(S.W, S.H));
+    }
     const int k_lb = std::max(1, (int)std::ceil(E.total_area / max_usable - 1e-9));
     // The chains used to get the whole time and the baseline member the whole time once more, and a pack that began
     // before the deadline ran its retries to their end: a 10 s request took 22 s. Now the chains get
     // NP_FM3_CHAIN_FRAC (0.5) of the seconds when a baseline member follows, the baseline gets what is left, and
     // g_time_limit_at stops every strip run of a phase at the end of that phase.
     const double chain_secs = budget * (baseline && gf_env_i("NP_FM3_BASELINE", 1) != 0
-                                            ? std::min(1.0, std::max(0.05, gf_env_d("NP_FM3_CHAIN_FRAC", 0.5))) : 1.0);
-    if (iter_mode) E.B = budget * gf_env_d("NP_FM3_PACK_FRAC", 1.0);
-    else { E.deadline = t0 + chain_secs; E.B = chain_secs / (double)(3 * k_lb + 10); g_time_limit_at.store(E.deadline); }
+                                            ? std::min(1.0, std::max(0.05, gf_env_d("NP_FM3_CHAIN_FRAC", 0.5)))
+                                            : 1.0);
+    if (iter_mode)
+        E.B = budget * gf_env_d("NP_FM3_PACK_FRAC", 1.0);
+    else {
+        E.deadline = t0 + chain_secs;
+        E.B = chain_secs / (double)(3 * k_lb + 10);
+        g_time_limit_at.store(E.deadline);
+    }
     E.prio_retries = std::max(0, gf_env_i("NP_FM3_PRIO_RETRIES", 2));
     E.target = gf_env_d("NP_FM3_TARGET", 0.90);
     E.knap_max = std::max(1, gf_env_i("NP_FM3_KNAP_MAX", 24));
@@ -894,30 +1229,53 @@ inline Sheets group_fill(const std::vector<std::pair<Part, usize>>& parts, const
     std::vector<usize> by_area(N);
     for (usize g = 0; g < N; ++g) by_area[g] = g;
     std::stable_sort(by_area.begin(), by_area.end(), [&](usize a, usize b) { return E.area[a] > E.area[b]; });
-    E.is_plate.assign(N, 0); E.is_long.assign(N, 0);
-    for (usize g : by_area) if (E.area[g] >= plate_frac * max_usable && (int)E.plates.size() < group_max) { E.plates.push_back(g); E.is_plate[g] = 1; }
-    for (usize g = 0; g < N; ++g) if (!E.is_plate[g] && parts[g].first.collision_shape && parts[g].first.collision_shape->diameter >= E.long_thr) E.is_long[g] = 1;
-    int n_long = 0; for (usize g = 0; g < N; ++g) n_long += E.is_long[g];
+    E.is_plate.assign(N, 0);
+    E.is_long.assign(N, 0);
+    for (usize g : by_area)
+        if (E.area[g] >= plate_frac * max_usable && (int)E.plates.size() < group_max) {
+            E.plates.push_back(g);
+            E.is_plate[g] = 1;
+        }
+    for (usize g = 0; g < N; ++g)
+        if (!E.is_plate[g] && parts[g].first.collision_shape && parts[g].first.collision_shape->diameter >= E.long_thr)
+            E.is_long[g] = 1;
+    int n_long = 0;
+    for (usize g = 0; g < N; ++g) n_long += E.is_long[g];
 
     // a. group tests (shared, parallel)
     GfTests T = gf_group_tests(E, n_threads, seed);
     const double t_tests = now_seconds() - t0;
     // b. covers
     const int n_chains = std::max(1, gf_env_i("NP_FM3_CHAINS", std::max(1, n_threads - 1)));
-    std::vector<GfPartition> parts_pool = gf_covers(E, T, (int)E.slots.size(), n_chains, gf_env_d("NP_FM3_SLACK", 0.06));
+    std::vector<GfPartition> parts_pool =
+        gf_covers(E, T, (int)E.slots.size(), n_chains, gf_env_d("NP_FM3_SLACK", 0.06));
     if (parts_pool.empty()) {
         // no plate cover (no plates, or none fits): a single partition of filler-only sheets
         GfPartition p;
-        std::vector<int> tb(E.n_types); for (int t = 0; t < E.n_types; ++t) tb[(usize)t] = t;
-        std::stable_sort(tb.begin(), tb.end(), [&](int a, int b) { return E.slots[(usize)E.type_rep[(usize)a]].usable > E.slots[(usize)E.type_rep[(usize)b]].usable; });
-        double cap = 0.0; std::vector<int> u(E.n_types, 0);
-        for (int t : tb) while (cap < E.total_area * 1.06 && u[(usize)t] < E.type_count[(usize)t]) { u[(usize)t]++; p.extra_types.push_back(t); cap += E.slots[(usize)E.type_rep[(usize)t]].usable; }
+        std::vector<int> tb(E.n_types);
+        for (int t = 0; t < E.n_types; ++t) tb[(usize)t] = t;
+        std::stable_sort(tb.begin(), tb.end(), [&](int a, int b) {
+            return E.slots[(usize)E.type_rep[(usize)a]].usable > E.slots[(usize)E.type_rep[(usize)b]].usable;
+        });
+        double cap = 0.0;
+        std::vector<int> u(E.n_types, 0);
+        for (int t : tb)
+            while (cap < E.total_area * 1.06 && u[(usize)t] < E.type_count[(usize)t]) {
+                u[(usize)t]++;
+                p.extra_types.push_back(t);
+                cap += E.slots[(usize)E.type_rep[(usize)t]].usable;
+            }
         parts_pool.push_back(p);
     }
     if (verbose) {
-        std::fprintf(stderr, "[fm3] %zu parts: plates %zu, long %d, slots %zu, types %d, k_lb %d | tests %d LBF + %d upgraded, %d feasible%s, %.1fs | %zu cover(s):",
-                     N, E.plates.size(), n_long, E.slots.size(), E.n_types, k_lb, T.n_tests, T.n_upgrades, T.n_feasible, T.capped ? " [capped]" : "", t_tests, parts_pool.size());
-        for (const auto& p : parts_pool) std::fprintf(stderr, " [%zu groups + %zu extra, nb %d, score %.3g]", p.groups.size(), p.extra_types.size(), p.nb, p.score);
+        std::fprintf(stderr,
+                     "[fm3] %zu parts: plates %zu, long %d, slots %zu, types %d, k_lb %d | tests %d LBF + %d upgraded, "
+                     "%d feasible%s, %.1fs | %zu cover(s):",
+                     N, E.plates.size(), n_long, E.slots.size(), E.n_types, k_lb, T.n_tests, T.n_upgrades, T.n_feasible,
+                     T.capped ? " [capped]" : "", t_tests, parts_pool.size());
+        for (const auto& p : parts_pool)
+            std::fprintf(stderr, " [%zu groups + %zu extra, nb %d, score %.3g]", p.groups.size(), p.extra_types.size(),
+                         p.nb, p.score);
         std::fprintf(stderr, "\n");
     }
     // c-e. chains in parallel (one worker each)
@@ -929,25 +1287,37 @@ inline Sheets group_fill(const std::vector<std::pair<Part, usize>>& parts, const
         try {
             chains[c] = gf_chain(E, P, sd, (int)c);
             chains[c].tag = "chain" + std::to_string(c);
-        } catch (const std::exception&) { chains[c] = GfLayout(); }
+        } catch (const std::exception&) {
+            chains[c] = GfLayout();
+        }
     });
     auto dims_of = [&](int s) -> std::pair<f32, f32> {
         if (s >= 0 && s < (int)E.slots.size()) return {E.slots[(usize)s].W, E.slots[(usize)s].H};
         return {E.slots.back().W, E.slots.back().H};
     };
-    bool have = false; Sheets best; GfRank best_rank; std::string best_tag;
+    bool have = false;
+    Sheets best;
+    GfRank best_rank;
+    std::string best_tag;
     for (auto& L : chains) {
         if (!L.valid) continue;
         Sheets s = gf_to_sheets(E, L);
         int d = defects ? defects(s) : 0;
         GfRank rk = gf_rank_sheets(s, N, E.area, dims_of);
         if (verbose) {
-            std::fprintf(stderr, "[fm3] %s: %d sheet(s), unplaced %d, defects %d, util", L.tag.c_str(), rk.sheets, rk.unplaced, d);
-            for (const auto& sh : L.sheets) std::fprintf(stderr, " %.1f", 100.0 * gf_area_of(E, sh) / E.slots[(usize)sh.slot].usable);
+            std::fprintf(stderr, "[fm3] %s: %d sheet(s), unplaced %d, defects %d, util", L.tag.c_str(), rk.sheets,
+                         rk.unplaced, d);
+            for (const auto& sh : L.sheets)
+                std::fprintf(stderr, " %.1f", 100.0 * gf_area_of(E, sh) / E.slots[(usize)sh.slot].usable);
             std::fprintf(stderr, "\n");
         }
         if (d > 0) continue;
-        if (!have || gf_rank_better(rk, best_rank)) { best = std::move(s); best_rank = rk; best_tag = L.tag; have = true; }
+        if (!have || gf_rank_better(rk, best_rank)) {
+            best = std::move(s);
+            best_rank = rk;
+            best_tag = L.tag;
+            have = true;
+        }
     }
     const double t_chains = now_seconds() - t0;
     // f. baseline member: the plain fit 2 / fit 0 solve with every thread as workers, unless a chain already sits on
@@ -965,14 +1335,26 @@ inline Sheets group_fill(const std::vector<std::pair<Part, usize>>& parts, const
         ran_base = true;
         int d = defects ? defects(b) : 0;
         base_rank = gf_rank_sheets(b, N, E.area, dims_of);
-        if (d == 0 && (!have || gf_rank_better(base_rank, best_rank))) { best = std::move(b); best_rank = base_rank; best_tag = "baseline"; have = true; }
+        if (d == 0 && (!have || gf_rank_better(base_rank, best_rank))) {
+            best = std::move(b);
+            best_rank = base_rank;
+            best_tag = "baseline";
+            have = true;
+        }
     }
     if (!iter_mode) g_time_limit_at.store(0.0);
-    if (!have) { best = Sheets(); best.ok = false; }
-    std::fprintf(stderr, "[np] fit_mode 3: winner %s: %d sheet(s), unplaced %d | plates %zu long %d, tests %d+%d (%d feasible), covers %zu, chains %d, baseline %s | %.1fs (tests %.1fs, chains %.1fs)\n",
-                 have ? best_tag.c_str() : "none", best_rank.sheets, best_rank.unplaced, E.plates.size(), n_long, T.n_tests, T.n_upgrades, T.n_feasible,
-                 parts_pool.size(), n_chains, ran_base ? (base_rank.sheets ? (std::to_string(base_rank.sheets) + " sheet(s)").c_str() : "ran") : "skipped",
-                 now_seconds() - t0, t_tests, t_chains);
+    if (!have) {
+        best = Sheets();
+        best.ok = false;
+    }
+    std::fprintf(
+        stderr,
+        "[np] fit_mode 3: winner %s: %d sheet(s), unplaced %d | plates %zu long %d, tests %d+%d (%d feasible), covers "
+        "%zu, chains %d, baseline %s | %.1fs (tests %.1fs, chains %.1fs)\n",
+        have ? best_tag.c_str() : "none", best_rank.sheets, best_rank.unplaced, E.plates.size(), n_long, T.n_tests,
+        T.n_upgrades, T.n_feasible, parts_pool.size(), n_chains,
+        ran_base ? (base_rank.sheets ? (std::to_string(base_rank.sheets) + " sheet(s)").c_str() : "ran") : "skipped",
+        now_seconds() - t0, t_tests, t_chains);
     return best;
 }
 

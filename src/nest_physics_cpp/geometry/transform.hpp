@@ -14,23 +14,19 @@ using Mat3 = std::array<std::array<f32, 3>, 3>;
 inline Mat3 mat_dot(const Mat3& l, const Mat3& r) {
     Mat3 o{};
     for (int i = 0; i < 3; ++i)
-        for (int j = 0; j < 3; ++j)
-            o[i][j] = l[i][0] * r[0][j] + l[i][1] * r[1][j] + l[i][2] * r[2][j];
+        for (int j = 0; j < 3; ++j) o[i][j] = l[i][0] * r[0][j] + l[i][1] * r[1][j] + l[i][2] * r[2][j];
     return o;
 }
 
 inline Mat3 mat_inverse(const Mat3& m) {
-    f32 det = m[0][0] * m[1][1] * m[2][2] + m[0][1] * m[1][2] * m[2][0] + m[0][2] * m[1][0] * m[2][1]
-              - m[0][2] * m[1][1] * m[2][0] - m[0][1] * m[1][0] * m[2][2] - m[0][0] * m[1][2] * m[2][1];
+    f32 det = m[0][0] * m[1][1] * m[2][2] + m[0][1] * m[1][2] * m[2][0] + m[0][2] * m[1][0] * m[2][1] -
+              m[0][2] * m[1][1] * m[2][0] - m[0][1] * m[1][0] * m[2][2] - m[0][0] * m[1][2] * m[2][1];
     return Mat3{{
-        {(m[1][1] * m[2][2] - m[1][2] * m[2][1]) / det,
-         (m[0][2] * m[2][1] - m[0][1] * m[2][2]) / det,
+        {(m[1][1] * m[2][2] - m[1][2] * m[2][1]) / det, (m[0][2] * m[2][1] - m[0][1] * m[2][2]) / det,
          (m[0][1] * m[1][2] - m[0][2] * m[1][1]) / det},
-        {(m[1][2] * m[2][0] - m[1][0] * m[2][2]) / det,
-         (m[0][0] * m[2][2] - m[0][2] * m[2][0]) / det,
+        {(m[1][2] * m[2][0] - m[1][0] * m[2][2]) / det, (m[0][0] * m[2][2] - m[0][2] * m[2][0]) / det,
          (m[0][2] * m[1][0] - m[0][0] * m[1][2]) / det},
-        {(m[1][0] * m[2][1] - m[1][1] * m[2][0]) / det,
-         (m[0][1] * m[2][0] - m[0][0] * m[2][1]) / det,
+        {(m[1][0] * m[2][1] - m[1][1] * m[2][0]) / det, (m[0][1] * m[2][0] - m[0][0] * m[2][1]) / det,
          (m[0][0] * m[1][1] - m[0][1] * m[1][0]) / det},
     }};
 }
@@ -95,9 +91,7 @@ struct RigidTransform {
     std::pair<f32, f32> translation() const { return {tx, ty}; }
     AffineTransform compose() const { return AffineTransform::from(*this); }
 
-    bool operator==(const RigidTransform& o) const {
-        return rotation == o.rotation && tx == o.tx && ty == o.ty;
-    }
+    bool operator==(const RigidTransform& o) const { return rotation == o.rotation && tx == o.tx && ty == o.ty; }
 };
 
 inline RigidTransform AffineTransform::decompose() const {

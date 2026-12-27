@@ -7,7 +7,9 @@ using nest_physics::f32;
 using nest_physics::usize;
 using nest_physics::PI_F;
 
-inline constexpr f32 to_radians(f32 deg) { return deg * (PI_F / 180.0f); }
+inline constexpr f32 to_radians(f32 deg) {
+    return deg * (PI_F / 180.0f);
+}
 
 // The values are sparrow's (solver/src/consts.rs); they were tuned there on the public strip instances, and a
 // change here is a change of the search that has to be measured (tools/bench3dm/bench.py, paired seeds).

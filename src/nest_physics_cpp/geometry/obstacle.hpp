@@ -7,8 +7,8 @@
 
 namespace nest_physics {
 
-using ObstacleKey = SlotKey;   // key into CollisionEngine::obstacles_map
-using PartKey = SlotKey; // key into Layout::placed_parts
+using ObstacleKey = SlotKey; // key into CollisionEngine::obstacles_map
+using PartKey = SlotKey;     // key into Layout::placed_parts
 
 // Entity inducing a obstacle (Rust enum ObstacleRef). Tagged union.
 enum class ObstacleKind { PlacedPart, Exterior, Hole, QualityZone };
@@ -24,26 +24,46 @@ struct ObstacleRef {
     usize quality = 0;
 
     static ObstacleRef placed_item(usize id, RigidTransform dt, PartKey pk) {
-        ObstacleRef e; e.kind = ObstacleKind::PlacedPart; e.id = id; e.dt = dt; e.pk = pk; return e;
+        ObstacleRef e;
+        e.kind = ObstacleKind::PlacedPart;
+        e.id = id;
+        e.dt = dt;
+        e.pk = pk;
+        return e;
     }
-    static ObstacleRef exterior() { ObstacleRef e; e.kind = ObstacleKind::Exterior; return e; }
-    static ObstacleRef hole(usize idx) { ObstacleRef e; e.kind = ObstacleKind::Hole; e.idx = idx; return e; }
+    static ObstacleRef exterior() {
+        ObstacleRef e;
+        e.kind = ObstacleKind::Exterior;
+        return e;
+    }
+    static ObstacleRef hole(usize idx) {
+        ObstacleRef e;
+        e.kind = ObstacleKind::Hole;
+        e.idx = idx;
+        return e;
+    }
     static ObstacleRef inferior_quality_zone(usize quality, usize idx) {
-        ObstacleRef e; e.kind = ObstacleKind::QualityZone; e.quality = quality; e.idx = idx; return e;
+        ObstacleRef e;
+        e.kind = ObstacleKind::QualityZone;
+        e.quality = quality;
+        e.idx = idx;
+        return e;
     }
 
     // Whether the entity induces a obstacle over its interior or exterior.
-    GeoPosition scope() const {
-        return kind == ObstacleKind::Exterior ? GeoPosition::Exterior : GeoPosition::Interior;
-    }
+    GeoPosition scope() const { return kind == ObstacleKind::Exterior ? GeoPosition::Exterior : GeoPosition::Interior; }
 
     bool operator==(const ObstacleRef& o) const {
         if (kind != o.kind) return false;
         switch (kind) {
-            case ObstacleKind::PlacedPart: return id == o.id && dt == o.dt && pk == o.pk;
-            case ObstacleKind::Exterior: return true;
-            case ObstacleKind::Hole: return idx == o.idx;
-            case ObstacleKind::QualityZone: return quality == o.quality && idx == o.idx;
+            case ObstacleKind::PlacedPart:
+                return id == o.id && dt == o.dt && pk == o.pk;
+            case ObstacleKind::Exterior:
+                return true;
+            case ObstacleKind::Hole:
+                return idx == o.idx;
+            case ObstacleKind::QualityZone:
+                return quality == o.quality && idx == o.idx;
         }
         return false;
     }
@@ -98,12 +118,16 @@ struct ObstacleCollector {
 
     bool contains_entity(const ObstacleRef& e) const {
         bool found = false;
-        map.for_each([&](ObstacleKey, const ObstacleRef& v) { if (v == e) found = true; });
+        map.for_each([&](ObstacleKey, const ObstacleRef& v) {
+            if (v == e) found = true;
+        });
         return found;
     }
     ObstacleKey key_of_entity(const ObstacleRef& e) const {
         ObstacleKey out = NULL_KEY;
-        map.for_each([&](ObstacleKey k, const ObstacleRef& v) { if (v == e) out = k; });
+        map.for_each([&](ObstacleKey k, const ObstacleRef& v) {
+            if (v == e) out = k;
+        });
         return out;
     }
     void remove_by_entity(const ObstacleRef& e) {
@@ -112,7 +136,9 @@ struct ObstacleCollector {
         remove_by_key(k);
     }
     template <class F>
-    void for_each(F f) const { map.for_each(f); }
+    void for_each(F f) const {
+        map.for_each(f);
+    }
 };
 
 } // namespace nest_physics

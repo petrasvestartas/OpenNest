@@ -24,7 +24,9 @@ struct SampleEval {
     static SampleEval invalid() { return {SampleKind::Invalid, 0.0f}; }
 };
 
-inline int rank_of(SampleKind k) { return k == SampleKind::Clear ? 0 : (k == SampleKind::Collision ? 1 : 2); }
+inline int rank_of(SampleKind k) {
+    return k == SampleKind::Clear ? 0 : (k == SampleKind::Collision ? 1 : 2);
+}
 
 // returns <0 if a<b, 0 if equal, >0 if a>b (a "less" means better)
 inline int sample_cmp(const SampleEval& a, const SampleEval& b) {
@@ -34,9 +36,15 @@ inline int sample_cmp(const SampleEval& a, const SampleEval& b) {
     if (FPA(a.loss) == FPA(b.loss)) return 0;
     return a.loss < b.loss ? -1 : 1;
 }
-inline bool operator<(const SampleEval& a, const SampleEval& b) { return sample_cmp(a, b) < 0; }
-inline bool operator==(const SampleEval& a, const SampleEval& b) { return sample_cmp(a, b) == 0; }
-inline bool operator!=(const SampleEval& a, const SampleEval& b) { return sample_cmp(a, b) != 0; }
+inline bool operator<(const SampleEval& a, const SampleEval& b) {
+    return sample_cmp(a, b) < 0;
+}
+inline bool operator==(const SampleEval& a, const SampleEval& b) {
+    return sample_cmp(a, b) == 0;
+}
+inline bool operator!=(const SampleEval& a, const SampleEval& b) {
+    return sample_cmp(a, b) != 0;
+}
 
 struct SampleEvaluator {
     virtual ~SampleEvaluator() = default;
@@ -57,7 +65,15 @@ inline uint64_t reverse_bits64(uint64_t x) {
 inline std::vector<usize> bit_reversal_order(usize n) {
     std::vector<usize> out;
     if (n == 0) return out;
-    int k = 0; { uint64_t v = n; while (v) { ++k; v >>= 1; } } // bit length of n == 64 - leading_zeros
+    int k = 0;
+    // bit length of n == 64 - leading_zeros
+    {
+        uint64_t v = n;
+        while (v) {
+            ++k;
+            v >>= 1;
+        }
+    }
     out.reserve(n);
     usize i = 0;
     while (out.size() < n) {
@@ -76,19 +92,23 @@ inline std::vector<usize> bit_reversal_order(usize n) {
 // this pose", and a new pose only increments `epoch`. (The first version used a keyed map that was cleared and grown
 // again for every pose, which cost up to a tenth of the run with some hundred parts.)
 struct SpecializedHazardCollector {
-    struct Detected { ObstacleKey okey; ObstacleKind kind; PartKey pk; };
+    struct Detected {
+        ObstacleKey okey;
+        ObstacleKind kind;
+        PartKey pk;
+    };
 
     const Layout* layout;
     const OverlapTracker* ct;
     PartKey current_pk;
     ObstacleKey current_obstacle_key;
-    std::vector<Detected> detected;       // in detection order; [0, loss_cache.first) are summed in loss_cache.second
-    std::vector<uint32_t> stamp;          // per obstacle slot: the epoch in which it was detected
+    std::vector<Detected> detected; // in detection order; [0, loss_cache.first) are summed in loss_cache.second
+    std::vector<uint32_t> stamp;    // per obstacle slot: the epoch in which it was detected
     uint32_t epoch = 1;
     std::pair<usize, f32> loss_cache{0, 0.0f};
     f32 loss_bound = std::numeric_limits<f32>::infinity();
-    std::vector<uint32_t> known_stamp;    // per obstacle slot: the epoch in which known_loss was computed
-    std::vector<f32> known_loss;          // complete weighted loss of this pose against that obstacle
+    std::vector<uint32_t> known_stamp; // per obstacle slot: the epoch in which known_loss was computed
+    std::vector<f32> known_loss;       // complete weighted loss of this pose against that obstacle
 
     SpecializedHazardCollector(const Layout& l, const OverlapTracker& ct_, PartKey current_pk_)
         : layout(&l), ct(&ct_), current_pk(current_pk_) {
@@ -97,7 +117,7 @@ struct SpecializedHazardCollector {
 
     void reload(f32 lb) {
         detected.clear();
-        if (++epoch == 0) {   // wrapped: forget old stamps
+        if (++epoch == 0) { // wrapped: forget old stamps
             std::fill(stamp.begin(), stamp.end(), 0u);
             std::fill(known_stamp.begin(), known_stamp.end(), 0u);
             epoch = 1;
@@ -125,7 +145,10 @@ struct SpecializedHazardCollector {
         const f32 l = calc_weighted_loss(Detected{okey, entity.kind, entity.pk}, shape,
                                          [&](f32 weighted) { return stopped = too_much(weighted); });
         if (!stopped) {
-            if (okey.idx >= known_stamp.size()) { known_stamp.resize(okey.idx + 1, 0u); known_loss.resize(okey.idx + 1, 0.0f); }
+            if (okey.idx >= known_stamp.size()) {
+                known_stamp.resize(okey.idx + 1, 0u);
+                known_loss.resize(okey.idx + 1, 0.0f);
+            }
             known_stamp[okey.idx] = epoch;
             known_loss[okey.idx] = l;
         }
@@ -141,7 +164,7 @@ struct SpecializedHazardCollector {
             const Polygon& other_shape = *layout->placed_parts[obs.pk].shape;
             f32 weight = ct->get_pair_weight(current_pk, obs.pk);
             f32 loss = pairwise_overlap_loss_capped(other_shape, shape, [&](f32 l) { return too_much(l * weight); });
-            return loss == 0.0f ? 0.0f : loss * weight;   // overflow guard: 0 x inf weight is NaN
+            return loss == 0.0f ? 0.0f : loss * weight; // overflow guard: 0 x inf weight is NaN
         } else if (obs.kind == ObstacleKind::Exterior) {
             f32 loss = containment_overlap_loss(shape, layout->container.collision_outer->bbox);
             f32 weight = ct->get_container_weight(current_pk);
@@ -171,9 +194,8 @@ struct SpecializedHazardCollector {
                       [](const Detected& a, const Detected& b) { return a.okey.idx < b.okey.idx; });
             f32 extra = 0.0f;
             for (usize i = n_summed; i < detected.size(); ++i) {
-                extra += calc_weighted_loss(detected[i], shape, [&](f32 weighted) {
-                    return cached_loss + (extra + weighted) > loss_bound;
-                });
+                extra += calc_weighted_loss(
+                    detected[i], shape, [&](f32 weighted) { return cached_loss + (extra + weighted) > loss_bound; });
                 if (cached_loss + extra > loss_bound) break;
             }
             loss_cache = {detected.size(), cached_loss + extra};
@@ -233,7 +255,8 @@ struct InitialEvaluator : SampleEvaluator {
         const CollisionEngine& engine = layout->engine_ref();
         AffineTransform transf = dt.compose();
         NoFilter nf;
-        if (engine.detect_surrogate_collision(part->collision_shape->surrogate_ref(), transf, nf)) return SampleEval::invalid();
+        if (engine.detect_surrogate_collision(part->collision_shape->surrogate_ref(), transf, nf))
+            return SampleEval::invalid();
         shape_buff.transform_from(*part->collision_shape, transf);
         if (engine.detect_poly_collision(shape_buff, nf)) return SampleEval::invalid();
         Point poi = shape_buff.poi.center;
@@ -249,14 +272,17 @@ struct RelaxEvaluator : SampleEvaluator {
     const Layout* layout;
     const Part* part;
     SpecializedHazardCollector collector;
-    Neighbours& neighbours;               // memory of the caller, reused from part to part
+    Neighbours& neighbours; // memory of the caller, reused from part to part
     Polygon shape_buff;
     std::vector<usize> edge_order;
     usize n_evals_ = 0;
 
     RelaxEvaluator(const Layout& l, const Part& it, PartKey current_pk, const OverlapTracker& ct, Neighbours& nb)
-        : layout(&l), part(&it), collector(l, ct, current_pk),
-          neighbours(nb), shape_buff(*it.collision_shape),
+        : layout(&l),
+          part(&it),
+          collector(l, ct, current_pk),
+          neighbours(nb),
+          shape_buff(*it.collision_shape),
           edge_order(bit_reversal_order(it.collision_shape->n_vertices())) {
         neighbours.begin(l, ct, current_pk, collector.current_obstacle_key);
     }
@@ -265,9 +291,12 @@ struct RelaxEvaluator : SampleEvaluator {
         ++n_evals_;
         const CollisionEngine& engine = layout->engine_ref();
         f32 loss_bound;
-        if (upper_bound && upper_bound->kind == SampleKind::Collision) loss_bound = upper_bound->loss;
-        else if (upper_bound && upper_bound->kind == SampleKind::Clear) loss_bound = 0.0f;
-        else loss_bound = std::numeric_limits<f32>::infinity();
+        if (upper_bound && upper_bound->kind == SampleKind::Collision)
+            loss_bound = upper_bound->loss;
+        else if (upper_bound && upper_bound->kind == SampleKind::Clear)
+            loss_bound = 0.0f;
+        else
+            loss_bound = std::numeric_limits<f32>::infinity();
 
         collector.reload(loss_bound);
         shape_buff.transform_from(*part->collision_shape, dt.compose());
@@ -275,21 +304,33 @@ struct RelaxEvaluator : SampleEvaluator {
 
         f32 loss = 0.0f;
         usize n_collisions = 0;
-        const auto answer = neighbours.evaluate(shape_buff, edge_order, loss_bound,
-            [&](ObstacleKey okey, const ObstacleRef& entity, auto too_much) { return collector.loss_ahead(okey, entity, shape_buff, too_much); },
+        const auto answer = neighbours.evaluate(
+            shape_buff, edge_order, loss_bound,
+            [&](ObstacleKey okey, const ObstacleRef& entity, auto too_much) {
+                return collector.loss_ahead(okey, entity, shape_buff, too_much);
+            },
             loss, n_collisions);
         if (answer == Neighbours::Answer::TooBad || (answer == Neighbours::Answer::Loss && loss > loss_bound)) {
             NP_COUNT(evals_cut);
             return SampleEval::invalid();
         }
         if (answer == Neighbours::Answer::Loss) {
-            if (n_collisions == 0) { NP_COUNT(evals_clear); return SampleEval::clear(0.0f); }
+            if (n_collisions == 0) {
+                NP_COUNT(evals_clear);
+                return SampleEval::clear(0.0f);
+            }
             return SampleEval::collision(loss);
         }
 
         collect_poly_collisions_in_detector_custom(engine, shape_buff, collector, edge_order);
-        if (collector.early_terminate(shape_buff)) { NP_COUNT(evals_cut); return SampleEval::invalid(); }
-        if (collector.is_empty()) { NP_COUNT(evals_clear); return SampleEval::clear(0.0f); }
+        if (collector.early_terminate(shape_buff)) {
+            NP_COUNT(evals_cut);
+            return SampleEval::invalid();
+        }
+        if (collector.is_empty()) {
+            NP_COUNT(evals_clear);
+            return SampleEval::clear(0.0f);
+        }
         return SampleEval::collision(collector.loss(shape_buff));
     }
     usize n_evals() const override { return n_evals_; }

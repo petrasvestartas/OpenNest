@@ -31,7 +31,7 @@ struct SurrogateConfig {
 struct Polygon; // fwd
 
 struct Surrogate {
-    std::vector<Circle> poles;          // poles[0] is the POI; sorted by generation
+    std::vector<Circle> poles; // poles[0] is the POI; sorted by generation
     std::vector<Edge> piers;
     std::vector<usize> convex_hull_indices;
     f32 convex_hull_area = 0.0f;

@@ -21,7 +21,10 @@ class PreparedKeepouts {
     std::map<std::vector<f32>, std::shared_ptr<Polygon>> known;
 
 public:
-    void clear() { std::lock_guard<std::mutex> lk(mtx); known.clear(); }
+    void clear() {
+        std::lock_guard<std::mutex> lk(mtx);
+        known.clear();
+    }
 
     std::shared_ptr<Polygon> get(const SourceShape& s, const SurrogateConfig& circles) {
         auto prepare = [&] {
@@ -29,11 +32,21 @@ public:
             shape->generate_surrogate(circles);
             return shape;
         };
-        if (s.shape.surrogate) return prepare();          // a placed part as keep-out: may bring circles of its own
+        if (s.shape.surrogate) return prepare(); // a placed part as keep-out: may bring circles of its own
         // Everything the result depends on; apart from the outline, all of it is the same during a solve.
         const Polygon& p = s.shape;
-        std::vector<f32> key = {p.area, p.diameter, p.poi.center.x, p.poi.center.y, p.poi.radius, s.modify_config.simplify_tolerance.value_or(-1.0f),
-                                g_simpl_maxdev, (f32)g_simpl_sym, (f32)g_simpl_bbox, (f32)g_geom_fixes, (f32)circles.n_ff_poles, (f32)circles.n_ff_piers};
+        std::vector<f32> key = {p.area,
+                                p.diameter,
+                                p.poi.center.x,
+                                p.poi.center.y,
+                                p.poi.radius,
+                                s.modify_config.simplify_tolerance.value_or(-1.0f),
+                                g_simpl_maxdev,
+                                (f32)g_simpl_sym,
+                                (f32)g_simpl_bbox,
+                                (f32)g_geom_fixes,
+                                (f32)circles.n_ff_poles,
+                                (f32)circles.n_ff_piers};
         const auto cutoff = s.modify_config.narrow_concavity_cutoff.value_or(std::make_pair(-1.0f, -1.0f));
         key.insert(key.end(), {cutoff.first, cutoff.second});
         for (const auto& [n, coverage] : circles.n_pole_limits) key.insert(key.end(), {(f32)n, coverage});
@@ -69,8 +82,14 @@ struct Strip {
     Strip(f32 h, CollisionConfig engine, ShapeModifyConfig smc, f32 w)
         : fixed_height(h), collision_config(engine), shape_modify_config(smc), width(w) {}
 
-    void set_width(f32 w) { assert(w > 0.0f); width = w; }
-    void set_holes(std::vector<Polygon> h) { holes = std::move(h); holes_qz.reset(); }
+    void set_width(f32 w) {
+        assert(w > 0.0f);
+        width = w;
+    }
+    void set_holes(std::vector<Polygon> h) {
+        holes = std::move(h);
+        holes_qz.reset();
+    }
 
     Container to_container() const {
         usize id;
@@ -101,7 +120,7 @@ struct Strip {
             holes_qz = std::make_shared<const QualityZone>(std::move(qz));
         }
         std::vector<QualityZone> qzs;
-        qzs.push_back(*holes_qz);   // copy shares the immutable shape pointers
+        qzs.push_back(*holes_qz); // copy shares the immutable shape pointers
         return Container::make(id, std::move(os), std::move(qzs), collision_config);
     }
 
@@ -165,8 +184,7 @@ struct StripProblem {
     Layout layout;
     std::vector<usize> part_demand_qtys;
 
-    explicit StripProblem(StripInstance inst)
-        : instance(std::move(inst)) {
+    explicit StripProblem(StripInstance inst) : instance(std::move(inst)) {
         for (auto& [_, qty] : instance.parts) part_demand_qtys.push_back(qty);
         strip = instance.base_strip;
         layout = Layout(strip.to_container());
@@ -179,9 +197,8 @@ struct StripProblem {
 
     void fit_strip() {
         f32 item_x_max = -std::numeric_limits<f32>::infinity();
-        layout.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-            item_x_max = max_f(item_x_max, pi.shape->bbox.x_max);
-        });
+        layout.placed_parts.for_each(
+            [&](PartKey, const PlacedPart& pi) { item_x_max = max_f(item_x_max, pi.shape->bbox.x_max); });
         item_x_max *= 1.00001f;
         f32 fitted = item_x_max + (strip.shape_modify_config.offset.value_or(0.0f));
         change_strip_width(fitted);

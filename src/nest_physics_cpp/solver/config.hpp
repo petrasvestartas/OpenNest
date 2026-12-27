@@ -53,12 +53,11 @@ inline SolverConfig default_solver_config() {
     SolverConfig c;
     c.rng_seed = std::nullopt;
     c.expl_cfg = ExplorationConfig{
-        0.001f, 9.0 * 60.0, std::nullopt, 0.25f,
-        RelaxConfig{200, 3, 3, 0, SampleConfig{50, 25, 3}},
-        0.75f};
-    c.cmpr_cfg = CompressionConfig{
-        {0.0005f, 0.00001f}, 60.0, ShrinkDecayStrategy::time_based(),
-        RelaxConfig{100, 5, 3, 0, SampleConfig{50, 25, 3}}};
+        0.001f, 9.0 * 60.0, std::nullopt, 0.25f, RelaxConfig{200, 3, 3, 0, SampleConfig{50, 25, 3}}, 0.75f};
+    c.cmpr_cfg = CompressionConfig{{0.0005f, 0.00001f},
+                                   60.0,
+                                   ShrinkDecayStrategy::time_based(),
+                                   RelaxConfig{100, 5, 3, 0, SampleConfig{50, 25, 3}}};
     c.collision_config = CollisionConfig{};
     c.collision_config.quadtree_depth = 4;
     c.collision_config.cd_threshold = 16;

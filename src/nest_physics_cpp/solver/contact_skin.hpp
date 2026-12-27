@@ -53,25 +53,37 @@ inline std::optional<Polygon> offset_inward(const Polygon& p, f32 d) {
     const f32 MITER_LIMIT = 4.0f;
     std::vector<Point> out(n);
     for (usize i = 0; i < n; ++i) {
-        const Point& n0 = nrm[(i + n - 1) % n];   // edge INTO vertex i
-        const Point& n1 = nrm[i];                 // edge OUT of vertex i
+        const Point& n0 = nrm[(i + n - 1) % n]; // edge INTO vertex i
+        const Point& n1 = nrm[i];               // edge OUT of vertex i
         f32 den = 1.0f + (n0.x * n1.x + n0.y * n1.y);
         f32 sx, sy;
-        if (den <= 1e-6f) { sx = n1.x; sy = n1.y; }          // ~180 deg spike: step along one normal
-        else {
-            sx = (n0.x + n1.x) / den; sy = (n0.y + n1.y) / den;
+        // ~180 deg spike: step along one normal
+        if (den <= 1e-6f) {
+            sx = n1.x;
+            sy = n1.y;
+        } else {
+            sx = (n0.x + n1.x) / den;
+            sy = (n0.y + n1.y) / den;
             f32 m = std::sqrt(sx * sx + sy * sy);
-            if (m > MITER_LIMIT) { sx = sx / m * MITER_LIMIT; sy = sy / m * MITER_LIMIT; }
+            if (m > MITER_LIMIT) {
+                sx = sx / m * MITER_LIMIT;
+                sy = sy / m * MITER_LIMIT;
+            }
         }
         out[i] = Point(p.vertices[i].x + d * sx, p.vertices[i].y + d * sy);
     }
-    try { return Polygon::create(std::move(out)); } catch (...) { return std::nullopt; }
+    try {
+        return Polygon::create(std::move(out));
+    } catch (...) {
+        return std::nullopt;
+    }
 }
 
 // Certificate that `in` lies wholly within `out`: every vertex inside and no edge crossing. For two
 // simple polygons that is exactly the subset relation.
 inline bool poly_subset(const Polygon& in, const Polygon& out) {
-    for (const auto& v : in.vertices) if (!collides(out, v)) return false;
+    for (const auto& v : in.vertices)
+        if (!collides(out, v)) return false;
     for (usize i = 0; i < in.n_vertices(); ++i)
         for (usize j = 0; j < out.n_vertices(); ++j)
             if (collides(in.edge(i), out.edge(j))) return false;

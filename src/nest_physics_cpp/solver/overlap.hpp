@@ -88,7 +88,11 @@ inline f32 overlap_depth_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 e
     f32 x2[CAP], y2[CAP], r2[CAP];
     usize n2 = sp2.poles.size();
     if (n2 > CAP) n2 = CAP;
-    for (usize j = 0; j < n2; ++j) { x2[j] = sp2.poles[j].center.x; y2[j] = sp2.poles[j].center.y; r2[j] = sp2.poles[j].radius; }
+    for (usize j = 0; j < n2; ++j) {
+        x2[j] = sp2.poles[j].center.x;
+        y2[j] = sp2.poles[j].center.y;
+        r2[j] = sp2.poles[j].radius;
+    }
     const f32 two_eps = 2.0f * epsilon, eps2 = epsilon * epsilon;
     f32 depth_sum = 0.0f, depth_max = 0.0f;
     f32 dist[CAP];
@@ -186,7 +190,8 @@ struct OverlapEntry {
 inline bool g_loss_guard = true;
 inline f32 g_gls_weight_cap = 1e10f;
 inline std::atomic<long long> g_gls_overflows{0};
-inline std::atomic<long long> g_gls_nan_hazards{0};   // of those, entries with zero loss: weight x loss would be NaN without the guard
+inline std::atomic<long long> g_gls_nan_hazards{
+    0}; // of those, entries with zero loss: weight x loss would be NaN without the guard
 
 struct PairMatrix {
     usize size = 0;
@@ -205,10 +210,10 @@ struct PairMatrix {
 // ---- tracker.rs : OverlapTracker ----
 struct OverlapTracker {
     usize size = 0;
-    SecondaryMap<usize> pk_idx_map;        // PartKey -> index
+    SecondaryMap<usize> pk_idx_map; // PartKey -> index
     PairMatrix pair_collisions;
     std::vector<OverlapEntry> container_collisions;
-    std::vector<OverlapEntry> hole_collisions;     // per-part: aggregated penetration into sheet holes
+    std::vector<OverlapEntry> hole_collisions; // per-part: aggregated penetration into sheet holes
 
     OverlapTracker() = default;
 
@@ -298,12 +303,17 @@ struct OverlapTracker {
 
     void restore_but_keep_weights(const OverlapTracker& cts, const Layout&) {
         pk_idx_map = cts.pk_idx_map;
-        for (usize i = 0; i < pair_collisions.data.size(); ++i) pair_collisions.data[i].loss = cts.pair_collisions.data[i].loss;
-        for (usize i = 0; i < container_collisions.size(); ++i) container_collisions[i].loss = cts.container_collisions[i].loss;
+        for (usize i = 0; i < pair_collisions.data.size(); ++i)
+            pair_collisions.data[i].loss = cts.pair_collisions.data[i].loss;
+        for (usize i = 0; i < container_collisions.size(); ++i)
+            container_collisions[i].loss = cts.container_collisions[i].loss;
         for (usize i = 0; i < hole_collisions.size(); ++i) hole_collisions[i].loss = cts.hole_collisions[i].loss;
     }
 
-    OverlapTracker save() const { NP_COUNT(tracker_copies); return *this; }
+    OverlapTracker save() const {
+        NP_COUNT(tracker_copies);
+        return *this;
+    }
 
     void register_part_move(const Layout& l, PartKey old_pk, PartKey new_pk) {
         usize idx = *pk_idx_map.get(old_pk);
@@ -321,12 +331,15 @@ struct OverlapTracker {
 
         auto upd = [&](OverlapEntry& e) {
             f32 multiplier;
-            if (e.loss == 0.0f) multiplier = GLS_WEIGHT_DECAY;
-            else multiplier = GLS_WEIGHT_MIN_INC_RATIO + (GLS_WEIGHT_MAX_INC_RATIO - GLS_WEIGHT_MIN_INC_RATIO) * (e.loss / max_loss);
+            if (e.loss == 0.0f)
+                multiplier = GLS_WEIGHT_DECAY;
+            else
+                multiplier = GLS_WEIGHT_MIN_INC_RATIO +
+                             (GLS_WEIGHT_MAX_INC_RATIO - GLS_WEIGHT_MIN_INC_RATIO) * (e.loss / max_loss);
             e.weight = max_f(e.weight * multiplier, 1.0f);
-            if (!(e.weight <= F32_MAX)) {                                  // +inf (diagnostic counters only)
+            if (!(e.weight <= F32_MAX)) { // +inf (diagnostic counters only)
                 g_gls_overflows.fetch_add(1, std::memory_order_relaxed);
-                if (e.loss == 0.0f) g_gls_nan_hazards.fetch_add(1, std::memory_order_relaxed);   // 0 x inf
+                if (e.loss == 0.0f) g_gls_nan_hazards.fetch_add(1, std::memory_order_relaxed); // 0 x inf
             }
             if (g_loss_guard && e.weight > g_gls_weight_cap) e.weight = g_gls_weight_cap;
         };
@@ -336,8 +349,10 @@ struct OverlapTracker {
     }
 
     f32 get_pair_weight(PartKey pk1, PartKey pk2) const {
-        return pair_collisions.at(*const_cast<SecondaryMap<usize>&>(pk_idx_map).get(pk1),
-                                  *const_cast<SecondaryMap<usize>&>(pk_idx_map).get(pk2)).weight;
+        return pair_collisions
+            .at(*const_cast<SecondaryMap<usize>&>(pk_idx_map).get(pk1),
+                *const_cast<SecondaryMap<usize>&>(pk_idx_map).get(pk2))
+            .weight;
     }
     usize idx_of(PartKey pk) const { return *const_cast<SecondaryMap<usize>&>(pk_idx_map).get(pk); }
 
@@ -361,14 +376,15 @@ struct OverlapTracker {
         usize idx = idx_of(pk);
         if (container_collisions[idx].loss > 0.0f) return true;
         if (hole_collisions[idx].loss > 0.0f) return true;
-        for (usize i = 0; i < size; ++i) if (pair_collisions.at(idx, i).loss > 0.0f) return true;
+        for (usize i = 0; i < size; ++i)
+            if (pair_collisions.at(idx, i).loss > 0.0f) return true;
         return false;
     }
     // has_loss for every part at once, by tracker index: one pass over the pair matrix. Asking has_loss part by
     // part reads every pair twice and computes its index each time, which showed with some hundred parts.
     std::vector<char> parts_with_loss() const {
         std::vector<char> flagged(size, 0);
-        usize k = 0;                                   // data index of (row, col), col >= row, as calc_idx
+        usize k = 0; // data index of (row, col), col >= row, as calc_idx
         for (usize row = 0; row < size; ++row)
             for (usize col = row; col < size; ++col, ++k)
                 if (pair_collisions.data[k].loss > 0.0f) flagged[row] = flagged[col] = 1;
