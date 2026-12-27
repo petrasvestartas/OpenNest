@@ -7,19 +7,22 @@ namespace on_core {
 enum class LabelState { NoRoom = 0, Inside = 1, Beside = 2 };
 
 struct Label {
-    double x = 0, y = 0;         // middle of the text box
-    double dx = 1, dy = 0;       // reading direction, a unit vector
-    double height = 0;           // text height; without room the largest that fits
+    double x = 0, y = 0;   // middle of the text box
+    double dx = 1, dy = 0; // reading direction, a unit vector
+    double height = 0;     // text height; without room the largest that fits
     LabelState state = LabelState::NoRoom;
 };
 
 // The lines of one part. Rings are closed implicitly; a repeated first point does no harm.
 struct LabelPart {
-    std::vector<std::vector<double>> rings;     // outline and holes, x,y after each other
-    std::vector<std::vector<double>> markings;  // lines to keep clear of where there is room
+    std::vector<std::vector<double>> rings;    // outline and holes, x,y after each other
+    std::vector<std::vector<double>> markings; // lines to keep clear of where there is room
 };
 
-struct TextBox { double width = 0, height = 0; };   // of the text with height 1
+// of the text with height 1
+struct TextBox {
+    double width = 0, height = 0;
+};
 
 // Text height for a set of parts when the user gives none.
 double label_height(const std::vector<LabelPart>& parts);

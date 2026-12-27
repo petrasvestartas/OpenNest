@@ -80,8 +80,13 @@ namespace OpenNestCore
             // that no machine follows. A millionth of the size is 0.01 mm there.
             const double FINEST_SHARE = 1e-6;
             if (!(options.Tolerance > 0)) options.Tolerance = Math.Max(options.FileTolerance, FINEST_SHARE * size);
-            var job = new Unroll { Tolerance = options.Tolerance, JoinTolerance = Math.Max(10 * options.Tolerance, JOIN_SHARE * size), Separate = options.Separate,
-                                   Rulings = options.Rulings };
+            var job = new Unroll
+            {
+                Tolerance = options.Tolerance,
+                JoinTolerance = Math.Max(10 * options.Tolerance, JOIN_SHARE * size),
+                Separate = options.Separate,
+                Rulings = options.Rulings
+            };
             var drawn = new UnrollDrawn(job);
             if (!Read(job, geometry, options, drawn)) return null;
 

@@ -12,13 +12,25 @@ namespace {
 
 constexpr double BIG = std::numeric_limits<double>::max();
 
-struct Vec2 { double x, y; };
-struct Rect { double cx = 0, cy = 0, ux = 1, uy = 0, hu = 0, hv = 0; };
+struct Vec2 {
+    double x, y;
+};
+struct Rect {
+    double cx = 0, cy = 0, ux = 1, uy = 0, hu = 0, hv = 0;
+};
 
-Vec3 operator+(const Vec3& a, const Vec3& b) { return {a[0] + b[0], a[1] + b[1], a[2] + b[2]}; }
-Vec3 operator-(const Vec3& a, const Vec3& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
-Vec3 operator*(double s, const Vec3& a) { return {a[0] * s, a[1] * s, a[2] * s}; }
-double dot(const Vec3& a, const Vec3& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+Vec3 operator+(const Vec3& a, const Vec3& b) {
+    return {a[0] + b[0], a[1] + b[1], a[2] + b[2]};
+}
+Vec3 operator-(const Vec3& a, const Vec3& b) {
+    return {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+}
+Vec3 operator*(double s, const Vec3& a) {
+    return {a[0] * s, a[1] * s, a[2] * s};
+}
+double dot(const Vec3& a, const Vec3& b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
 Vec3 cross(const Vec3& a, const Vec3& b) {
     return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
 }
@@ -34,8 +46,10 @@ double turn(const Vec2& o, const Vec2& a, const Vec2& b) {
 
 // Counter-clockwise hull, no repeated point (monotone chain).
 std::vector<Vec2> hull2(std::vector<Vec2> p) {
-    std::stable_sort(p.begin(), p.end(), [](const Vec2& a, const Vec2& b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
-    p.erase(std::unique(p.begin(), p.end(), [](const Vec2& a, const Vec2& b) { return a.x == b.x && a.y == b.y; }), p.end());
+    std::stable_sort(p.begin(), p.end(),
+                     [](const Vec2& a, const Vec2& b) { return a.x < b.x || (a.x == b.x && a.y < b.y); });
+    p.erase(std::unique(p.begin(), p.end(), [](const Vec2& a, const Vec2& b) { return a.x == b.x && a.y == b.y; }),
+            p.end());
     if (p.size() < 3) return p;
     std::vector<Vec2> h;
     const auto add = [&](const Vec2& q, size_t keep) {
@@ -54,10 +68,17 @@ Rect min_area_rectangle(const std::vector<Vec2>& points) {
     Rect r;
     const std::vector<Vec2> h = hull2(points);
     if (h.empty()) return r;
-    if (h.size() == 1) { r.cx = h[0].x; r.cy = h[0].y; return r; }
+    if (h.size() == 1) {
+        r.cx = h[0].x;
+        r.cy = h[0].y;
+        return r;
+    }
     if (h.size() == 2) {
         const double dx = h[1].x - h[0].x, dy = h[1].y - h[0].y, l = std::sqrt(dx * dx + dy * dy);
-        if (l > 1e-15) { r.ux = dx / l; r.uy = dy / l; }
+        if (l > 1e-15) {
+            r.ux = dx / l;
+            r.uy = dy / l;
+        }
         r.cx = (h[0].x + h[1].x) * 0.5;
         r.cy = (h[0].y + h[1].y) * 0.5;
         r.hu = l * 0.5;
@@ -72,8 +93,10 @@ Rect min_area_rectangle(const std::vector<Vec2>& points) {
         double amin = BIG, amax = -BIG, bmin = BIG, bmax = -BIG;
         for (const Vec2& p : h) {
             const double a = p.x * ax + p.y * ay, b = p.x * bx + p.y * by;
-            amin = std::min(amin, a); amax = std::max(amax, a);
-            bmin = std::min(bmin, b); bmax = std::max(bmax, b);
+            amin = std::min(amin, a);
+            amax = std::max(amax, a);
+            bmin = std::min(bmin, b);
+            bmax = std::max(bmax, b);
         }
         const double w = amax - amin, d = bmax - bmin;
         if (w * d < best) {
@@ -85,7 +108,10 @@ Rect min_area_rectangle(const std::vector<Vec2>& points) {
     return r;
 }
 
-struct Box { Vec3 center, u, v, n; double hu, hv, hn; };
+struct Box {
+    Vec3 center, u, v, n;
+    double hu, hv, hn;
+};
 
 std::array<Vec3, 8> corners(const Box& b) {
     std::array<Vec3, 8> out;
@@ -105,7 +131,8 @@ bool least_volume_box(int n, const double* xyz, Box& best) {
     for (const auto& f : hull.faces) {
         Vec3 nrm = cross(at(f[1]) - at(f[0]), at(f[2]) - at(f[0]));
         if (!unitize(nrm)) continue;
-        if (std::any_of(seen.begin(), seen.end(), [&](const Vec3& s) { return std::abs(std::abs(dot(s, nrm)) - 1.0) < 1e-6; }))
+        if (std::any_of(seen.begin(), seen.end(),
+                        [&](const Vec3& s) { return std::abs(std::abs(dot(s, nrm)) - 1.0) < 1e-6; }))
             continue;
         seen.push_back(nrm);
 
@@ -124,8 +151,13 @@ bool least_volume_box(int n, const double* xyz, Box& best) {
         const double height = hi - lo, volume = 4.0 * r.hu * r.hv * height;
         if (volume < best_volume && volume > 0) {
             best_volume = volume;
-            best = {r.cx * u + r.cy * v + ((lo + hi) * 0.5) * nrm, r.ux * u + r.uy * v, -r.uy * u + r.ux * v, nrm,
-                    r.hu, r.hv, height * 0.5};
+            best = {r.cx * u + r.cy * v + ((lo + hi) * 0.5) * nrm,
+                    r.ux * u + r.uy * v,
+                    -r.uy * u + r.ux * v,
+                    nrm,
+                    r.hu,
+                    r.hv,
+                    height * 0.5};
         }
     }
     return best_volume < BIG;
@@ -142,7 +174,10 @@ std::array<Vec3, 8> oriented_box(int n, const double* xyz, const Plane3& plane, 
     std::vector<Vec2> flat(n);
     for (int i = 0; i < n; i++) {
         const Vec3 p = at(i), d = p - plane.origin;
-        for (int k = 0; k < 3; k++) { lo[k] = std::min(lo[k], p[k]); hi[k] = std::max(hi[k], p[k]); }
+        for (int k = 0; k < 3; k++) {
+            lo[k] = std::min(lo[k], p[k]);
+            hi[k] = std::max(hi[k], p[k]);
+        }
         const double z = dot(d, plane.z);
         flat[i] = {dot(d, plane.x), dot(d, plane.y)};
         zmin = std::min(zmin, z);
@@ -156,8 +191,8 @@ std::array<Vec3, 8> oriented_box(int n, const double* xyz, const Plane3& plane, 
 
     const Rect r = min_area_rectangle(flat);
     return corners({plane.origin + r.cx * plane.x + r.cy * plane.y + ((zmin + zmax) * 0.5) * plane.z,
-                    r.ux * plane.x + r.uy * plane.y, -r.uy * plane.x + r.ux * plane.y, plane.z,
-                    r.hu, r.hv, (zmax - zmin) * 0.5});
+                    r.ux * plane.x + r.uy * plane.y, -r.uy * plane.x + r.ux * plane.y, plane.z, r.hu, r.hv,
+                    (zmax - zmin) * 0.5});
 }
 
 } // namespace on_core

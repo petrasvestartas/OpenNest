@@ -16,13 +16,16 @@ struct SampleConfig {
 };
 inline constexpr SampleConfig INITIAL_SAMPLE_CONFIG{1000, 0, 3};
 
-// NP_EXACT_FIT (default ON; NP_LEGACY=1 or NP_EXACT_FIT=0 restores the old behaviour): a part exactly as tall as the
+// NP_EXACT_FIT (default ON; NP_LEGACY=1 or NP_EXACT_FIT=0 switches it off): a part exactly as tall as the
 // strip has ONE feasible y, not none (sparrow #159: equal range ends are one candidate). The range is computed in f32
 // from a centred bbox, so it can also come out a rounding error below zero: that is the same single candidate.
 inline bool g_exact_fit = true;
-inline constexpr f32 EXACT_FIT_TOL = 1e-6f;   // x container span; well inside the exit check's bounds_tol
+inline constexpr f32 EXACT_FIT_TOL = 1e-6f; // x container span; well inside the exit check's bounds_tol
 
-struct FRange { f32 start, end; bool is_empty() const { return g_exact_fit ? !(start <= end) : start >= end; } };
+struct FRange {
+    f32 start, end;
+    bool is_empty() const { return g_exact_fit ? !(start <= end) : start >= end; }
+};
 // Positions of [lo, hi] inside [c_min, c_max].
 inline FRange container_range(f32 c_min, f32 c_max, f32 lo, f32 hi) {
     FRange r{c_min - lo, c_max - hi};
@@ -30,7 +33,9 @@ inline FRange container_range(f32 c_min, f32 c_max, f32 lo, f32 hi) {
         r.start = r.end = 0.5f * (r.start + r.end);
     return r;
 }
-inline FRange intersect_range(FRange a, FRange b) { return {max_f(a.start, b.start), min_f(a.end, b.end)}; }
+inline FRange intersect_range(FRange a, FRange b) {
+    return {max_f(a.start, b.start), min_f(a.end, b.end)};
+}
 
 // ---- uniform_sampler.rs ----
 // Global orientation samples for continuous-rotation parts. Default 16 matches the Rust port;
@@ -40,8 +45,8 @@ inline usize ROT_N_SAMPLES = 16;
 // SMART ORIENTATION CANDIDATES (env NP_SMART_ROT=1, set per solve by the C ABI before parts are built).
 // Continuous-rotation parts get a small extra orientation set aligned with their min-area bounding
 // rectangle and their longest outline edge (each + quarter turns); the uniform sampler draws from that
-// set with probability g_smart_rot_p and from the uniform grid otherwise. Off => no smart set is built,
-// no extra RNG draw happens, and every sample is byte-identical to before.
+// set with probability g_smart_rot_p and from the uniform grid otherwise. Off: no smart set is built and
+// no extra random number is drawn.
 inline bool g_smart_rot = false;
 inline f32 g_smart_rot_p = 0.5f;
 // NP_SMART_ROT_TILT (degrees, default 3): rotation tolerance around the smart angle for smart_only parts.
@@ -53,19 +58,29 @@ inline f32 nearest_smart_angle(const std::vector<std::pair<f32, Rect>>& set, f32
     for (const auto& e : set) {
         f32 d = normalize_rotation(r - e.first);
         if (d > PI_F) d -= 2.0f * PI_F;
-        if (std::fabs(d) < bd) { bd = std::fabs(d); best = d; }
+        if (std::fabs(d) < bd) {
+            bd = std::fabs(d);
+            best = d;
+        }
     }
     return r - best;
 }
 
-struct RotEntry { f32 r; FRange x_range, y_range; };
+struct RotEntry {
+    f32 r;
+    FRange x_range, y_range;
+};
 
 // The orientation list UniformBBoxSampler::make enumerates for `part` (identical order and values).
 inline std::vector<f32> sampler_rotations(const Part& part) {
     std::vector<f32> rotations;
     switch (part.allowed_rotation.kind) {
-        case RotationKind::None: rotations = {0.0f}; break;
-        case RotationKind::Discrete: rotations = part.allowed_rotation.discrete; break;
+        case RotationKind::None:
+            rotations = {0.0f};
+            break;
+        case RotationKind::Discrete:
+            rotations = part.allowed_rotation.discrete;
+            break;
         case RotationKind::Continuous: {
             f32 step = (2.0f * PI_F) / static_cast<f32>(ROT_N_SAMPLES);
             for (usize i = 0; i < ROT_N_SAMPLES; ++i) rotations.push_back(static_cast<f32>(i) * step);
@@ -75,11 +90,9 @@ inline std::vector<f32> sampler_rotations(const Part& part) {
     return rotations;
 }
 
-// Precompute (r, bbox of the collision shape rotated by r) for every sampler orientation. The bbox is
-// computed by the SAME transform_from + generate_bounding_box sequence make() runs (bbox depends only on
-// the transformed vertices), so cached and recomputed values are bit-identical. make() rotated the whole
-// shape (vertices + poles) for every orientation on every call (twice per search_placement); at 3600
-// orientations that dominated the search. Filled once per part by build_part (driver.hpp).
+// The box of the collision shape at every orientation of the sampler, computed once per part by build_part
+// (driver.hpp): with 3600 orientations, turning the shape in every search took most of the time. The boxes are
+// computed as make() does it, so they are the same to the last bit.
 inline std::vector<std::pair<f32, Rect>> rotated_bboxes(const Part& part) {
     std::vector<std::pair<f32, Rect>> out;
     std::vector<f32> rotations = sampler_rotations(part);
@@ -103,23 +116,34 @@ inline std::vector<f32> smart_rotation_angles(const Polygon& shape) {
     std::vector<Point> hull = convex_hull_from_points(V);
     f32 best_area = std::numeric_limits<f32>::max(), th_mrr = 0.0f;
     for (usize i = 0; i < hull.size(); ++i) {
-        const Point& a = hull[i]; const Point& b = hull[(i + 1) % hull.size()];
+        const Point& a = hull[i];
+        const Point& b = hull[(i + 1) % hull.size()];
         f32 dx = b.x - a.x, dy = b.y - a.y;
         if (dx == 0.0f && dy == 0.0f) continue;
         f32 ang = std::atan2(dy, dx), c = std::cos(-ang), s = std::sin(-ang);
         f32 x0 = std::numeric_limits<f32>::max(), x1 = -x0, y0 = x0, y1 = -x0;
         for (const auto& p : hull) {
             f32 x = c * p.x - s * p.y, y = s * p.x + c * p.y;
-            x0 = min_f(x0, x); x1 = max_f(x1, x); y0 = min_f(y0, y); y1 = max_f(y1, y);
+            x0 = min_f(x0, x);
+            x1 = max_f(x1, x);
+            y0 = min_f(y0, y);
+            y1 = max_f(y1, y);
         }
         f32 area = (x1 - x0) * (y1 - y0);
-        if (area < best_area) { best_area = area; th_mrr = -ang; }
+        if (area < best_area) {
+            best_area = area;
+            th_mrr = -ang;
+        }
     }
     f32 best_len = -1.0f, th_le = 0.0f;
     for (usize i = 0; i < V.size(); ++i) {
-        const Point& a = V[i]; const Point& b = V[(i + 1) % V.size()];
+        const Point& a = V[i];
+        const Point& b = V[(i + 1) % V.size()];
         f32 dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
-        if (len > best_len) { best_len = len; th_le = -std::atan2(dy, dx); }
+        if (len > best_len) {
+            best_len = len;
+            th_le = -std::atan2(dy, dx);
+        }
     }
     const f32 TWO_PI = 2.0f * PI_F;
     for (f32 base : {th_mrr, th_le})
@@ -129,7 +153,10 @@ inline std::vector<f32> smart_rotation_angles(const Polygon& shape) {
             bool dup = false;
             for (f32 q : out) {
                 f32 d = std::fabs(q - r);
-                if (d < 1e-4f || TWO_PI - d < 1e-4f) { dup = true; break; }
+                if (d < 1e-4f || TWO_PI - d < 1e-4f) {
+                    dup = true;
+                    break;
+                }
             }
             if (!dup) out.push_back(r);
         }
@@ -154,18 +181,21 @@ inline bool fits_strip_height(const Part& part, f32 height, f32 slack = 0.0f) {
     height -= slack;
     auto fits = [&](const Rect& rb) { return !container_range(0.0f, height, rb.y_min, rb.y_max).is_empty(); };
     if (part.smart_rots && part.allowed_rotation.kind == RotationKind::Continuous)
-        for (const auto& e : *part.smart_rots) if (fits(e.second)) return true;
+        for (const auto& e : *part.smart_rots)
+            if (fits(e.second)) return true;
     if (part.rot_bboxes) {
-        for (const auto& e : *part.rot_bboxes) if (fits(e.second)) return true;
+        for (const auto& e : *part.rot_bboxes)
+            if (fits(e.second)) return true;
         return false;
     }
-    for (const auto& e : rotated_bboxes(part)) if (fits(e.second)) return true;
+    for (const auto& e : rotated_bboxes(part))
+        if (fits(e.second)) return true;
     return false;
 }
 
 struct UniformBBoxSampler {
     std::vector<RotEntry> rot_entries;
-    std::vector<RotEntry> smart_entries;   // empty unless the part carries a smart set (NP_SMART_ROT)
+    std::vector<RotEntry> smart_entries; // empty unless the part carries a smart set (NP_SMART_ROT)
 
     static std::optional<UniformBBoxSampler> make(Rect sample_bbox, const Part& part, Rect container_bbox) {
         FRange sample_x{sample_bbox.x_min, sample_bbox.x_max};
@@ -183,7 +213,7 @@ struct UniformBBoxSampler {
         auto consider = [&](f32 r, const Rect& rb) { consider_into(rot_entries, r, rb); };
         if (part.smart_rots && part.allowed_rotation.kind == RotationKind::Continuous)
             for (const auto& [r, rb] : *part.smart_rots) consider_into(smart_entries, r, rb);
-        if (part.smart_only && !smart_entries.empty()) {   // big part: smart set only (no uniform grid)
+        if (part.smart_only && !smart_entries.empty()) { // big part: smart set only (no uniform grid)
             UniformBBoxSampler s;
             s.smart_entries = std::move(smart_entries);
             return s;
@@ -192,9 +222,15 @@ struct UniformBBoxSampler {
         // means ROT_N_SAMPLES is unchanged since build_part) -> identical (r, rb) sequence.
         usize expected = 0;
         switch (part.allowed_rotation.kind) {
-            case RotationKind::None: expected = 1; break;
-            case RotationKind::Discrete: expected = part.allowed_rotation.discrete.size(); break;
-            case RotationKind::Continuous: expected = ROT_N_SAMPLES; break;
+            case RotationKind::None:
+                expected = 1;
+                break;
+            case RotationKind::Discrete:
+                expected = part.allowed_rotation.discrete.size();
+                break;
+            case RotationKind::Continuous:
+                expected = ROT_N_SAMPLES;
+                break;
         }
         if (part.rot_bboxes && part.rot_bboxes->size() == expected) {
             for (const auto& [r, rb] : *part.rot_bboxes) consider(r, rb);
@@ -214,7 +250,7 @@ struct UniformBBoxSampler {
     }
 
     RigidTransform sample(Rng& rng) const {
-        // smart_entries is empty unless NP_SMART_ROT built a smart set: then no extra draw (byte-identical).
+        // Without a smart set no extra random number is drawn.
         const bool smart = !smart_entries.empty() && (rot_entries.empty() || rng.gen_f32() < g_smart_rot_p);
         const RotEntry& e = smart ? rng.choose(smart_entries) : rng.choose(rot_entries);
         f32 x = rng.random_range_f32(e.x_range.start, e.x_range.end);
@@ -226,17 +262,23 @@ struct UniformBBoxSampler {
 inline RigidTransform convert_sample_to_closest_feasible(RigidTransform dt, const Part& part) {
     f32 fr;
     switch (part.allowed_rotation.kind) {
-        case RotationKind::None: fr = 0.0f; break;
+        case RotationKind::None:
+            fr = 0.0f;
+            break;
         case RotationKind::Continuous:
             fr = (part.smart_only && part.smart_rots && !part.smart_rots->empty())
-                     ? nearest_smart_angle(*part.smart_rots, dt.rotation) : dt.rotation;
+                     ? nearest_smart_angle(*part.smart_rots, dt.rotation)
+                     : dt.rotation;
             break;
         case RotationKind::Discrete: {
             fr = part.allowed_rotation.discrete[0];
             f32 best = std::numeric_limits<f32>::infinity();
             for (f32 r : part.allowed_rotation.discrete) {
                 f32 d = std::fabs(normalize_rotation(dt.rotation - r));
-                if (d < best) { best = d; fr = r; }
+                if (d < best) {
+                    best = d;
+                    fr = r;
+                }
             }
             break;
         }
@@ -273,21 +315,30 @@ struct BestSamples {
         } else {
             bool any_similar = false;
             for (auto& [d, _] : samples)
-                if (dtransfs_are_similar(d, dt, unique_thresh, unique_thresh)) { any_similar = true; break; }
+                if (dtransfs_are_similar(d, dt, unique_thresh, unique_thresh)) {
+                    any_similar = true;
+                    break;
+                }
             if (!any_similar) {
                 if (samples.size() == size) samples.pop_back();
                 accept = true;
             } else {
                 bool better_than_all = true;
                 for (auto& [d, e] : samples)
-                    if (dtransfs_are_similar(d, dt, unique_thresh, unique_thresh) && !(eval < e)) { better_than_all = false; break; }
+                    if (dtransfs_are_similar(d, dt, unique_thresh, unique_thresh) && !(eval < e)) {
+                        better_than_all = false;
+                        break;
+                    }
                 if (better_than_all) {
                     samples.erase(std::remove_if(samples.begin(), samples.end(),
-                                  [&](const std::pair<RigidTransform, SampleEval>& s) {
-                                      return dtransfs_are_similar(s.first, dt, unique_thresh, unique_thresh);
-                                  }), samples.end());
+                                                 [&](const std::pair<RigidTransform, SampleEval>& s) {
+                                                     return dtransfs_are_similar(s.first, dt, unique_thresh,
+                                                                                 unique_thresh);
+                                                 }),
+                                  samples.end());
                     accept = true;
-                } else accept = false;
+                } else
+                    accept = false;
             }
         }
         if (accept) {
@@ -318,11 +369,16 @@ enum class CDAxis { Horizontal, Vertical, ForwardDiag, BackwardDiag, Wiggle };
 inline CDAxis cdaxis_random(Rng& rng, bool rotate) {
     int v = rng.random_range_int(0, rotate ? 6 : 4);
     switch (v) {
-        case 0: return CDAxis::Horizontal;
-        case 1: return CDAxis::Vertical;
-        case 2: return CDAxis::ForwardDiag;
-        case 3: return CDAxis::BackwardDiag;
-        default: return CDAxis::Wiggle; // 4,5
+        case 0:
+            return CDAxis::Horizontal;
+        case 1:
+            return CDAxis::Vertical;
+        case 2:
+            return CDAxis::ForwardDiag;
+        case 3:
+            return CDAxis::BackwardDiag;
+        default:
+            return CDAxis::Wiggle; // 4,5
     }
 }
 
@@ -341,40 +397,65 @@ struct CoordinateDescent {
         f32 tx = pos.tx, ty = pos.ty, r = pos.rotation;
         std::array<std::array<f32, 3>, 2> tr;
         switch (axis) {
-            case CDAxis::Horizontal: tr = {{{tx + sx, ty, r}, {tx - sx, ty, r}}}; break;
-            case CDAxis::Vertical: tr = {{{tx, ty + sy, r}, {tx, ty - sy, r}}}; break;
-            case CDAxis::ForwardDiag: tr = {{{tx + sx, ty + sy, r}, {tx - sx, ty - sy, r}}}; break;
-            case CDAxis::BackwardDiag: tr = {{{tx - sx, ty + sy, r}, {tx + sx, ty - sy, r}}}; break;
-            case CDAxis::Wiggle: tr = {{{tx, ty, r + sr}, {tx, ty, r - sr}}}; break;
+            case CDAxis::Horizontal:
+                tr = {{{tx + sx, ty, r}, {tx - sx, ty, r}}};
+                break;
+            case CDAxis::Vertical:
+                tr = {{{tx, ty + sy, r}, {tx, ty - sy, r}}};
+                break;
+            case CDAxis::ForwardDiag:
+                tr = {{{tx + sx, ty + sy, r}, {tx - sx, ty - sy, r}}};
+                break;
+            case CDAxis::BackwardDiag:
+                tr = {{{tx - sx, ty + sy, r}, {tx + sx, ty - sy, r}}};
+                break;
+            case CDAxis::Wiggle:
+                tr = {{{tx, ty, r + sr}, {tx, ty, r - sr}}};
+                break;
         }
         return std::array<RigidTransform, 2>{RigidTransform(tr[0][2], tr[0][0], tr[0][1]),
-                                              RigidTransform(tr[1][2], tr[1][0], tr[1][1])};
+                                             RigidTransform(tr[1][2], tr[1][0], tr[1][1])};
     }
 
     void tell(RigidTransform new_pos, SampleEval new_eval, Rng& rng) {
         int c = sample_cmp(new_eval, eval);
         bool better = c < 0, worse = c > 0;
-        if (!worse) { pos = new_pos; eval = new_eval; }
+        if (!worse) {
+            pos = new_pos;
+            eval = new_eval;
+        }
         f32 m = better ? CD_STEP_SUCCESS : CD_STEP_FAIL;
         switch (axis) {
-            case CDAxis::Horizontal: t_step_x *= m; break;
-            case CDAxis::Vertical: t_step_y *= m; break;
+            case CDAxis::Horizontal:
+                t_step_x *= m;
+                break;
+            case CDAxis::Vertical:
+                t_step_y *= m;
+                break;
             case CDAxis::ForwardDiag:
-            case CDAxis::BackwardDiag: t_step_x *= std::sqrt(m); t_step_y *= std::sqrt(m); break;
-            case CDAxis::Wiggle: r_step *= m; break;
+            case CDAxis::BackwardDiag:
+                t_step_x *= std::sqrt(m);
+                t_step_y *= std::sqrt(m);
+                break;
+            case CDAxis::Wiggle:
+                r_step *= m;
+                break;
         }
         if (!better) axis = cdaxis_random(rng, wiggle);
     }
 };
 
-inline std::pair<RigidTransform, SampleEval> refine_coord_desc(
-    std::pair<RigidTransform, SampleEval> start, SampleEvaluator& evaluator, CDConfig cfg, Rng& rng) {
+inline std::pair<RigidTransform, SampleEval> refine_coord_desc(std::pair<RigidTransform, SampleEval> start,
+                                                               SampleEvaluator& evaluator, CDConfig cfg, Rng& rng) {
     CoordinateDescent cd;
-    cd.pos = start.first; cd.eval = start.second;
+    cd.pos = start.first;
+    cd.eval = start.second;
     cd.axis = cdaxis_random(rng, cfg.wiggle);
-    cd.t_step_x = cfg.t_step_init; cd.t_step_y = cfg.t_step_init;
+    cd.t_step_x = cfg.t_step_init;
+    cd.t_step_y = cfg.t_step_init;
     cd.t_step_limit = cfg.t_step_limit;
-    cd.r_step = cfg.r_step_init; cd.r_step_limit = cfg.r_step_limit;
+    cd.r_step = cfg.r_step_init;
+    cd.r_step_limit = cfg.r_step_limit;
     cd.wiggle = cfg.wiggle;
     const bool clamp = cfg.clamp_set && !cfg.clamp_set->empty();
     const f32 r0 = clamp ? nearest_smart_angle(*cfg.clamp_set, start.first.rotation) : 0.0f;
@@ -384,8 +465,10 @@ inline std::pair<RigidTransform, SampleEval> refine_coord_desc(
             for (auto& t : *c) t.rotation = std::min(std::max(t.rotation, r0 - cfg.clamp_tilt), r0 + cfg.clamp_tilt);
         SampleEval e0 = evaluator.evaluate_sample((*c)[0], cd.eval);
         SampleEval e1 = evaluator.evaluate_sample((*c)[1], cd.eval);
-        if (sample_cmp(e0, e1) <= 0) cd.tell((*c)[0], e0, rng);
-        else cd.tell((*c)[1], e1, rng);
+        if (sample_cmp(e0, e1) <= 0)
+            cd.tell((*c)[0], e0, rng);
+        else
+            cd.tell((*c)[1], e1, rng);
     }
     return {cd.pos, cd.eval};
 }
@@ -400,16 +483,16 @@ inline void apply_smart_clamp(CDConfig& c, const Part& part) {
 inline CDConfig prerefine_cd_config(const Part& part) {
     f32 md = min_f(part.collision_shape->bbox.width(), part.collision_shape->bbox.height());
     bool wiggle = part.allowed_rotation.kind == RotationKind::Continuous;
-    CDConfig c{md * PRE_REFINE_CD_TL_RATIOS.first, md * PRE_REFINE_CD_TL_RATIOS.second,
-               PRE_REFINE_CD_R_STEPS.first, PRE_REFINE_CD_R_STEPS.second, wiggle};
+    CDConfig c{md * PRE_REFINE_CD_TL_RATIOS.first, md * PRE_REFINE_CD_TL_RATIOS.second, PRE_REFINE_CD_R_STEPS.first,
+               PRE_REFINE_CD_R_STEPS.second, wiggle};
     apply_smart_clamp(c, part);
     return c;
 }
 inline CDConfig final_refine_cd_config(const Part& part) {
     f32 md = min_f(part.collision_shape->bbox.width(), part.collision_shape->bbox.height());
     bool wiggle = part.allowed_rotation.kind == RotationKind::Continuous;
-    CDConfig c{md * SND_REFINE_CD_TL_RATIOS.first, md * SND_REFINE_CD_TL_RATIOS.second,
-               SND_REFINE_CD_R_STEPS.first, SND_REFINE_CD_R_STEPS.second, wiggle};
+    CDConfig c{md * SND_REFINE_CD_TL_RATIOS.first, md * SND_REFINE_CD_TL_RATIOS.second, SND_REFINE_CD_R_STEPS.first,
+               SND_REFINE_CD_R_STEPS.second, wiggle};
     apply_smart_clamp(c, part);
     return c;
 }

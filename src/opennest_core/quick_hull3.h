@@ -5,8 +5,8 @@
 namespace on_core {
 
 struct Hull3 {
-    std::vector<int> points;                // indices of the hull points, highest first
-    std::vector<std::array<int, 3>> faces;  // triangles, counter-clockwise seen from outside
+    std::vector<int> points;               // indices of the hull points, highest first
+    std::vector<std::array<int, 3>> faces; // triangles, counter-clockwise seen from outside
 };
 
 // Convex hull of n points (interleaved x,y,z). Returns false when the points span no volume.

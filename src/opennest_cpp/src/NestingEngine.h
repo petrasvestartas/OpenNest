@@ -21,8 +21,8 @@ namespace nest {
 
 class NestingEngine {
 public:
-    static thread_local NestConfig Config;    // of the search on this thread, for the static helpers
-    NestConfig config;            // per-instance config (for GA seed, placement)
+    static thread_local NestConfig Config; // of the search on this thread, for the static helpers
+    NestConfig config;                     // per-instance config (for GA seed, placement)
 
     NestingEngine() = default;
 

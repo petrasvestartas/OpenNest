@@ -3,7 +3,9 @@
 
 namespace on_core {
 
-struct Circle2 { double x, y, r; };
+struct Circle2 {
+    double x, y, r;
+};
 
 // Pole of inaccessibility: the point inside the first ring, outside the others, furthest from all of them.
 // Rings are interleaved x,y without a closing duplicate. Stops when no better point can improve the radius

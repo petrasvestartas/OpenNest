@@ -15,15 +15,14 @@ namespace nest {
 struct PolygonBounds {
     double x, y, width, height;
     PolygonBounds() : x(0), y(0), width(0), height(0) {}
-    PolygonBounds(double _x, double _y, double _w, double _h)
-        : x(_x), y(_y), width(_w), height(_h) {}
+    PolygonBounds(double _x, double _y, double _w, double _h) : x(_x), y(_y), width(_w), height(_h) {}
 };
 
 /// NFP subclass with bounding box fields (returned by rotatePolygon).
 class PolygonWithBounds : public NFP {
 public:
-    double bx = 0;  // bounds x (shadows NFP::x)
-    double by = 0;  // bounds y
+    double bx = 0; // bounds x (shadows NFP::x)
+    double by = 0; // bounds y
     double width = 0;
     double height = 0;
 };

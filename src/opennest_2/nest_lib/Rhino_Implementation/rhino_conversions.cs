@@ -1,4 +1,4 @@
-﻿using Rhino.Geometry;
+using Rhino.Geometry;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,7 +10,6 @@ namespace nest_lib
         public static Polyline CleanPolyline(Polyline x, double t = 0.01)
         {
             Polyline polyline = new Polyline(x);
-            //polyline.CollapseShortSegments( t);
             polyline.DeleteShortSegments(t);
 
             Polyline polylineClean = new Polyline();
@@ -49,10 +48,8 @@ namespace nest_lib
                     Curve curve = B.Loops[i].To3dCurve();
                     Polyline polyline;
                     curve.TryGetPolyline(out polyline);
-                    //Polyline cleanPoly = CleanPolyline(polyline);
                     polylines[i] = polyline;
 
-                    //len[i] = polyline.Length;
                     len[i] = polyline.BoundingBox.Diagonal.Length;
                 }
 
@@ -72,13 +69,10 @@ namespace nest_lib
             {
                 Mesh[] meshes = Mesh.CreateFromBrep(B);
 
-                //Rhino.RhinoApp.WriteLine(meshes.Length.ToString());
-
                 Mesh mesh = new Mesh();
                 foreach (Mesh m in meshes)
                     mesh.Append(m);
 
-                //Rhino.RhinoDoc.ActiveDoc.Objects.AddMesh(mesh);
                 Polyline[] polylines = mesh.GetOutlines(Plane.WorldXY);
 
                 double[] len = new double[polylines.Length];
@@ -89,17 +83,12 @@ namespace nest_lib
                 }
                 Array.Sort(len, polylines);
 
-                //Rhino.RhinoDoc.ActiveDoc.Objects.AddPolyline(polylines[polylines.Length - 1]);
-
-                //return null;
-
                 return new Polyline[] { polylines[polylines.Length - 1] };
             }
         }
 
         public static Polyline[] MeshLoops(Mesh mesh)
         {
-            //Rhino.RhinoDoc.ActiveDoc.Objects.AddMesh(mesh);
             Polyline[] polylines = mesh.GetOutlines(Plane.WorldXY);
 
             double[] len = new double[polylines.Length];
@@ -109,10 +98,6 @@ namespace nest_lib
                 len[i] = polylines[i].Length;
             }
             Array.Sort(len, polylines);
-
-            //Rhino.RhinoDoc.ActiveDoc.Objects.AddPolyline(polylines[polylines.Length - 1]);
-
-            //return null;
 
             return new Polyline[] { polylines[polylines.Length - 1] };
         }
@@ -186,7 +171,6 @@ namespace nest_lib
 
             //Get average plane for loop of cross product
             plane = new Plane(projectedPolyline[0], AverageNormal(projectedPolyline));
-
 
             return new Tuple<Polyline, Plane>(projectedPolyline, plane);
         }

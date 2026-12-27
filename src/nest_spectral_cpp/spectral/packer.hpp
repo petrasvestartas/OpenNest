@@ -19,27 +19,30 @@
 namespace nsp {
 
 struct SpectralParams {
-    int    num_orientations = 1;     // 1, 4, 6, or 24 (cube-symmetry rotations sampled per item)
-    double height_penalty   = 1e8;   // P: weight on (z/L)^3, biases items toward the floor
-    bool   sort_by_volume   = true;  // greedy largest-first
-    size_t nthreads         = 1;     // pocketfft threads per transform
-    int    clearance_voxels = 0;     // >0 => keep this many empty voxels between parts (and from walls)
+    int num_orientations = 1;    // 1, 4, 6, or 24 (cube-symmetry rotations sampled per item)
+    double height_penalty = 1e8; // P: weight on (z/L)^3, biases items toward the floor
+    bool sort_by_volume = true;  // greedy largest-first
+    size_t nthreads = 1;         // pocketfft threads per transform
+    int clearance_voxels = 0;    // >0 => keep this many empty voxels between parts (and from walls)
     // Optional: per part, the voxels to keep free of other parts, `clearance_voxels` larger on every side than the part's
     // own grid. Without them the part's voxels are grown by the clearance.
     std::vector<Grid> keep_free;
     // Optional: the container may end inside its last voxel. Then the true size of the parts decides at the far walls.
-    std::vector<std::array<double, 3>> extents;             // of the parts from the low corner of their voxels, in voxels
-    std::array<double, 3> reach = {1e300, 1e300, 1e300};    // how far a part may reach: the container less the clearance
+    std::vector<std::array<double, 3>> extents; // of the parts from the low corner of their voxels, in voxels
+    // how far a part may reach: the container less the clearance
+    std::array<double, 3> reach = {1e300, 1e300, 1e300};
 };
 
 struct ItemPlacement {
-    int    item_index = -1;          // index into the original input list
-    bool   placed     = false;
-    int    pos[3]     = {0, 0, 0};   // tray voxel coord of the rotated item's min corner
-    int    orient     = 0;           // index into cube_rotations()
-    Mat3   R          = MAT_IDENTITY;
-    int    rotmin[3]  = {0, 0, 0};   // shift produced when the item grid was rotated (for the world pose)
-    double score      = 0.0;
+    int item_index = -1; // index into the original input list
+    bool placed = false;
+    // tray voxel coord of the rotated item's min corner
+    int pos[3] = {0, 0, 0};
+    int orient = 0; // index into cube_rotations()
+    Mat3 R = MAT_IDENTITY;
+    // shift produced when the item grid was rotated (for the world pose)
+    int rotmin[3] = {0, 0, 0};
+    double score = 0.0;
 };
 
 // Exact voxel-overlap test of `item` placed at `pos` against the tray. Used to verify a candidate the
@@ -69,16 +72,17 @@ inline bool place(const Grid& item, Grid& tray, const int pos[3], int val) {
 
 // One orientation of a part: its voxels, and the voxels that must stay free of other parts.
 struct Turned {
-    int  orient = 0;
-    int  rotmin[3] = {0, 0, 0};
-    Grid solid, footprint;       // footprint = solid grown by the clearance
-    double last[3] = {1e300, 1e300, 1e300};   // largest position of the footprint at which the part keeps off the far walls
+    int orient = 0;
+    int rotmin[3] = {0, 0, 0};
+    Grid solid, footprint; // footprint = solid grown by the clearance
+    // largest position of the footprint at which the part keeps off the far walls
+    double last[3] = {1e300, 1e300, 1e300};
 };
 
 // The orientations of a part that fit the tray. One that repeats the voxels of an earlier one is left out: it would
 // score the same everywhere, and the earlier one wins ties.
-inline std::vector<Turned> turned_part(const Grid& part, const Grid* keep_free, const std::array<double, 3>* extent, int TX, int TY, int TZ,
-                                       const SpectralParams& p) {
+inline std::vector<Turned> turned_part(const Grid& part, const Grid* keep_free, const std::array<double, 3>* extent,
+                                       int TX, int TY, int TZ, const SpectralParams& p) {
     std::vector<Turned> all;
     for (int orient : orientation_indices(p.num_orientations)) {
         Turned t;
@@ -91,7 +95,8 @@ inline std::vector<Turned> turned_part(const Grid& part, const Grid* keep_free, 
         // The search looks for a cell where the footprint is free, but only the part itself is placed: the clearance is a
         // gap, not extra material.
         int shift[3];
-        t.footprint = keep_free ? rotate_by(*keep_free, cube_rotations()[orient], shift) : dilate_box(t.solid, p.clearance_voxels);
+        t.footprint = keep_free ? rotate_by(*keep_free, cube_rotations()[orient], shift)
+                                : dilate_box(t.solid, p.clearance_voxels);
         if (extent) {
             // Turned to its other side, the part starts at the end of its voxels and what they add lies in front of it.
             const Mat3& R = cube_rotations()[orient];
@@ -110,8 +115,8 @@ inline std::vector<Turned> turned_part(const Grid& part, const Grid* keep_free, 
 
 // Greedy pack of items into a TX*TY*TZ tray; item i is a copy of the binary voxel grid parts[item_part[i]]. Fills
 // `tray_out` (voxels tagged 1..n_placed) and returns a placement per item.
-inline std::vector<ItemPlacement> pack(const std::vector<Grid>& parts, const std::vector<int>& item_part,
-                                       int TX, int TY, int TZ, const SpectralParams& p, Grid& tray_out,
+inline std::vector<ItemPlacement> pack(const std::vector<Grid>& parts, const std::vector<int>& item_part, int TX,
+                                       int TY, int TZ, const SpectralParams& p, Grid& tray_out,
                                        bool* used_gpu = nullptr) {
     const int n = (int)item_part.size();
     std::vector<int> order(n);
@@ -135,18 +140,21 @@ inline std::vector<ItemPlacement> pack(const std::vector<Grid>& parts, const std
 
     Correlator corr(TX, TY, TZ, p.nthreads);
     if (used_gpu) *used_gpu = corr.on_gpu();
-    int  n_placed = 0;
+    int n_placed = 0;
     bool tray_changed = true;
-    std::vector<char> part_failed(parts.size(), 0);   // the tray only fills up, so its other copies fail as well
-    std::vector<Turned> turns;                        // of the part `turned`
+    std::vector<char> part_failed(parts.size(), 0); // the tray only fills up, so its other copies fail as well
+    std::vector<Turned> turns;                      // of the part `turned`
     int turned = -1;
 
     Grid phi, collision, prox;
     for (int idx : order) {
         const int part = item_part[idx];
         if (part_failed[part]) continue;
-        if (turned != part) { turns = turned_part(parts[part], part < (int)p.keep_free.size() ? &p.keep_free[part] : nullptr,
-                                part < (int)p.extents.size() ? &p.extents[part] : nullptr, TX, TY, TZ, p); turned = part; }
+        if (turned != part) {
+            turns = turned_part(parts[part], part < (int)p.keep_free.size() ? &p.keep_free[part] : nullptr,
+                                part < (int)p.extents.size() ? &p.extents[part] : nullptr, TX, TY, TZ, p);
+            turned = part;
+        }
         if (tray_changed) {
             distance_field(tray_out, phi);
             corr.set_tray(tray_out);
@@ -159,9 +167,11 @@ inline std::vector<ItemPlacement> pack(const std::vector<Grid>& parts, const std
         ItemPlacement& best = result[idx];
         for (const Turned& t : turns) {
             const Grid& item = t.footprint;
-            if (!corr.correlate(item, collision, prox)) continue;   // no free cell
+            if (!corr.correlate(item, collision, prox)) continue; // no free cell
 
-            auto limit = [&](int cells, int d) { return (int)std::floor(std::min((double)cells, std::max(-1.0, t.last[d]))); };
+            auto limit = [&](int cells, int d) {
+                return (int)std::floor(std::min((double)cells, std::max(-1.0, t.last[d])));
+            };
             const int maxI = limit(TX - item.nx, 0), maxJ = limit(TY - item.ny, 1), maxK = limit(TZ - item.nz, 2);
             for (int i = 0; i <= maxI; i++)
                 for (int j = 0; j <= maxJ; j++)
@@ -169,20 +179,25 @@ inline std::vector<ItemPlacement> pack(const std::vector<Grid>& parts, const std
                         if (collision(i, j, k) != 0) continue;
                         const double s = (double)prox(i, j, k) + height_cost[k];
                         if (!(s < best_score)) continue;
-                        if (overlaps(item, tray_out, i, j, k)) continue;   // exact guard against rounding in the FFT
+                        if (overlaps(item, tray_out, i, j, k)) continue; // exact guard against rounding in the FFT
                         best_score = s;
                         best_turn = &t;
-                        best.pos[0] = i; best.pos[1] = j; best.pos[2] = k;
+                        best.pos[0] = i;
+                        best.pos[1] = j;
+                        best.pos[2] = k;
                     }
         }
-        if (!best_turn) { part_failed[part] = 1; continue; }
+        if (!best_turn) {
+            part_failed[part] = 1;
+            continue;
+        }
 
         best.placed = true;
         best.orient = best_turn->orient;
         best.R = cube_rotations()[best.orient];
         best.score = best_score;
         for (int d = 0; d < 3; d++) {
-            best.pos[d] += std::max(0, p.clearance_voxels);   // min corner of the part itself
+            best.pos[d] += std::max(0, p.clearance_voxels); // min corner of the part itself
             best.rotmin[d] = best_turn->rotmin[d];
         }
         place(best_turn->solid, tray_out, best.pos, ++n_placed);

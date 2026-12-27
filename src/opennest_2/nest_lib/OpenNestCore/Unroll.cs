@@ -100,7 +100,12 @@ namespace OpenNestCore
             var settings = new CoreNative.UnrollSettings
             {
                 struct_size = System.Runtime.InteropServices.Marshal.SizeOf(typeof(CoreNative.UnrollSettings)),
-                separate = Separate ? 1 : 0, rulings = Rulings, tolerance = Tolerance, join_tolerance = JoinTolerance, curvature_limit = CurvatureLimit, gap = Gap
+                separate = Separate ? 1 : 0,
+                rulings = Rulings,
+                tolerance = Tolerance,
+                join_tolerance = JoinTolerance,
+                curvature_limit = CurvatureLimit,
+                gap = Gap
             };
             using (CoreNative.UnrollHandle handle = CoreNative.on_unroll_create(Faces, Filled(_degrees), Filled(_counts), Filled(_knots), Filled(_points),
                        Filled(_loopCounts), Filled(_loopSizes), Filled(_loopPoints), _joints.Count / 8, Filled(_joints), _carriedFaces.Count,

@@ -19,18 +19,13 @@ public:
         Clipper2Lib::Path64 result;
         result.reserve(points.size());
         for (const auto& pt : points) {
-            result.emplace_back(
-                std::llround(pt.x * scale),
-                std::llround(pt.y * scale)
-            );
+            result.emplace_back(std::llround(pt.x * scale), std::llround(pt.y * scale));
         }
         return result;
     }
 
     /// Scale NFP points to Clipper2 integer coordinates.
-    static Clipper2Lib::Path64 ScaleUpPaths(const NFP& p, double scale = 1.0) {
-        return ScaleUpPaths(p.Points, scale);
-    }
+    static Clipper2Lib::Path64 ScaleUpPaths(const NFP& p, double scale = 1.0) { return ScaleUpPaths(p.Points, scale); }
 
     /// Scale + shift NFP points to Clipper2 integer coordinates in one pass.
     /// Eliminates the need to clone+shift an NFP before converting.
@@ -38,10 +33,7 @@ public:
         Clipper2Lib::Path64 result;
         result.reserve(p.Points.size());
         for (const auto& pt : p.Points) {
-            result.emplace_back(
-                std::llround((pt.x + dx) * scale),
-                std::llround((pt.y + dy) * scale)
-            );
+            result.emplace_back(std::llround((pt.x + dx) * scale), std::llround((pt.y + dy) * scale));
         }
         return result;
     }

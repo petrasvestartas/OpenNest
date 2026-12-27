@@ -22,17 +22,10 @@ inline bool g_post_fixes = true;
 // penetration and reported from 0.26 = 0.25 + 0.01, exactly the sum of the two skins.
 inline constexpr f32 OVERLAP_EPS_FRAC = 1e-3f;
 
-// UNIFORM INWARD OFFSET (miter joins, limited). This replaces "scale the polygon toward its area
-// centroid", which is NOT an erosion for a concave part: the centroid of a U / C / ring segment lies
-// OUTSIDE the material, so scaling toward it moves the concave walls OUTWARD into the channel. Measured
-// on a 500x500 U with 150-thick legs, 4 of the 8 "eroded" vertices ended up OUTSIDE the original, up to
-// 0.10 units into the channel (0.15 on a C) — so a bar lying in that channel with a real 0.01-0.05 unit
-// gap was reported as an overlapping pair. A genuine inward offset gives 0.0000 excursion on the same
-// shapes, i.e. shrink(P) really is a subset of P.
-// Reproducible end-to-end through the shipped ABI with np_bench: --shape=u / --shape=c at
-// --holes=0 (no holes anywhere, so the hole exemption is not involved) disagreed with the harness's
-// independent material-overlap measurement on 7 of 24 U/C runs with the centroid version and 0 of 24
-// with this one, on byte-identical layouts.
+// Uniform inward offset (miter joins, limited). Scaling towards the centroid would not do: the centroid of a U or C
+// lies outside the material, so its inner walls would move into the channel, and a bar in that channel with a gap of
+// 0.01 to 0.05 units would count as overlapping (wrong in 7 of 24 runs of np_bench --shape=u and --shape=c, 0 of 24
+// with the offset).
 //
 // CCW is guaranteed by Polygon::create (it reverses on negative area), so the interior is on the LEFT of
 // every edge and the inward unit normal of edge (v_i -> v_i+1) is (-dy, dx)/|e|. The offset vertex is the
@@ -53,25 +46,37 @@ inline std::optional<Polygon> offset_inward(const Polygon& p, f32 d) {
     const f32 MITER_LIMIT = 4.0f;
     std::vector<Point> out(n);
     for (usize i = 0; i < n; ++i) {
-        const Point& n0 = nrm[(i + n - 1) % n];   // edge INTO vertex i
-        const Point& n1 = nrm[i];                 // edge OUT of vertex i
+        const Point& n0 = nrm[(i + n - 1) % n]; // edge INTO vertex i
+        const Point& n1 = nrm[i];               // edge OUT of vertex i
         f32 den = 1.0f + (n0.x * n1.x + n0.y * n1.y);
         f32 sx, sy;
-        if (den <= 1e-6f) { sx = n1.x; sy = n1.y; }          // ~180 deg spike: step along one normal
-        else {
-            sx = (n0.x + n1.x) / den; sy = (n0.y + n1.y) / den;
+        // ~180 deg spike: step along one normal
+        if (den <= 1e-6f) {
+            sx = n1.x;
+            sy = n1.y;
+        } else {
+            sx = (n0.x + n1.x) / den;
+            sy = (n0.y + n1.y) / den;
             f32 m = std::sqrt(sx * sx + sy * sy);
-            if (m > MITER_LIMIT) { sx = sx / m * MITER_LIMIT; sy = sy / m * MITER_LIMIT; }
+            if (m > MITER_LIMIT) {
+                sx = sx / m * MITER_LIMIT;
+                sy = sy / m * MITER_LIMIT;
+            }
         }
         out[i] = Point(p.vertices[i].x + d * sx, p.vertices[i].y + d * sy);
     }
-    try { return Polygon::create(std::move(out)); } catch (...) { return std::nullopt; }
+    try {
+        return Polygon::create(std::move(out));
+    } catch (...) {
+        return std::nullopt;
+    }
 }
 
 // Certificate that `in` lies wholly within `out`: every vertex inside and no edge crossing. For two
 // simple polygons that is exactly the subset relation.
 inline bool poly_subset(const Polygon& in, const Polygon& out) {
-    for (const auto& v : in.vertices) if (!collides(out, v)) return false;
+    for (const auto& v : in.vertices)
+        if (!collides(out, v)) return false;
     for (usize i = 0; i < in.n_vertices(); ++i)
         for (usize j = 0; j < out.n_vertices(); ++j)
             if (collides(in.edge(i), out.edge(j))) return false;
@@ -97,9 +102,8 @@ inline std::optional<Polygon> shrink_verified(const Polygon& p) {
 // the strict test). Callers shrink ONCE per placed part and reuse it across every pair.
 inline bool real_overlap(const Polygon& a, const Polygon& b, const Polygon* sa, const Polygon* sb) {
     // One shrunk copy is enough to tell touching from overlapping: a part that only touches `b` has its shrunk
-    // copy clear of it. The strict test, in which touching counts as an overlap, is left for the pair where both
-    // shrinks were declined. (It used to be taken as soon as one was declined, e.g. for a large plate with fine
-    // detail: every part touching that plate was then reported as overlapping it.)
+    // copy clear of it. The strict test, in which touching counts as an overlap, is only for the pair where both
+    // shrinks were declined: a large plate with fine detail declines, and every part touches it.
     if ((!sa && !sb) || (!g_post_fixes && (!sa || !sb))) return brute_overlap(a, b);
     return brute_overlap(sa ? *sa : a, sb ? *sb : b);
 }

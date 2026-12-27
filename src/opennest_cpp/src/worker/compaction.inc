@@ -4,11 +4,8 @@
 // Compaction — re-place parts into tighter positions using cached NFPs
 // =============================================================================
 
-void NfpWorker::compactPlacements(
-    std::vector<std::shared_ptr<NFP>>& placed,
-    std::vector<PlacementItem>& placements,
-    NFP& sheet, const NestConfig& config)
-{
+void NfpWorker::compactPlacements(std::vector<std::shared_ptr<NFP>>& placed, std::vector<PlacementItem>& placements,
+                                  NFP& sheet, const NestConfig& config) {
     int numParts = static_cast<int>(placed.size());
     if (numParts <= 1) return;
 
@@ -17,7 +14,7 @@ void NfpWorker::compactPlacements(
 
         // Re-place last-placed parts first (they got worst positions)
         for (int ci = numParts - 1; ci >= 0; ci--) {
-            if (aborted()) return;   // cooperative budget/cancel; placements stay valid as-is
+            if (aborted()) return; // cooperative budget/cancel; placements stay valid as-is
             auto& part = placed[ci];
 
             // 1. Get inner NFP (sheet feasible region for this part)
@@ -34,9 +31,13 @@ void NfpWorker::compactPlacements(
                 if (oj == ci) continue;
 
                 auto nfpResult = getOuterNfp(*placed[oj], *part, 0);
-                if (!nfpResult) { error = true; break; }
+                if (!nfpResult) {
+                    error = true;
+                    break;
+                }
 
-                auto clipperNfpPaths = nfpToClipperWithShift(*nfpResult, config.clipperScale, placements[oj].x, placements[oj].y);
+                auto clipperNfpPaths =
+                    nfpToClipperWithShift(*nfpResult, config.clipperScale, placements[oj].x, placements[oj].y);
                 clipper.AddSubject(clipperNfpPaths);
             }
 
@@ -68,8 +69,7 @@ void NfpWorker::compactPlacements(
 
             // Densify edges
             if (config.edgeSamples > 0) {
-                for (auto& nf : feasibleList)
-                    nf = densifyPath(nf, config.edgeSamples);
+                for (auto& nf : feasibleList) nf = densifyPath(nf, config.edgeSamples);
             }
 
             // 4. Score all candidates (same logic as main loop)
@@ -78,9 +78,8 @@ void NfpWorker::compactPlacements(
             for (int oj = 0; oj < numParts; oj++) {
                 if (oj == ci) continue;
                 for (int m = 0; m < placed[oj]->length(); m++) {
-                    allpoints.AddPoint(Point(
-                        (*placed[oj])[m].x + placements[oj].x,
-                        (*placed[oj])[m].y + placements[oj].y));
+                    allpoints.AddPoint(
+                        Point((*placed[oj])[m].x + placements[oj].x, (*placed[oj])[m].y + placements[oj].y));
                 }
             }
 
@@ -100,9 +99,9 @@ void NfpWorker::compactPlacements(
             double bestSx = 0, bestSy = 0;
             bool foundBetter = false;
 
-            const bool bboxScoring = (config.placementType == PlacementTypeEnum::gravity ||
-                                      config.placementType == PlacementTypeEnum::box ||
-                                      config.placementType == PlacementTypeEnum::bottomLeft);
+            const bool bboxScoring =
+                (config.placementType == PlacementTypeEnum::gravity || config.placementType == PlacementTypeEnum::box ||
+                 config.placementType == PlacementTypeEnum::bottomLeft);
             const bool bottomLeft = config.placementType == PlacementTypeEnum::bottomLeft;
             const double abMinX = allbounds.x, abMinY = allbounds.y;
             const double abMaxX = allbounds.x + allbounds.width;
@@ -113,17 +112,14 @@ void NfpWorker::compactPlacements(
             std::vector<int> upperScratch, lowerScratch;
             if (!bboxScoring) {
                 sortedAllPts.reserve(allpoints.length());
-                for (int m = 0; m < allpoints.length(); m++)
-                    sortedAllPts.push_back({allpoints[m].x, allpoints[m].y});
+                for (int m = 0; m < allpoints.length(); m++) sortedAllPts.push_back({allpoints[m].x, allpoints[m].y});
                 std::sort(sortedAllPts.begin(), sortedAllPts.end(), hullPtLess);
                 sortedPartPts.reserve(part->length());
-                for (int m = 0; m < part->length(); m++)
-                    sortedPartPts.push_back({(*part)[m].x, (*part)[m].y});
+                for (int m = 0; m < part->length(); m++) sortedPartPts.push_back({(*part)[m].x, (*part)[m].y});
                 std::sort(sortedPartPts.begin(), sortedPartPts.end(), hullPtLess);
             }
 
-            // Score one candidate shift (scalar min/max for box/gravity — identical math
-            // to the old 8-point polygon + getPolygonBounds, no allocation).
+            // The score of one candidate shift.
             auto scoreShift = [&](double sx, double sy) -> double {
                 double area;
                 if (bboxScoring) {
@@ -133,9 +129,8 @@ void NfpWorker::compactPlacements(
                     const double cmaxy = std::max(abMaxY, partbounds.y + partbounds.height + sy);
                     const double rw = cmaxx - cminx, rh = cmaxy - cminy;
                     area = bottomLeft ? (partbounds.x + sx) + 1e-6 * (partbounds.y + sy)
-                           : (config.placementType == PlacementTypeEnum::gravity)
-                               ? 2.0 * rw + config.heightWeight * rh
-                               : rw * rh;
+                           : (config.placementType == PlacementTypeEnum::gravity) ? 2.0 * rw + config.heightWeight * rh
+                                                                                  : rw * rh;
                     if (config.gravityWeight > 0 && !bottomLeft) {
                         double partCx = partbounds.x + partbounds.width / 2.0 + sx;
                         double partCy = partbounds.y + partbounds.height / 2.0 + sy;
@@ -145,8 +140,8 @@ void NfpWorker::compactPlacements(
                     }
                 } else {
                     // Squeeze mode: hull-area scoring (rewards interlocking)
-                    area = hullAreaMergedSorted(sortedAllPts, sortedPartPts, sx, sy,
-                                                hullScratch, upperScratch, lowerScratch);
+                    area = hullAreaMergedSorted(sortedAllPts, sortedPartPts, sx, sy, hullScratch, upperScratch,
+                                                lowerScratch);
                 }
                 return area;
             };
@@ -158,10 +153,10 @@ void NfpWorker::compactPlacements(
                     const double sy = nf[k].y - (*part)[0].y;
                     double area = scoreShift(sx, sy);
 
-                    if (!bestArea.has_value() ||
-                        area < *bestArea ||
+                    if (!bestArea.has_value() || area < *bestArea ||
                         (GeometryUtil::_almostEqual(*bestArea, area) && (!bestX.has_value() || sx < *bestX)) ||
-                        (GeometryUtil::_almostEqual(*bestArea, area) && bestX.has_value() && GeometryUtil::_almostEqual(sx, *bestX) && sy < bestY)) {
+                        (GeometryUtil::_almostEqual(*bestArea, area) && bestX.has_value() &&
+                         GeometryUtil::_almostEqual(sx, *bestX) && sy < bestY)) {
                         bestArea = area;
                         bestSx = sx;
                         bestSy = sy;
@@ -207,9 +202,7 @@ void NfpWorker::compactPlacements(
                         double tExit = rayFirstHit(feasibleList, Rx, Ry, d[0], d[1]);
                         if (tExit <= 1e-6) continue;
                         // the ray may start ON the boundary heading outside — verify
-                        if (!regionContains(feasibleList,
-                                            Rx + 0.5 * tExit * d[0], Ry + 0.5 * tExit * d[1]))
-                            continue;
+                        if (!regionContains(feasibleList, Rx + 0.5 * tExit * d[0], Ry + 0.5 * tExit * d[1])) continue;
 
                         const double curScore = scoreShift(placements[ci].x, placements[ci].y);
                         // presample (handles non-convex box-mode score), then refine
@@ -217,9 +210,11 @@ void NfpWorker::compactPlacements(
                         const int NS = 16;
                         for (int s = 1; s <= NS; s++) {
                             const double t = tExit * s / NS;
-                            const double sc = scoreShift(placements[ci].x + t * d[0],
-                                                         placements[ci].y + t * d[1]);
-                            if (sc < sBest) { sBest = sc; tBest = t; }
+                            const double sc = scoreShift(placements[ci].x + t * d[0], placements[ci].y + t * d[1]);
+                            if (sc < sBest) {
+                                sBest = sc;
+                                tBest = t;
+                            }
                         }
                         // local ternary refinement around the best sample (gravity
                         // score is convex along the ray; box benefits too locally)
@@ -228,31 +223,33 @@ void NfpWorker::compactPlacements(
                         for (int it = 0; it < 24; it++) {
                             const double m1 = lo + (hi - lo) / 3.0;
                             const double m2 = hi - (hi - lo) / 3.0;
-                            const double f1 = scoreShift(placements[ci].x + m1 * d[0],
-                                                         placements[ci].y + m1 * d[1]);
-                            const double f2 = scoreShift(placements[ci].x + m2 * d[0],
-                                                         placements[ci].y + m2 * d[1]);
-                            if (f1 <= f2) hi = m2; else lo = m1;
+                            const double f1 = scoreShift(placements[ci].x + m1 * d[0], placements[ci].y + m1 * d[1]);
+                            const double f2 = scoreShift(placements[ci].x + m2 * d[0], placements[ci].y + m2 * d[1]);
+                            if (f1 <= f2)
+                                hi = m2;
+                            else
+                                lo = m1;
                         }
                         {
                             const double tm = 0.5 * (lo + hi);
-                            const double sm = scoreShift(placements[ci].x + tm * d[0],
-                                                         placements[ci].y + tm * d[1]);
-                            if (sm < sBest) { sBest = sm; tBest = tm; }
+                            const double sm = scoreShift(placements[ci].x + tm * d[0], placements[ci].y + tm * d[1]);
+                            if (sm < sBest) {
+                                sBest = sm;
+                                tBest = tm;
+                            }
                         }
 
                         if (tBest <= 1e-7 || sBest >= curScore - 1e-6) continue;
                         // landing feasibility insurance: halve on failure (rounding)
                         double tLand = tBest;
                         int halvings = 0;
-                        while (halvings < 6 &&
-                               !regionContains(feasibleList, Rx + tLand * d[0], Ry + tLand * d[1])) {
+                        while (halvings < 6 && !regionContains(feasibleList, Rx + tLand * d[0], Ry + tLand * d[1])) {
                             tLand *= 0.5;
                             halvings++;
                         }
                         if (halvings >= 6) continue;
-                        if (scoreShift(placements[ci].x + tLand * d[0],
-                                       placements[ci].y + tLand * d[1]) >= curScore - 1e-6)
+                        if (scoreShift(placements[ci].x + tLand * d[0], placements[ci].y + tLand * d[1]) >=
+                            curScore - 1e-6)
                             continue;
 
                         placements[ci].x += tLand * d[0];
@@ -267,4 +264,3 @@ void NfpWorker::compactPlacements(
         if (!anyImproved) break;
     }
 }
-

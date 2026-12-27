@@ -23,17 +23,25 @@ using usize = std::size_t;
 
 // Rust f32::min / f32::max propagate the non-NaN operand. Our data is NaN-free,
 // so the simple branch form matches in all real cases and is faster than libm fmin.
-inline f32 min_f(f32 a, f32 b) { return a < b ? a : b; }
-inline f32 max_f(f32 a, f32 b) { return a > b ? a : b; }
-inline f32 sq(f32 x) { return x * x; }
+inline f32 min_f(f32 a, f32 b) {
+    return a < b ? a : b;
+}
+inline f32 max_f(f32 a, f32 b) {
+    return a > b ? a : b;
+}
+inline f32 sq(f32 x) {
+    return x * x;
+}
 // f32::midpoint
-inline f32 midpoint(f32 a, f32 b) { return (a + b) * 0.5f; }
+inline f32 midpoint(f32 a, f32 b) {
+    return (a + b) * 0.5f;
+}
 
 inline constexpr f32 F32_MAX = std::numeric_limits<f32>::max();
 inline constexpr f32 F32_MIN = std::numeric_limits<f32>::lowest(); // Rust f32::MIN == most negative
 inline constexpr f32 PI_F = 3.14159265358979323846f;
 
-// NP_GEOM_FIXES (default ON; NP_LEGACY=1 or NP_GEOM_FIXES=0 restores the old arithmetic byte for byte): the
+// NP_GEOM_FIXES (default ON; NP_LEGACY=1 or NP_GEOM_FIXES=0 switches it off): the
 // jagua-rs 2.0.0 shape-preprocessing fixes (#137, #138) - centroid relative to the first vertex, convex hull with
 // a strict (x, y) sort, narrow-concavity area including the closing vertex, no near-zero-length edges.
 // Set per solve by the C ABI before any shape is built.
@@ -65,7 +73,7 @@ struct FPA {
     FPA(f32 x) : v(x) {}
 
     static bool approx_eq(f32 a, f32 b) {
-        if (a == b) return true;                                  // exact-equality fast path
+        if (a == b) return true;                                                  // exact-equality fast path
         if (std::fabs(a - b) <= std::numeric_limits<f32>::epsilon()) return true; // epsilon branch
         // ULP comparison on order-preserving bits (wrapping_sub + saturating_abs <= 4)
         int32_t ai = static_cast<int32_t>(f32_ordered_bits(a));
@@ -76,12 +84,24 @@ struct FPA {
     }
 };
 
-inline bool operator==(FPA a, FPA b) { return FPA::approx_eq(a.v, b.v); }
-inline bool operator!=(FPA a, FPA b) { return !(a == b); }
+inline bool operator==(FPA a, FPA b) {
+    return FPA::approx_eq(a.v, b.v);
+}
+inline bool operator!=(FPA a, FPA b) {
+    return !(a == b);
+}
 // partial_cmp: Equal if approx-eq, else raw ordering.
-inline bool operator<=(FPA a, FPA b) { return (a == b) || a.v < b.v; }
-inline bool operator>=(FPA a, FPA b) { return (a == b) || a.v > b.v; }
-inline bool operator<(FPA a, FPA b) { return !(a == b) && a.v < b.v; }
-inline bool operator>(FPA a, FPA b) { return !(a == b) && a.v > b.v; }
+inline bool operator<=(FPA a, FPA b) {
+    return (a == b) || a.v < b.v;
+}
+inline bool operator>=(FPA a, FPA b) {
+    return (a == b) || a.v > b.v;
+}
+inline bool operator<(FPA a, FPA b) {
+    return !(a == b) && a.v < b.v;
+}
+inline bool operator>(FPA a, FPA b) {
+    return !(a == b) && a.v > b.v;
+}
 
 } // namespace nest_physics

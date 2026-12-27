@@ -15,7 +15,6 @@ namespace nest {
 
 thread_local NestConfig NestingEngine::Config;
 
-
 Clipper2Lib::Path64 NestingEngine::svgToClipper(const NFP& polygon) {
     return ClipperUtil::ScaleUpPaths(polygon, Config.clipperScale);
 }
@@ -23,19 +22,20 @@ Clipper2Lib::Path64 NestingEngine::svgToClipper(const NFP& polygon) {
 NFP NestingEngine::clipperToSvg(const Clipper2Lib::Path64& polygon) {
     NFP ret;
     for (size_t i = 0; i < polygon.size(); i++) {
-        ret.AddPoint(Point(
-            static_cast<double>(polygon[i].x) / Config.clipperScale,
-            static_cast<double>(polygon[i].y) / Config.clipperScale));
+        ret.AddPoint(Point(static_cast<double>(polygon[i].x) / Config.clipperScale,
+                           static_cast<double>(polygon[i].y) / Config.clipperScale));
     }
     return ret;
 }
-
 
 // Exact mode: fewer vertices along curves, never towards the wrong side. Dropping vertices on both sides took up to
 // 0.01 units from the clearance, which is 10 mm in a model drawn in metres.
 static NFP withoutSmallSteps(const NFP& polygon, bool inside, double tolerance) {
     std::vector<double> xy;
-    for (const Point& p : polygon.Points) { xy.push_back(p.x); xy.push_back(p.y); }
+    for (const Point& p : polygon.Points) {
+        xy.push_back(p.x);
+        xy.push_back(p.y);
+    }
     const auto box = GeometryUtil::getPolygonBounds(polygon);
     const double allowance = std::min(0.01 * tolerance, 1e-4 * std::hypot(box.width, box.height));
     xy = on_core::reduce_ring({polygon.length(), xy.data()}, allowance, inside);
@@ -96,7 +96,8 @@ std::vector<NFP> NestingEngine::polygonOffsetDeepNest(const NFP& polygon, double
 
     double miterLimit = 4;
     Clipper2Lib::ClipperOffset co(miterLimit, Config.curveTolerance * Config.clipperScale);
-    co.AddPaths(offset < 0 ? on_core::shrinkable(p) : Clipper2Lib::Paths64{p}, Clipper2Lib::JoinType::Miter, Clipper2Lib::EndType::Polygon);
+    co.AddPaths(offset < 0 ? on_core::shrinkable(p) : Clipper2Lib::Paths64{p}, Clipper2Lib::JoinType::Miter,
+                Clipper2Lib::EndType::Polygon);
 
     Clipper2Lib::Paths64 newpaths;
     co.Execute(offset * Config.clipperScale, newpaths);
@@ -107,7 +108,6 @@ std::vector<NFP> NestingEngine::polygonOffsetDeepNest(const NFP& polygon, double
     }
     return result;
 }
-
 
 NFP NestingEngine::simplifyFunction(const NFP& polygon, bool inside, const NestConfig& config) {
     // Vertex-reduction tolerance of the non-exact path. 4 x curveTolerance is an ABSOLUTE length
@@ -125,7 +125,7 @@ NFP NestingEngine::simplifyFunction(const NFP& polygon, bool inside, const NestC
     double fixedTolerance = 10 * tolerance * 10 * tolerance;
 
     // Whole-part convex hull: only when the caller asks for it explicitly (NestConfig::simplify).
-    // Never set by a search option or a speed shortcut; the C API ignores the legacy field.
+    // Never set by a search option or a speed shortcut; the C API ignores its field of that name.
     auto hull = config.simplify ? NfpWorker::getHull(polygon) : nullptr;
     if (config.simplify) {
         if (hull && hull->length() > 0) {
@@ -154,14 +154,16 @@ NFP NestingEngine::simplifyFunction(const NFP& polygon, bool inside, const NestC
         if (cleanedEarly.length() < 3) return polygon;
 
         NFP copy;
-        for (int i = 0; i < cleanedEarly.length(); i++)
-            copy.AddPoint(Point(cleanedEarly[i].x, cleanedEarly[i].y));
+        for (int i = 0; i < cleanedEarly.length(); i++) copy.AddPoint(Point(cleanedEarly[i].x, cleanedEarly[i].y));
         copy.push(copy[0]);
 
         std::vector<bool> markedFlags(copy.length(), false);
         for (int i = 0; i < copy.length() - 1; i++) {
             double dx = copy[i + 1].x - copy[i].x, dy = copy[i + 1].y - copy[i].y;
-            if (dx * dx + dy * dy > fixedTolerance) { markedFlags[i] = true; markedFlags[i + 1] = true; }
+            if (dx * dx + dy * dy > fixedTolerance) {
+                markedFlags[i] = true;
+                markedFlags[i + 1] = true;
+            }
         }
         auto simpleDP = Simplify::simplify(copy, tolerance, true, markedFlags);
         if (simpleDP.length() > 0) simpleDP.Points.pop_back();
@@ -170,15 +172,20 @@ NFP NestingEngine::simplifyFunction(const NFP& polygon, bool inside, const NestC
 
         // Conservative offset so the simplified outline encloses the original (no overlap at spacing 0).
         auto offsets = polygonOffsetDeepNest(simpleDP, inside ? -tolerance : tolerance);
-        NFP best; double bestArea = -1; bool hasBest = false;
+        NFP best;
+        double bestArea = -1;
+        bool hasBest = false;
         for (auto& o : offsets) {
             double a = std::fabs(GeometryUtil::polygonArea(o));
-            if (a > bestArea) { bestArea = a; best = o; hasBest = true; }
+            if (a > bestArea) {
+                bestArea = a;
+                best = o;
+                hasBest = true;
+            }
         }
         if (!hasBest || best.length() < 3) return simpleDP;
         return best;
     }
-
 }
 
 void NestingEngine::offsetTree(NFP& t, double offset, const NestConfig& config, std::optional<bool> inside) {
@@ -219,8 +226,8 @@ NFP NestingEngine::cloneTree(const NFP& tree) {
     NFP newtree;
     newtree.Points = tree.Points;
     newtree.exactFlags = tree.exactFlags;
-    newtree.rotationCount = tree.rotationCount;   // per-part rotation override travels with the geometry
-    newtree.ownAngles = tree.ownAngles;           // smart-rotation own orientations, likewise
+    newtree.rotationCount = tree.rotationCount; // per-part rotation override travels with the geometry
+    newtree.ownAngles = tree.ownAngles;         // smart-rotation own orientations, likewise
 
     if (!tree.children.empty()) {
         for (auto& c : tree.children) {
@@ -242,7 +249,7 @@ NFP NestingEngine::cloneTree(const NFP& tree) {
 // order as well. Written from the published descriptions; no third-party code.
 void NestingEngine::injectJostle() {
     const int mode = Config.jostle;
-    if (Config.inputOrder || Config.faithful) return;      // order-deciding step
+    if (Config.inputOrder || Config.faithful) return; // order-deciding step
     if (mode <= 0 || !ga || nests.empty() || !nests[0].fitness.has_value()) return;
     if (ga->population.size() < 5) return;
     const double best = nests[0].fitness.value();
@@ -251,7 +258,12 @@ void NestingEngine::injectJostle() {
     jostleLastFitness_ = best;
 
     std::vector<std::shared_ptr<NFP>> all = ga->population[0].placements;
-    struct Key { int sheet; double x, y; std::shared_ptr<NFP> part; float rot; };
+    struct Key {
+        int sheet;
+        double x, y;
+        std::shared_ptr<NFP> part;
+        float rot;
+    };
     std::vector<Key> keys;
     std::vector<char> used(all.size(), 0);
     int sheetOrder = 0;
@@ -274,17 +286,22 @@ void NestingEngine::injectJostle() {
     std::vector<std::shared_ptr<NFP>> head;
     std::vector<float> headRot;
     for (size_t i = 0; i < all.size(); i++)
-        if (!used[i]) { head.push_back(all[i]); headRot.push_back(ga->population[0].Rotation[i]); }
+        if (!used[i]) {
+            head.push_back(all[i]);
+            headRot.push_back(ga->population[0].Rotation[i]);
+        }
 
     auto make = [&](int variant) {
         std::vector<Key> k = keys;
         if (variant == 2)
             std::stable_sort(k.begin(), k.end(), [](const Key& a, const Key& b) {
-                return a.sheet != b.sheet ? a.sheet < b.sheet : a.y < b.y; });
+                return a.sheet != b.sheet ? a.sheet < b.sheet : a.y < b.y;
+            });
         else
             std::stable_sort(k.begin(), k.end(), [](const Key& a, const Key& b) {
-                return a.sheet != b.sheet ? a.sheet < b.sheet : a.x < b.x; });
-        if (variant == 1) {   // reverse inside every sheet
+                return a.sheet != b.sheet ? a.sheet < b.sheet : a.x < b.x;
+            });
+        if (variant == 1) { // reverse inside every sheet
             size_t i = 0;
             while (i < k.size()) {
                 size_t j = i;
@@ -296,14 +313,20 @@ void NestingEngine::injectJostle() {
         PopulationItem it;
         it.placements = head;
         it.Rotation = headRot;
-        for (auto& e : k) { it.placements.push_back(e.part); it.Rotation.push_back(e.rot); }
+        for (auto& e : k) {
+            it.placements.push_back(e.part);
+            it.Rotation.push_back(e.rot);
+        }
         it.rotationLocked.assign(it.placements.size(), 0);
         it.policy = ga->population[0].policy;
-        if (!ga->population[0].partPolicy.empty()) {       // each part keeps the rule it was placed with
+        if (!ga->population[0].partPolicy.empty()) { // each part keeps the rule it was placed with
             const auto& src = ga->population[0];
             for (auto& part : it.placements)
                 for (size_t q = 0; q < src.placements.size(); q++)
-                    if (src.placements[q]->Id == part->Id) { it.partPolicy.push_back(src.partPolicy[q]); break; }
+                    if (src.placements[q]->Id == part->Id) {
+                        it.partPolicy.push_back(src.partPolicy[q]);
+                        break;
+                    }
             if (it.partPolicy.size() != it.placements.size()) it.partPolicy.clear();
         }
         return it;
@@ -317,7 +340,7 @@ void NestingEngine::injectJostle() {
 }
 
 #ifdef OPENNEST_WEB
-void web_candidate(const NestingEngine& engine, const SheetPlacement& layout);   // tools/web/nfp_web.cpp
+void web_candidate(const NestingEngine& engine, const SheetPlacement& layout); // tools/web/nfp_web.cpp
 #endif
 
 void NestingEngine::ResponseProcessor(SheetPlacement payload) {
@@ -329,7 +352,8 @@ void NestingEngine::ResponseProcessor(SheetPlacement payload) {
     ga->population[payload.index].processing = false;
     ga->population[payload.index].fitness = payload.fitness;
 
-    if (nests.empty() || (nests[0].fitness.has_value() && payload.fitness.has_value() && nests[0].fitness.value() > payload.fitness.value())) {
+    if (nests.empty() || (nests[0].fitness.has_value() && payload.fitness.has_value() &&
+                          nests[0].fitness.value() > payload.fitness.value())) {
         nests.insert(nests.begin(), payload);
         if (static_cast<int>(nests.size()) > config.populationSize) {
             nests.pop_back();
@@ -353,7 +377,8 @@ static void sortParts(std::vector<std::shared_ptr<NFP>>& parts, int order) {
         for (size_t i = 0; i < v.size(); i++) {
             const auto& next = v[(i + 1) % v.size()];
             sum += std::hypot(next.x - v[i].x, next.y - v[i].y);
-            for (size_t j = i + 1; order == 1 && j < v.size(); j++) most = std::max(most, static_cast<double>(std::hypot(v[j].x - v[i].x, v[j].y - v[i].y)));
+            for (size_t j = i + 1; order == 1 && j < v.size(); j++)
+                most = std::max(most, static_cast<double>(std::hypot(v[j].x - v[i].x, v[j].y - v[i].y)));
         }
         return order == 1 ? most : sum;
     };
@@ -450,9 +475,12 @@ void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
             data.individual = ga->population[i];
             data.config = config;
             plainAngles(data.config, data.index);
-            if (config.policyGene && !config.faithful && (data.individual.policy >= 0 || !data.individual.partPolicy.empty())) {
-                data.config.fitnessHeightWeight = std::isnan(config.fitnessHeightWeight) ? config.heightWeight : config.fitnessHeightWeight;
-                if (data.individual.policy >= 0) data.config.heightWeight = config.policyHeightWeight(data.individual.policy);
+            if (config.policyGene && !config.faithful &&
+                (data.individual.policy >= 0 || !data.individual.partPolicy.empty())) {
+                data.config.fitnessHeightWeight =
+                    std::isnan(config.fitnessHeightWeight) ? config.heightWeight : config.fitnessHeightWeight;
+                if (data.individual.policy >= 0)
+                    data.config.heightWeight = config.policyHeightWeight(data.individual.policy);
             }
             data.ids = ids;
             data.sources = sources;
@@ -486,9 +514,15 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
 
     bool finished = true;
     for (size_t i = 0; i < ga->population.size(); i++) {
-        if (!ga->population[i].fitness.has_value()) { finished = false; break; }
+        if (!ga->population[i].fitness.has_value()) {
+            finished = false;
+            break;
+        }
     }
-    if (finished) { ga->generation(); injectJostle(); }
+    if (finished) {
+        ga->generation();
+        injectJostle();
+    }
 
     // ---- Build sheet clones ONCE; assign Id/source/children once (read-only during eval) ----
     std::vector<std::shared_ptr<NFP>> sheets;
@@ -503,7 +537,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
                 auto cln = std::make_shared<NFP>(cloneTree(*poly));
                 cln->Id = sid;
                 cln->source = poly->source;
-                cln->children = poly->children;   // identical for every candidate -> set once here
+                cln->children = poly->children; // identical for every candidate -> set once here
                 sheets.push_back(cln);
                 sheetids.push_back(sid);
                 sheetsources.push_back(static_cast<int>(i));
@@ -532,14 +566,15 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
 
         DataInfo d;
         d.index = i;
-        d.sheets = sheets;                  // shared, read-only
+        d.sheets = sheets; // shared, read-only
         d.sheetids = sheetids;
         d.sheetsources = sheetsources;
         d.sheetchildren = sheetchildren;
         d.config = config;
         plainAngles(d.config, d.index);
         if (config.policyGene && !config.faithful && (srcInd.policy >= 0 || !srcInd.partPolicy.empty())) {
-            d.config.fitnessHeightWeight = std::isnan(config.fitnessHeightWeight) ? config.heightWeight : config.fitnessHeightWeight;
+            d.config.fitnessHeightWeight =
+                std::isnan(config.fitnessHeightWeight) ? config.heightWeight : config.fitnessHeightWeight;
             if (srcInd.policy >= 0) d.config.heightWeight = config.policyHeightWeight(srcInd.policy);
         }
         d.individual.Rotation = srcInd.Rotation;
@@ -550,8 +585,8 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
             auto cl = std::make_shared<NFP>(cloneTree(*srcInd.placements[j]));
             d.ids.push_back(srcInd.placements[j]->Id);
             d.sources.push_back(srcInd.placements[j]->source.value());
-            d.children.push_back(cl->children);   // isolated clone children
-            cl->source = srcInd.placements[j]->source;   // registerSources below needs it
+            d.children.push_back(cl->children);        // isolated clone children
+            cl->source = srcInd.placements[j]->source; // registerSources below needs it
             d.individual.placements.push_back(cl);
         }
         datas[k] = std::move(d);
@@ -572,7 +607,10 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
         std::unordered_set<uint64_t> seen;
         auto mkKey = [](int as, int bs, float ar, float br) -> uint64_t {
             uint64_t k = 1469598103934665603ULL;
-            auto mix = [&](uint64_t v) { k ^= v; k *= 1099511628211ULL; };
+            auto mix = [&](uint64_t v) {
+                k ^= v;
+                k *= 1099511628211ULL;
+            };
             mix(static_cast<uint32_t>(as));
             mix(static_cast<uint32_t>(bs));
             mix(static_cast<uint32_t>(static_cast<int32_t>(std::lround(ar * 10000))));
@@ -589,23 +627,28 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
                 for (int j = 0; j < i; j++) {
                     int as = d.sources[j], bs = d.sources[i];
                     float ar = d.individual.Rotation[j], br = d.individual.Rotation[i];
-                    if (NfpWorker::SymmetricNfp && !config.faithful &&
-                        NfpWorker::latticeAngle(ar) && NfpWorker::latticeAngle(br)) {
+                    if (NfpWorker::SymmetricNfp && !config.faithful && NfpWorker::latticeAngle(ar) &&
+                        NfpWorker::latticeAngle(br)) {
                         symRequests.push_back({as, bs, ar, br,
-                            d.individual.placements[j]->children.empty() &&
-                            d.individual.placements[i]->children.empty()});
+                                               d.individual.placements[j]->children.empty() &&
+                                                   d.individual.placements[i]->children.empty()});
                         continue;
                     }
                     uint64_t key = mkKey(as, bs, ar, br);
                     if (!seen.insert(key).second) continue;
                     DbCacheKey doc;
-                    doc.A = as; doc.B = bs; doc.ARotation = ar; doc.BRotation = br;
-                    if (background.window->db->has(doc)) continue;  // already cached from a previous generation
+                    doc.A = as;
+                    doc.B = bs;
+                    doc.ARotation = ar;
+                    doc.BRotation = br;
+                    if (background.window->db->has(doc)) continue; // already cached from a previous generation
                     NfpPair np;
-                    np.A = d.individual.placements[j].get();  // unrotated clone; process() rotates by ARotation
+                    np.A = d.individual.placements[j].get(); // unrotated clone; process() rotates by ARotation
                     np.B = d.individual.placements[i].get();
-                    np.Asource = as; np.Bsource = bs;
-                    np.ARotation = ar; np.BRotation = br;
+                    np.Asource = as;
+                    np.Bsource = bs;
+                    np.ARotation = ar;
+                    np.BRotation = br;
                     unionPairs.push_back(np);
                 }
             }
@@ -617,21 +660,23 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
         // more than the limit by work leaves: the layouts compute the pairs they come to
         if (!unionPairs.empty() && (NfpWorker::WorkEnd == 0 || NfpWorker::Work + needed <= NfpWorker::WorkEnd)) {
             NfpWorker::Work += needed;
-            NfpWorker::UseParallel = true;                 // saturate all cores for the batch
+            NfpWorker::UseParallel = true; // saturate all cores for the batch
             auto computed = background.pmapDeepNest(unionPairs);
             for (auto& pr : computed) {
-                if (pr.Asource < 0 || pr.Bsource < 0) continue;   // skipped by abort/deadline — don't cache
+                if (pr.Asource < 0 || pr.Bsource < 0) continue; // skipped by abort/deadline — don't cache
                 DbCacheKey doc;
-                doc.A = pr.Asource; doc.B = pr.Bsource;
-                doc.ARotation = pr.ARotation; doc.BRotation = pr.BRotation;
-                if (pr.nfp) doc.nfp = { pr.nfp };
+                doc.A = pr.Asource;
+                doc.B = pr.Bsource;
+                doc.ARotation = pr.ARotation;
+                doc.BRotation = pr.BRotation;
+                if (pr.nfp) doc.nfp = {pr.nfp};
                 background.window->db->insert(doc);
             }
         }
         if (prof) {
-            double ms = std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-ptw).count();
-            std::fprintf(stderr, "  [gen] prewarm(%zu union pairs)=%.0fms  pending=%zu\n",
-                         unionPairs.size(), ms, datas.size());
+            double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ptw).count();
+            std::fprintf(stderr, "  [gen] prewarm(%zu union pairs)=%.0fms  pending=%zu\n", unionPairs.size(), ms,
+                         datas.size());
         }
     };
 
@@ -647,12 +692,16 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
             int total = all;
             if (end > 0) {
                 const long long now = NfpWorker::Work;
-                if (done > 0 && now >= end) { results.resize(done); break; }
+                if (done > 0 && now >= end) {
+                    results.resize(done);
+                    break;
+                }
                 const long long each = done > 0 ? std::max(1LL, (now - begun) / done) : end;
-                total = done + static_cast<int>(std::clamp((end - now) / each, 1LL, static_cast<long long>(all - done)));
+                total =
+                    done + static_cast<int>(std::clamp((end - now) / each, 1LL, static_cast<long long>(all - done)));
             }
             prewarm(done, total);
-            NfpWorker::UseParallel = false;               // no nested threads inside a candidate
+            NfpWorker::UseParallel = false; // no nested threads inside a candidate
             NfpWorker::LayoutEnd = total - done == 1 ? end : 0;
             std::atomic<int> nextIdx{done};
             const int nthreads = std::max(1, std::min(NfpWorker::maxThreads(), total - done));
@@ -673,9 +722,8 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
     }
     NfpWorker::UseParallel = savedParallel;
     if (prof) {
-        double ms = std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-ptp).count();
-        std::fprintf(stderr, "  [gen] place(%zu cands parallel)=%.0fms\n",
-                     datas.size(), ms);
+        double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - ptp).count();
+        std::fprintf(stderr, "  [gen] place(%zu cands parallel)=%.0fms\n", datas.size(), ms);
     }
 
     // ---- Apply results serially (ResponseProcessor mutates ga->population + nests) ----

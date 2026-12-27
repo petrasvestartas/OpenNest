@@ -9,8 +9,7 @@ inline f32 ch_cross(const Point& a, const Point& b, const Point& c) {
 }
 
 inline void grow_convex_hull(std::vector<Point>& h, const Point& next) {
-    while (h.size() >= 2 && ch_cross(h[h.size() - 2], h[h.size() - 1], next) <= 0.0f)
-        h.pop_back();
+    while (h.size() >= 2 && ch_cross(h[h.size() - 2], h[h.size() - 1], next) <= 0.0f) h.pop_back();
     h.push_back(next);
 }
 

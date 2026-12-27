@@ -25,28 +25,28 @@ namespace {
 NestConfig toConfig(const NfpParams* p) {
     NestConfig c;
     // 0 box, 1 gravity, 2 squeeze, 3 bottom-left; anything else behaves as squeeze (as it always did).
-    c.placementType  = (p->placementType >= 0 && p->placementType <= 3) ? static_cast<PlacementTypeEnum>(p->placementType)
-                                                                      : PlacementTypeEnum::squeeze;
-    c.rotations      = p->rotations > 0 ? p->rotations : 1;
-    c.mutationRate   = p->mutationRate;
+    c.placementType = (p->placementType >= 0 && p->placementType <= 3)
+                          ? static_cast<PlacementTypeEnum>(p->placementType)
+                          : PlacementTypeEnum::squeeze;
+    c.rotations = p->rotations > 0 ? p->rotations : 1;
+    c.mutationRate = p->mutationRate;
     c.populationSize = p->populationSize > 0 ? p->populationSize : 1;
-    c.seed           = p->seed;
+    c.seed = p->seed;
     c.curveTolerance = p->curveTolerance;
-    c.clipperScale   = p->clipperScale > 0 ? p->clipperScale : 1e7;
-    c.spacing        = p->spacing;
-    c.sheetSpacing   = p->sheetSpacing;
-    // NfpParams::simplify used to replace every part by its convex hull. A part must be nested as
-    // its own shape, so the field is ignored (kept in the ABI); NFP_X_ALLOWHULL=1 restores it for
-    // comparisons with old results.
-    c.simplify       = p->simplify != 0 && envNumber("NFP_X_ALLOWHULL", 0) != 0;
+    c.clipperScale = p->clipperScale > 0 ? p->clipperScale : 1e7;
+    c.spacing = p->spacing;
+    c.sheetSpacing = p->sheetSpacing;
+    // NfpParams::simplify asks for the convex hull of every part. A part is nested as its own shape, so the field is
+    // ignored; NFP_X_ALLOWHULL=1 obeys it, for comparisons.
+    c.simplify = p->simplify != 0 && envNumber("NFP_X_ALLOWHULL", 0) != 0;
     // (rotationLimit / exploreConcave / clipByHull / clipByRects remain in the C ABI for
     // compatibility but map to nothing: their engine paths were dead code and removed.)
-    c.faithful       = (p->mode == 0);   // mode 0 = faithful parity with the C# engine
-    c.exactNfp       = (p->exactNfp != 0);
+    c.faithful = (p->mode == 0); // mode 0 = faithful parity with the C# engine
+    c.exactNfp = (p->exactNfp != 0);
     // Dedicated opt-in: exact Minkowski void/hole exclusion. Off => fast convex-hull approximation
     // (unchanged default behavior); on => tight packing around non-convex voids (identical for
     // convex voids). useHoles is ignored: older callers send 0 without meaning it, NfpOptions::skipHoles says it.
-    c.exactVoids     = (p->exactVoids != 0);
+    c.exactVoids = (p->exactVoids != 0);
     c.parallelPopulation = (p->mode == 1) && (p->useParallel != 0);
     if (c.faithful) {
         // The canonical C# Background.placeParts has NO compaction / edge-sampling — turn the
@@ -57,9 +57,9 @@ NestConfig toConfig(const NfpParams* p) {
         c.skipEquivalentRotations = false;
     } else {
         // Placement-cost knobs: -1 keeps the NestConfig default; >=0 overrides (0 = off, faster).
-        if (p->edgeSamples >= 0)      c.edgeSamples = p->edgeSamples;
+        if (p->edgeSamples >= 0) c.edgeSamples = p->edgeSamples;
         if (p->compactionPasses >= 0) c.compactionPasses = p->compactionPasses;
-        if (p->tryAllRotations >= 0)  c.tryAllRotations = p->tryAllRotations != 0;
+        if (p->tryAllRotations >= 0) c.tryAllRotations = p->tryAllRotations != 0;
         // Part-aware orientation candidates (faithful mode keeps the canonical grid: forced off).
         c.heightWeight = envNumber("NFP_X_HEIGHTWEIGHT", c.heightWeight);
         c.policyGene = static_cast<int>(envNumber("NFP_X_POLICYGENE", c.policyGene));
@@ -70,17 +70,16 @@ NestConfig toConfig(const NfpParams* p) {
         c.cleanFitness = envNumber("NFP_X_CLEANFITNESS", c.cleanFitness) != 0;
         c.gravityWeight = envNumber("NFP_X_GRAVITYWEIGHT", c.gravityWeight);
         c.skipEquivalentRotations = envNumber("NFP_X_SKIPEQUIVALENTROTATIONS", c.skipEquivalentRotations) != 0;
-        c.smartRotations  = p->smartRotations != 0;
-        c.rotationTiltDeg = (c.smartRotations && p->rotationTiltDeg > 0 && p->rotationTiltDeg < 45)
-                                ? p->rotationTiltDeg : 0.0;
+        c.smartRotations = p->smartRotations != 0;
+        c.rotationTiltDeg =
+            (c.smartRotations && p->rotationTiltDeg > 0 && p->rotationTiltDeg < 45) ? p->rotationTiltDeg : 0.0;
     }
     return c;
 }
 
 // Build the part/sheet NFPs into the context from the flat C arrays. Returns the
 // instance->part-index map (one entry per emitted instance, expansion order).
-std::vector<int> buildInputs(NestingContext& ctx, const Job& job)
-{
+std::vector<int> buildInputs(NestingContext& ctx, const Job& job) {
     const int part_count = job.part_count, sheet_count = job.sheet_count;
     const int *pvc = job.part_vertex_counts, *pqty = job.part_quantities, *prot = job.part_rotations;
     const int *phc = job.part_hole_counts, *phvc = job.part_hole_vertex_counts;
@@ -89,16 +88,15 @@ std::vector<int> buildInputs(NestingContext& ctx, const Job& job)
     std::vector<int> instancePart;
 
     // --- parts ---
-    size_t xyCur = 0;     // cursor into pxy
-    size_t holeIdx = 0;   // running hole index into phvc
-    size_t holeXy = 0;    // cursor into phxy
+    size_t xyCur = 0;   // cursor into pxy
+    size_t holeIdx = 0; // running hole index into phvc
+    size_t holeXy = 0;  // cursor into phxy
     for (int i = 0; i < part_count; i++) {
         int nv = pvc[i];
         // capture this part's outer points
         std::vector<Point> outer;
         outer.reserve(nv);
-        for (int k = 0; k < nv; k++)
-            outer.push_back(Point(pxy[xyCur + 2*k], pxy[xyCur + 2*k + 1]));
+        for (int k = 0; k < nv; k++) outer.push_back(Point(pxy[xyCur + 2 * k], pxy[xyCur + 2 * k + 1]));
         xyCur += static_cast<size_t>(nv) * 2;
 
         // capture this part's holes
@@ -108,8 +106,7 @@ std::vector<int> buildInputs(NestingContext& ctx, const Job& job)
             int hv = phvc[holeIdx++];
             std::vector<Point> hp;
             hp.reserve(hv);
-            for (int k = 0; k < hv; k++)
-                hp.push_back(Point(phxy[holeXy + 2*k], phxy[holeXy + 2*k + 1]));
+            for (int k = 0; k < hv; k++) hp.push_back(Point(phxy[holeXy + 2 * k], phxy[holeXy + 2 * k + 1]));
             holeXy += static_cast<size_t>(hv) * 2;
             holes.push_back(std::move(hp));
         }
@@ -126,7 +123,7 @@ std::vector<int> buildInputs(NestingContext& ctx, const Job& job)
             poly->Id = static_cast<int>(ctx.Polygons.size());
             // Same source = same geometry: the NFP cache and the per-source preparation are shared.
             poly->source = i;
-            poly->rotationCount = (prot && prot[i] > 0) ? prot[i] : 0;   // per-part rotation override
+            poly->rotationCount = (prot && prot[i] > 0) ? prot[i] : 0; // per-part rotation override
             poly->Points = outer;
             for (auto& hp : holes) {
                 auto child = std::make_shared<NFP>();
@@ -143,18 +140,16 @@ std::vector<int> buildInputs(NestingContext& ctx, const Job& job)
     for (int i = 0; i < sheet_count; i++) {
         int nv = svc[i];
         auto sheet = std::make_shared<NFP>();
-        sheet->Id = i;          // see the part loop above: out_sheet_id IS this Id
+        sheet->Id = i; // see the part loop above: out_sheet_id IS this Id
         sheet->source = i;
-        for (int k = 0; k < nv; k++)
-            sheet->AddPoint(Point(sxy[sxyCur + 2*k], sxy[sxyCur + 2*k + 1]));
+        for (int k = 0; k < nv; k++) sheet->AddPoint(Point(sxy[sxyCur + 2 * k], sxy[sxyCur + 2 * k + 1]));
         sxyCur += static_cast<size_t>(nv) * 2;
 
         int nHoles = shc ? shc[i] : 0;
         for (int h = 0; h < nHoles; h++) {
             int hv = shvc[shIdx++];
             auto child = std::make_shared<NFP>();
-            for (int k = 0; k < hv; k++)
-                child->AddPoint(Point(shxy[shXy + 2*k], shxy[shXy + 2*k + 1]));
+            for (int k = 0; k < hv; k++) child->AddPoint(Point(shxy[shXy + 2 * k], shxy[shXy + 2 * k + 1]));
             shXy += static_cast<size_t>(hv) * 2;
             sheet->children.push_back(child);
         }
@@ -172,8 +167,7 @@ std::vector<int> buildInputs(NestingContext& ctx, const Job& job)
 // sheet outline was PASSED in, so a caller providing a non-origin sheet otherwise got positions
 // carrying that offset (they read as "parts out of the sheet" to any harness that interprets the
 // documented contract; our C# wrapper masked this by normalizing sheets to origin before calling).
-int readOutputs(const NestingContext& rc, const std::vector<int>& instancePart, const Layout& out)
-{
+int readOutputs(const NestingContext& rc, const std::vector<int>& instancePart, const Layout& out) {
     double *tx = out.tx, *ty = out.ty, *angle = out.angle;
     int *sheetId = out.sheet_id, *partIndex = out.part_index;
     int placed = 0;
@@ -193,7 +187,9 @@ int readOutputs(const NestingContext& rc, const std::vector<int>& instancePart, 
             placed++;
         } else {
             sheetId[k] = -1;
-            tx[k] = 0; ty[k] = 0; angle[k] = 0;
+            tx[k] = 0;
+            ty[k] = 0;
+            angle[k] = 0;
         }
     }
     if (out.n_sheets) *out.n_sheets = static_cast<int>(usedSheets.size());
@@ -212,15 +208,18 @@ void updateSnapshot(const NestingContext& rc, const std::vector<int>& instancePa
     if (g_quiet) return;
     std::lock_guard<std::mutex> lock(g_poll->snap.mtx);
     size_t n = rc.Polygons.size();
-    g_poll->snap.tx.assign(n, 0); g_poll->snap.ty.assign(n, 0); g_poll->snap.angle.assign(n, 0);
-    g_poll->snap.sheetId.assign(n, -1); g_poll->snap.partIndex.assign(n, -1);
+    g_poll->snap.tx.assign(n, 0);
+    g_poll->snap.ty.assign(n, 0);
+    g_poll->snap.angle.assign(n, 0);
+    g_poll->snap.sheetId.assign(n, -1);
+    g_poll->snap.partIndex.assign(n, -1);
     std::set<int> used;
     int placed = 0;
     for (size_t k = 0; k < n; k++) {
         const auto& poly = rc.Polygons[k];
         g_poll->snap.partIndex[k] = (k < instancePart.size()) ? instancePart[k] : poly->source.value_or(-1);
         if (poly->fitted() && poly->sheet) {
-            auto sb = GeometryUtil::getPolygonBounds(*poly->sheet);   // sheet-relative, same as readOutputs
+            auto sb = GeometryUtil::getPolygonBounds(*poly->sheet); // sheet-relative, same as readOutputs
             g_poll->snap.sheetId[k] = poly->sheet->Id;
             g_poll->snap.tx[k] = poly->x - poly->sheet->x - sb.x;
             g_poll->snap.ty[k] = poly->y - poly->sheet->y - sb.y;
@@ -240,8 +239,7 @@ void updateSnapshot(const NestingContext& rc, const std::vector<int>& instancePa
 // pre-blocked region. Returns the placed-instance count if it handled the job, or -1 to fall
 // through to the genetic-algorithm path (non-rect part/sheet/void, or part holes).
 int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* params,
-                 const std::vector<int>& instancePart, const Layout& out)
-{
+                 const std::vector<int>& instancePart, const Layout& out) {
     if (std::getenv("NFP_NO_RECT_FASTPATH") != nullptr) return -1;
     if (ctx.Polygons.empty() || ctx.Sheets.empty()) return -1;
 
@@ -265,20 +263,20 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
         return true;
     };
     for (const auto& p : ctx.Polygons)
-        if (!p->children.empty() || !isAxisRectOutline(*p)) return -1;   // part holes => GA path
+        if (!p->children.empty() || !isAxisRectOutline(*p)) return -1; // part holes => GA path
     for (const auto& s : ctx.Sheets) {
         if (!isAxisRectOutline(*s)) return -1;
         for (const auto& c : s->children)
-            if (!c || !isAxisRectOutline(*c)) return -1;                 // non-rect void => GA path
+            if (!c || !isAxisRectOutline(*c)) return -1; // non-rect void => GA path
     }
 
     const double spacing = cfg.spacing;
     const double sheetSpacing = cfg.sheetSpacing;
-    const int maxSheets = (params->maxSheets > 0)
-        ? std::min(params->maxSheets, (int)ctx.Sheets.size()) : (int)ctx.Sheets.size();
+    const int maxSheets =
+        (params->maxSheets > 0) ? std::min(params->maxSheets, (int)ctx.Sheets.size()) : (int)ctx.Sheets.size();
 
-    std::vector<std::array<double, 4>> binDims;   // {originX, originY, W, H} per usable sheet
-    std::vector<std::vector<RectFree>> blocked;   // per sheet: rect voids (defects), inflated by spacing
+    std::vector<std::array<double, 4>> binDims; // {originX, originY, W, H} per usable sheet
+    std::vector<std::vector<RectFree>> blocked; // per sheet: rect voids (defects), inflated by spacing
     binDims.reserve(maxSheets);
     blocked.resize(maxSheets);
     for (int i = 0; i < maxSheets; i++) {
@@ -294,30 +292,36 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
         // which admits real part positions in [sheetSpacing, W - sheetSpacing]. Without the
         // +spacing here the fast path admitted only [sheetSpacing, W - sheetSpacing - spacing] and
         // so under-filled every sheet relative to the GA whenever spacing > 0.
-        double usableW = b.width  - 2 * sheetSpacing;
+        double usableW = b.width - 2 * sheetSpacing;
         double usableH = b.height - 2 * sheetSpacing;
-        if (usableW <= 0 || usableH <= 0) usableW = usableH = 0;   // sheetSpacing ate the sheet
-        else { usableW += spacing; usableH += spacing; }
-        binDims.push_back({ b.x + sheetSpacing, b.y + sheetSpacing, usableW, usableH });
+        if (usableW <= 0 || usableH <= 0)
+            usableW = usableH = 0; // sheetSpacing ate the sheet
+        else {
+            usableW += spacing;
+            usableH += spacing;
+        }
+        binDims.push_back({b.x + sheetSpacing, b.y + sheetSpacing, usableW, usableH});
         // Each rect void becomes a pre-blocked region, sized in the same footprint frame: a void
         // occupying [vx, vx+vw] blocks exactly [vx, vx+vw+spacing]. A part footprint ending at vx
         // has its real body ending at vx-spacing, and one starting at vx+vw+spacing starts a full
         // `spacing` clear of the void — the gap is kept on BOTH sides with no extra loss.
         for (const auto& c : ctx.Sheets[i]->children) {
             auto vb = GeometryUtil::getPolygonBounds(*c);
-            blocked[i].push_back({ vb.x, vb.y, vb.width + spacing, vb.height + spacing });
+            blocked[i].push_back({vb.x, vb.y, vb.width + spacing, vb.height + spacing});
         }
     }
 
     // Per-part bbox origin + dims; footprint inflated by `spacing` so neighbours keep the gap.
-    struct PInfo { double bx, by, w, h; };
+    struct PInfo {
+        double bx, by, w, h;
+    };
     std::vector<PInfo> pinfo(ctx.Polygons.size());
     std::vector<RectToPack> items;
     items.reserve(ctx.Polygons.size());
     for (int k = 0; k < (int)ctx.Polygons.size(); k++) {
         const auto& p = *ctx.Polygons[k];
         auto b = GeometryUtil::getPolygonBounds(p);
-        pinfo[k] = { b.x, b.y, b.width, b.height };
+        pinfo[k] = {b.x, b.y, b.width, b.height};
         // Per-part override: a quarter turn is on the part's own 360/N grid only when N is a multiple of 4
         // (2 = half turns only, e.g. grain direction; a half turn leaves a rectangle's footprint unchanged).
         const bool ownQuarterTurn = p.rotationCount > 0 && p.rotationCount % 4 == 0;
@@ -328,18 +332,19 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
         // get by turning rotation off, and "more rotation" can never place FEWER parts. (It can
         // still use more sheets when the sheet supply runs out — see the guarantee spelled out
         // above packMaxRects in RectPack.h; the extra sheets always carry extra parts.)
-        items.push_back({ b.width + spacing, b.height + spacing, k, quarterTurn, ownQuarterTurn });
+        items.push_back({b.width + spacing, b.height + spacing, k, quarterTurn, ownQuarterTurn});
     }
 
     // A rectangle that fits a sheet only when tilted needs the general solver, which searches that angle: any angle
     // for a free part, one of its own 360 / N steps for a limited one.
     auto fits = [](const PInfo& r, double W, double H, double degrees) {
-        const double c = std::fabs(std::cos(degrees * 3.14159265358979323846 / 180.0)), s = std::fabs(std::sin(degrees * 3.14159265358979323846 / 180.0));
+        const double c = std::fabs(std::cos(degrees * 3.14159265358979323846 / 180.0)),
+                     s = std::fabs(std::sin(degrees * 3.14159265358979323846 / 180.0));
         return r.w * c + r.h * s <= W + 1e-6 && r.w * s + r.h * c <= H + 1e-6;
     };
     for (size_t k = 0; k < pinfo.size(); k++) {
         const int own = ctx.Polygons[k]->rotationCount;
-        if (own == 1 || own == 2 || own == 4 || (own <= 0 && cfg.rotations < 2)) continue;   // no tilted angle allowed
+        if (own == 1 || own == 2 || own == 4 || (own <= 0 && cfg.rotations < 2)) continue; // no tilted angle allowed
         const double step = own > 0 ? 360.0 / own : 0.25, end = own > 0 ? 360.0 - 0.5 * step : 90.0;
         bool straight = false, tilted = false;
         for (const auto& bin : binDims) {
@@ -350,22 +355,23 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
         if (tilted && !straight) return -1;
     }
 
-    auto placed = packMaxRects(items, binDims, blocked.empty() ? nullptr : &blocked, cfg.inputOrder, cfg.exactFit, cfg.strictOrder);
+    auto placed = packMaxRects(items, binDims, blocked.empty() ? nullptr : &blocked, cfg.inputOrder, cfg.exactFit,
+                               cfg.strictOrder);
 
-    for (auto& p : ctx.Polygons) p->sheet = nullptr;   // reset; anything unplaced stays sheet==null
+    for (auto& p : ctx.Polygons) p->sheet = nullptr; // reset; anything unplaced stays sheet==null
     for (const auto& pk : placed) {
         const auto& info = pinfo[pk.id];
         NFP* sheet = ctx.Sheets[pk.bin].get();
         // Rotated-bbox min corner in the part's rotate-about-origin frame:
         //   0deg -> (bx, by)     90deg -> (-(by+h), bx)
         double rminx = pk.rotated ? -(info.by + info.h) : info.bx;
-        double rminy = pk.rotated ?  info.bx            : info.by;
+        double rminy = pk.rotated ? info.bx : info.by;
         // Translate so the rotated rect's min corner lands at the footprint corner (pk.x, pk.y).
         double tx = pk.x - rminx;
         double ty = pk.y - rminy;
         auto& poly = ctx.Polygons[pk.id];
         poly->sheet = sheet;
-        poly->x = tx + sheet->x;    // AssignPlacement convention: sheet-local translation + sheet origin
+        poly->x = tx + sheet->x; // AssignPlacement convention: sheet-local translation + sheet origin
         poly->y = ty + sheet->y;
         poly->Rotation = pk.rotated ? 90.0f : 0.0f;
     }
@@ -374,7 +380,6 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
 }
 
 } // namespace
-
 
 // Shorter bounding-box side of the smallest part of the job (0 when there is none).
 double smallestPartSide(const Job& job) {
@@ -388,8 +393,10 @@ double smallestPartSide(const Job& job) {
         if (nv >= 3) {
             double x0 = pxy[cur], x1 = x0, y0 = pxy[cur + 1], y1 = y0;
             for (int k = 1; k < nv; k++) {
-                x0 = std::min(x0, pxy[cur + 2 * k]); x1 = std::max(x1, pxy[cur + 2 * k]);
-                y0 = std::min(y0, pxy[cur + 2 * k + 1]); y1 = std::max(y1, pxy[cur + 2 * k + 1]);
+                x0 = std::min(x0, pxy[cur + 2 * k]);
+                x1 = std::max(x1, pxy[cur + 2 * k]);
+                y0 = std::min(y0, pxy[cur + 2 * k + 1]);
+                y1 = std::max(y1, pxy[cur + 2 * k + 1]);
             }
             const double side = std::min(x1 - x0, y1 - y0);
             if (side > 0 && (best == 0 || side < best)) best = side;
@@ -404,19 +411,23 @@ void clearPolled() {
     g_poll->progress = 0;
     g_poll->fitness = 0.0;
     std::lock_guard<std::mutex> lock(g_poll->snap.mtx);
-    g_poll->snap.placed = 0; g_poll->snap.nSheets = 0;
-    g_poll->snap.tx.clear(); g_poll->snap.ty.clear(); g_poll->snap.angle.clear();
-    g_poll->snap.sheetId.clear(); g_poll->snap.partIndex.clear();
+    g_poll->snap.placed = 0;
+    g_poll->snap.nSheets = 0;
+    g_poll->snap.tx.clear();
+    g_poll->snap.ty.clear();
+    g_poll->snap.angle.clear();
+    g_poll->snap.sheetId.clear();
+    g_poll->snap.partIndex.clear();
 }
 
 namespace {
-
 
 // The engine settings of one search: NfpParams, the options that reach the engine, and what the search before
 // left for this one (g_seedRotations, g_sourceAlias; both are used up here).
 NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOptions* options) {
     NestConfig cfg = toConfig(params);
-    cfg.inputOrder = (options && options->inputOrder != 0) || envNumber("NFP_X_INPUTORDER", 0) != 0;   // env: benchmarks only
+    cfg.inputOrder =
+        (options && options->inputOrder != 0) || envNumber("NFP_X_INPUTORDER", 0) != 0; // env: benchmarks only
     cfg.strictOrder = (options && options->inputOrder == 2) || envNumber("NFP_X_INPUTORDER", 0) == 2;
     if (cfg.inputOrder && !g_seedRotations.empty()) cfg.seedRotations = g_seedRotations;
     if (cfg.inputOrder && static_cast<int>(g_sourceAlias.size()) == job.part_count) cfg.sourceAlias = g_sourceAlias;
@@ -427,7 +438,7 @@ NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOption
         cfg.exactFit = NFP_HAS_OPTION(options, exactFit) && options->exactFit != 0 && params->mode != 0;
         const bool extended = (NFP_HAS_OPTION(options, extendedSearch) && options->extendedSearch != 0) ||
                               envNumber("NFP_X_EXTENDEDSEARCH", 0) != 0;
-        if (extended && params->mode != 0 && !cfg.strictOrder) {      // strict: no certain gain (RESEARCH_NOTES.md)
+        if (extended && params->mode != 0 && !cfg.strictOrder) { // strict: no certain gain (RESEARCH_NOTES.md)
             // each knob keeps a value given through its own NFP_X_ switch (benchmarks)
             if (!std::getenv("NFP_X_POLICYGENE")) cfg.policyGene = 2;
             if (!std::getenv("NFP_X_FITNESSHEIGHTWEIGHT")) cfg.fitnessRest = true;
@@ -441,28 +452,34 @@ NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOption
 
 } // namespace
 
-
 // One search with the job as it is: rectangles alone go to the rectangle packer, everything else to the genetic
 // search. Returns the number of placed copies.
 int search(const Job& job, const NfpParams* params, const NfpOptions* options, const Layout& out) {
     g_searches++;
     if (!g_quiet) clearPolled();
-    g_lastOrder.clear();                    // the rectangle packer writes none
+    g_lastOrder.clear(); // the rectangle packer writes none
 
     // In-generation budget/cancel enforcement: arm NfpWorker's deadline so the heavy loops
     // (NFP pair precompute, placeParts, compaction) can stop MID-generation. Previously the
     // budget/cancel was only checked between generations, so a heavy first generation
     // (high-vertex exact NFP) overran a 5 s budget by 10x+ and nfp_cancel() couldn't stop it.
     // The guard clears the deadline + abort flag on every return path.
-    NfpWorker::Abort = g_cancel.load();    // a cancelled call stays cancelled in its further searches
-    if (g_hardEnd >= 0) NfpWorker::DeadlineSteadyMs = g_hardEnd;       // the limit by work: LayoutWork, WorkEnd
-    else NfpWorker::DeadlineSteadyMs = params->timeBudgetSecs > 0 ? clockMs() + static_cast<long long>(params->timeBudgetSecs * 1000.0) : 0;
-    const bool counted = g_hardEnd >= 0 && params->timeBudgetSecs > 0;      // a stage may ask for a search without a limit
+    NfpWorker::Abort = g_cancel.load(); // a cancelled call stays cancelled in its further searches
+    if (g_hardEnd >= 0)
+        NfpWorker::DeadlineSteadyMs = g_hardEnd; // the limit by work: LayoutWork, WorkEnd
+    else
+        NfpWorker::DeadlineSteadyMs =
+            params->timeBudgetSecs > 0 ? clockMs() + static_cast<long long>(params->timeBudgetSecs * 1000.0) : 0;
+    const bool counted = g_hardEnd >= 0 && params->timeBudgetSecs > 0; // a stage may ask for a search without a limit
     NfpWorker::LayoutWork = counted ? static_cast<long long>(params->timeBudgetSecs * 1e6) : 0;
     NfpWorker::WorkEnd = counted ? NfpWorker::Work + NfpWorker::LayoutWork : 0;
     NfpWorker::CountsWork = g_hardEnd >= 0;
     struct DeadlineGuard {
-        ~DeadlineGuard() { NfpWorker::CountsWork = false; NfpWorker::DeadlineSteadyMs = NfpWorker::LayoutWork = NfpWorker::WorkEnd = 0; NfpWorker::Abort = g_cancel.load(); }
+        ~DeadlineGuard() {
+            NfpWorker::CountsWork = false;
+            NfpWorker::DeadlineSteadyMs = NfpWorker::LayoutWork = NfpWorker::WorkEnd = 0;
+            NfpWorker::Abort = g_cancel.load();
+        }
     } deadlineGuard;
 
     NfpWorker::profReset();
@@ -483,7 +500,7 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     ctx.config = cfg;
     auto instancePart = buildInputs(ctx, job);
 
-    const long pop  = std::max(1, cfg.populationSize);
+    const long pop = std::max(1, cfg.populationSize);
     const long gens = std::max(1, params->generations);
     const long totalSteps = gens * pop;
 
@@ -514,13 +531,12 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     }
 
     if (mode == 2) {
-        // Turbo: independent parallel seeds, keep best. Honor the time budget, cooperative cancel,
-        // and stagnation early-exit inside the seed loops (previously it ran a hard iteration count
-        // that ignored --timeBudget and nfp_cancel()).
+        // Turbo: independent parallel seeds, keep best. The seed loops obey the time budget and nfp_cancel(), and end
+        // when nothing improves.
         int numSeeds = params->numSeeds > 0 ? params->numSeeds : 4;
         const double tStart = seconds();
         const double budget = params->timeBudgetSecs;
-        auto shouldStop = [tStart, budget, end = g_hardEnd, began = g_workBegan]() -> bool {      // on other threads
+        auto shouldStop = [tStart, budget, end = g_hardEnd, began = g_workBegan]() -> bool { // on other threads
             g_hardEnd = end;
             g_workBegan = began;
             if (g_cancel.load()) return true;
@@ -531,7 +547,7 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
         };
         auto best = NestingContext::RunParallelSeeds(
             ctx.Polygons, ctx.Sheets, cfg, numSeeds, static_cast<int>(totalSteps),
-            [&, poll = g_poll, quiet = g_quiet](int /*seed*/, int iter, const NestingContext& c) {      // on other threads
+            [&, poll = g_poll, quiet = g_quiet](int /*seed*/, int iter, const NestingContext& c) { // on other threads
                 if (!quiet && iter > poll->progress) poll->progress = iter;
                 if (c.HasCurrent()) poll->fitness = c.Current().fitness.value_or(0.0);
             },
@@ -547,12 +563,11 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     ctx.StartNest();
     const bool timed = params->timeBudgetSecs > 0;
     const bool profile = std::getenv("NFP_PROFILE") != nullptr;
-    const bool profileGens = profile && std::atoi(std::getenv("NFP_PROFILE")) >= 2;   // one line per generation
+    const bool profileGens = profile && std::atoi(std::getenv("NFP_PROFILE")) >= 2; // one line per generation
     // Generation-parallel path: evaluate each GA generation's candidates concurrently on a shared
     // NFP cache (mode 1 / default + useParallel). One iteration = one whole generation. This is the
     // big first-run speedup for exact mode; it is result-equivalent to the serial loop.
-    const bool genParallel = (mode == 1) && (params->useParallel != 0)
-                             && (std::getenv("NFP_FORCE_SERIAL") == nullptr);
+    const bool genParallel = (mode == 1) && (params->useParallel != 0) && (std::getenv("NFP_FORCE_SERIAL") == nullptr);
     long long placeMsTotal = 0;
     auto t0 = std::chrono::steady_clock::now();
     const double t0_limit = seconds();
@@ -564,7 +579,7 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     const int stagnationGens = effStagnation;
     const int totalInstances = static_cast<int>(ctx.Polygons.size());
     double bestFit = std::numeric_limits<double>::infinity();
-    int    stagnant = 0;
+    int stagnant = 0;
     auto placedCount = [&ctx]() {
         int n = 0;
         for (const auto& poly : ctx.Polygons)
@@ -575,13 +590,16 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     // (infinity if no placement exists yet). Updates bestFit/stagnant as a side effect.
     auto stagnationBreak = [&](double f) -> bool {
         if (stagnationGens <= 0) return false;
-        if (f + 1e-9 < bestFit) { bestFit = f; stagnant = 0; }
-        else ++stagnant;
+        if (f + 1e-9 < bestFit) {
+            bestFit = f;
+            stagnant = 0;
+        } else
+            ++stagnant;
         return stagnant >= stagnationGens && placedCount() == totalInstances;
     };
 
     if (genParallel) {
-        for (long gen = 1; ; gen++) {
+        for (long gen = 1;; gen++) {
             if (g_cancel.load()) break;
             if (timed) {
                 if (seconds() - t0_limit >= params->timeBudgetSecs || NfpWorker::aborted()) break;
@@ -590,14 +608,17 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
             ctx.NestIterateGeneration();
             if (!g_quiet) g_poll->progress = gen;
             double f = bestFit;
-            if (ctx.HasCurrent()) { f = ctx.Current().fitness.value_or(bestFit); g_poll->fitness = f; }
+            if (ctx.HasCurrent()) {
+                f = ctx.Current().fitness.value_or(bestFit);
+                g_poll->fitness = f;
+            }
             updateSnapshot(ctx, instancePart);
             if (profileGens) std::fprintf(stderr, "[NFP_PROFILE] generation %ld best fitness %.6f\n", gen, f);
             if (stagnationBreak(f)) break;
         }
     } else {
         long lastGen = 0;
-        for (long step = 1; ; step++) {
+        for (long step = 1;; step++) {
             if (g_cancel.load()) break;
             if (timed) {
                 if (seconds() - t0_limit >= params->timeBudgetSecs || NfpWorker::aborted()) break;
@@ -608,23 +629,29 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
             long genNow = (step - 1) / pop + 1;
             if (!g_quiet) g_poll->progress = genNow;
             double f = bestFit;
-            if (ctx.HasCurrent()) { f = ctx.Current().fitness.value_or(bestFit); g_poll->fitness = f; }
+            if (ctx.HasCurrent()) {
+                f = ctx.Current().fitness.value_or(bestFit);
+                g_poll->fitness = f;
+            }
             updateSnapshot(ctx, instancePart);
             // Evaluate stagnation once per generation so `stagnationGens` counts generations
             // (not candidate steps) consistently with the gen-parallel path.
-            if (profileGens && step % pop == 0) std::fprintf(stderr, "[NFP_PROFILE] generation %ld best fitness %.6f\n", genNow, f);
-            if (genNow != lastGen) { lastGen = genNow; if (stagnationBreak(f)) break; }
+            if (profileGens && step % pop == 0)
+                std::fprintf(stderr, "[NFP_PROFILE] generation %ld best fitness %.6f\n", genNow, f);
+            if (genNow != lastGen) {
+                lastGen = genNow;
+                if (stagnationBreak(f)) break;
+            }
         }
     }
     if (profile) {
-        double wallMs = std::chrono::duration<double, std::milli>(
-            std::chrono::steady_clock::now() - t0).count();
-        std::fprintf(stderr,
-            "[NFP_PROFILE] wall=%.0fms  placeParts_total=%lldms (%.0f%%)  nfp_computes=%d  mode=%s\n",
-            wallMs, placeMsTotal, 100.0 * placeMsTotal / (wallMs > 0 ? wallMs : 1),
-            ctx.Nest.background.callCounter.load(), genParallel ? "gen-parallel" : "serial");
+        double wallMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+        std::fprintf(stderr, "[NFP_PROFILE] wall=%.0fms  placeParts_total=%lldms (%.0f%%)  nfp_computes=%d  mode=%s\n",
+                     wallMs, placeMsTotal, 100.0 * placeMsTotal / (wallMs > 0 ? wallMs : 1),
+                     ctx.Nest.background.callCounter.load(), genParallel ? "gen-parallel" : "serial");
         if (ctx.Nest.ga)
-            std::fprintf(stderr, "[NFP_PROFILE] individuals created after the first generation: %ld, not seen before: %ld\n",
+            std::fprintf(stderr,
+                         "[NFP_PROFILE] individuals created after the first generation: %ld, not seen before: %ld\n",
                          ctx.Nest.ga->statCreated, ctx.Nest.ga->statNew);
         NfpWorker::profPrint();
     }
@@ -632,6 +659,8 @@ int search(const Job& job, const NfpParams* params, const NfpOptions* options, c
     return readOutputs(ctx, instancePart, out);
 }
 
-long long searchesRun() { return g_searches.load(); }
+long long searchesRun() {
+    return g_searches.load();
+}
 
 } // namespace nfp_capi

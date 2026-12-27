@@ -6,8 +6,8 @@
 #include <numeric>
 
 namespace on_core {
-PlateSolid mesh_faces(const std::vector<Point3a>& points, const std::vector<std::array<int, 3>>& triangles, double tolerance,
-                      std::vector<std::vector<Point3a>>& edges) {
+PlateSolid mesh_faces(const std::vector<Point3a>& points, const std::vector<std::array<int, 3>>& triangles,
+                      double tolerance, std::vector<std::vector<Point3a>>& edges) {
     // Corners at the same place are one corner.
     std::map<std::array<long long, 3>, int> places;
     std::vector<int> corner;
@@ -19,7 +19,11 @@ PlateSolid mesh_faces(const std::vector<Point3a>& points, const std::vector<std:
         if (added) at.push_back(p);
         corner.push_back(place->second);
     }
-    struct Triangle { std::array<int, 3> v; Point3a normal; double area, height; };
+    struct Triangle {
+        std::array<int, 3> v;
+        Point3a normal;
+        double area, height;
+    };
     std::vector<Triangle> all;
     double volume = 0;
     for (const auto& t : triangles) {
@@ -28,16 +32,25 @@ PlateSolid mesh_faces(const std::vector<Point3a>& points, const std::vector<std:
         Point3a n = cross(sub(at[v[1]], at[v[0]]), sub(at[v[2]], at[v[0]]));
         const double twice = std::sqrt(dot(n, n));
         double longest = 0;
-        for (int k = 0; k < 3; k++) { const Point3a d = sub(at[v[k]], at[v[(k + 1) % 3]]); longest = std::max(longest, std::sqrt(dot(d, d))); }
+        for (int k = 0; k < 3; k++) {
+            const Point3a d = sub(at[v[k]], at[v[(k + 1) % 3]]);
+            longest = std::max(longest, std::sqrt(dot(d, d)));
+        }
         if (!(twice > 0)) continue;
         volume += dot(sub(at[v[0]], at[0]), n);
         for (double& c : n) c /= twice;
         all.push_back({v, n, 0.5 * twice, twice / longest});
     }
     std::map<std::pair<int, int>, std::vector<int>> beside;
-    for (size_t t = 0; t < all.size(); t++) for (int k = 0; k < 3; k++) beside[std::minmax(all[t].v[k], all[t].v[(k + 1) % 3])].push_back(static_cast<int>(t));
+    for (size_t t = 0; t < all.size(); t++)
+        for (int k = 0; k < 3; k++)
+            beside[std::minmax(all[t].v[k], all[t].v[(k + 1) % 3])].push_back(static_cast<int>(t));
     const bool closed = std::all_of(beside.begin(), beside.end(), [](const auto& e) { return e.second.size() == 2; });
-    if (closed && volume < 0) for (Triangle& t : all) { std::swap(t.v[0], t.v[1]); for (double& c : t.normal) c = -c; }
+    if (closed && volume < 0)
+        for (Triangle& t : all) {
+            std::swap(t.v[0], t.v[1]);
+            for (double& c : t.normal) c = -c;
+        }
 
     // Every face grows from its largest triangle. The direction of a sliver says little: it only has to lie in the plane.
     std::vector<int> order(all.size()), face_of(all.size(), -1);
@@ -54,8 +67,13 @@ PlateSolid mesh_faces(const std::vector<Point3a>& points, const std::vector<std:
             for (int k = 0; k < 3; k++)
                 for (int t : beside[std::minmax(all[own[i]].v[k], all[own[i]].v[(k + 1) % 3])]) {
                     const Triangle& next = all[t];
-                    if (face_of[t] >= 0 || dot(next.normal, first.normal) < (next.height > 20 * tolerance ? 0.9999 : 0.0)) continue;
-                    if (std::any_of(next.v.begin(), next.v.end(), [&](int v) { return std::fabs(dot(sub(at[v], at[first.v[0]]), first.normal)) > tolerance; })) continue;
+                    if (face_of[t] >= 0 ||
+                        dot(next.normal, first.normal) < (next.height > 20 * tolerance ? 0.9999 : 0.0))
+                        continue;
+                    if (std::any_of(next.v.begin(), next.v.end(), [&](int v) {
+                            return std::fabs(dot(sub(at[v], at[first.v[0]]), first.normal)) > tolerance;
+                        }))
+                        continue;
                     face_of[t] = f;
                     own.push_back(t);
                 }
@@ -66,7 +84,10 @@ PlateSolid mesh_faces(const std::vector<Point3a>& points, const std::vector<std:
                 const int a = all[t].v[k], b = all[t].v[(k + 1) % 3];
                 const auto range = sides.equal_range(b);
                 const auto twin = std::find_if(range.first, range.second, [&](const auto& s) { return s.second == a; });
-                if (twin != range.second) sides.erase(twin); else sides.emplace(a, b);
+                if (twin != range.second)
+                    sides.erase(twin);
+                else
+                    sides.emplace(a, b);
             }
         PlateFace face;
         while (!sides.empty()) {
@@ -87,7 +108,9 @@ PlateSolid mesh_faces(const std::vector<Point3a>& points, const std::vector<std:
         faces.push_back(std::move(face));
     }
     for (const auto& [ends, both] : beside) {
-        if (both.size() == 2 && (face_of[both[0]] == face_of[both[1]] || dot(all[both[0]].normal, all[both[1]].normal) > 0.94)) continue;
+        if (both.size() == 2 &&
+            (face_of[both[0]] == face_of[both[1]] || dot(all[both[0]].normal, all[both[1]].normal) > 0.94))
+            continue;
         edges.push_back({at[ends.first], at[ends.second]});
     }
     return faces;

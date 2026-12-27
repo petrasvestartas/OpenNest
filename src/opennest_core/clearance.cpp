@@ -14,12 +14,24 @@ using Clipper2Lib::Path64;
 using Clipper2Lib::Paths64;
 using Clipper2Lib::Point64;
 
-struct Vec { double x, y; };
-Vec operator+(Vec a, Vec b) { return {a.x + b.x, a.y + b.y}; }
-Vec operator-(Vec a, Vec b) { return {a.x - b.x, a.y - b.y}; }
-Vec operator*(Vec a, double s) { return {a.x * s, a.y * s}; }
-double cross(Vec a, Vec b) { return a.x * b.y - a.y * b.x; }
-double dot(Vec a, Vec b) { return a.x * b.x + a.y * b.y; }
+struct Vec {
+    double x, y;
+};
+Vec operator+(Vec a, Vec b) {
+    return {a.x + b.x, a.y + b.y};
+}
+Vec operator-(Vec a, Vec b) {
+    return {a.x - b.x, a.y - b.y};
+}
+Vec operator*(Vec a, double s) {
+    return {a.x * s, a.y * s};
+}
+double cross(Vec a, Vec b) {
+    return a.x * b.y - a.y * b.x;
+}
+double dot(Vec a, Vec b) {
+    return a.x * b.x + a.y * b.y;
+}
 
 double signed_area(const std::vector<Vec>& p) {
     double a = 0.0;
@@ -40,7 +52,7 @@ std::vector<Vec> raw_offset(const std::vector<Vec>& p, double d, double excess) 
     for (size_t i = 0; i < n; i++) {
         const Vec a = normal[(i + n - 1) % n], b = normal[i];
         const double turn = std::atan2(cross(a, b), dot(a, b));
-        if (turn * d < 0.0) {   // inner corner: the detour over the vertex lets the union remove what is folded over
+        if (turn * d < 0.0) { // inner corner: the detour over the vertex lets the union remove what is folded over
             out.push_back(p[i] + a * d);
             out.push_back(p[i]);
             out.push_back(p[i] + b * d);
@@ -62,7 +74,12 @@ std::vector<Vec> raw_offset(const std::vector<Vec>& p, double d, double excess) 
 class Reducer {
 public:
     Reducer(std::vector<Vec> ring, RingView part, double distance, double excess)
-        : p_(std::move(ring)), part_(part), distance_(distance), excess_(excess), n_(static_cast<int>(p_.size())), left_(n_) {
+        : p_(std::move(ring)),
+          part_(part),
+          distance_(distance),
+          excess_(excess),
+          n_(static_cast<int>(p_.size())),
+          left_(n_) {
         next_.resize(n_), prev_.resize(n_), over_.resize(n_);
         for (int i = 0; i < n_; i++) {
             next_[i] = (i + 1) % n_;
@@ -73,7 +90,7 @@ public:
 
     std::vector<Vec> run() {
         for (double limit = excess_ / 256.0;; limit = std::min(excess_, 4.0 * limit)) {
-            int at = first_, still = 0;   // moves are tried all the way round until none is possible
+            int at = first_, still = 0; // moves are tried all the way round until none is possible
             while (still <= left_ && left_ > 4) {
                 const bool moved = fill(at, limit) || collapse(at, limit);
                 still = moved ? 0 : still + 1;
@@ -97,7 +114,8 @@ private:
         const int a = prev_[i], c = next_[i];
         const Vec chord = p_[c] - p_[a];
         const double length = std::hypot(chord.x, chord.y), turn = cross(p_[i] - p_[a], p_[c] - p_[i]);
-        if (turn > 0.0 || !(length > 0.0) || dot(p_[i] - p_[a], chord) < 0.0 || dot(p_[c] - p_[i], chord) < 0.0) return false;
+        if (turn > 0.0 || !(length > 0.0) || dot(p_[i] - p_[a], chord) < 0.0 || dot(p_[c] - p_[i], chord) < 0.0)
+            return false;
         const double over = -turn / length + over_[i];
         if (over > limit || !clear(p_[a], p_[c], a, c)) return false;
         over_[a] = std::max(over_[a], over);
@@ -110,7 +128,9 @@ private:
         const int a = prev_[b], c = next_[b], d = next_[c];
         const Vec in = p_[b] - p_[a], edge = p_[c] - p_[b], out = p_[d] - p_[c];
         const double turn = cross(in, out), length = std::hypot(edge.x, edge.y);
-        if (cross(in, edge) <= 0.0 || cross(edge, out) <= 0.0 || turn <= 1e-12 * std::hypot(in.x, in.y) * std::hypot(out.x, out.y)) return false;
+        if (cross(in, edge) <= 0.0 || cross(edge, out) <= 0.0 ||
+            turn <= 1e-12 * std::hypot(in.x, in.y) * std::hypot(out.x, out.y))
+            return false;
         const Vec tip = p_[b] + in * (cross(edge, out) / turn);
         if (cross(edge, p_[b] - tip) / length > limit) return false;
         const double over = beyond(tip);
@@ -127,9 +147,12 @@ private:
         for (int k = 0, i = first_; k < left_; k++, i = next_[i]) {
             const int j = next_[i];
             const Vec s = p_[i], t = p_[j];
-            if (std::max(s.x, t.x) < x0 || std::min(s.x, t.x) > x1 || std::max(s.y, t.y) < y0 || std::min(s.y, t.y) > y1) continue;
+            if (std::max(s.x, t.x) < x0 || std::min(s.x, t.x) > x1 || std::max(s.y, t.y) < y0 ||
+                std::min(s.y, t.y) > y1)
+                continue;
             if (i == skip_a || j == skip_a || i == skip_b || j == skip_b) continue;
-            if (cross(v - u, s - u) * cross(v - u, t - u) <= 0.0 && cross(t - s, u - s) * cross(t - s, v - s) <= 0.0) return false;
+            if (cross(v - u, s - u) * cross(v - u, t - u) <= 0.0 && cross(t - s, u - s) * cross(t - s, v - s) <= 0.0)
+                return false;
         }
         return true;
     }
@@ -160,7 +183,10 @@ std::vector<Vec> solid_left(RingView r, Vec centre, bool hole, bool& reversed) {
 
 std::vector<double> flat(const std::vector<Vec>& ring, Vec shift) {
     std::vector<double> xy;
-    for (const Vec& q : ring) { xy.push_back(q.x + shift.x); xy.push_back(q.y + shift.y); }
+    for (const Vec& q : ring) {
+        xy.push_back(q.x + shift.x);
+        xy.push_back(q.y + shift.y);
+    }
     return xy;
 }
 
@@ -174,7 +200,7 @@ std::vector<double> reduce_ring(RingView r, double allowance, bool hole) {
     const std::vector<Vec> ring = solid_left(r, centre, hole, reversed);
     const std::vector<double> part = flat(ring, {0.0, 0.0});
     std::vector<Vec> out = Reducer(ring, {r.n, part.data()}, 0.0, allowance).run();
-    if (out.size() < 3 || out.size() == ring.size()) return same;   // nothing removed: not even rounded
+    if (out.size() < 3 || out.size() == ring.size()) return same; // nothing removed: not even rounded
     if (reversed) std::reverse(out.begin(), out.end());
     return flat(out, centre);
 }
@@ -187,8 +213,10 @@ std::vector<double> clearance_ring(RingView r, double distance, bool shrink, dou
     // Grid steps follow the size of the ring, so that millimetre and metre models come out alike.
     double x0 = r.x(0), x1 = x0, y0 = r.y(0), y1 = y0;
     for (int i = 1; i < r.n; i++) {
-        x0 = std::min(x0, r.x(i)); x1 = std::max(x1, r.x(i));
-        y0 = std::min(y0, r.y(i)); y1 = std::max(y1, r.y(i));
+        x0 = std::min(x0, r.x(i));
+        x1 = std::max(x1, r.x(i));
+        y0 = std::min(y0, r.y(i));
+        y1 = std::max(y1, r.y(i));
     }
     const Vec centre{0.5 * (x0 + x1), 0.5 * (y0 + y1)};
     const double scale = 1e10 / (std::max(x1 - x0, y1 - y0) + 2.0 * d), step = 1.0 / scale;
@@ -202,7 +230,8 @@ std::vector<double> clearance_ring(RingView r, double distance, bool shrink, dou
     while (ring.size() > 1 && std::hypot(ring[0].x - ring.back().x, ring[0].y - ring.back().y) <= step) ring.pop_back();
     if (ring.size() < 3) return {};
     const double area = signed_area(ring);
-    if (std::fabs(area) <= step * (x1 - x0 + y1 - y0)) return {};   // a line is not a ring
+    // a line is not a ring
+    if (std::fabs(area) <= step * (x1 - x0 + y1 - y0)) return {};
     if (area < 0.0) std::reverse(ring.begin(), ring.end());
 
     // Parts and gaps that add up to exactly the sheet must fit: rounding here or in a solver must not cost a sheet.

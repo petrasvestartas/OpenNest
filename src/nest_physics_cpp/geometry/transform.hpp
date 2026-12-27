@@ -14,23 +14,19 @@ using Mat3 = std::array<std::array<f32, 3>, 3>;
 inline Mat3 mat_dot(const Mat3& l, const Mat3& r) {
     Mat3 o{};
     for (int i = 0; i < 3; ++i)
-        for (int j = 0; j < 3; ++j)
-            o[i][j] = l[i][0] * r[0][j] + l[i][1] * r[1][j] + l[i][2] * r[2][j];
+        for (int j = 0; j < 3; ++j) o[i][j] = l[i][0] * r[0][j] + l[i][1] * r[1][j] + l[i][2] * r[2][j];
     return o;
 }
 
 inline Mat3 mat_inverse(const Mat3& m) {
-    f32 det = m[0][0] * m[1][1] * m[2][2] + m[0][1] * m[1][2] * m[2][0] + m[0][2] * m[1][0] * m[2][1]
-              - m[0][2] * m[1][1] * m[2][0] - m[0][1] * m[1][0] * m[2][2] - m[0][0] * m[1][2] * m[2][1];
+    f32 det = m[0][0] * m[1][1] * m[2][2] + m[0][1] * m[1][2] * m[2][0] + m[0][2] * m[1][0] * m[2][1] -
+              m[0][2] * m[1][1] * m[2][0] - m[0][1] * m[1][0] * m[2][2] - m[0][0] * m[1][2] * m[2][1];
     return Mat3{{
-        {(m[1][1] * m[2][2] - m[1][2] * m[2][1]) / det,
-         (m[0][2] * m[2][1] - m[0][1] * m[2][2]) / det,
+        {(m[1][1] * m[2][2] - m[1][2] * m[2][1]) / det, (m[0][2] * m[2][1] - m[0][1] * m[2][2]) / det,
          (m[0][1] * m[1][2] - m[0][2] * m[1][1]) / det},
-        {(m[1][2] * m[2][0] - m[1][0] * m[2][2]) / det,
-         (m[0][0] * m[2][2] - m[0][2] * m[2][0]) / det,
+        {(m[1][2] * m[2][0] - m[1][0] * m[2][2]) / det, (m[0][0] * m[2][2] - m[0][2] * m[2][0]) / det,
          (m[0][2] * m[1][0] - m[0][0] * m[1][2]) / det},
-        {(m[1][0] * m[2][1] - m[1][1] * m[2][0]) / det,
-         (m[0][1] * m[2][0] - m[0][0] * m[2][1]) / det,
+        {(m[1][0] * m[2][1] - m[1][1] * m[2][0]) / det, (m[0][1] * m[2][0] - m[0][0] * m[2][1]) / det,
          (m[0][0] * m[1][1] - m[0][1] * m[1][0]) / det},
     }};
 }
@@ -45,10 +41,6 @@ inline Mat3 transl_m(f32 tx, f32 ty) {
 inline Mat3 rot_transl_m(f32 angle, f32 tx, f32 ty) { // rotation then translation
     f32 s = std::sin(angle), c = std::cos(angle);
     return Mat3{{{c, -s, tx}, {s, c, ty}, {0.0f, 0.0f, 1.0f}}};
-}
-inline Mat3 transl_rot_m(f32 tx, f32 ty, f32 angle) { // translation then rotation
-    f32 s = std::sin(angle), c = std::cos(angle);
-    return Mat3{{{c, -s, tx * c - ty * s}, {s, c, tx * s + ty * c}, {0.0f, 0.0f, 1.0f}}};
 }
 
 inline const Mat3 EMPTY_MATRIX = Mat3{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
@@ -67,9 +59,6 @@ struct AffineTransform {
     AffineTransform translate(f32 tx, f32 ty) const { return AffineTransform(mat_dot(transl_m(tx, ty), m)); }
     AffineTransform rotate_translate(f32 angle, f32 tx, f32 ty) const {
         return AffineTransform(mat_dot(rot_transl_m(angle, tx, ty), m));
-    }
-    AffineTransform translate_rotate(f32 tx, f32 ty, f32 angle) const {
-        return AffineTransform(mat_dot(transl_rot_m(tx, ty, angle), m));
     }
     AffineTransform transform(const AffineTransform& other) const { return AffineTransform(mat_dot(other.m, m)); }
     AffineTransform inverse() const { return AffineTransform(mat_inverse(m)); }
@@ -91,13 +80,10 @@ struct RigidTransform {
     RigidTransform(f32 r, f32 x, f32 y) : rotation(r), tx(x), ty(y) {}
     static RigidTransform empty() { return RigidTransform(); }
 
-    f32 get_rotation() const { return rotation; }
     std::pair<f32, f32> translation() const { return {tx, ty}; }
     AffineTransform compose() const { return AffineTransform::from(*this); }
 
-    bool operator==(const RigidTransform& o) const {
-        return rotation == o.rotation && tx == o.tx && ty == o.ty;
-    }
+    bool operator==(const RigidTransform& o) const { return rotation == o.rotation && tx == o.tx && ty == o.ty; }
 };
 
 inline RigidTransform AffineTransform::decompose() const {

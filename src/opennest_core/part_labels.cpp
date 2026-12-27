@@ -12,22 +12,30 @@ namespace on_core {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
-constexpr double kMargin = 0.25;       // free space around the text, in text heights
-constexpr double kPrecision = 0.01;    // of the largest text height in one direction
+constexpr double kMargin = 0.25;    // free space around the text, in text heights
+constexpr double kPrecision = 0.01; // of the largest text height in one direction
 
-struct Segment { double ax, ay, bx, by; bool ring; };
+struct Segment {
+    double ax, ay, bx, by;
+    bool ring;
+};
 
 struct Bounds {
     double x0 = std::numeric_limits<double>::infinity(), y0 = x0, x1 = -x0, y1 = -x0;
     void add(double x, double y) {
-        x0 = std::min(x0, x); x1 = std::max(x1, x);
-        y0 = std::min(y0, y); y1 = std::max(y1, y);
+        x0 = std::min(x0, x);
+        x1 = std::max(x1, x);
+        y0 = std::min(y0, y);
+        y1 = std::max(y1, y);
     }
     double width() const { return x1 - x0; }
     double height() const { return y1 - y0; }
 };
 
-struct Spot { double x = 0, y = 0, room = 0; };   // room: largest text height here, negative outside the material
+// room: largest text height here, negative outside the material
+struct Spot {
+    double x = 0, y = 0, room = 0;
+};
 
 std::vector<Segment> segments(const LabelPart& part, bool markings, double ox, double oy) {
     std::vector<Segment> out;
@@ -40,7 +48,8 @@ std::vector<Segment> segments(const LabelPart& part, bool markings, double ox, d
         }
     };
     for (const auto& r : part.rings) add(r, true);
-    if (markings) for (const auto& m : part.markings) add(m, false);
+    if (markings)
+        for (const auto& m : part.markings) add(m, false);
     return out;
 }
 
@@ -48,7 +57,7 @@ std::vector<Segment> segments(const LabelPart& part, bool markings, double ox, d
 double box_distance(const Segment& s, double px, double py) {
     const double ax = s.ax - px, ay = s.ay - py, dx = s.bx - s.ax, dy = s.by - s.ay;
     double best = std::min(std::max(std::abs(ax), std::abs(ay)), std::max(std::abs(ax + dx), std::abs(ay + dy)));
-    const auto at = [&](double top, double bottom) {   // where |x| = |y|
+    const auto at = [&](double top, double bottom) { // where |x| = |y|
         if (bottom == 0) return;
         const double t = top / bottom;
         if (t > 0 && t < 1) best = std::min(best, std::max(std::abs(ax + t * dx), std::abs(ay + t * dy)));
@@ -68,14 +77,20 @@ public:
             Segment t = g;
             turn(g.ax, g.ay, t.ax, t.ay);
             turn(g.bx, g.by, t.bx, t.by);
-            if (t.ring) { box_.add(t.ax, t.ay); box_.add(t.bx, t.by); }
+            if (t.ring) {
+                box_.add(t.ax, t.ay);
+                box_.add(t.bx, t.by);
+            }
             segments_.push_back(t);
         }
     }
 
     // enough: a direction in which less than this fits is of no interest, so the search may stop early.
     Spot find(double enough) const {
-        struct Cell { double x, y, half, room; int number; };
+        struct Cell {
+            double x, y, half, room;
+            int number;
+        };
         const auto less = [](const Cell& a, const Cell& b) {
             const double u = a.room + a.half, v = b.room + b.half;
             return u != v ? u < v : a.number > b.number;
@@ -126,36 +141,47 @@ private:
         bool inside = false;
         double best = std::numeric_limits<double>::infinity();
         for (const Segment& s : segments_) {
-            if (s.ring && (s.ay > y) != (s.by > y) && x < (s.bx - s.ax) * (y - s.ay) / (s.by - s.ay) + s.ax) inside = !inside;
-            if (std::min(s.ax, s.bx) - x < best && x - std::max(s.ax, s.bx) < best &&
-                std::min(s.ay, s.by) - y < best && y - std::max(s.ay, s.by) < best) best = std::min(best, box_distance(s, x, y));
+            if (s.ring && (s.ay > y) != (s.by > y) && x < (s.bx - s.ax) * (y - s.ay) / (s.by - s.ay) + s.ax)
+                inside = !inside;
+            if (std::min(s.ax, s.bx) - x < best && x - std::max(s.ax, s.bx) < best && std::min(s.ay, s.by) - y < best &&
+                y - std::max(s.ay, s.by) < best)
+                best = std::min(best, box_distance(s, x, y));
         }
         return inside ? best : -best;
     }
 
-    bool centroid(double& x, double& y) const {   // of the material, holes taken off
+    bool centroid(double& x, double& y) const { // of the material, holes taken off
         double area = 0;
         x = y = 0;
         std::vector<std::pair<double, std::pair<double, double>>> rings;
         double a = 0, mx = 0, my = 0;
-        const auto close = [&] { if (a != 0) rings.push_back({a, {mx / (3 * a), my / (3 * a)}}); a = mx = my = 0; };
+        const auto close = [&] {
+            if (a != 0) rings.push_back({a, {mx / (3 * a), my / (3 * a)}});
+            a = mx = my = 0;
+        };
         for (size_t i = 0; i < segments_.size(); i++) {
             const Segment& s = segments_[i];
             if (!s.ring) break;
             if (i > 0 && (s.ax != segments_[i - 1].bx || s.ay != segments_[i - 1].by)) close();
             const double f = s.ax * s.by - s.bx * s.ay;
-            a += f; mx += f * (s.ax + s.bx); my += f * (s.ay + s.by);
+            a += f;
+            mx += f * (s.ax + s.bx);
+            my += f * (s.ay + s.by);
         }
         close();
         if (rings.empty()) return false;
-        const auto outer = std::max_element(rings.begin(), rings.end(),
-            [](const auto& p, const auto& q) { return std::abs(p.first) < std::abs(q.first); });
+        const auto outer = std::max_element(rings.begin(), rings.end(), [](const auto& p, const auto& q) {
+            return std::abs(p.first) < std::abs(q.first);
+        });
         for (auto it = rings.begin(); it != rings.end(); ++it) {
             const double w = it == outer ? std::abs(it->first) : -std::abs(it->first);
-            area += w; x += w * it->second.first; y += w * it->second.second;
+            area += w;
+            x += w * it->second.first;
+            y += w * it->second.second;
         }
         if (!(area > 0)) return false;
-        x /= area; y /= area;
+        x /= area;
+        y /= area;
         return true;
     }
 
@@ -194,13 +220,17 @@ std::vector<double> directions(const std::vector<Segment>& part) {
     // Next to a long side only the side itself: a text two degrees off looks wrong.
     for (int k = -5; k <= 6; k++) {
         const double a = k * kPi / 12;
-        if (std::none_of(sides.begin(), sides.end(), [&](double b) { return std::abs(std::remainder(a - b, kPi)) < kPi / 18; })) out.push_back(a);
+        if (std::none_of(sides.begin(), sides.end(),
+                         [&](double b) { return std::abs(std::remainder(a - b, kPi)) < kPi / 18; }))
+            out.push_back(a);
     }
     // Of two equally tilted ones the rising one comes first.
-    std::sort(out.begin(), out.end(), [](double p, double q) { return std::abs(p) != std::abs(q) ? std::abs(p) < std::abs(q) : p > q; });
+    std::sort(out.begin(), out.end(),
+              [](double p, double q) { return std::abs(p) != std::abs(q) ? std::abs(p) < std::abs(q) : p > q; });
     std::vector<double> different;
     for (double a : out)
-        if (std::abs(a) > 1e-6 && std::none_of(different.begin(), different.end(), [&](double b) { return std::abs(a - b) < 1e-3; }))
+        if (std::abs(a) > 1e-6 &&
+            std::none_of(different.begin(), different.end(), [&](double b) { return std::abs(a - b) < 1e-3; }))
             different.push_back(a);
     return different;
 }
@@ -208,8 +238,10 @@ std::vector<double> directions(const std::vector<Segment>& part) {
 Label find_label(const std::vector<Segment>& part, TextBox text, double height) {
     const auto label = [&](const Spot& s, double angle) {
         Label l;
-        l.x = s.x; l.y = s.y;
-        l.dx = std::cos(angle); l.dy = std::sin(angle);
+        l.x = s.x;
+        l.y = s.y;
+        l.dx = std::cos(angle);
+        l.dy = std::sin(angle);
         l.height = std::min(height, std::max(0.0, s.room));
         return l;
     };
@@ -223,19 +255,29 @@ Label find_label(const std::vector<Segment>& part, TextBox text, double height) 
     for (double angle : directions(part)) {
         const Spot s = Direction(part, text, angle).find(std::max(0.0, wanted));
         if (s.room >= height) return label(s, angle);
-        if (s.room > wanted) { best = s; at = angle; wanted = s.room * 1.02; }
+        if (s.room > wanted) {
+            best = s;
+            at = angle;
+            wanted = s.room * 1.02;
+        }
     }
     // Turn it a little for the last bit of room, for instance along the middle of a sharp triangle.
     if (at != 0 || best.room <= 0)
         for (double step = kPi / 24; step > kPi / 400 && best.room > 0; step /= 2)
             for (double angle : {readable(at - step), readable(at + step)}) {
                 const Spot s = Direction(part, text, angle).find(best.room * 1.02);
-                if (s.room > best.room * 1.02) { best = s; at = angle; break; }
+                if (s.room > best.room * 1.02) {
+                    best = s;
+                    at = angle;
+                    break;
+                }
             }
     return label(best, at);
 }
 
-struct Corners { double x[4], y[4]; };
+struct Corners {
+    double x[4], y[4];
+};
 
 Corners corners(const Label& l, TextBox text, double margin) {
     const double hw = (text.width / 2 + margin) * l.height, hh = (text.height / 2 + margin) * l.height;
@@ -288,8 +330,12 @@ Label move_label(const Label& label, double m00, double m01, double m10, double 
     out.x = m00 * label.x + m01 * label.y + tx;
     out.y = m10 * label.x + m11 * label.y + ty;
     const double dx = m00 * label.dx + m01 * label.dy, dy = m10 * label.dx + m11 * label.dy, l = std::hypot(dx, dy);
-    if (l > 0) { out.dx = dx / l; out.dy = dy / l; out.height = label.height * l; }
-    return out;   // the box is symmetric, so a mirrored part keeps it in the same place
+    if (l > 0) {
+        out.dx = dx / l;
+        out.dy = dy / l;
+        out.height = label.height * l;
+    }
+    return out; // the box is symmetric, so a mirrored part keeps it in the same place
 }
 
 Label label_beside(const std::vector<LabelPart>& placed, size_t own, TextBox text, double height,
@@ -332,10 +378,11 @@ Label label_beside(const std::vector<LabelPart>& placed, size_t own, TextBox tex
         const double rx = at.width() / 2 + hw * (1 + 0.5 * away), ry = at.height() / 2 + hh * (1 + 0.5 * away);
         for (int k = 0; k < 16; k++) {
             const double a = (k % 2 ? -1 : 1) * ((k + 1) / 2) * kPi / 8, c = std::cos(a), s = std::sin(a);
-            const double scale = 1 / std::max(std::abs(c), std::abs(s));   // on the rectangle, not on the ellipse in it
+            const double scale = 1 / std::max(std::abs(c), std::abs(s)); // on the rectangle, not on the ellipse in it
             const double x = cx + rx * c * scale, y = cy + ry * s * scale;
             if (!free(x, y)) continue;
-            label.x = x; label.y = y;
+            label.x = x;
+            label.y = y;
             label.state = LabelState::Beside;
             return label;
         }

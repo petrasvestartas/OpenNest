@@ -31,6 +31,44 @@ New solver or geometry logic goes into C++, so that all interfaces give the same
 functions (a *C ABI*): those of the core start with `on_` and are listed in `on_core_capi.h`. Add new ones at the end;
 do not change or remove existing ones.
 
+### How a solve runs
+
+```
+interface      Grasshopper, Rhino command, compas_nest: reads curves, hands over plain number arrays
+   |
+C interface    on_nest_create, on_nest_add_sheet_drawn, on_nest_add_part_drawn, on_nest_solve
+   |
+NestJob        solve() -> solve_once(), the same steps for every solver
+   |
+   |  1. prepare   the spacing and the margin go into the outlines (clearance.cpp, ring_math.cpp).
+   |               From here on the engines only have to keep outlines from overlapping
+   |  2. engine    one of three, for every batch of parts:
+   |                 nfp_nest           order and angles by a genetic search
+   |                 nest_physics       parts overlap first, then move apart
+   |                 nest_constructive  one part after another, many tries
+   |  3. improve   exact fit, a search for fewer sheets (fewer_sheets.cpp, sheet_groups.cpp),
+   |               a tidy finish (tidy_layout.cpp)
+   |
+result         one transform per copy, and the sheet it lies on (on_nest_result_drawn)
+```
+
+All of this except the engines is in `src/opennest_core/`. It calls `nfp_nest` directly and loads the two other engines as libraries
+(`engines.cpp`). Each engine can also be used alone, through its own C header. `nest_spectral`, the 3D engine, does not go through `NestJob`.
+
+### Where to start reading
+
+| You want to know | Read, in this order |
+| --- | --- |
+| what a solve does | `src/opennest_core/on_core_capi.h` (nesting job), then `NestJob::solve_once` in `src/opennest_core/nest_solve.cpp` |
+| how `nfp_nest` works | [its README](src/opennest_cpp/README.md), then `placeParts` in `src/opennest_cpp/src/worker/place_parts.inc` |
+| how `nest_physics` works | [its README](src/nest_physics_cpp/README.md), then `run_strip` in `src/nest_physics_cpp/solver/driver.hpp` |
+| how `nest_constructive` works | [its README](src/nest_constructive_cpp/README.md), then `Search::construct` in `src/nest_constructive_cpp/engine.cpp` |
+| how `nest_spectral` works | [its README](src/nest_spectral_cpp/README.md), then `src/nest_spectral_cpp/spectral/packer.hpp` |
+| how two layouts are compared | `src/opennest_core/layout_value.h` |
+
+The `.inc` files of `nfp_nest` are parts of one source file each: `NfpWorker.cpp` and `nfp_nest_capi.cpp` include them.
+Other projects list the sources of the engines by name, so a new `.cpp` file breaks their build until their list follows.
+
 ### Folders
 
 | Folder | Builds / contains |
@@ -367,5 +405,26 @@ layouts from results of Rhino, checks every layout for overlap, gap and edge dis
 > **Note**
 >
 > Don't commit built binaries — CI builds everything from source and publishes on merge to `main`.
+
+### Style of the code
+
+The style follows [COMPAS](https://github.com/compas-dev/compas_framework/tree/c3-upgrade). Tools do the formatting:
+
+| | Tool | Command |
+| --- | --- | --- |
+| C++ | `.clang-format` | `git clang-format` |
+| C# | `.editorconfig` | `dotnet format whitespace` |
+| Python | `ruff.toml` | `ruff format`, `ruff check` |
+
+- **Simple first.** The simplest code that does all that is needed. No options, layers or hooks for later, no dead code.
+- **Functions** have one task and fit on a screen. A block that needs a heading becomes a function with that name. Return early.
+- **Files** have one subject, named in their first lines.
+- **Names** say what a thing is: `free_area`, not `fa`. The same thing has the same name everywhere. C++: types `CamelCase`,
+  the rest `snake_case` (`camelCase` in `src/opennest_cpp`), private members end with `_`.
+- **Comments** say why, with the number that proves it: "without this the part is lost, because ...". What the code was before
+  belongs in the commit message, long measurements in `research/`.
+- **Layouts are results.** A cleanup changes no layout, not even the last digit: keep the order of floating-point operations,
+  random numbers and containers. The C interfaces only grow.
+- **Commits** do one thing: move, rename, format or change behaviour. A changed rule or a repaired fault comes with a test.
 
 OpenNest is released under the **MIT License** (2019–2026 Petras Vestartas).

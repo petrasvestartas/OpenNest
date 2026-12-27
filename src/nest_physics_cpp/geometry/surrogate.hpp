@@ -31,7 +31,7 @@ struct SurrogateConfig {
 struct Polygon; // fwd
 
 struct Surrogate {
-    std::vector<Circle> poles;          // poles[0] is the POI; sorted by generation
+    std::vector<Circle> poles; // poles[0] is the POI; sorted by generation
     std::vector<Edge> piers;
     std::vector<usize> convex_hull_indices;
     f32 convex_hull_area = 0.0f;
@@ -40,11 +40,6 @@ struct Surrogate {
     Surrogate() = default;
     // Expensive: builds convex hull, poles and piers.
     static Surrogate make(const Polygon& simple_poly, const SurrogateConfig& config);
-
-    // poles[0..n_ff_poles] are the ones tested during fail-fast
-    const Circle* ff_poles_begin() const { return poles.data(); }
-    usize ff_poles_count() const { return config.n_ff_poles; }
-    const std::vector<Edge>& ff_piers() const { return piers; }
 
     void transform(const AffineTransform& t) {
         for (auto& c : poles) c.transform(t);

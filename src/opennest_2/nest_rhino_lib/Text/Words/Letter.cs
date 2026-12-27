@@ -1,4 +1,4 @@
-﻿using Rhino.Geometry;
+using Rhino.Geometry;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,7 +21,6 @@ namespace nest_rhino_lib
         }
 
         public List<List<Vector3d>> Vectors { get; set; }
-
 
         public List<Curve> Write(ref Point3d position, Vector3d unitX, Vector3d unitY)
         {

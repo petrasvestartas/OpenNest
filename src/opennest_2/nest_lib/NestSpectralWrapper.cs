@@ -14,11 +14,11 @@ namespace opennest_2
         [StructLayout(LayoutKind.Sequential)]
         public struct NsParams
         {
-            public int    voxel_resolution;   // voxels along the container's longest axis (sets the pitch); 0 -> 64
-            public int    num_orientations;   // 1, 4, 6, or 24 cube orientations tried per part
+            public int voxel_resolution;   // voxels along the container's longest axis (sets the pitch); 0 -> 64
+            public int num_orientations;   // 1, 4, 6, or 24 cube orientations tried per part
             public double height_penalty;     // weight on (z/Lz)^3; biases parts toward the floor; <=0 -> 1e8
-            public int    sort_by_volume;     // 1 = greedy largest-first
-            public int    threads;            // FFT worker threads per transform; <=0 -> 1
+            public int sort_by_volume;     // 1 = greedy largest-first
+            public int threads;            // FFT worker threads per transform; <=0 -> 1
             public double clearance;          // min empty gap between parts and from walls, model units; <=0 -> off
         }
 

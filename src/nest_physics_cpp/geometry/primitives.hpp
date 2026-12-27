@@ -23,14 +23,19 @@ struct Point {
         const Mat3& m = t.m;
         f32 nx = m[0][0] * x + m[0][1] * y + m[0][2];
         f32 ny = m[1][0] * x + m[1][1] * y + m[1][2];
-        x = nx; y = ny;
+        x = nx;
+        y = ny;
     }
     void transform_from(const Point& r, const AffineTransform& t) {
         const Mat3& m = t.m;
         x = m[0][0] * r.x + m[0][1] * r.y + m[0][2];
         y = m[1][0] * r.x + m[1][1] * r.y + m[1][2];
     }
-    Point transform_clone(const AffineTransform& t) const { Point p = *this; p.transform(t); return p; }
+    Point transform_clone(const AffineTransform& t) const {
+        Point p = *this;
+        p.transform(t);
+        return p;
+    }
 
     bool operator==(const Point& o) const { return x == o.x && y == o.y; }
     bool operator!=(const Point& o) const { return !(*this == o); }
@@ -49,22 +54,6 @@ struct Edge {
         return Edge(s, e);
     }
 
-    Edge extend_at_front(f32 d) const {
-        Edge r = *this;
-        f32 dx = end.x - start.x, dy = end.y - start.y;
-        f32 l = length();
-        r.start.x -= dx * (d / l);
-        r.start.y -= dy * (d / l);
-        return r;
-    }
-    Edge extend_at_back(f32 d) const {
-        Edge r = *this;
-        f32 dx = end.x - start.x, dy = end.y - start.y;
-        f32 l = length();
-        r.end.x += dx * (d / l);
-        r.end.y += dy * (d / l);
-        return r;
-    }
     Edge scale(f32 factor) const {
         Edge r = *this;
         f32 dx = end.x - start.x, dy = end.y - start.y;
@@ -85,9 +74,16 @@ struct Edge {
         f32 param = -1.0f;
         if (len_sq != 0.0f) param = dot / len_sq;
         f32 xx, yy;
-        if (param < 0.0f) { xx = x1; yy = y1; }
-        else if (param > 1.0f) { xx = x2; yy = y2; }
-        else { xx = x1 + param * c; yy = y1 + param * d; }
+        if (param < 0.0f) {
+            xx = x1;
+            yy = y1;
+        } else if (param > 1.0f) {
+            xx = x2;
+            yy = y2;
+        } else {
+            xx = x1 + param * c;
+            yy = y1 + param * d;
+        }
         return Point(xx, yy);
     }
 
@@ -99,12 +95,19 @@ struct Edge {
     Point centroid() const { return Point(midpoint(start.x, end.x), midpoint(start.y, end.y)); }
     inline Rect bbox() const; // defined after Rect
 
-    void transform(const AffineTransform& t) { start.transform(t); end.transform(t); }
+    void transform(const AffineTransform& t) {
+        start.transform(t);
+        end.transform(t);
+    }
     void transform_from(const Edge& ref, const AffineTransform& t) {
         start.transform_from(ref.start, t);
         end.transform_from(ref.end, t);
     }
-    Edge transform_clone(const AffineTransform& t) const { Edge e = *this; e.transform(t); return e; }
+    Edge transform_clone(const AffineTransform& t) const {
+        Edge e = *this;
+        e.transform(t);
+        return e;
+    }
 
     // edge_intersection helper result + collides_at (returns intersection point)
     std::optional<Point> collides_at(const Edge& other) const;
@@ -144,20 +147,31 @@ inline std::optional<Point> Edge::collides_at(const Edge& other) const {
 }
 
 // Edge collisions / distances
-inline bool collides(const Edge& a, const Edge& b) { Point p; return edge_intersection(a, b, false, p); }
+inline bool collides(const Edge& a, const Edge& b) {
+    Point p;
+    return edge_intersection(a, b, false, p);
+}
 
 // Many edges against one: the same arithmetic as edge_intersection, four edges at a time, so the same answers.
 struct EdgeList {
-    std::vector<f32> x1, y1, x2, y2;   // only ever grow, so that the memory is reused
-    usize n = 0;                       // edges in the list; the last group of four is filled up with the last one
+    std::vector<f32> x1, y1, x2, y2; // only ever grow, so that the memory is reused
+    usize n = 0;                     // edges in the list; the last group of four is filled up with the last one
 
     void clear(usize max_edges) {
         n = 0;
-        if (x1.size() < max_edges + 3) for (auto* v : {&x1, &y1, &x2, &y2}) v->resize(max_edges + 3);
+        if (x1.size() < max_edges + 3)
+            for (auto* v : {&x1, &y1, &x2, &y2}) v->resize(max_edges + 3);
     }
     void add(const Edge& e) { set(n++, e); }
-    void set(usize i, const Edge& e) { x1[i] = e.start.x; y1[i] = e.start.y; x2[i] = e.end.x; y2[i] = e.end.y; }
-    void fill_up(const Edge& last) { for (usize i = n; i % 4 != 0; ++i) set(i, last); }
+    void set(usize i, const Edge& e) {
+        x1[i] = e.start.x;
+        y1[i] = e.start.y;
+        x2[i] = e.end.x;
+        y2[i] = e.end.y;
+    }
+    void fill_up(const Edge& last) {
+        for (usize i = n; i % 4 != 0; ++i) set(i, last);
+    }
     // collides(e, f) for any edge f of the list
     bool any_collides(const Edge& e) const {
         if constexpr (!F4_IS_SCALAR_EXACT) {
@@ -166,7 +180,8 @@ struct EdgeList {
             return false;
         }
         const F4 ex1 = F4::of(e.start.x), ey1 = F4::of(e.start.y), ex2 = F4::of(e.end.x), ey2 = F4::of(e.end.y);
-        const F4 e_x_min = F4::of(e.x_min()), e_x_max = F4::of(e.x_max()), e_y_min = F4::of(e.y_min()), e_y_max = F4::of(e.y_max());
+        const F4 e_x_min = F4::of(e.x_min()), e_x_max = F4::of(e.x_max()), e_y_min = F4::of(e.y_min()),
+                 e_y_max = F4::of(e.y_max());
         const F4 dx = ex2 - ex1, dy = ey2 - ey1, zero = F4::of(0.0f), one = F4::of(1.0f);
         for (usize i = 0; i < n; i += 4) {
             const F4 x3 = F4::load(&x1[i]), y3 = F4::load(&y1[i]), x4 = F4::load(&x2[i]), y4 = F4::load(&y2[i]);
@@ -176,7 +191,8 @@ struct EdgeList {
             const F4 fx = x4 - x3, fy = y4 - y3, gx = ex2 - x4, gy = ey2 - y4;
             const F4 t_nom = gx * fy - gy * fx, denom = dx * fy - dy * fx, u_nom = gx * dy - gy * dx;
             const F4 t = t_nom / denom, u = u_nom / denom;
-            const Mask4 hit = near & ((denom < zero) | (zero < denom)) & (zero <= t) & (t <= one) & (zero <= u) & (u <= one);
+            const Mask4 hit =
+                near & ((denom < zero) | (zero < denom)) & (zero <= t) & (t <= one) & (zero <= u) & (u <= one);
             if (hit.any()) return true;
         }
         return false;
@@ -186,7 +202,9 @@ inline f32 sq_distance_to(const Edge& e, const Point& point) {
     Point cp = e.closest_point_on_edge(point);
     return sq(point.x - cp.x) + sq(point.y - cp.y);
 }
-inline f32 distance_to(const Edge& e, const Point& point) { return std::sqrt(sq_distance_to(e, point)); }
+inline f32 distance_to(const Edge& e, const Point& point) {
+    return std::sqrt(sq_distance_to(e, point));
+}
 
 // ===================== Rect =====================
 struct Rect {
@@ -205,7 +223,10 @@ struct Rect {
     f32 width() const { return x_max - x_min; }
     f32 height() const { return y_max - y_min; }
     f32 area() const { return (x_max - x_min) * (y_max - y_min); }
-    f32 diameter() const { f32 dx = x_max - x_min, dy = y_max - y_min; return std::sqrt(dx * dx + dy * dy); }
+    f32 diameter() const {
+        f32 dx = x_max - x_min, dy = y_max - y_min;
+        return std::sqrt(dx * dx + dy * dy);
+    }
     Point centroid() const { return Point(midpoint(x_min, x_max), midpoint(y_min, y_max)); }
 
     GeoRelation relation_to(const Rect& other) const;
@@ -214,8 +235,10 @@ struct Rect {
     Rect inflate_to_square() const {
         f32 w = x_max - x_min, h = y_max - y_min;
         f32 dx = 0.0f, dy = 0.0f;
-        if (h < w) dy = (w - h) / 2.0f;
-        else if (w < h) dx = (h - w) / 2.0f;
+        if (h < w)
+            dy = (w - h) / 2.0f;
+        else if (w < h)
+            dx = (h - w) / 2.0f;
         return Rect(x_min - dx, y_min - dy, x_max + dx, y_max + dy);
     }
     std::optional<Rect> resize_by(f32 dx, f32 dy) const {
@@ -236,8 +259,8 @@ struct Rect {
     std::array<Rect, 4> quadrants() const {
         Point mid = centroid();
         auto c = corners();
-        return {from_diagonal_corners(c[0], mid), from_diagonal_corners(c[1], mid),
-                from_diagonal_corners(c[2], mid), from_diagonal_corners(c[3], mid)};
+        return {from_diagonal_corners(c[0], mid), from_diagonal_corners(c[1], mid), from_diagonal_corners(c[2], mid),
+                from_diagonal_corners(c[3], mid)};
     }
     std::array<Edge, 4> edges() const {
         auto c = corners();
@@ -251,21 +274,18 @@ struct Rect {
         if (xn < xm && yn < ym) return Rect(xn, yn, xm, ym);
         return std::nullopt;
     }
-    static Rect bounding_rect(const Rect& a, const Rect& b) {
-        return Rect(min_f(a.x_min, b.x_min), min_f(a.y_min, b.y_min),
-                    max_f(a.x_max, b.x_max), max_f(a.y_max, b.y_max));
-    }
 };
 
 // For all quadrants, indices of the two neighbours of the quadrant at that index.
 inline constexpr int QUADRANT_NEIGHBOR_LAYOUT[4][2] = {{1, 3}, {0, 2}, {1, 3}, {0, 2}};
 
-inline Rect Edge::bbox() const { return Rect(x_min(), y_min(), x_max(), y_max()); }
+inline Rect Edge::bbox() const {
+    return Rect(x_min(), y_min(), x_max(), y_max());
+}
 
 // ---- Rect collisions ----
 inline bool collides(const Rect& a, const Rect& b) {
-    return max_f(a.x_min, b.x_min) <= min_f(a.x_max, b.x_max) &&
-           max_f(a.y_min, b.y_min) <= min_f(a.y_max, b.y_max);
+    return max_f(a.x_min, b.x_min) <= min_f(a.x_max, b.x_max) && max_f(a.y_min, b.y_min) <= min_f(a.y_max, b.y_max);
 }
 inline bool almost_collides(const Rect& a, const Rect& b) {
     return FPA(max_f(a.x_min, b.x_min)) <= FPA(min_f(a.x_max, b.x_max)) &&
@@ -275,8 +295,7 @@ inline bool collides(const Rect& r, const Point& p) {
     return p.x >= r.x_min && p.x <= r.x_max && p.y >= r.y_min && p.y <= r.y_max;
 }
 inline bool almost_collides(const Rect& r, const Point& p) {
-    return FPA(p.x) >= FPA(r.x_min) && FPA(p.x) <= FPA(r.x_max) &&
-           FPA(p.y) >= FPA(r.y_min) && FPA(p.y) <= FPA(r.y_max);
+    return FPA(p.x) >= FPA(r.x_min) && FPA(p.x) <= FPA(r.x_max) && FPA(p.y) >= FPA(r.y_min) && FPA(p.y) <= FPA(r.y_max);
 }
 inline bool collides(const Rect& self, const Edge& edge) {
     f32 e_x_min = edge.x_min(), e_x_max = edge.x_max(), e_y_min = edge.y_min(), e_y_max = edge.y_max();
@@ -297,17 +316,25 @@ inline bool collides(const Rect& self, const Edge& edge) {
     bool all_neg = sides[0] < 0 && sides[1] < 0 && sides[2] < 0 && sides[3] < 0;
     return !(all_pos || all_neg);
 }
-inline bool collides(const Edge& e, const Rect& r) { return collides(r, e); }
+inline bool collides(const Edge& e, const Rect& r) {
+    return collides(r, e);
+}
 
 inline f32 sq_distance_to(const Rect& r, const Point& p) {
     f32 d = 0.0f;
-    if (p.x < r.x_min) d += sq(p.x - r.x_min);
-    else if (p.x > r.x_max) d += sq(p.x - r.x_max);
-    if (p.y < r.y_min) d += sq(p.y - r.y_min);
-    else if (p.y > r.y_max) d += sq(p.y - r.y_max);
+    if (p.x < r.x_min)
+        d += sq(p.x - r.x_min);
+    else if (p.x > r.x_max)
+        d += sq(p.x - r.x_max);
+    if (p.y < r.y_min)
+        d += sq(p.y - r.y_min);
+    else if (p.y > r.y_max)
+        d += sq(p.y - r.y_max);
     return std::fabs(d);
 }
-inline f32 distance_to(const Rect& r, const Point& p) { return std::sqrt(sq_distance_to(r, p)); }
+inline f32 distance_to(const Rect& r, const Point& p) {
+    return std::sqrt(sq_distance_to(r, p));
+}
 
 inline std::pair<GeoPosition, f32> sq_separation_distance(const Rect& r, const Point& p) {
     if (collides(r, p)) {
@@ -332,11 +359,11 @@ inline GeoRelation Rect::relation_to(const Rect& other) const {
 }
 inline GeoRelation Rect::almost_relation_to(const Rect& other) const {
     if (!almost_collides(*this, other)) return GeoRelation::Disjoint;
-    if (FPA(x_min) <= FPA(other.x_min) && FPA(y_min) <= FPA(other.y_min) &&
-        FPA(x_max) >= FPA(other.x_max) && FPA(y_max) >= FPA(other.y_max))
+    if (FPA(x_min) <= FPA(other.x_min) && FPA(y_min) <= FPA(other.y_min) && FPA(x_max) >= FPA(other.x_max) &&
+        FPA(y_max) >= FPA(other.y_max))
         return GeoRelation::Surrounding;
-    if (FPA(x_min) >= FPA(other.x_min) && FPA(y_min) >= FPA(other.y_min) &&
-        FPA(x_max) <= FPA(other.x_max) && FPA(y_max) <= FPA(other.y_max))
+    if (FPA(x_min) >= FPA(other.x_min) && FPA(y_min) >= FPA(other.y_min) && FPA(x_max) <= FPA(other.x_max) &&
+        FPA(y_max) <= FPA(other.y_max))
         return GeoRelation::Enclosed;
     return GeoRelation::Intersecting;
 }
@@ -358,25 +385,10 @@ struct Circle {
 
     void transform(const AffineTransform& t) { center.transform(t); }
     void transform_from(const Circle& ref, const AffineTransform& t) { center.transform_from(ref.center, t); }
-    Circle transform_clone(const AffineTransform& t) const { Circle c = *this; c.transform(t); return c; }
-
-    // Smallest circle fully containing all given circles (iterative growth).
-    template <class It>
-    static Circle bounding_circle(It begin, It end) {
-        assert(begin != end && "no circles provided");
-        Circle bc = *begin;
-        ++begin;
-        for (; begin != end; ++begin) {
-            const Circle& circle = *begin;
-            f32 dbc = bc.center.distance_to(circle.center);
-            if (bc.radius < dbc + circle.radius) {
-                Edge diameter = Edge(bc.center, circle.center)
-                                    .extend_at_front(bc.radius)
-                                    .extend_at_back(circle.radius);
-                bc = Circle(diameter.centroid(), diameter.length() / 2.0f);
-            }
-        }
-        return bc;
+    Circle transform_clone(const AffineTransform& t) const {
+        Circle c = *this;
+        c.transform(t);
+        return c;
     }
 };
 
@@ -386,20 +398,26 @@ inline bool collides(const Circle& a, const Circle& b) {
     f32 sq_d = dx * dx + dy * dy;
     return sq_d <= (a.radius + b.radius) * (a.radius + b.radius);
 }
-inline bool collides(const Circle& c, const Edge& e) { return sq_distance_to(e, c.center) <= c.radius * c.radius; }
+inline bool collides(const Circle& c, const Edge& e) {
+    return sq_distance_to(e, c.center) <= c.radius * c.radius;
+}
 inline bool collides(const Circle& c, const Rect& rect) {
     f32 nx = max_f(rect.x_min, min_f(c.center.x, rect.x_max));
     f32 ny = max_f(rect.y_min, min_f(c.center.y, rect.y_max));
     return sq(nx - c.center.x) + sq(ny - c.center.y) <= c.radius * c.radius;
 }
-inline bool collides(const Circle& c, const Point& p) { return p.sq_distance_to(c.center) <= c.radius * c.radius; }
+inline bool collides(const Circle& c, const Point& p) {
+    return p.sq_distance_to(c.center) <= c.radius * c.radius;
+}
 
 inline f32 distance_to(const Circle& c, const Point& p) {
     f32 sq_d = sq(p.x - c.center.x) + sq(p.y - c.center.y);
     if (sq_d < c.radius * c.radius) return 0.0f;
     return std::sqrt(sq_d) - c.radius;
 }
-inline f32 sq_distance_to(const Circle& c, const Point& p) { return sq(distance_to(c, p)); }
+inline f32 sq_distance_to(const Circle& c, const Point& p) {
+    return sq(distance_to(c, p));
+}
 
 inline std::pair<GeoPosition, f32> separation_distance(const Circle& c, const Point& p) {
     f32 d_center = std::sqrt(sq(p.x - c.center.x) + sq(p.y - c.center.y));
@@ -421,7 +439,9 @@ inline f32 distance_to(const Circle& a, const Circle& b) {
     auto [pos, d] = separation_distance(a, b);
     return pos == GeoPosition::Interior ? 0.0f : d;
 }
-inline f32 sq_distance_to(const Circle& a, const Circle& b) { return sq(distance_to(a, b)); }
+inline f32 sq_distance_to(const Circle& a, const Circle& b) {
+    return sq(distance_to(a, b));
+}
 
 inline std::pair<GeoPosition, f32> separation_distance(const Circle& c, const Edge& e) {
     f32 dc = distance_to(e, c.center);
@@ -436,6 +456,8 @@ inline f32 distance_to(const Circle& c, const Edge& e) {
     auto [pos, d] = separation_distance(c, e);
     return pos == GeoPosition::Interior ? 0.0f : d;
 }
-inline f32 sq_distance_to(const Circle& c, const Edge& e) { return sq(distance_to(c, e)); }
+inline f32 sq_distance_to(const Circle& c, const Edge& e) {
+    return sq(distance_to(c, e));
+}
 
 } // namespace nest_physics

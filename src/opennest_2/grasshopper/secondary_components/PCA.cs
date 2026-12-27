@@ -21,10 +21,8 @@ namespace opennest_2
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-
             pManager.AddPointParameter("Points", "P", "Point set to analyze", GH_ParamAccess.list);
         }
-
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
         {
@@ -51,10 +49,9 @@ namespace opennest_2
             // matching what the Plane/Box construction below expects.
             var points_oob = OpenNestCore.CoreGeometry.oriented_box(points);
 
-
             Vector3d x = points_oob[1] - points_oob[0];
             Vector3d y = points_oob[2] - points_oob[0];
-            Plane plane = new Plane((points_oob[0]+ points_oob[7])*0.5, x, y);
+            Plane plane = new Plane((points_oob[0] + points_oob[7]) * 0.5, x, y);
             double half_x_distance = (points_oob[0].DistanceTo(points_oob[1])) * 0.5;
             double half_y_distance = (points_oob[0].DistanceTo(points_oob[2])) * 0.5;
             double half_z_distance = (points_oob[0].DistanceTo(points_oob[4])) * 0.5;
@@ -70,7 +67,6 @@ namespace opennest_2
         {
             get
             {
-
                 return Properties.Resources.pca;
             }
         }
@@ -83,5 +79,4 @@ namespace opennest_2
             get { return new Guid("170bf094-b8b4-45fa-abb2-8111117c7e6d"); }
         }
     }
-
 }

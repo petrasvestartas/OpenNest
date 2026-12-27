@@ -1,0 +1,15 @@
+line-length = 179
+target-version = "py312"
+extend-exclude = ["src/opennest_cpp/src/clipper2", "src/nest_spectral_cpp/third_party"]
+
+[lint]
+select = ["E", "F", "I"]
+
+[lint.isort]
+force-single-line = true
+
+[lint.pydocstyle]
+convention = "numpy"
+
+[format]
+docstring-code-format = true

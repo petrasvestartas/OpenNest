@@ -40,7 +40,8 @@ public:
     }
     EngineTurn(const EngineTurn&) = delete;
     EngineTurn& operator=(const EngineTurn&) = delete;
-    explicit operator bool() const { return mine_; }        // false: the wait was given up
+    // false: the wait was given up
+    explicit operator bool() const { return mine_; }
 
 private:
     struct Queue {
@@ -48,9 +49,12 @@ private:
         std::condition_variable changed;
         std::deque<const EngineTurn*> waiting;
         std::thread::id owner;
-        int depth = 0;                  // turns within turns of the owner
+        int depth = 0; // turns within turns of the owner
     };
-    static Queue& queue(Engine engine) { static Queue all[3]; return all[engine]; }
+    static Queue& queue(Engine engine) {
+        static Queue all[3];
+        return all[engine];
+    }
     Queue& at_;
     bool mine_ = false;
 };

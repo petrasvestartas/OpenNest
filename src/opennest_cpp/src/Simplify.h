@@ -42,8 +42,7 @@ public:
     }
 
     /// Basic distance-based simplification.
-    static NFP simplifyRadialDist(const NFP& points, double sqTolerance,
-                                  const std::vector<bool>& markedFlags = {}) {
+    static NFP simplifyRadialDist(const NFP& points, double sqTolerance, const std::vector<bool>& markedFlags = {}) {
         Point prevPoint = points[0];
         NFP newPoints;
         newPoints.AddPoint(prevPoint);
@@ -67,8 +66,7 @@ public:
     }
 
     /// Douglas-Peucker step (recursive).
-    static void simplifyDPStep(const NFP& points, int first, int last,
-                               double sqTolerance, NFP& simplified) {
+    static void simplifyDPStep(const NFP& points, int first, int last, double sqTolerance, NFP& simplified) {
         double maxSqDist = sqTolerance;
         int index = -1;
 
@@ -81,11 +79,9 @@ public:
         }
 
         if (maxSqDist > sqTolerance) {
-            if (index - first > 1)
-                simplifyDPStep(points, first, index, sqTolerance, simplified);
+            if (index - first > 1) simplifyDPStep(points, first, index, sqTolerance, simplified);
             simplified.push(points[index]);
-            if (last - index > 1)
-                simplifyDPStep(points, index, last, sqTolerance, simplified);
+            if (last - index > 1) simplifyDPStep(points, index, last, sqTolerance, simplified);
         }
     }
 

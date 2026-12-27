@@ -59,7 +59,9 @@ namespace opennest_commands
                 {
                     var given = objects.Select((o, i) => new Prepare.Item
                     {
-                        Geometry = o.Geometry, Name = o.Attributes.Name, Shown = string.IsNullOrWhiteSpace(o.Attributes.Name) ? (i + 1).ToString() : o.Attributes.Name,
+                        Geometry = o.Geometry,
+                        Name = o.Attributes.Name,
+                        Shown = string.IsNullOrWhiteSpace(o.Attributes.Name) ? (i + 1).ToString() : o.Attributes.Name,
                         Side = sides.TryGetValue(o.Id, out string own) ? own : o.Attributes.GetUserString(Prepare.SIDE_KEY)
                     }).ToList();
                     List<Prepare.Item> items = Prepare.Explode(given, doc, out List<int> from);

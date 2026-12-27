@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
@@ -19,7 +19,6 @@ namespace opennest_2
                 return new Guid("{0FEEEACA-8F1F-4D7C-A24A-8E7DD21334A2}");
             }
         }
-
 
         protected override Bitmap Icon
         {
@@ -79,12 +78,9 @@ namespace opennest_2
                     }
                     catch (Exception exception1)
                     {
-                        //ProjectData.SetProjectError(exception1);
                         Exception exception = exception1;
                         slabs.Add(null);
                         this.AddRuntimeMessage(GH_RuntimeMessageLevel.Error, exception.Message);
-                        
-                        //ProjectData.ClearProjectError();
                     }
                 }
                 else
@@ -182,7 +178,6 @@ namespace opennest_2
 
             public Slab(int index, Curve shape)
             {
-
                 Point3d[] divisionPoints;
                 shape.DivideByCount(10, false, out divisionPoints);
 
@@ -196,9 +191,6 @@ namespace opennest_2
                 this.Region = shape;
                 this.Bounds = shape.GetBoundingBox(true);
                 this.Plane = planeTemp;
-                
-                //if (flag)
-                  //   throw new ArgumentException("try get polyline");
 
                 if (!this.Plane.IsValid)
                     throw new ArgumentException("shape must be a planar region");
@@ -253,19 +245,16 @@ namespace opennest_2
                 double num1 = double.MaxValue;
                 double num2 = double.MinValue;
                 double num3 = double.MaxValue;
-                //using (double num4 = double.MinValue)
-                // {
                 double num4 = double.MinValue;
-                    enumerator = curveIntersection.GetEnumerator();
-                    while (enumerator.MoveNext())
-                    {
-                        IntersectionEvent current = enumerator.Current;
-                        Interval interval = current.OverlapA;
-                        num1 = Math.Min(num1, interval.Min);
-                        overlapA = current.OverlapA;
-                        num2 = Math.Max(num2, overlapA.Max);
-                    }
-               // }
+                enumerator = curveIntersection.GetEnumerator();
+                while (enumerator.MoveNext())
+                {
+                    IntersectionEvent current = enumerator.Current;
+                    Interval interval = current.OverlapA;
+                    num1 = Math.Min(num1, interval.Min);
+                    overlapA = current.OverlapA;
+                    num2 = Math.Max(num2, overlapA.Max);
+                }
                 using (enumerator1)
                 {
                     enumerator1 = curveIntersection1.GetEnumerator();

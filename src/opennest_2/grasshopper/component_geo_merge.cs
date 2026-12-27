@@ -10,12 +10,10 @@ namespace opennest_2
 {
     public class component_geo_merge : GH_Component, IGH_VariableParameterComponent
     {
-
         public override GH_Exposure Exposure
         {
-        get { return GH_Exposure.tertiary; }
+            get { return GH_Exposure.tertiary; }
         }
-
 
         public component_geo_merge()
           : base("Merge", "Merge",
@@ -24,14 +22,10 @@ namespace opennest_2
         {
         }
 
-
-
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-
             pManager.AddGenericParameter("Geometry", "G", "OpenNest Geometry.", GH_ParamAccess.list);
             pManager.AddGenericParameter("Geometry", "G", "OpenNest Geometry.", GH_ParamAccess.list);
-
         }
 
         // Definitions saved by older versions get the input access registered above, see SavedInputs.
@@ -42,17 +36,12 @@ namespace opennest_2
             pManager.AddGenericParameter("Geometry", "G", "Merged Geometry.", GH_ParamAccess.item);
         }
 
-
         protected override void SolveInstance(IGH_DataAccess DA)
         {
-
-            
-
             List<nest_rhino_lib.nest_geo> nest_geo_list = new List<nest_rhino_lib.nest_geo>();
 
-            for (int i = 0; i< this.Params.Input.Count; i++)
+            for (int i = 0; i < this.Params.Input.Count; i++)
             {
-
                 List<nest_rhino_lib.nest_geo> nest_geo_list_temp = new List<nest_rhino_lib.nest_geo>();
                 DA.GetDataList(i, nest_geo_list_temp);
                 foreach (var geo in nest_geo_list_temp)
@@ -60,7 +49,6 @@ namespace opennest_2
                     if (geo != null)
                         nest_geo_list.Add(geo);
                 }
-
             }
 
             DA.SetData(0, nest_rhino_lib.nest_geo.Merge(nest_geo_list));

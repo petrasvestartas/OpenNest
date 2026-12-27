@@ -17,7 +17,7 @@ namespace opennest::json {
 
 struct Value;
 using Array = std::vector<Value>;
-using Object = std::vector<std::pair<std::string, Value>>;   // keeps key order for echoing
+using Object = std::vector<std::pair<std::string, Value>>; // keeps key order for echoing
 
 struct Value {
     enum class Kind { Null, Bool, Number, String, Array, Object };
@@ -33,7 +33,6 @@ struct Value {
     bool is_string() const { return kind == Kind::String; }
     bool is_array() const { return kind == Kind::Array; }
     bool is_object() const { return kind == Kind::Object; }
-    bool is_bool() const { return kind == Kind::Bool; }
 
     const Array& as_array(const char* what) const {
         if (!is_array()) throw std::runtime_error(std::string(what) + " must be an array");
@@ -42,10 +41,6 @@ struct Value {
     double as_number(const char* what) const {
         if (!is_number()) throw std::runtime_error(std::string(what) + " must be a number");
         return num;
-    }
-    const std::string& as_string(const char* what) const {
-        if (!is_string()) throw std::runtime_error(std::string(what) + " must be a string");
-        return str;
     }
     // Object member lookup; nullptr when absent (or when this is not an object).
     const Value* find(const std::string& key) const {
@@ -76,7 +71,12 @@ private:
     [[noreturn]] void fail(const std::string& msg) const {
         size_t line = 1, col = 1;
         for (size_t k = 0; k < i_ && k < s_.size(); ++k) {
-            if (s_[k] == '\n') { ++line; col = 1; } else { ++col; }
+            if (s_[k] == '\n') {
+                ++line;
+                col = 1;
+            } else {
+                ++col;
+            }
         }
         throw std::runtime_error("JSON parse error at line " + std::to_string(line) + ", column " +
                                  std::to_string(col) + ": " + msg);
@@ -86,7 +86,10 @@ private:
     }
     bool consume(const char* lit) {
         size_t n = std::char_traits<char>::length(lit);
-        if (s_.compare(i_, n, lit) == 0) { i_ += n; return true; }
+        if (s_.compare(i_, n, lit) == 0) {
+            i_ += n;
+            return true;
+        }
         return false;
     }
 
@@ -97,11 +100,27 @@ private:
         Value v;
         if (c == '{') return parse_object(depth);
         if (c == '[') return parse_array(depth);
-        if (c == '"') { v.kind = Value::Kind::String; v.str = parse_string(); return v; }
-        if (consume("true")) { v.kind = Value::Kind::Bool; v.b = true; return v; }
-        if (consume("false")) { v.kind = Value::Kind::Bool; v.b = false; return v; }
+        if (c == '"') {
+            v.kind = Value::Kind::String;
+            v.str = parse_string();
+            return v;
+        }
+        if (consume("true")) {
+            v.kind = Value::Kind::Bool;
+            v.b = true;
+            return v;
+        }
+        if (consume("false")) {
+            v.kind = Value::Kind::Bool;
+            v.b = false;
+            return v;
+        }
         if (consume("null")) return v;
-        if (c == '-' || (c >= '0' && c <= '9')) { v.kind = Value::Kind::Number; v.num = parse_number(); return v; }
+        if (c == '-' || (c >= '0' && c <= '9')) {
+            v.kind = Value::Kind::Number;
+            v.num = parse_number();
+            return v;
+        }
         fail(std::string("unexpected character '") + c + "'");
     }
 
@@ -109,9 +128,12 @@ private:
         Value v;
         v.kind = Value::Kind::Object;
         v.obj = std::make_shared<Object>();
-        ++i_;   // {
+        ++i_; // {
         skip_ws();
-        if (i_ < s_.size() && s_[i_] == '}') { ++i_; return v; }
+        if (i_ < s_.size() && s_[i_] == '}') {
+            ++i_;
+            return v;
+        }
         for (;;) {
             skip_ws();
             if (i_ >= s_.size() || s_[i_] != '"') fail("expected an object key");
@@ -122,8 +144,14 @@ private:
             skip_ws();
             v.obj->emplace_back(std::move(key), parse_value(depth + 1));
             skip_ws();
-            if (i_ < s_.size() && s_[i_] == ',') { ++i_; continue; }
-            if (i_ < s_.size() && s_[i_] == '}') { ++i_; return v; }
+            if (i_ < s_.size() && s_[i_] == ',') {
+                ++i_;
+                continue;
+            }
+            if (i_ < s_.size() && s_[i_] == '}') {
+                ++i_;
+                return v;
+            }
             fail("expected ',' or '}'");
         }
     }
@@ -132,15 +160,24 @@ private:
         Value v;
         v.kind = Value::Kind::Array;
         v.arr = std::make_shared<Array>();
-        ++i_;   // [
+        ++i_; // [
         skip_ws();
-        if (i_ < s_.size() && s_[i_] == ']') { ++i_; return v; }
+        if (i_ < s_.size() && s_[i_] == ']') {
+            ++i_;
+            return v;
+        }
         for (;;) {
             skip_ws();
             v.arr->push_back(parse_value(depth + 1));
             skip_ws();
-            if (i_ < s_.size() && s_[i_] == ',') { ++i_; continue; }
-            if (i_ < s_.size() && s_[i_] == ']') { ++i_; return v; }
+            if (i_ < s_.size() && s_[i_] == ',') {
+                ++i_;
+                continue;
+            }
+            if (i_ < s_.size() && s_[i_] == ']') {
+                ++i_;
+                return v;
+            }
             fail("expected ',' or ']'");
         }
     }
@@ -148,9 +185,16 @@ private:
     double parse_number() {
         size_t start = i_;
         if (s_[i_] == '-') ++i_;
-        auto digits = [&] { size_t d = i_; while (i_ < s_.size() && s_[i_] >= '0' && s_[i_] <= '9') ++i_; return i_ - d; };
+        auto digits = [&] {
+            size_t d = i_;
+            while (i_ < s_.size() && s_[i_] >= '0' && s_[i_] <= '9') ++i_;
+            return i_ - d;
+        };
         if (digits() == 0) fail("invalid number");
-        if (i_ < s_.size() && s_[i_] == '.') { ++i_; if (digits() == 0) fail("invalid number"); }
+        if (i_ < s_.size() && s_[i_] == '.') {
+            ++i_;
+            if (digits() == 0) fail("invalid number");
+        }
         if (i_ < s_.size() && (s_[i_] == 'e' || s_[i_] == 'E')) {
             ++i_;
             if (i_ < s_.size() && (s_[i_] == '+' || s_[i_] == '-')) ++i_;
@@ -166,10 +210,21 @@ private:
     }
 
     static void append_utf8(std::string& out, uint32_t cp) {
-        if (cp < 0x80) out += char(cp);
-        else if (cp < 0x800) { out += char(0xC0 | (cp >> 6)); out += char(0x80 | (cp & 0x3F)); }
-        else if (cp < 0x10000) { out += char(0xE0 | (cp >> 12)); out += char(0x80 | ((cp >> 6) & 0x3F)); out += char(0x80 | (cp & 0x3F)); }
-        else { out += char(0xF0 | (cp >> 18)); out += char(0x80 | ((cp >> 12) & 0x3F)); out += char(0x80 | ((cp >> 6) & 0x3F)); out += char(0x80 | (cp & 0x3F)); }
+        if (cp < 0x80)
+            out += char(cp);
+        else if (cp < 0x800) {
+            out += char(0xC0 | (cp >> 6));
+            out += char(0x80 | (cp & 0x3F));
+        } else if (cp < 0x10000) {
+            out += char(0xE0 | (cp >> 12));
+            out += char(0x80 | ((cp >> 6) & 0x3F));
+            out += char(0x80 | (cp & 0x3F));
+        } else {
+            out += char(0xF0 | (cp >> 18));
+            out += char(0x80 | ((cp >> 12) & 0x3F));
+            out += char(0x80 | ((cp >> 6) & 0x3F));
+            out += char(0x80 | (cp & 0x3F));
+        }
     }
     uint32_t parse_hex4() {
         if (i_ + 4 > s_.size()) fail("truncated \\u escape");
@@ -177,32 +232,55 @@ private:
         for (int k = 0; k < 4; ++k) {
             char h = s_[i_++];
             v <<= 4;
-            if (h >= '0' && h <= '9') v |= uint32_t(h - '0');
-            else if (h >= 'a' && h <= 'f') v |= uint32_t(h - 'a' + 10);
-            else if (h >= 'A' && h <= 'F') v |= uint32_t(h - 'A' + 10);
-            else fail("invalid \\u escape");
+            if (h >= '0' && h <= '9')
+                v |= uint32_t(h - '0');
+            else if (h >= 'a' && h <= 'f')
+                v |= uint32_t(h - 'a' + 10);
+            else if (h >= 'A' && h <= 'F')
+                v |= uint32_t(h - 'A' + 10);
+            else
+                fail("invalid \\u escape");
         }
         return v;
     }
     std::string parse_string() {
-        ++i_;   // opening quote
+        ++i_; // opening quote
         std::string out;
         while (i_ < s_.size()) {
             char c = s_[i_++];
             if (c == '"') return out;
             if (static_cast<unsigned char>(c) < 0x20) fail("control character in string");
-            if (c != '\\') { out += c; continue; }
+            if (c != '\\') {
+                out += c;
+                continue;
+            }
             if (i_ >= s_.size()) break;
             char e = s_[i_++];
             switch (e) {
-                case '"': out += '"'; break;
-                case '\\': out += '\\'; break;
-                case '/': out += '/'; break;
-                case 'b': out += '\b'; break;
-                case 'f': out += '\f'; break;
-                case 'n': out += '\n'; break;
-                case 'r': out += '\r'; break;
-                case 't': out += '\t'; break;
+                case '"':
+                    out += '"';
+                    break;
+                case '\\':
+                    out += '\\';
+                    break;
+                case '/':
+                    out += '/';
+                    break;
+                case 'b':
+                    out += '\b';
+                    break;
+                case 'f':
+                    out += '\f';
+                    break;
+                case 'n':
+                    out += '\n';
+                    break;
+                case 'r':
+                    out += '\r';
+                    break;
+                case 't':
+                    out += '\t';
+                    break;
                 case 'u': {
                     uint32_t cp = parse_hex4();
                     if (cp >= 0xD800 && cp <= 0xDBFF) {
@@ -216,28 +294,45 @@ private:
                     append_utf8(out, cp);
                     break;
                 }
-                default: fail("invalid escape");
+                default:
+                    fail("invalid escape");
             }
         }
         fail("unterminated string");
     }
 };
 
-inline Value parse(const std::string& text) { return Parser(text).parse(); }
+inline Value parse(const std::string& text) {
+    return Parser(text).parse();
+}
 
 // ---- writing ----
 inline std::string quote(const std::string& s) {
     std::string o = "\"";
     for (unsigned char c : s) {
         switch (c) {
-            case '"': o += "\\\""; break;
-            case '\\': o += "\\\\"; break;
-            case '\n': o += "\\n"; break;
-            case '\r': o += "\\r"; break;
-            case '\t': o += "\\t"; break;
+            case '"':
+                o += "\\\"";
+                break;
+            case '\\':
+                o += "\\\\";
+                break;
+            case '\n':
+                o += "\\n";
+                break;
+            case '\r':
+                o += "\\r";
+                break;
+            case '\t':
+                o += "\\t";
+                break;
             default:
-                if (c < 0x20) { char buf[8]; std::snprintf(buf, sizeof buf, "\\u%04x", c); o += buf; }
-                else o += char(c);
+                if (c < 0x20) {
+                    char buf[8];
+                    std::snprintf(buf, sizeof buf, "\\u%04x", c);
+                    o += buf;
+                } else
+                    o += char(c);
         }
     }
     return o + "\"";
@@ -254,13 +349,20 @@ inline std::string number(double d) {
 
 inline std::string dump(const Value& v) {
     switch (v.kind) {
-        case Value::Kind::Null: return "null";
-        case Value::Kind::Bool: return v.b ? "true" : "false";
-        case Value::Kind::Number: return number(v.num);
-        case Value::Kind::String: return quote(v.str);
+        case Value::Kind::Null:
+            return "null";
+        case Value::Kind::Bool:
+            return v.b ? "true" : "false";
+        case Value::Kind::Number:
+            return number(v.num);
+        case Value::Kind::String:
+            return quote(v.str);
         case Value::Kind::Array: {
             std::string o = "[";
-            for (size_t k = 0; k < v.arr->size(); ++k) { if (k) o += ","; o += dump((*v.arr)[k]); }
+            for (size_t k = 0; k < v.arr->size(); ++k) {
+                if (k) o += ",";
+                o += dump((*v.arr)[k]);
+            }
             return o + "]";
         }
         case Value::Kind::Object: {
@@ -275,4 +377,4 @@ inline std::string dump(const Value& v) {
     return "null";
 }
 
-}  // namespace opennest::json
+} // namespace opennest::json

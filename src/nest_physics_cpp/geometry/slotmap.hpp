@@ -34,8 +34,13 @@ struct SlotMap {
 
     SlotKey insert(V v) {
         uint32_t idx;
-        if (!free_idx.empty()) { idx = free_idx.back(); free_idx.pop_back(); }
-        else { idx = static_cast<uint32_t>(slots.size()); slots.push_back(Slot{}); }
+        if (!free_idx.empty()) {
+            idx = free_idx.back();
+            free_idx.pop_back();
+        } else {
+            idx = static_cast<uint32_t>(slots.size());
+            slots.push_back(Slot{});
+        }
         Slot& s = slots[idx];
         s.value = std::move(v);
         s.version += 1; // free(even) -> occupied(odd)
@@ -43,13 +48,17 @@ struct SlotMap {
         return SlotKey{idx, s.version};
     }
 
-    bool contains(SlotKey k) const {
-        return !k.is_null() && k.idx < slots.size() && slots[k.idx].version == k.version;
-    }
+    bool contains(SlotKey k) const { return !k.is_null() && k.idx < slots.size() && slots[k.idx].version == k.version; }
     V* get(SlotKey k) { return contains(k) ? &slots[k.idx].value : nullptr; }
     const V* get(SlotKey k) const { return contains(k) ? &slots[k.idx].value : nullptr; }
-    V& operator[](SlotKey k) { assert(contains(k)); return slots[k.idx].value; }
-    const V& operator[](SlotKey k) const { assert(contains(k)); return slots[k.idx].value; }
+    V& operator[](SlotKey k) {
+        assert(contains(k));
+        return slots[k.idx].value;
+    }
+    const V& operator[](SlotKey k) const {
+        assert(contains(k));
+        return slots[k.idx].value;
+    }
 
     std::optional<V> remove(SlotKey k) {
         if (!contains(k)) return std::nullopt;
@@ -65,11 +74,6 @@ struct SlotMap {
 
     template <class F>
     void for_each(F f) const {
-        for (uint32_t i = 0; i < slots.size(); ++i)
-            if (slots[i].version & 1u) f(SlotKey{i, slots[i].version}, slots[i].value);
-    }
-    template <class F>
-    void for_each_mut(F f) {
         for (uint32_t i = 0; i < slots.size(); ++i)
             if (slots[i].version & 1u) f(SlotKey{i, slots[i].version}, slots[i].value);
     }
@@ -97,12 +101,18 @@ struct SecondaryMap {
         return k.idx < slots.size() && slots[k.idx].present && slots[k.idx].version == k.version;
     }
     void remove(SlotKey k) {
-        if (contains(k)) { slots[k.idx].present = false; --count_; }
+        if (contains(k)) {
+            slots[k.idx].present = false;
+            --count_;
+        }
     }
     V* get(SlotKey k) { return contains(k) ? &slots[k.idx].value : nullptr; }
     std::size_t size() const { return count_; }
     bool empty() const { return count_ == 0; }
-    void clear() { slots.clear(); count_ = 0; }
+    void clear() {
+        slots.clear();
+        count_ = 0;
+    }
 
     template <class F>
     void for_each(F f) const {

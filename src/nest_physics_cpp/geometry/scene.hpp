@@ -17,7 +17,9 @@ struct RotationRange {
     std::vector<f32> discrete; // valid iff kind == Discrete (radians)
     static RotationRange none() { return RotationRange{RotationKind::None, {}}; }
     static RotationRange continuous() { return RotationRange{RotationKind::Continuous, {}}; }
-    static RotationRange discrete_of(std::vector<f32> angles) { return RotationRange{RotationKind::Discrete, std::move(angles)}; }
+    static RotationRange discrete_of(std::vector<f32> angles) {
+        return RotationRange{RotationKind::Discrete, std::move(angles)};
+    }
 };
 
 struct Part {
@@ -79,8 +81,7 @@ struct QualityZone {
     std::vector<Obstacle> to_obstacles() const {
         std::vector<Obstacle> out;
         for (usize idx = 0; idx < collision_shapes.size(); ++idx) {
-            ObstacleRef e = (quality == 0) ? ObstacleRef::hole(idx)
-                                            : ObstacleRef::inferior_quality_zone(quality, idx);
+            ObstacleRef e = (quality == 0) ? ObstacleRef::hole(idx) : ObstacleRef::inferior_quality_zone(quality, idx);
             out.emplace_back(e, collision_shapes[idx], false);
         }
         return out;
@@ -99,20 +100,25 @@ struct Container {
     std::array<std::optional<QualityZone>, N_QUALITIES> quality_zones;
     std::shared_ptr<CollisionEngine> base_engine;
 
-    static Container make(usize id, SourceShape original_outer,
-                          std::vector<QualityZone> qzones, CollisionConfig collision_config) {
+    static Container make(usize id, SourceShape original_outer, std::vector<QualityZone> qzones,
+                          CollisionConfig collision_config) {
         Container c;
         c.id = id;
         auto outer = std::make_shared<Polygon>(original_outer.convert_to_internal());
         c.collision_outer = outer;
         c.source_outer = std::make_shared<SourceShape>(std::move(original_outer));
-        for (auto& q : qzones) { usize ql = q.quality; c.quality_zones[ql] = std::move(q); }
+        for (auto& q : qzones) {
+            usize ql = q.quality;
+            c.quality_zones[ql] = std::move(q);
+        }
 
         std::vector<Obstacle> obstacles;
         obstacles.emplace_back(ObstacleRef::exterior(), outer, false);
         for (auto& qz : c.quality_zones)
-            if (qz) for (auto& h : qz->to_obstacles()) obstacles.push_back(h);
-        c.base_engine = std::make_shared<CollisionEngine>(outer->bbox.inflate_to_square(), std::move(obstacles), collision_config);
+            if (qz)
+                for (auto& h : qz->to_obstacles()) obstacles.push_back(h);
+        c.base_engine =
+            std::make_shared<CollisionEngine>(outer->bbox.inflate_to_square(), std::move(obstacles), collision_config);
         return c;
     }
     f32 area() const {
@@ -172,8 +178,10 @@ struct Layout {
     // re-roots the engine exactly, so the kept-root superset never outlives a rollback.
     void swap_container_incremental(Container c) {
         bool holes_old = false, holes_new = false;
-        for (auto& qz : container.quality_zones) if (qz) holes_old = true;
-        for (auto& qz : c.quality_zones) if (qz) holes_new = true;
+        for (auto& qz : container.quality_zones)
+            if (qz) holes_old = true;
+        for (auto& qz : c.quality_zones)
+            if (qz) holes_new = true;
         if (!holes_old && !holes_new &&
             engine.bbox().relation_to(c.collision_outer->bbox) == GeoRelation::Surrounding) {
             engine.swap_exterior(c.collision_outer);
@@ -208,16 +216,6 @@ struct Layout {
     f32 density(const Instance& instance) const { return placed_item_area(instance) / container.area(); }
 
     const CollisionEngine& engine_ref() const { return engine; }
-
-    bool is_feasible() const {
-        bool ok = true;
-        placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
-            ObstacleKey okey = engine.obstacle_key_from_part_key(pk);
-            SelfKeyFilter filter(okey);
-            if (engine.detect_poly_collision(*pi.shape, filter)) ok = false;
-        });
-        return ok;
-    }
 };
 
 struct LayoutSnapshot {

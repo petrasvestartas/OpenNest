@@ -23,10 +23,14 @@ PolygonBounds GeometryUtil::getPolygonBounds(const std::vector<Point>& polygon) 
     double ymax = polygon[0].y;
 
     for (size_t i = 1; i < polygon.size(); i++) {
-        if (polygon[i].x > xmax) xmax = polygon[i].x;
-        else if (polygon[i].x < xmin) xmin = polygon[i].x;
-        if (polygon[i].y > ymax) ymax = polygon[i].y;
-        else if (polygon[i].y < ymin) ymin = polygon[i].y;
+        if (polygon[i].x > xmax)
+            xmax = polygon[i].x;
+        else if (polygon[i].x < xmin)
+            xmin = polygon[i].x;
+        if (polygon[i].y > ymax)
+            ymax = polygon[i].y;
+        else if (polygon[i].y < ymin)
+            ymin = polygon[i].y;
     }
 
     return PolygonBounds(xmin, ymin, xmax - xmin, ymax - ymin);
@@ -58,8 +62,7 @@ double GeometryUtil::polygonArea(const NFP& polygon) {
     double area = 0;
     int n = static_cast<int>(polygon.Points.size());
     for (int i = 0, j = n - 1; i < n; j = i++) {
-        area += (polygon.Points[j].x + polygon.Points[i].x) *
-                (polygon.Points[j].y - polygon.Points[i].y);
+        area += (polygon.Points[j].x + polygon.Points[i].x) * (polygon.Points[j].y - polygon.Points[i].y);
     }
     return 0.5 * area;
 }
@@ -90,8 +93,7 @@ std::optional<bool> GeometryUtil::pointInPolygon(const Point& point, const NFP& 
             continue; // ignore very small lines
         }
 
-        bool intersects = ((yi > point.y) != (yj > point.y)) &&
-                          (point.x < (xj - xi) * (point.y - yi) / (yj - yi) + xi);
+        bool intersects = ((yi > point.y) != (yj > point.y)) && (point.x < (xj - xi) * (point.y - yi) / (yj - yi) + xi);
         if (intersects) inside = !inside;
     }
 
@@ -101,8 +103,8 @@ std::optional<bool> GeometryUtil::pointInPolygon(const Point& point, const NFP& 
 bool GeometryUtil::_onSegment(const Point& A, const Point& B, const Point& p) {
     // vertical line
     if (_almostEqual(A.x, B.x) && _almostEqual(p.x, A.x)) {
-        if (!_almostEqual(p.y, B.y) && !_almostEqual(p.y, A.y) &&
-            p.y < std::max(B.y, A.y) && p.y > std::min(B.y, A.y)) {
+        if (!_almostEqual(p.y, B.y) && !_almostEqual(p.y, A.y) && p.y < std::max(B.y, A.y) &&
+            p.y > std::min(B.y, A.y)) {
             return true;
         }
         return false;
@@ -110,22 +112,20 @@ bool GeometryUtil::_onSegment(const Point& A, const Point& B, const Point& p) {
 
     // horizontal line
     if (_almostEqual(A.y, B.y) && _almostEqual(p.y, A.y)) {
-        if (!_almostEqual(p.x, B.x) && !_almostEqual(p.x, A.x) &&
-            p.x < std::max(B.x, A.x) && p.x > std::min(B.x, A.x)) {
+        if (!_almostEqual(p.x, B.x) && !_almostEqual(p.x, A.x) && p.x < std::max(B.x, A.x) &&
+            p.x > std::min(B.x, A.x)) {
             return true;
         }
         return false;
     }
 
     // range check
-    if ((p.x < A.x && p.x < B.x) || (p.x > A.x && p.x > B.x) ||
-        (p.y < A.y && p.y < B.y) || (p.y > A.y && p.y > B.y)) {
+    if ((p.x < A.x && p.x < B.x) || (p.x > A.x && p.x > B.x) || (p.y < A.y && p.y < B.y) || (p.y > A.y && p.y > B.y)) {
         return false;
     }
 
     // exclude end points
-    if ((_almostEqual(p.x, A.x) && _almostEqual(p.y, A.y)) ||
-        (_almostEqual(p.x, B.x) && _almostEqual(p.y, B.y))) {
+    if ((_almostEqual(p.x, A.x) && _almostEqual(p.y, A.y)) || (_almostEqual(p.x, B.x) && _almostEqual(p.y, B.y))) {
         return false;
     }
 

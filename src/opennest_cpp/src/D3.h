@@ -24,12 +24,10 @@ public:
         int size = 2;
 
         for (int i = 2; i < n; ++i) {
-            while (size > 1 && cross(points[indexes[size - 2]].data(),
-                                     points[indexes[size - 1]].data(),
-                                     points[i].data()) <= 0)
+            while (size > 1 &&
+                   cross(points[indexes[size - 2]].data(), points[indexes[size - 1]].data(), points[i].data()) <= 0)
                 --size;
-            if (size >= static_cast<int>(indexes.size()))
-                indexes.resize(size + 1);
+            if (size >= static_cast<int>(indexes.size())) indexes.resize(size + 1);
             indexes[size++] = i;
         }
 
@@ -53,11 +51,10 @@ public:
             sortedPoints[i] = {points[i][0], points[i][1], i};
         }
 
-        std::sort(sortedPoints.begin(), sortedPoints.end(),
-            [](const HullInfoPoint& a, const HullInfoPoint& b) {
-                if (a.x != b.x) return a.x < b.x;
-                return a.y < b.y;
-            });
+        std::sort(sortedPoints.begin(), sortedPoints.end(), [](const HullInfoPoint& a, const HullInfoPoint& b) {
+            if (a.x != b.x) return a.x < b.x;
+            return a.y < b.y;
+        });
 
         std::vector<std::vector<double>> flippedPoints(n);
         for (int i = 0; i < n; ++i) {
@@ -66,8 +63,7 @@ public:
 
         std::vector<std::vector<double>> sortedPts(n);
         for (int i = 0; i < n; ++i) {
-            sortedPts[i] = {sortedPoints[i].x, sortedPoints[i].y,
-                            static_cast<double>(sortedPoints[i].index)};
+            sortedPts[i] = {sortedPoints[i].x, sortedPoints[i].y, static_cast<double>(sortedPoints[i].index)};
         }
 
         auto upperIndexes = computeUpperHullIndexes(sortedPts);

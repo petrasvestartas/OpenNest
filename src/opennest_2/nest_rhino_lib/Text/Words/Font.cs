@@ -1,4 +1,4 @@
-﻿using Rhino.Geometry;
+using Rhino.Geometry;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,7 +16,6 @@ namespace nest_rhino_lib
             Letters = new List<Letter>();
         }
 
-
         public string Name { get; set; }
 
         public string Style { get; set; }
@@ -24,7 +23,6 @@ namespace nest_rhino_lib
         public string Version { get; set; }
 
         public List<Letter> Letters { get; private set; }
-
 
         public static Font Load(TextReader reader)
         {

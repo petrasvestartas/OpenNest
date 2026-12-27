@@ -59,13 +59,9 @@ addopts = ["-ra", "--strict-markers"]
 filterwarnings = ["error::DeprecationWarning:opennest_mcp"]
 
 [tool.ruff]
-line-length = 180
-target-version = "py312"
+extend = "../ruff.toml"
 extend-exclude = ["*_pb2.py"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
-ignore = ["B008", "E501"]  # parameter descriptions are long
-
-[tool.ruff.lint.isort]
-force-single-line = true
+extend-select = ["B", "UP"]
+extend-ignore = ["B008", "E501"]  # parameter descriptions are long

@@ -10,15 +10,30 @@
 // Plane geometry and a point search for cut_lines and cut_order.
 namespace on_core {
 
-struct Pt { double x = 0, y = 0; };
-inline Pt operator-(Pt a, Pt b) { return {a.x - b.x, a.y - b.y}; }
-inline double dot(Pt a, Pt b) { return a.x * b.x + a.y * b.y; }
-inline double cross(Pt a, Pt b) { return a.x * b.y - a.y * b.x; }
-inline double dist(Pt a, Pt b) { return std::hypot(a.x - b.x, a.y - b.y); }
+struct Pt {
+    double x = 0, y = 0;
+};
+inline Pt operator-(Pt a, Pt b) {
+    return {a.x - b.x, a.y - b.y};
+}
+inline double dot(Pt a, Pt b) {
+    return a.x * b.x + a.y * b.y;
+}
+inline double cross(Pt a, Pt b) {
+    return a.x * b.y - a.y * b.x;
+}
+inline double dist(Pt a, Pt b) {
+    return std::hypot(a.x - b.x, a.y - b.y);
+}
 
 struct Box {
     double x0 = std::numeric_limits<double>::infinity(), y0 = x0, x1 = -x0, y1 = -x0;
-    void add(Pt p) { x0 = std::min(x0, p.x); y0 = std::min(y0, p.y); x1 = std::max(x1, p.x); y1 = std::max(y1, p.y); }
+    void add(Pt p) {
+        x0 = std::min(x0, p.x);
+        y0 = std::min(y0, p.y);
+        x1 = std::max(x1, p.x);
+        y1 = std::max(y1, p.y);
+    }
     bool holds(const Box& b) const { return b.x0 >= x0 && b.y0 >= y0 && b.x1 <= x1 && b.y1 <= y1; }
     bool holds(Pt p) const { return p.x >= x0 && p.y >= y0 && p.x <= x1 && p.y <= y1; }
     double diagonal() const { return x1 >= x0 ? std::hypot(x1 - x0, y1 - y0) : 0; }
@@ -28,7 +43,8 @@ struct Box {
 // k-d tree. Unlike a grid it stays fast when tiny and huge parts are mixed.
 class PointTree {
 public:
-    explicit PointTree(std::vector<Pt> points) : pts(std::move(points)), order(pts.size()), leaf(pts.size()), on(pts.size(), 0) {
+    explicit PointTree(std::vector<Pt> points)
+        : pts(std::move(points)), order(pts.size()), leaf(pts.size()), on(pts.size(), 0) {
         std::iota(order.begin(), order.end(), 0);
         if (!pts.empty()) build(0, static_cast<int>(pts.size()), -1);
     }
@@ -42,8 +58,12 @@ public:
             const Node& n = nodes[open.back()];
             open.pop_back();
             if (!meets(n.box, a, b, r)) continue;
-            if (n.left < 0) { for (int i = n.lo; i < n.hi; i++) found(order[i]); }
-            else { open.push_back(n.right); open.push_back(n.left); }
+            if (n.left < 0) {
+                for (int i = n.lo; i < n.hi; i++) found(order[i]);
+            } else {
+                open.push_back(n.right);
+                open.push_back(n.left);
+            }
         }
     }
 
@@ -68,7 +88,10 @@ public:
                 for (int i = n.lo; i < n.hi; i++) {
                     const int q = order[i];
                     const double e = on[q] ? dist(p, pts[q]) : best_d;
-                    if (on[q] && (e < best_d || (e == best_d && q < best))) { best = q; best_d = e; }
+                    if (on[q] && (e < best_d || (e == best_d && q < best))) {
+                        best = q;
+                        best_d = e;
+                    }
                 }
                 continue;
             }
@@ -81,7 +104,10 @@ public:
     }
 
 private:
-    struct Node { Box box; int lo, hi, up, left = -1, right = -1, count = 0; };
+    struct Node {
+        Box box;
+        int lo, hi, up, left = -1, right = -1, count = 0;
+    };
     std::vector<Pt> pts;
     std::vector<int> order, leaf;
     std::vector<char> on;
@@ -113,9 +139,12 @@ private:
     }
     static bool meets(const Box& b, Pt p, Pt q, double r) {
         if (std::max(p.x, q.x) < b.x0 - r || std::min(p.x, q.x) > b.x1 + r || std::max(p.y, q.y) < b.y0 - r ||
-            std::min(p.y, q.y) > b.y1 + r) return false;
-        const Pt d = q - p, c{(b.x0 + b.x1) / 2 - p.x, (b.y0 + b.y1) / 2 - p.y};   // side of the line
-        return std::fabs(cross(d, c)) <= std::fabs(d.y) * ((b.x1 - b.x0) / 2 + r) + std::fabs(d.x) * ((b.y1 - b.y0) / 2 + r);
+            std::min(p.y, q.y) > b.y1 + r)
+            return false;
+        // side of the line
+        const Pt d = q - p, c{(b.x0 + b.x1) / 2 - p.x, (b.y0 + b.y1) / 2 - p.y};
+        return std::fabs(cross(d, c)) <=
+               std::fabs(d.y) * ((b.x1 - b.x0) / 2 + r) + std::fabs(d.x) * ((b.y1 - b.y0) / 2 + r);
     }
 };
 

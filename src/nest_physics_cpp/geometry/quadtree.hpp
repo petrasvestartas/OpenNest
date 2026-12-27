@@ -77,22 +77,30 @@ inline std::array<bool, 4> collides_with_quadrants(const Edge& e, const Rect& r,
         const bool reach_left = reaches(ex_min, ex_max, left_bottom.x_min, left_bottom.x_max);
         const bool reach_top = reaches(ey_min, ey_max, right_top.y_min, right_top.y_max);
         const bool reach_bottom = reaches(ey_min, ey_max, left_bottom.y_min, left_bottom.y_max);
-        const bool s_right = inside(e.start.x, right_top.x_min, right_top.x_max), e_right = inside(e.end.x, right_top.x_min, right_top.x_max);
-        const bool s_left = inside(e.start.x, left_bottom.x_min, left_bottom.x_max), e_left = inside(e.end.x, left_bottom.x_min, left_bottom.x_max);
-        const bool s_top = inside(e.start.y, right_top.y_min, right_top.y_max), e_top = inside(e.end.y, right_top.y_min, right_top.y_max);
-        const bool s_bottom = inside(e.start.y, left_bottom.y_min, left_bottom.y_max), e_bottom = inside(e.end.y, left_bottom.y_min, left_bottom.y_max);
-        const bool reach[4] = {reach_right && reach_top, reach_left && reach_top, reach_left && reach_bottom, reach_right && reach_bottom};
+        const bool s_right = inside(e.start.x, right_top.x_min, right_top.x_max),
+                   e_right = inside(e.end.x, right_top.x_min, right_top.x_max);
+        const bool s_left = inside(e.start.x, left_bottom.x_min, left_bottom.x_max),
+                   e_left = inside(e.end.x, left_bottom.x_min, left_bottom.x_max);
+        const bool s_top = inside(e.start.y, right_top.y_min, right_top.y_max),
+                   e_top = inside(e.end.y, right_top.y_min, right_top.y_max);
+        const bool s_bottom = inside(e.start.y, left_bottom.y_min, left_bottom.y_max),
+                   e_bottom = inside(e.end.y, left_bottom.y_min, left_bottom.y_max);
+        const bool reach[4] = {reach_right && reach_top, reach_left && reach_top, reach_left && reach_bottom,
+                               reach_right && reach_bottom};
         const bool holds_end[4] = {(s_right && s_top) || (e_right && e_top), (s_left && s_top) || (e_left && e_top),
-                                   (s_left && s_bottom) || (e_left && e_bottom), (s_right && s_bottom) || (e_right && e_bottom)};
+                                   (s_left && s_bottom) || (e_left && e_bottom),
+                                   (s_right && s_bottom) || (e_right && e_bottom)};
         const bool undecided = (reach[0] && !holds_end[0]) || (reach[1] && !holds_end[1]) ||
                                (reach[2] && !holds_end[2]) || (reach[3] && !holds_end[3]);
         if (!undecided)
-            return {reach[0] && holds_end[0], reach[1] && holds_end[1], reach[2] && holds_end[2], reach[3] && holds_end[3]};
+            return {reach[0] && holds_end[0], reach[1] && holds_end[1], reach[2] && holds_end[2],
+                    reach[3] && holds_end[3]};
     }
     return collides_with_quadrants_general(e, r, qs);
 }
 
-inline std::array<bool, 4> collides_with_quadrants_general(const Edge& e, const Rect& r, const std::array<Rect, 4>& qs) {
+inline std::array<bool, 4> collides_with_quadrants_general(const Edge& e, const Rect& r,
+                                                           const std::array<Rect, 4>& qs) {
     f32 ex_min = min_f(e.start.x, e.end.x), ex_max = max_f(e.start.x, e.end.x);
     f32 ey_min = min_f(e.start.y, e.end.y), ey_max = max_f(e.start.y, e.end.y);
     std::optional<bool> c[4];
@@ -100,9 +108,12 @@ inline std::array<bool, 4> collides_with_quadrants_general(const Edge& e, const 
         const Rect& q = qs[i];
         bool x_no = max_f(ex_min, q.x_min) > min_f(ex_max, q.x_max);
         bool y_no = max_f(ey_min, q.y_min) > min_f(ey_max, q.y_max);
-        if (x_no || y_no) c[i] = false;
-        else if (collides(q, e.start) || collides(q, e.end)) c[i] = true;
-        else c[i] = std::nullopt;
+        if (x_no || y_no)
+            c[i] = false;
+        else if (collides(q, e.start) || collides(q, e.end))
+            c[i] = true;
+        else
+            c[i] = std::nullopt;
     }
     if (c[0] && c[1] && c[2] && c[3]) return {*c[0], *c[1], *c[2], *c[3]}; // all determined
 
@@ -113,19 +124,26 @@ inline std::array<bool, 4> collides_with_quadrants_general(const Edge& e, const 
 
     auto hi = [&](const Edge& e2, std::initializer_list<int> fst, std::initializer_list<int> sec) {
         bool need = false;
-        for (int i : fst) if (!c[i].has_value()) need = true;
-        for (int i : sec) if (!c[i].has_value()) need = true;
+        for (int i : fst)
+            if (!c[i].has_value()) need = true;
+        for (int i : sec)
+            if (!c[i].has_value()) need = true;
         if (!need) return;
         auto loc = edge_intersection_half(e, e2);
         if (!loc) return;
-        if (*loc == CollisionHalf::FirstHalf) { for (int i : fst) c[i] = true; }
-        else if (*loc == CollisionHalf::SecondHalf) { for (int i : sec) c[i] = true; }
-        else { for (int i : fst) c[i] = true; for (int i : sec) c[i] = true; }
+        if (*loc == CollisionHalf::FirstHalf) {
+            for (int i : fst) c[i] = true;
+        } else if (*loc == CollisionHalf::SecondHalf) {
+            for (int i : sec) c[i] = true;
+        } else {
+            for (int i : fst) c[i] = true;
+            for (int i : sec) c[i] = true;
+        }
     };
-    hi(sd[1], {1}, {2});            // left:   TL->BL
-    hi(sd[3], {3}, {0});            // right:  BR->TR
-    hi(sd[0], {0}, {1});            // top:    TR->TL
-    hi(sd[2], {2}, {3});            // bottom: BL->BR
+    hi(sd[1], {1}, {2}); // left:   TL->BL
+    hi(sd[3], {3}, {0}); // right:  BR->TR
+    hi(sd[0], {0}, {1}); // top:    TR->TL
+    hi(sd[2], {2}, {3}); // bottom: BL->BR
     hi(h_bisect, {1, 2}, {0, 3});
     hi(v_bisect, {2, 3}, {0, 1});
 
@@ -170,7 +188,10 @@ struct QuadtreePartial {
     bool collides_with(const T& entity) const {
         NP_COUNT(leaf_tests);
         if (!collides(entity, ff_bbox)) return false;
-        for (const auto& e : edges) { NP_COUNT(edge_tests); if (collides(entity, e)) return true; }
+        for (const auto& e : edges) {
+            NP_COUNT(edge_tests);
+            if (collides(entity, e)) return true;
+        }
         return false;
     }
 };
@@ -196,7 +217,8 @@ struct QuadtreeObstacle {
         return h;
     }
 
-    std::array<QuadtreeObstacle, 4> constrict(const std::array<Rect, 4>& quadrants, const SlotMap<Obstacle>& haz_map) const {
+    std::array<QuadtreeObstacle, 4> constrict(const std::array<Rect, 4>& quadrants,
+                                              const SlotMap<Obstacle>& haz_map) const {
         if (presence == QuadtreePresence::Entire) return {*this, *this, *this, *this};
         // Partial:
         NP_COUNT(constricts);
@@ -204,16 +226,24 @@ struct QuadtreeObstacle {
 
         int enclosed = -1;
         for (int i = 0; i < 4; ++i)
-            if (haz_shape.bbox.relation_to(quadrants[i]) == GeoRelation::Enclosed) { enclosed = i; break; }
+            if (haz_shape.bbox.relation_to(quadrants[i]) == GeoRelation::Enclosed) {
+                enclosed = i;
+                break;
+            }
 
         if (enclosed >= 0) {
             std::array<QuadtreeObstacle, 4> out;
             for (int i = 0; i < 4; ++i) {
                 QuadtreeObstacle h;
-                h.qt_bbox = quadrants[i]; h.okey = okey; h.entity = entity;
-                if (i == enclosed) { h.presence = presence; h.partial = partial; }
-                else h.presence = QuadtreePresence::None;
-                out[i] = std::move(h);      // moved, here and below: an entry owns its list of edges
+                h.qt_bbox = quadrants[i];
+                h.okey = okey;
+                h.entity = entity;
+                if (i == enclosed) {
+                    h.presence = presence;
+                    h.partial = partial;
+                } else
+                    h.presence = QuadtreePresence::None;
+                out[i] = std::move(h); // moved, here and below: an entry owns its list of edges
             }
             return out;
         }
@@ -222,10 +252,14 @@ struct QuadtreeObstacle {
         for (int i = 0; i < 4; ++i) {
             const Rect& q = quadrants[i];
             std::vector<Edge> colliding;
-            for (const auto& edge : partial->edges) if (collides(q, edge)) colliding.push_back(edge);
+            for (const auto& edge : partial->edges)
+                if (collides(q, edge)) colliding.push_back(edge);
             if (!colliding.empty()) {
                 QuadtreeObstacle h;
-                h.qt_bbox = q; h.okey = okey; h.entity = entity; h.presence = QuadtreePresence::Partial;
+                h.qt_bbox = q;
+                h.okey = okey;
+                h.entity = entity;
+                h.presence = QuadtreePresence::Partial;
                 h.partial = QuadtreePartial::from_parent(*partial, std::move(colliding));
                 constricted[i] = std::move(h);
             }
@@ -241,16 +275,24 @@ struct QuadtreeObstacle {
                 }
             }
             QuadtreePresence pres;
-            if (none_neighbor) pres = QuadtreePresence::None;
-            else if (entire_neighbor) pres = QuadtreePresence::Entire;
+            if (none_neighbor)
+                pres = QuadtreePresence::None;
+            else if (entire_neighbor)
+                pres = QuadtreePresence::Entire;
             else {
                 bool colliding = collides(haz_shape, quadrant.centroid());
-                if (entity.scope() == GeoPosition::Interior && colliding) pres = QuadtreePresence::Entire;
-                else if (entity.scope() == GeoPosition::Exterior && !colliding) pres = QuadtreePresence::Entire;
-                else pres = QuadtreePresence::None;
+                if (entity.scope() == GeoPosition::Interior && colliding)
+                    pres = QuadtreePresence::Entire;
+                else if (entity.scope() == GeoPosition::Exterior && !colliding)
+                    pres = QuadtreePresence::Entire;
+                else
+                    pres = QuadtreePresence::None;
             }
             QuadtreeObstacle h;
-            h.qt_bbox = quadrant; h.okey = okey; h.entity = entity; h.presence = pres;
+            h.qt_bbox = quadrant;
+            h.okey = okey;
+            h.entity = entity;
+            h.presence = pres;
             constricted[i] = std::move(h);
         }
         std::array<QuadtreeObstacle, 4> out;
@@ -262,9 +304,12 @@ struct QuadtreeObstacle {
 // ----- QuadtreeObstacleVec: always sorted by descending presence strength -----
 inline int presence_sortkey(const QuadtreeObstacle& h) {
     switch (h.presence) {
-        case QuadtreePresence::None: return 0;
-        case QuadtreePresence::Partial: return 1;
-        case QuadtreePresence::Entire: return 2;
+        case QuadtreePresence::None:
+            return 0;
+        case QuadtreePresence::Partial:
+            return 1;
+        case QuadtreePresence::Entire:
+            return 2;
     }
     return 0;
 }
@@ -281,7 +326,7 @@ struct QuadtreeObstacleVec {
         n_active_edges_ += obs.n_edges();
         obstacles.insert(pos, std::move(obs));
     }
-    // True when the obstacle was in this node. (It used to hand the removed entry back; nobody read it.)
+    // True when the obstacle was in this node.
     bool remove(ObstacleKey okey) {
         for (usize i = 0; i < obstacles.size(); ++i) {
             if (obstacles[i].okey == okey) {
@@ -294,13 +339,15 @@ struct QuadtreeObstacleVec {
     }
     template <class Filter>
     const QuadtreeObstacle* strongest(const Filter& filter) const {
-        for (const auto& hz : obstacles) if (!filter.is_irrelevant(hz.okey)) return &hz;
+        for (const auto& hz : obstacles)
+            if (!filter.is_irrelevant(hz.okey)) return &hz;
         return nullptr;
     }
     bool is_empty() const { return obstacles.empty(); }
     usize len() const { return obstacles.size(); }
     bool no_partial_hazards() const {
-        for (const auto& hz : obstacles) if (hz.presence == QuadtreePresence::Partial) return false;
+        for (const auto& hz : obstacles)
+            if (hz.presence == QuadtreePresence::Partial) return false;
         return true;
     }
     usize n_active_edges() const { return n_active_edges_; }
@@ -313,26 +360,28 @@ struct QuadtreeNode {
     std::unique_ptr<std::array<QuadtreeNode, 4>> children;
     QuadtreeObstacleVec obstacles;
     uint8_t cd_threshold = 0;
-    // Child quadrant bboxes, cached at split time. The query paths previously gathered a
-    // std::array<Rect,4> from (*children)[i].bbox on EVERY node visit (~113M visits per solve on
-    // the benchmark) — 4 loads through the children pointer per visit, touching all four child
-    // nodes' cache lines even when the entity then descends into only one quadrant. The quadrants
-    // are immutable once split (derived from this node's immutable bbox), so cache them HERE: the
-    // quadrant test runs entirely from this node's memory. Stale values after `children` resets to
-    // null are never read (every use is guarded by `if (children)`), and a re-split recomputes the
-    // byte-identical values from the same bbox.quadrants().
+    // The boxes of the four children, copied here when the node is split, so that the quadrant test reads this node
+    // only: a solve visits about 113 million nodes, and most descend into one child. Valid only while `children` is set.
     std::array<Rect, 4> child_bboxes{};
 
     QuadtreeNode() = default;
     QuadtreeNode(uint8_t level_, Rect bbox_, uint8_t cd_threshold_)
         : level(level_), bbox(bbox_), cd_threshold(cd_threshold_) {}
 
-    QuadtreeNode(const QuadtreeNode& o) : level(o.level), bbox(o.bbox), obstacles(o.obstacles), cd_threshold(o.cd_threshold), child_bboxes(o.child_bboxes) {
+    QuadtreeNode(const QuadtreeNode& o)
+        : level(o.level),
+          bbox(o.bbox),
+          obstacles(o.obstacles),
+          cd_threshold(o.cd_threshold),
+          child_bboxes(o.child_bboxes) {
         if (o.children) children = std::make_unique<std::array<QuadtreeNode, 4>>(*o.children);
     }
     QuadtreeNode& operator=(const QuadtreeNode& o) {
         if (this != &o) {
-            level = o.level; bbox = o.bbox; obstacles = o.obstacles; cd_threshold = o.cd_threshold;
+            level = o.level;
+            bbox = o.bbox;
+            obstacles = o.obstacles;
+            cd_threshold = o.cd_threshold;
             child_bboxes = o.child_bboxes;
             children = o.children ? std::make_unique<std::array<QuadtreeNode, 4>>(*o.children) : nullptr;
         }
@@ -346,17 +395,17 @@ struct QuadtreeNode {
             auto child_hazards = qt_hazard.constrict(child_bboxes, haz_map);
             for (int i = 0; i < 4; ++i)
                 if (child_hazards[i].presence != QuadtreePresence::None)
-                    kids[i].register_obstacle(std::move(child_hazards[i]), haz_map);   // moved: it owns an edge list
+                    kids[i].register_obstacle(std::move(child_hazards[i]), haz_map); // moved: it owns an edge list
         };
 
         if (!children && level > 0 && new_qt_haz.presence == QuadtreePresence::Partial) {
             auto quads = bbox.quadrants();
             child_bboxes = quads;
-            children = std::make_unique<std::array<QuadtreeNode, 4>>(std::array<QuadtreeNode, 4>{
-                QuadtreeNode(static_cast<uint8_t>(level - 1), quads[0], cd_threshold),
-                QuadtreeNode(static_cast<uint8_t>(level - 1), quads[1], cd_threshold),
-                QuadtreeNode(static_cast<uint8_t>(level - 1), quads[2], cd_threshold),
-                QuadtreeNode(static_cast<uint8_t>(level - 1), quads[3], cd_threshold)});
+            children = std::make_unique<std::array<QuadtreeNode, 4>>(
+                std::array<QuadtreeNode, 4>{QuadtreeNode(static_cast<uint8_t>(level - 1), quads[0], cd_threshold),
+                                            QuadtreeNode(static_cast<uint8_t>(level - 1), quads[1], cd_threshold),
+                                            QuadtreeNode(static_cast<uint8_t>(level - 1), quads[2], cd_threshold),
+                                            QuadtreeNode(static_cast<uint8_t>(level - 1), quads[3], cd_threshold)});
             for (const auto& qt_hazard : obstacles.obstacles) constrict_and_register(qt_hazard, *children);
         }
         if (children) constrict_and_register(new_qt_haz, *children);
@@ -382,8 +431,10 @@ struct QuadtreeNode {
         const QuadtreeObstacle* strongest = obstacles.strongest(filter);
         if (!strongest) return nullptr;
         switch (strongest->presence) {
-            case QuadtreePresence::None: return nullptr;
-            case QuadtreePresence::Entire: return &strongest->entity;
+            case QuadtreePresence::None:
+                return nullptr;
+            case QuadtreePresence::Entire:
+                return &strongest->entity;
             case QuadtreePresence::Partial: {
                 if (children) {
                     auto col = collides_with_quadrants(entity, bbox, child_bboxes);
@@ -417,7 +468,8 @@ struct QuadtreeNode {
         } else {
             for (const auto& hz : obstacles.obstacles) {
                 if (collector.contains_key(hz.okey)) continue;
-                if (hz.presence == QuadtreePresence::Entire) collector.insert(hz.okey, hz.entity);
+                if (hz.presence == QuadtreePresence::Entire)
+                    collector.insert(hz.okey, hz.entity);
                 else if (hz.presence == QuadtreePresence::Partial && hz.partial->collides_with(entity))
                     collector.insert(hz.okey, hz.entity);
             }

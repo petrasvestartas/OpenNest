@@ -23,15 +23,15 @@ int sheet_copies(double part_area, double sheet_area);
 // sheets and parts are width, height of their boxes. sheet_fill: share of its box that a sheet covers. strict: no part
 // goes back to an earlier sheet. The answer is at_least while twice the estimate stays below it, above that one round of
 // sheets for every copy, which is always enough. expected: about so many will hold the parts, whole rounds.
-int sheet_supply(int sheet_count, const double* sheet_boxes, const double* sheet_fill, int part_count, const double* part_boxes,
-                 const int* copies, bool strict, int at_least, int& expected);
+int sheet_supply(int sheet_count, const double* sheet_boxes, const double* sheet_fill, int part_count,
+                 const double* part_boxes, const int* copies, bool strict, int at_least, int& expected);
 
 // Sheets of one Sheets component whose number was left empty.
 struct SheetSource {
-    int offcuts = 0, sheets = 0;     // rings of it: offcuts first, then the sheets where the component shows them
-    int count = 0;                   // so many sheets are wanted, the given ones and copies in turn
-    int likely = 0;                  // about so many will hold parts
-    bool as_drawn = false;           // the sheets do not stand in the rows of sheet_grid
+    int offcuts = 0, sheets = 0; // rings of it: offcuts first, then the sheets where the component shows them
+    int count = 0;               // so many sheets are wanted, the given ones and copies in turn
+    int likely = 0;              // about so many will hold parts
+    bool as_drawn = false;       // the sheets do not stand in the rows of sheet_grid
     double gap_x = 0, gap_y = 0;
     std::vector<int> rows;
 };
@@ -42,15 +42,19 @@ struct SheetSource {
 // what is there. With several sources, the likely copies of each come first and stand together. A given sheet or offcut
 // that lies on one of another source goes there too. Two numbers per offcut and wanted sheet, source after source: the
 // move from the given sheet.
-std::vector<double> sheet_places(const std::vector<std::vector<double>>& rings, int kept, const std::vector<SheetSource>& sources);
+std::vector<double> sheet_places(const std::vector<std::vector<double>>& rings, int kept,
+                                 const std::vector<SheetSource>& sources);
 
 // The sheets for one nest when the number of some was left empty: the sheets as given, then copies of the open ones in turn,
 // enough for all parts. sheets: outline and holes as x, y; open: per sheet, 1 = as many as needed; margin: still to come off
 // at every edge; part_boxes: width, height. A copy lies right of everything, gaps[sheet] from what is there, below 0 = a tenth of
 // its width.
-struct SheetCopy { int sheet; double dx, dy; };
-std::vector<SheetCopy> sheets_as_needed(const std::vector<std::vector<std::vector<double>>>& sheets, const std::vector<char>& open,
-                                        const std::vector<double>& gaps, double margin,
+struct SheetCopy {
+    int sheet;
+    double dx, dy;
+};
+std::vector<SheetCopy> sheets_as_needed(const std::vector<std::vector<std::vector<double>>>& sheets,
+                                        const std::vector<char>& open, const std::vector<double>& gaps, double margin,
                                         int part_count, const double* part_boxes, const int* copies, bool strict);
 
 // Whether parts can be nested on a sheet (outline, holes) that keeps `margin` at its edge and its holes, for every interface:

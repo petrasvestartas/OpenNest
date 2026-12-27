@@ -1,4 +1,4 @@
-﻿using Rhino.Collections;
+using Rhino.Collections;
 using Rhino.Geometry;
 using Rhino.Runtime;
 using System;
@@ -55,7 +55,7 @@ namespace nest_rhino_lib
                                 double min = nurbsCurve.Domain.Min;
                                 double max = nurbsCurve.Domain.Max;
                                 int count = cList.Count;
-                                
+
                                 while (nurbsCurve.GetNextDiscontinuity(Continuity.C1_locus_continuous, min, max, out num))
                                 {
                                     Interval interval = new Interval(min, num);

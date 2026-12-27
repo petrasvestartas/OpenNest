@@ -23,20 +23,22 @@
 namespace on_core {
 
 struct OrderLine {
-    std::vector<int> nodes;   // positions in the points; an open line needs every node where it meets another one
+    std::vector<int> nodes; // positions in the points; an open line needs every node where it meets another one
     bool closed = false;
-    int group = 0;            // connected lines have the same group
+    int group = 0; // connected lines have the same group
     int source = -1;
 };
 
 class CutPath {
 public:
     // parent: per group the one that must wait for it, or -1. share: of the time, for one of several sheets.
-    CutPath(const std::vector<Pt>& points, std::vector<OrderLine> lines, const std::vector<int>& parent, Pt start, double share)
+    CutPath(const std::vector<Pt>& points, std::vector<OrderLine> lines, const std::vector<int>& parent, Pt start,
+            double share)
         : pts(points), line(std::move(lines)), parent(parent), start(start), nested(false) {
         for (const int g : parent) nested = nested || g >= 0;
         Box all;
-        for (const OrderLine& l : line) for (const int n : l.nodes) all.add(pts[n]);
+        for (const OrderLine& l : line)
+            for (const int n : l.nodes) all.add(pts[n]);
         least = line.empty() ? 0 : 1e-9 * all.diagonal();
         for (const OrderLine& l : line) size += l.nodes.size();
         budget = static_cast<long long>(share * kImprove) + 300 * static_cast<long long>(size);
@@ -56,8 +58,12 @@ public:
 
 private:
     static constexpr int kShakes = 200;
-    static constexpr long long kShake = 2000000, kImprove = 300000000;   // steps
-    struct Change { double gain; int kind, lo, hi, to; };   // places in seq; `to`: the run goes before this place
+    static constexpr long long kShake = 2000000, kImprove = 300000000; // steps
+    // places in seq; `to`: the run goes before this place
+    struct Change {
+        double gain;
+        int kind, lo, hi, to;
+    };
     enum { Reverse, Move, MoveReversed, Loop };
 
     const std::vector<Pt>& pts;
@@ -65,19 +71,20 @@ private:
     const std::vector<int>& parent;
     const Pt start;
     bool nested;
-    double least = 0;             // a change must gain more than this
+    double least = 0; // a change must gain more than this
     size_t size = 0;
-    long long budget;             // steps, so that the result does not depend on the clock
+    long long budget; // steps, so that the result does not depend on the clock
     long long shake_budget;
-    std::vector<int> seq, place;  // line at a place, place of a line
-    std::vector<std::array<int, 2>> end_of;         // per line: its front and back in `at_end`
-    std::vector<std::pair<int, int>> at_end;        // per end: line and side
-    std::vector<std::pair<int, int>> seen;          // per node: a line of the loop and the position on it
+    std::vector<int> seq, place;             // line at a place, place of a line
+    std::vector<std::array<int, 2>> end_of;  // per line: its front and back in `at_end`
+    std::vector<std::pair<int, int>> at_end; // per end: line and side
+    std::vector<std::pair<int, int>> seen;   // per node: a line of the loop and the position on it
 
     int count() const { return static_cast<int>(seq.size()); }
     Pt front(int k) const { return pts[line[seq[k]].nodes.front()]; }
     Pt back(int k) const { return k < 0 ? start : pts[line[seq[k]].nodes.back()]; }
-    double jump(int k) const { return k < count() ? dist(back(k - 1), front(k)) : 0.0; }   // the move to line k
+    // the move to line k
+    double jump(int k) const { return k < count() ? dist(back(k - 1), front(k)) : 0.0; }
 
     void settle() {
         for (int round = 0; round < 20 && budget > 0; round++) {
@@ -112,21 +119,26 @@ private:
             const std::vector<int> old_seq = seq;
             budget -= static_cast<long long>(size);
             bool done;
-            if (k % 2) done = splice(cut[0], cut[1] - 1);
+            if (k % 2)
+                done = splice(cut[0], cut[1] - 1);
             else {
                 std::rotate(seq.begin() + cut[0], seq.begin() + cut[1], seq.begin() + cut[2]);
                 done = allowed(seq);
             }
             if (done) settle();
             const double now = done ? travel() : best;
-            if (now < best - least) best = now;
-            else { line = old_line; seq = old_seq; }
+            if (now < best - least)
+                best = now;
+            else {
+                line = old_line;
+                seq = old_seq;
+            }
         }
     }
 
     void nearest_next() {
         std::vector<Pt> at;
-        std::vector<std::pair<int, int>> from;      // line and position on it
+        std::vector<std::pair<int, int>> from; // line and position on it
         std::vector<int> first;
         for (size_t l = 0; l < line.size(); l++) {
             const std::vector<int>& n = line[l].nodes;
@@ -143,23 +155,30 @@ private:
         const int groups = static_cast<int>(parent.size());
         std::vector<int> waiting(groups, 0), left(groups, 0);
         std::vector<std::vector<int>> of_group(groups);
-        for (const int g : parent) if (g >= 0) waiting[g]++;
+        for (const int g : parent)
+            if (g >= 0) waiting[g]++;
         for (size_t l = 0; l < line.size(); l++) of_group[line[l].group].push_back(static_cast<int>(l));
-        const auto set = [&](int l, bool state) { for (int i = first[l]; i < first[l + 1]; i++) tree.switch_on(i, state); };
+        const auto set = [&](int l, bool state) {
+            for (int i = first[l]; i < first[l + 1]; i++) tree.switch_on(i, state);
+        };
         for (int g = 0; g < groups; g++) {
             left[g] = static_cast<int>(of_group[g].size());
-            if (!waiting[g]) for (const int l : of_group[g]) set(l, true);
+            if (!waiting[g])
+                for (const int l : of_group[g]) set(l, true);
         }
         Pt pen = start;
         for (int e; (e = tree.nearest(pen)) >= 0;) {
             const auto [l, i] = from[e];
             set(l, false);
-            if (line[l].closed) start_at(line[l], i);
-            else if (i > 0) std::reverse(line[l].nodes.begin(), line[l].nodes.end());
+            if (line[l].closed)
+                start_at(line[l], i);
+            else if (i > 0)
+                std::reverse(line[l].nodes.begin(), line[l].nodes.end());
             seq.push_back(l);
             pen = pts[line[l].nodes.back()];
             const int g = line[l].group;
-            if (--left[g] == 0 && parent[g] >= 0 && --waiting[parent[g]] == 0) for (const int k : of_group[parent[g]]) set(k, true);
+            if (--left[g] == 0 && parent[g] >= 0 && --waiting[parent[g]] == 0)
+                for (const int k : of_group[parent[g]]) set(k, true);
         }
     }
 
@@ -182,7 +201,10 @@ private:
             double best_way = way(l.nodes[0]) - least;
             for (size_t i = 1; i + 1 < l.nodes.size(); i++) {
                 const double w = way(l.nodes[i]);
-                if (w < best_way) { best = static_cast<int>(i); best_way = w; }
+                if (w < best_way) {
+                    best = static_cast<int>(i);
+                    best_way = w;
+                }
             }
             any = any || best > 0;
             start_at(l, best);
@@ -225,8 +247,7 @@ private:
                 return std::array<int, 4>{a.kind, a.lo, a.hi, a.to} < std::array<int, 4>{b.kind, b.lo, b.hi, b.to};
             });
             bool done = false;
-            for (size_t c = 0; c < found.size() && c < 12 && !done && budget > 0; c++)
-                done = apply(found[c]);
+            for (size_t c = 0; c < found.size() && c < 12 && !done && budget > 0; c++) done = apply(found[c]);
             any = any || done;
             quiet = done ? 0 : quiet + 1;
         }
@@ -236,26 +257,58 @@ private:
     template <class Near>
     void propose(int k, Near&& near, std::vector<Change>& found) const {
         const int last = count() - 1;
-        const auto add = [&](double gain, int kind, int lo, int hi, int to) { if (gain > least) found.push_back({gain, kind, lo, hi, to}); };
+        const auto add = [&](double gain, int kind, int lo, int hi, int to) {
+            if (gain > least) found.push_back({gain, kind, lo, hi, to});
+        };
         const auto reverse = [&](int lo, int hi) {
-            if (lo <= hi) add(jump(lo) + jump(hi + 1) - dist(back(lo - 1), back(hi)) - (hi < last ? dist(front(lo), front(hi + 1)) : 0.0), Reverse, lo, hi, 0);
+            if (lo <= hi)
+                add(jump(lo) + jump(hi + 1) - dist(back(lo - 1), back(hi)) -
+                        (hi < last ? dist(front(lo), front(hi + 1)) : 0.0),
+                    Reverse, lo, hi, 0);
         };
         const auto loop = [&](int lo, int hi) {
             if (lo > hi || (lo == 0 && hi == last)) return;
-            add(jump(lo) + jump(hi + 1) - dist(back(hi), front(lo)) - (hi < last ? dist(back(lo - 1), front(hi + 1)) : 0.0), Loop, lo, hi, 0);
+            add(jump(lo) + jump(hi + 1) - dist(back(hi), front(lo)) -
+                    (hi < last ? dist(back(lo - 1), front(hi + 1)) : 0.0),
+                Loop, lo, hi, 0);
         };
         const double d = jump(k);
-        near(back(k - 1), d, [&](int j) { if (j > k) loop(k, j - 1); else loop(j, k - 1); },
-                             [&](int j) { if (j >= k) reverse(k, j); else reverse(j + 1, k - 1); });
-        near(front(k), d, [&](int j) { if (j > k) reverse(k, j - 1); else reverse(j, k - 1); },
-                          [&](int j) { if (j >= k) loop(k, j); else loop(j + 1, k - 1); });
+        near(
+            back(k - 1), d,
+            [&](int j) {
+                if (j > k)
+                    loop(k, j - 1);
+                else
+                    loop(j, k - 1);
+            },
+            [&](int j) {
+                if (j >= k)
+                    reverse(k, j);
+                else
+                    reverse(j + 1, k - 1);
+            });
+        near(
+            front(k), d,
+            [&](int j) {
+                if (j > k)
+                    reverse(k, j - 1);
+                else
+                    reverse(j, k - 1);
+            },
+            [&](int j) {
+                if (j >= k)
+                    loop(k, j);
+                else
+                    loop(j + 1, k - 1);
+            });
         for (int hi = k; hi <= last && hi < k + 3; hi++) {
             const double gain = jump(k) + jump(hi + 1) - (hi < last ? dist(back(k - 1), front(hi + 1)) : 0.0);
             if (gain <= least) continue;
-            const auto put = [&](int to, bool turned) {       // between to - 1 and to
+            const auto put = [&](int to, bool turned) { // between to - 1 and to
                 if (to >= k && to <= hi + 1) return;
                 const Pt in = turned ? back(hi) : front(k), out = turned ? front(k) : back(hi);
-                add(gain + jump(to) - dist(back(to - 1), in) - (to <= last ? dist(out, front(to)) : 0.0), turned ? MoveReversed : Move, k, hi, to);
+                add(gain + jump(to) - dist(back(to - 1), in) - (to <= last ? dist(out, front(to)) : 0.0),
+                    turned ? MoveReversed : Move, k, hi, to);
             };
             near(front(k), gain, [&](int j) { put(j, true); }, [&](int j) { put(j + 1, false); });
             near(back(hi), gain, [&](int j) { put(j, false); }, [&](int j) { put(j + 1, true); });
@@ -277,12 +330,13 @@ private:
             first[g] = std::min(first[g], static_cast<int>(k));
             last[g] = static_cast<int>(k);
         }
-        for (size_t g = 0; g < parent.size(); g++) if (parent[g] >= 0 && last[g] > first[parent[g]]) return false;
+        for (size_t g = 0; g < parent.size(); g++)
+            if (parent[g] >= 0 && last[g] > first[parent[g]]) return false;
         return true;
     }
 
     void turn(int l) {
-        if (line[l].closed) return;       // ends where it starts
+        if (line[l].closed) return; // ends where it starts
         std::reverse(line[l].nodes.begin(), line[l].nodes.end());
         budget -= static_cast<long long>(line[l].nodes.size());
         std::swap(end_of[l][0], end_of[l][1]);
@@ -297,20 +351,31 @@ private:
         const int run = hi - lo + 1;
         if (nested) old = seq;
         const auto b = seq.begin();
-        if (c.kind == Reverse) std::reverse(b + lo, b + hi + 1);
+        if (c.kind == Reverse)
+            std::reverse(b + lo, b + hi + 1);
         else {
             if (c.kind == MoveReversed) std::reverse(b + lo, b + hi + 1);
-            if (c.to > hi) { std::rotate(b + lo, b + hi + 1, b + c.to); hi = c.to - 1; }
-            else { std::rotate(b + c.to, b + lo, b + hi + 1); lo = c.to; }
+            if (c.to > hi) {
+                std::rotate(b + lo, b + hi + 1, b + c.to);
+                hi = c.to - 1;
+            } else {
+                std::rotate(b + c.to, b + lo, b + hi + 1);
+                lo = c.to;
+            }
         }
-        if (nested && !allowed(seq)) { seq = std::move(old); return false; }
-        if (c.kind == Reverse) for (int k = lo; k <= hi; k++) turn(seq[k]);
-        if (c.kind == MoveReversed) for (int k = 0; k < run; k++) turn(seq[c.to > c.hi ? hi - k : lo + k]);
+        if (nested && !allowed(seq)) {
+            seq = std::move(old);
+            return false;
+        }
+        if (c.kind == Reverse)
+            for (int k = lo; k <= hi; k++) turn(seq[k]);
+        if (c.kind == MoveReversed)
+            for (int k = 0; k < run; k++) turn(seq[c.to > c.hi ? hi - k : lo + k]);
         renumber(lo, hi);
         return true;
     }
 
-    double bend(int a, int b, int c) const {      // 0 straight on, 2 back
+    double bend(int a, int b, int c) const { // 0 straight on, 2 back
         const Pt u = pts[b] - pts[a], v = pts[c] - pts[b];
         return 1 - dot(u, v) / std::sqrt(dot(u, u) * dot(v, v));
     }
@@ -324,8 +389,12 @@ private:
             for (size_t i = 0; i < l.nodes.size(); i++) seen[l.nodes[i]] = {k, static_cast<int>(i)};
         }
         budget -= static_cast<long long>(size);
-        struct Spot { double cost; int k, i, q, j; bool turned; };
-        std::vector<Spot> spots;                  // the best one on every line
+        struct Spot {
+            double cost;
+            int k, i, q, j;
+            bool turned;
+        };
+        std::vector<Spot> spots; // the best one on every line
         for (int k = 0; k < count(); k++) {
             const OrderLine& t = line[seq[k]];
             if ((k >= lo && k <= hi) || t.closed) continue;
@@ -338,7 +407,8 @@ private:
                 const int n = t.nodes[i], before = i > 0 ? t.nodes[i - 1] : -1, after = i + 1 < m ? t.nodes[i + 1] : -1;
                 const int in = j > 0 ? l[j - 1] : -1, out = j + 1 < static_cast<int>(l.size()) ? l[j + 1] : -1;
                 const auto cost = [&](int a, int c) { return a >= 0 && c >= 0 ? bend(a, n, c) : 0.0; };
-                const auto whole = [&](int a, int c) { return a >= 0 || c >= 0; };      // both new lines have a length
+                // both new lines have a length
+                const auto whole = [&](int a, int c) { return a >= 0 || c >= 0; };
                 if (whole(before, out) && whole(in, after)) {
                     const double e = cost(before, out) + cost(in, after);
                     if (e < best.cost) best = {e, k, i, q, j, false};
@@ -350,15 +420,18 @@ private:
             }
             if (best.cost < 9) spots.push_back(best);
         }
-        for (int k = lo; k <= hi; k++) for (const int n : line[seq[k]].nodes) seen[n] = {-1, -1};
-        std::sort(spots.begin(), spots.end(), [](const Spot& a, const Spot& b) { return a.cost != b.cost ? a.cost < b.cost : a.k < b.k; });
-        for (size_t s = 0; s < spots.size() && budget > 0; s++) if (splice(lo, hi, spots[s].k, spots[s].i, spots[s].q, spots[s].j, spots[s].turned)) return true;
+        for (int k = lo; k <= hi; k++)
+            for (const int n : line[seq[k]].nodes) seen[n] = {-1, -1};
+        std::sort(spots.begin(), spots.end(),
+                  [](const Spot& a, const Spot& b) { return a.cost != b.cost ? a.cost < b.cost : a.k < b.k; });
+        for (size_t s = 0; s < spots.size() && budget > 0; s++)
+            if (splice(lo, hi, spots[s].k, spots[s].i, spots[s].q, spots[s].j, spots[s].turned)) return true;
         return false;
     }
 
     // Line k up to its node i, the loop from node j of line q on, and line k from there to its end.
     bool splice(int lo, int hi, int k, int i, int q, int j, bool turned) {
-        std::vector<int> around, order;           // the loop without line q
+        std::vector<int> around, order; // the loop without line q
         for (int c = q + 1; c <= hi; c++) around.push_back(seq[c]);
         for (int c = lo; c < q; c++) around.push_back(seq[c]);
         if (turned) std::reverse(around.begin(), around.end());

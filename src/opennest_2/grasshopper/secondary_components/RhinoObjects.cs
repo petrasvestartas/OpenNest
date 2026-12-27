@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Grasshopper;
 using Grasshopper.Kernel;
@@ -7,31 +7,35 @@ using Grasshopper.Kernel.Types;
 
 namespace opennest_2
 {
-
-    public class RhinoObjects : GH_Component {
-
+    public class RhinoObjects : GH_Component
+    {
         public RhinoObjects()
           : base("Rhino Objects", "RhinoObjects",
               "Reads referenced Rhino objects, with attributes such as text, into planar Breps for nesting.",
-              "Params", "OpenNest2") {
+              "Params", "OpenNest2")
+        {
         }
 
         public override GH_Exposure Exposure => GH_Exposure.octonary;
 
-        protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager) {
+        protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
+        {
             IGH_Param geometryAsGuid = new Grasshopper.Kernel.Parameters.Param_Guid();
             pManager.AddParameter(geometryAsGuid, "Geometry as guid", "G", "Referenced geometry as guid (can be mesh, brep, curves in one list)", GH_ParamAccess.tree);
             pManager.AddNumberParameter("T", "T", "Tolerance for deciding whether an object lies in the plane of a part (model units)", GH_ParamAccess.item, 0.01);
         }
 
-        protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager) {
+        protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
+        {
             pManager.AddBrepParameter("Breps", "B", "Planar Breps", GH_ParamAccess.list);
             IGH_Param geometryAsGuid = new Grasshopper.Kernel.Parameters.Param_Guid();
             pManager.AddParameter(geometryAsGuid, "Geometry as guid", "G", "Referenced geometry as guid (can be mesh, brep, curves in one list)", GH_ParamAccess.tree);
         }
 
-        protected override void SolveInstance(IGH_DataAccess DA) {
-            try {
+        protected override void SolveInstance(IGH_DataAccess DA)
+        {
+            try
+            {
                 // Input
                 double tol = 0.01;
                 DA.GetData<double>(1, ref tol);
@@ -56,19 +60,24 @@ namespace opennest_2
                 for (int i = 0; i < parts.breps.Length; i++) ids.AddRange(parts.objects[i].ConvertAll(k => guids[k]), new GH_Path(i));
                 DA.SetDataList(0, parts.breps);
                 DA.SetDataTree(1, ids);
-            } catch (Exception e) {
+            }
+            catch (Exception e)
+            {
                 Rhino.RhinoApp.WriteLine(e.ToString());
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Error, e.Message);
             }
         }
 
-        protected override System.Drawing.Bitmap Icon {
-            get {
+        protected override System.Drawing.Bitmap Icon
+        {
+            get
+            {
                 return Properties.Resources.element_rhino;
             }
         }
 
-        public override Guid ComponentGuid {
+        public override Guid ComponentGuid
+        {
             get { return new Guid("{3278ccf2-1258-4896-ae14-1b125e122bbd}"); }
         }
     }

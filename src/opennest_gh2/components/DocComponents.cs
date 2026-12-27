@@ -189,8 +189,11 @@ namespace opennest_gh2.components
             double tolerance = NestGh2Util.First(access, 5, 0.0);
             var options = new OpenNestCore.UnrollRhino.Options
             {
-                Tolerance = Math.Max(0, tolerance), FileTolerance = fileTolerance, Separate = NestGh2Util.First(access, 6, false),
-                Rulings = Math.Max(0, NestGh2Util.First(access, 7, 0)), Unit = OpenNestCore.UnrollRhino.UnitName(RhinoDoc.ActiveDoc)
+                Tolerance = Math.Max(0, tolerance),
+                FileTolerance = fileTolerance,
+                Separate = NestGh2Util.First(access, 6, false),
+                Rulings = Math.Max(0, NestGh2Util.First(access, 7, 0)),
+                Unit = OpenNestCore.UnrollRhino.UnitName(RhinoDoc.ActiveDoc)
             };
             var curves = NestGh2Util.All<Curve>(access, 1).Where(c => c != null).Select(c => c.DuplicateCurve()).ToList();
             var points = NestGh2Util.All<Point3d>(access, 2);

@@ -79,13 +79,12 @@ public:
 
     // --- Configuration flags (shared, not mutable per-instance) ---
     static bool EnableCaches;
-    static thread_local bool UseParallel;     // of the search on this thread; its helper threads start no more of them
+    static thread_local bool UseParallel; // of the search on this thread; its helper threads start no more of them
 
     // --- Cooperative abort for the heavy loops (shared; the C API serializes solves) ---
     // `Abort` mirrors the C API's nfp_cancel(); `DeadlineSteadyMs` (steady_clock time in ms, 0 = none)
-    // enforces NfpParams.timeBudgetSecs INSIDE a generation — previously the budget/cancel was only
-    // checked BETWEEN generations, so a heavy first generation (high-vertex exact NFP precompute)
-    // overran a 5 s budget by 10x+ and ESC couldn't stop it. Polled at pair/part granularity; an
+    // enforces NfpParams.timeBudgetSecs INSIDE a generation: the first one alone can take ten times a limit of
+    // 5 s (exact no-fit polygons of many points). Polled at pair/part granularity; an
     // aborted precompute is safe: missing NFPs make evalCandidate REJECT candidates (localError), so
     // parts end up unplaced, never overlapping.
     static std::atomic<bool> Abort;
@@ -95,30 +94,32 @@ public:
     static std::atomic<long long> Work;
     // A pair of outlines with so many points: from half of its microseconds to three times as many as it takes, on twelve jobs.
     static long long pairWork(long long a, long long b) { return a + b + a * b / 40; }
-    static std::atomic<long long> LayoutWork;      // a layout that takes more is given up; 0 = no limit
-    static std::atomic<long long> WorkEnd;         // at so much Work a generation begins no further layout; 0 = no limit
-    static std::atomic<long long> LayoutEnd;       // the same for a layout computed alone: it is given up there, pairs included
-    static std::atomic<bool> CountsWork;           // the call is limited by work, so the deadline is only its end by the clock
-    static std::atomic<bool> ClockEnded;           // the deadline came before the limit by work: the layout depends on the computer
-    static std::atomic<long long> ProfNs[8];   // NFP_PROFILE section timers (ns)
+    static std::atomic<long long> LayoutWork; // a layout that takes more is given up; 0 = no limit
+    static std::atomic<long long> WorkEnd;    // at so much Work a generation begins no further layout; 0 = no limit
+    // the same for a layout computed alone: it is given up there, pairs included
+    static std::atomic<long long> LayoutEnd;
+    static std::atomic<bool> CountsWork; // the call is limited by work, so the deadline is only its end by the clock
+    // the deadline came before the limit by work: the layout depends on the computer
+    static std::atomic<bool> ClockEnded;
+    static std::atomic<long long> ProfNs[8]; // NFP_PROFILE section timers (ns)
     // NFP_PROFILE work counters (see ProfCounter). Timers and counters cost one branch when the
     // variable is not set; both are cleared by profReset() at the start of a solve.
     enum ProfCounter {
-        kSteps,            // (part, sheet) placement attempts after the first part of a sheet
-        kStepsNoPosition,  // ... that found no position (all their unions and differences were wasted)
-        kRotationCands,    // orientations evaluated (one union + one difference each)
-        kUnionSeeded,      // unions that started from a cached union of the same (source, rotation)
-        kUnionInPoints,    // points handed to the unions
-        kUnionOutPoints,   // points of their results
-        kDiffEmpty,        // differences with an empty result (orientation has no free position)
-        kEquivalentSkips,  // orientations not tried: the part looks the same as at one already taken
-        kNoRoomSkips,      // orientations skipped because an earlier copy already had no free position
-        kPositions,        // candidate positions scored
-        kContactEvals,     // contactLength calls
-        kPairLookups,      // getOuterNfp calls
-        kPairTransforms,   // ... answered by rotating or reflecting a base entry
-        kPairComputed,     // pair NFPs computed (Minkowski sums)
-        kInnerComputed,    // inner-fit polygons computed
+        kSteps,           // (part, sheet) placement attempts after the first part of a sheet
+        kStepsNoPosition, // ... that found no position (all their unions and differences were wasted)
+        kRotationCands,   // orientations evaluated (one union + one difference each)
+        kUnionSeeded,     // unions that started from a cached union of the same (source, rotation)
+        kUnionInPoints,   // points handed to the unions
+        kUnionOutPoints,  // points of their results
+        kDiffEmpty,       // differences with an empty result (orientation has no free position)
+        kEquivalentSkips, // orientations not tried: the part looks the same as at one already taken
+        kNoRoomSkips,     // orientations skipped because an earlier copy already had no free position
+        kPositions,       // candidate positions scored
+        kContactEvals,    // contactLength calls
+        kPairLookups,     // getOuterNfp calls
+        kPairTransforms,  // ... answered by rotating or reflecting a base entry
+        kPairComputed,    // pair NFPs computed (Minkowski sums)
+        kInnerComputed,   // inner-fit polygons computed
         kProfCounters
     };
     static std::atomic<long long> ProfCount[kProfCounters];
@@ -130,7 +131,7 @@ public:
 
     // --- Instance caches (per-NfpWorker, protected by cacheMutex_) ---
     std::unique_ptr<std::mutex> cacheMutex_ = std::make_unique<std::mutex>();
-    std::shared_ptr<NfpCache> window = std::make_shared<NfpCache>();     // NfpStore: other searches may use it as well
+    std::shared_ptr<NfpCache> window = std::make_shared<NfpCache>(); // NfpStore: other searches may use it as well
     std::atomic<int> callCounter{0};
     long long LastPlacePartTime = 0;
 
@@ -167,8 +168,10 @@ public:
 
     // --- Coordinate conversion (pure, no mutable state) ---
     static std::vector<Clipper2Lib::Path64> nfpToClipperCoordinates(NFP& nfp, double clipperScale = 10000000);
-    static std::vector<Clipper2Lib::Path64> nfpToClipperWithShift(const NFP& nfp, double clipperScale, double dx, double dy);
-    static std::vector<Clipper2Lib::Path64> innerNfpToClipperCoordinates(std::vector<std::shared_ptr<NFP>>& nfp, const NestConfig& config);
+    static std::vector<Clipper2Lib::Path64> nfpToClipperWithShift(const NFP& nfp, double clipperScale, double dx,
+                                                                  double dy);
+    static std::vector<Clipper2Lib::Path64> innerNfpToClipperCoordinates(std::vector<std::shared_ptr<NFP>>& nfp,
+                                                                         const NestConfig& config);
     static NFP toNestCoordinates(const Clipper2Lib::Path64& polygon, double scale);
 
     // --- NFP computation (instance — uses window) ---
@@ -197,33 +200,32 @@ public:
     std::shared_ptr<NFP> baseOuterNfp(int sourceA, int sourceB, float relDegrees);
     std::shared_ptr<NFP> symmetricOuterNfp(NFP& A, NFP& B, bool& handled);
     // Compute, on up to maxThreads() threads, every base entry these (A@a, B@b) requests need.
-    struct PairRequest { int sourceA, sourceB; float rotA, rotB; bool holeFree; };
+    struct PairRequest {
+        int sourceA, sourceB;
+        float rotA, rotB;
+        bool holeFree;
+    };
     void prewarmSymmetric(const std::vector<PairRequest>& requests);
-    std::unordered_map<int, std::shared_ptr<NFP>> sourceGeom;   // unrotated source parts (cacheMutex_)
+    std::unordered_map<int, std::shared_ptr<NFP>> sourceGeom; // unrotated source parts (cacheMutex_)
     // Largest k for which the part of a source maps onto itself after a turn of 360/k (1 = none);
     // see NestConfig::skipEquivalentRotations. Filled on first use (cacheMutex_).
     std::unordered_map<int, int> sourceSymmetry;
     static int rotationalSymmetry(const NFP& part, double tolerance);
 
     // --- Placement (instance — calls NFP computation methods) ---
-    SheetPlacement placeParts(std::vector<std::shared_ptr<NFP>> sheets, std::vector<std::shared_ptr<NFP>> parts, const NestConfig& config, int nestindex);
-    void compactPlacements(
-        std::vector<std::shared_ptr<NFP>>& placed,
-        std::vector<PlacementItem>& placements,
-        NFP& sheet, const NestConfig& config);
+    SheetPlacement placeParts(std::vector<std::shared_ptr<NFP>> sheets, std::vector<std::shared_ptr<NFP>> parts,
+                              const NestConfig& config, int nestindex);
+    void compactPlacements(std::vector<std::shared_ptr<NFP>>& placed, std::vector<PlacementItem>& placements,
+                           NFP& sheet, const NestConfig& config);
 
     // Opt-in hole-filling: union into `feasible` the positions where `candPart` fits INSIDE the holes
     // of already-placed parts (excludeIndex skips one host, e.g. the part being re-placed in compaction).
     // `placedOfpUnion` is the union of placed-part outer-NFPs already used for the sheet difference; the
     // hole regions are clipped against it so a part can't be offered a spot another part already occupies.
-    void addHoleFillRegions(
-        Clipper2Lib::Paths64& feasible,
-        const Clipper2Lib::Paths64& placedOfpUnion,
-        const std::vector<std::shared_ptr<NFP>>& placed,
-        const std::vector<PlacementItem>& placements,
-        NFP& candPart, const NestConfig& config, int excludeIndex);
-
-
+    void addHoleFillRegions(Clipper2Lib::Paths64& feasible, const Clipper2Lib::Paths64& placedOfpUnion,
+                            const std::vector<std::shared_ptr<NFP>>& placed,
+                            const std::vector<PlacementItem>& placements, NFP& candPart, const NestConfig& config,
+                            int excludeIndex);
 
     // --- Worker coordination (instance) ---
     DataInfo data;

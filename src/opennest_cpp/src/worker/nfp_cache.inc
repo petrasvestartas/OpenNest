@@ -63,7 +63,7 @@ std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type) {
             auto child = std::make_shared<NFP>(toNestCoordinates(solution[i], 10000000));
             if (child->length() < 3) continue;
             if (GeometryUtil::polygonArea(*child) < 0) {
-                child->forbiddenLobe = true;   // extra forbidden region — always keep
+                child->forbiddenLobe = true; // extra forbidden region — always keep
             } else {
                 // CW loop: keep only genuine pockets, drop deep-overlap artifacts
                 // (see process() — identical reasoning).
@@ -108,7 +108,6 @@ std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type) {
     return nfps;
 }
 
-
 // =============================================================================
 // Symmetric pair-NFP cache (see NfpWorker.h)
 // =============================================================================
@@ -128,7 +127,10 @@ void NfpWorker::registerSources(const std::vector<std::shared_ptr<NFP>>& unrotat
 std::shared_ptr<NFP> NfpWorker::computeOuterNfp(NFP& A, NFP& B) {
     auto Ac = ClipperUtil::ScaleUpPaths(A, 10000000);
     auto Bc = ClipperUtil::ScaleUpPaths(B, 10000000);
-    for (auto& pt : Bc) { pt.x *= -1; pt.y *= -1; }
+    for (auto& pt : Bc) {
+        pt.x *= -1;
+        pt.y *= -1;
+    }
     const Clipper2Lib::Paths64 solution = minkowskiNfpLoops(Ac, Bc);
     callCounter++;
 
@@ -136,7 +138,10 @@ std::shared_ptr<NFP> NfpWorker::computeOuterNfp(NFP& A, NFP& B) {
     double best = 0;
     for (size_t i = 0; i < solution.size(); i++) {
         double a = Clipper2Lib::Area(solution[i]);
-        if (primary < 0 || a > best) { best = a; primary = static_cast<int>(i); }
+        if (primary < 0 || a > best) {
+            best = a;
+            primary = static_cast<int>(i);
+        }
     }
     if (primary < 0 || solution[primary].size() < 3) return nullptr;
     auto nfp = std::make_shared<NFP>(toNestCoordinates(solution[primary], 10000000));
@@ -144,7 +149,7 @@ std::shared_ptr<NFP> NfpWorker::computeOuterNfp(NFP& A, NFP& B) {
         if (static_cast<int>(i) == primary || solution[i].size() < 3) continue;
         auto child = std::make_shared<NFP>(toNestCoordinates(solution[i], 10000000));
         if (Clipper2Lib::Area(solution[i]) > 0) {
-            child->forbiddenLobe = true;              // another forbidden region: always kept
+            child->forbiddenLobe = true; // another forbidden region: always kept
         } else {
             // negative loop: a pocket where B fits, or the deep-overlap artifact of the sweep
             Clipper2Lib::Point64 ip;
@@ -153,14 +158,20 @@ std::shared_ptr<NFP> NfpWorker::computeOuterNfp(NFP& A, NFP& B) {
         nfp->children.push_back(child);
     }
     const double bx = B[0].x, by = B[0].y;
-    for (auto& pt : nfp->Points) { pt.x += bx; pt.y += by; }
+    for (auto& pt : nfp->Points) {
+        pt.x += bx;
+        pt.y += by;
+    }
     for (auto& child : nfp->children)
-        for (auto& pt : child->Points) { pt.x += bx; pt.y += by; }
+        for (auto& pt : child->Points) {
+            pt.x += bx;
+            pt.y += by;
+        }
 
     // Holes of A: B may also lie inside a hole (part-in-part). Positions = inner-fit polygon of
     // the hole, same construction thenIterate uses.
     if (!A.children.empty()) {
-        static const NestConfig holeConfig;      // getInnerNfp reads it only for holes OF the hole
+        static const NestConfig holeConfig; // getInnerNfp reads it only for holes OF the hole
         auto bb = GeometryUtil::getPolygonBounds(B);
         for (auto& hole : A.children) {
             if (!hole || hole->length() < 3) continue;
@@ -185,7 +196,7 @@ std::shared_ptr<NFP> NfpWorker::baseOuterNfp(int sourceA, int sourceB, float rel
     key.B = sourceB;
     key.ARotation = 0;
     key.BRotation = relDegrees;
-    key.Type = 2;                                     // base entries: own key space
+    key.Type = 2; // base entries: own key space
     auto hit = window->db->find(key);
     if (!hit.empty()) return hit.front();
 
@@ -208,47 +219,59 @@ std::shared_ptr<NFP> NfpWorker::baseOuterNfp(int sourceA, int sourceB, float rel
     }
     if (!nfp) return nullptr;
     key.nfp = {nfp};
-    if (window->db->insert(key)) Work += pairWork(A.length(), B.length());     // once, whoever came first
+    if (window->db->insert(key)) Work += pairWork(A.length(), B.length()); // once, whoever came first
     // return the cached instance (another thread may have inserted first: identical content)
     hit = window->db->find(key);
     return hit.empty() ? nfp : hit.front();
 }
 
 namespace {
-    inline float rel360(float b, float a) {
-        float r = b - a;                              // exact for lattice angles
-        if (r < 0) r += 360.0f;
-        if (r >= 360.0f) r -= 360.0f;
-        return r;
+inline float rel360(float b, float a) {
+    float r = b - a; // exact for lattice angles
+    if (r < 0) r += 360.0f;
+    if (r >= 360.0f) r -= 360.0f;
+    return r;
+}
+// out = s * R(deg) * p + (ox, oy), s = -1 for the point reflection of a swapped pair.
+std::shared_ptr<NFP> transformNfp(const NFP& base, float deg, bool negate, double ox, double oy) {
+    const double ang = deg * M_PI / 180.0;
+    double c = std::cos(ang), sn = std::sin(ang);
+    // quarter turns exactly (cos/sin of k*90 are not exact in floating point)
+    if (deg == 0.0f) {
+        c = 1;
+        sn = 0;
+    } else if (deg == 90.0f) {
+        c = 0;
+        sn = 1;
+    } else if (deg == 180.0f) {
+        c = -1;
+        sn = 0;
+    } else if (deg == 270.0f) {
+        c = 0;
+        sn = -1;
     }
-    // out = s * R(deg) * p + (ox, oy), s = -1 for the point reflection of a swapped pair.
-    std::shared_ptr<NFP> transformNfp(const NFP& base, float deg, bool negate, double ox, double oy) {
-        const double ang = deg * M_PI / 180.0;
-        double c = std::cos(ang), sn = std::sin(ang);
-        // quarter turns exactly (cos/sin of k*90 are not exact in floating point)
-        if (deg == 0.0f) { c = 1; sn = 0; }
-        else if (deg == 90.0f) { c = 0; sn = 1; }
-        else if (deg == 180.0f) { c = -1; sn = 0; }
-        else if (deg == 270.0f) { c = 0; sn = -1; }
-        if (negate) { c = -c; sn = -sn; }
-        auto apply = [&](const NFP& in, NFP& out) {
-            out.Points.resize(in.Points.size());
-            for (size_t i = 0; i < in.Points.size(); i++) {
-                const double x = in.Points[i].x, y = in.Points[i].y;
-                out.Points[i] = Point(x * c - y * sn + ox, x * sn + y * c + oy);
-            }
-            out.forbiddenLobe = in.forbiddenLobe;
-        };
-        auto out = std::make_shared<NFP>();
-        apply(base, *out);
-        out->children.reserve(base.children.size());
-        for (auto& ch : base.children) {
-            auto oc = std::make_shared<NFP>();
-            apply(*ch, *oc);
-            out->children.push_back(oc);
+    if (negate) {
+        c = -c;
+        sn = -sn;
+    }
+    auto apply = [&](const NFP& in, NFP& out) {
+        out.Points.resize(in.Points.size());
+        for (size_t i = 0; i < in.Points.size(); i++) {
+            const double x = in.Points[i].x, y = in.Points[i].y;
+            out.Points[i] = Point(x * c - y * sn + ox, x * sn + y * c + oy);
         }
-        return out;
+        out.forbiddenLobe = in.forbiddenLobe;
+    };
+    auto out = std::make_shared<NFP>();
+    apply(base, *out);
+    out->children.reserve(base.children.size());
+    for (auto& ch : base.children) {
+        auto oc = std::make_shared<NFP>();
+        apply(*ch, *oc);
+        out->children.push_back(oc);
     }
+    return out;
+}
 }
 
 std::shared_ptr<NFP> NfpWorker::symmetricOuterNfp(NFP& A, NFP& B, bool& handled) {
@@ -261,7 +284,7 @@ std::shared_ptr<NFP> NfpWorker::symmetricOuterNfp(NFP& A, NFP& B, bool& handled)
     const float rel = rel360(b, a);
     const bool swap = holeFree && (sa > sb || (sa == sb && rel > 180.0f));
     std::shared_ptr<NFP> base = swap ? baseOuterNfp(sb, sa, rel360(a, b)) : baseOuterNfp(sa, sb, rel);
-    if (!base) return nullptr;                        // sources not registered: legacy path
+    if (!base) return nullptr; // sources not registered: the caller computes the pair
     handled = true;
     if (!swap && a == 0.0f) return base;
     profCount(kPairTransforms);
@@ -272,7 +295,10 @@ std::shared_ptr<NFP> NfpWorker::symmetricOuterNfp(NFP& A, NFP& B, bool& handled)
 }
 
 void NfpWorker::prewarmSymmetric(const std::vector<PairRequest>& requests) {
-    struct Base { int a, b; float rel; };
+    struct Base {
+        int a, b;
+        float rel;
+    };
     std::vector<Base> todo;
     std::unordered_set<uint64_t> seen;
     for (auto& r : requests) {
@@ -282,14 +308,21 @@ void NfpWorker::prewarmSymmetric(const std::vector<PairRequest>& requests) {
         Base bs = swap ? Base{r.sourceB, r.sourceA, rel360(r.rotA, r.rotB)} : Base{r.sourceA, r.sourceB, rel};
         if (!seen.insert(makeProcessKey(bs.a, bs.b, 0.0f, bs.rel)).second) continue;
         DbCacheKey key;
-        key.A = bs.a; key.B = bs.b; key.ARotation = 0; key.BRotation = bs.rel; key.Type = 2;
+        key.A = bs.a;
+        key.B = bs.b;
+        key.ARotation = 0;
+        key.BRotation = bs.rel;
+        key.Type = 2;
         if (window->db->has(key)) continue;
         todo.push_back(bs);
     }
     if (todo.empty()) return;
-    if (WorkEnd > 0) {                                // more than the limit leaves: the layout computes the pairs it comes to
+    if (WorkEnd > 0) { // more than the limit leaves: the layout computes the pairs it comes to
         std::lock_guard<std::mutex> lock(*cacheMutex_);
-        const auto points = [&](int source) { auto it = sourceGeom.find(source); return it == sourceGeom.end() ? 0 : it->second->length(); };
+        const auto points = [&](int source) {
+            auto it = sourceGeom.find(source);
+            return it == sourceGeom.end() ? 0 : it->second->length();
+        };
         long long needed = Work;
         for (const Base& t : todo) needed += pairWork(points(t.a), points(t.b));
         if (needed > WorkEnd) return;
@@ -338,7 +371,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         // at 0, so without the Type tag the IFP key (sheet0, partJ, 0, rot) COLLIDES
         // with the outer pair-NFP key (part0@0°, partJ@rot) — whichever inserted first
         // poisoned the other (wrong feasible regions / lost placements).
-        cacheKey.Type = config.exactFit ? 4 : 1;      // 4, 5: the widened regions of exactFit, kept apart
+        cacheKey.Type = config.exactFit ? 4 : 1; // 4, 5: the widened regions of exactFit, kept apart
 
         auto res = window->db->find(cacheKey, true);
         if (!res.empty()) {
@@ -349,8 +382,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
             return cloneNfp(res, true);
         }
         // A part that does not fit the sheet at this angle has no inner-fit polygon. That answer is
-        // remembered too (Type 3): it used to be computed again at every placement step, on every
-        // sheet, for every candidate of the population.
+        // remembered too (Type 3): every placement step, sheet and candidate of the population asks again.
         cacheKey.Type = config.exactFit ? 5 : 3;
         if (rememberEmpty && window->db->has(cacheKey)) return {};
     }
@@ -383,9 +415,8 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         Clipper2Lib::Path64 bPath;
         bPath.reserve(B.length());
         for (int j = 0; j < B.length(); j++) {
-            bPath.push_back(Clipper2Lib::Point64(
-                static_cast<int64_t>(std::round(scale * B[j].x)),
-                static_cast<int64_t>(std::round(scale * B[j].y))));
+            bPath.push_back(Clipper2Lib::Point64(static_cast<int64_t>(std::round(scale * B[j].x)),
+                                                 static_cast<int64_t>(std::round(scale * B[j].y))));
         }
 
         // Convert IFP children to int64 paths
@@ -394,9 +425,8 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
             Clipper2Lib::Path64 p;
             p.reserve(child->length());
             for (int j = 0; j < child->length(); j++) {
-                p.push_back(Clipper2Lib::Point64(
-                    static_cast<int64_t>(std::round(scale * ((*child)[j].x - B[0].x))),
-                    static_cast<int64_t>(std::round(scale * ((*child)[j].y - B[0].y)))));
+                p.push_back(Clipper2Lib::Point64(static_cast<int64_t>(std::round(scale * ((*child)[j].x - B[0].x))),
+                                                 static_cast<int64_t>(std::round(scale * ((*child)[j].y - B[0].y)))));
             }
             ifpPaths.push_back(std::move(p));
         }
@@ -408,9 +438,8 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
             Clipper2Lib::Path64 holePath;
             holePath.reserve(holeChild.length());
             for (int j = 0; j < holeChild.length(); j++) {
-                holePath.push_back(Clipper2Lib::Point64(
-                    static_cast<int64_t>(std::round(scale * holeChild[j].x)),
-                    static_cast<int64_t>(std::round(scale * holeChild[j].y))));
+                holePath.push_back(Clipper2Lib::Point64(static_cast<int64_t>(std::round(scale * holeChild[j].x)),
+                                                        static_cast<int64_t>(std::round(scale * holeChild[j].y))));
             }
 
             // Forbidden zone = the Minkowski sum H (+) (-B): the reference positions where B overlaps H.
@@ -444,23 +473,21 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
                 }
 
                 // Convex hull via Andrew's monotone chain
-                auto cross64 = [](const Clipper2Lib::Point64& O,
-                                  const Clipper2Lib::Point64& A,
+                auto cross64 = [](const Clipper2Lib::Point64& O, const Clipper2Lib::Point64& A,
                                   const Clipper2Lib::Point64& B) -> double {
-                    return static_cast<double>(A.x - O.x) * static_cast<double>(B.y - O.y)
-                         - static_cast<double>(A.y - O.y) * static_cast<double>(B.x - O.x);
+                    return static_cast<double>(A.x - O.x) * static_cast<double>(B.y - O.y) -
+                           static_cast<double>(A.y - O.y) * static_cast<double>(B.x - O.x);
                 };
 
                 std::sort(pairwiseSums.begin(), pairwiseSums.end(),
-                    [](const Clipper2Lib::Point64& a, const Clipper2Lib::Point64& b) {
-                        return a.x < b.x || (a.x == b.x && a.y < b.y);
-                    });
-                pairwiseSums.erase(
-                    std::unique(pairwiseSums.begin(), pairwiseSums.end(),
-                        [](const Clipper2Lib::Point64& a, const Clipper2Lib::Point64& b) {
-                            return a.x == b.x && a.y == b.y;
-                        }),
-                    pairwiseSums.end());
+                          [](const Clipper2Lib::Point64& a, const Clipper2Lib::Point64& b) {
+                              return a.x < b.x || (a.x == b.x && a.y < b.y);
+                          });
+                pairwiseSums.erase(std::unique(pairwiseSums.begin(), pairwiseSums.end(),
+                                               [](const Clipper2Lib::Point64& a, const Clipper2Lib::Point64& b) {
+                                                   return a.x == b.x && a.y == b.y;
+                                               }),
+                                   pairwiseSums.end());
 
                 int n = static_cast<int>(pairwiseSums.size());
                 if (n < 3) continue;
@@ -468,17 +495,17 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
                 std::vector<Clipper2Lib::Point64> hull(2 * n);
                 int k = 0;
                 for (int j = 0; j < n; j++) {
-                    while (k >= 2 && cross64(hull[k-2], hull[k-1], pairwiseSums[j]) <= 0) k--;
+                    while (k >= 2 && cross64(hull[k - 2], hull[k - 1], pairwiseSums[j]) <= 0) k--;
                     hull[k++] = pairwiseSums[j];
                 }
                 int lower_size = k + 1;
                 for (int j = n - 2; j >= 0; j--) {
-                    while (k >= lower_size && cross64(hull[k-2], hull[k-1], pairwiseSums[j]) <= 0) k--;
+                    while (k >= lower_size && cross64(hull[k - 2], hull[k - 1], pairwiseSums[j]) <= 0) k--;
                     hull[k++] = pairwiseSums[j];
                 }
                 hull.resize(k - 1);
 
-                forbiddenZone = { Clipper2Lib::Path64(hull.begin(), hull.end()) };
+                forbiddenZone = {Clipper2Lib::Path64(hull.begin(), hull.end())};
             }
 
             // Inflate forbidden zone by spacing to compensate for the rendering
@@ -514,9 +541,8 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         for (auto& path : ifpPaths) {
             auto nfp = std::make_shared<NFP>();
             for (auto& pt : path) {
-                nfp->AddPoint(Point(
-                    static_cast<double>(pt.x) / scale + B[0].x,
-                    static_cast<double>(pt.y) / scale + B[0].y));
+                nfp->AddPoint(
+                    Point(static_cast<double>(pt.x) / scale + B[0].x, static_cast<double>(pt.y) / scale + B[0].y));
             }
             if (nfp->length() > 0) {
                 f.push_back(nfp);
@@ -531,7 +557,7 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
             doc.B = B.source.value();
             doc.ARotation = 0;
             doc.BRotation = B.Rotation;
-            doc.Type = config.exactFit ? 4 : 1;   // inner-fit entry (see find above — avoids outer-key collision)
+            doc.Type = config.exactFit ? 4 : 1; // inner-fit entry (see find above — avoids outer-key collision)
             doc.nfp = f;
             window->db->insert(doc, true);
         }
@@ -541,15 +567,37 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
     // No holes: the loops are the result
 #ifdef NFP_DEBUG
     {
-        double mnx=1e18,mny=1e18,mxx=-1e18,mxy=-1e18;
-        for (auto& ch : ifpLoops) for (int q=0;q<ch->length();q++){auto&p=(*ch)[q];
-            mnx=std::min(mnx,p.x);mny=std::min(mny,p.y);mxx=std::max(mxx,p.x);mxy=std::max(mxy,p.y);}
-        double abx0=1e18,aby0=1e18,abx1=-1e18,aby1=-1e18;
-        for(int q=0;q<A.length();q++){mnx=mnx;double x=A[q].x,y=A[q].y;abx0=std::min(abx0,x);aby0=std::min(aby0,y);abx1=std::max(abx1,x);aby1=std::max(aby1,y);}
-        double bbx0=1e18,bby0=1e18,bbx1=-1e18,bby1=-1e18;
-        for(int q=0;q<B.length();q++){double x=B[q].x,y=B[q].y;bbx0=std::min(bbx0,x);bby0=std::min(bby0,y);bbx1=std::max(bbx1,x);bby1=std::max(bby1,y);}
-        fprintf(stderr,"[IFP] B.src=%d rot=%.0f B[0]=(%.1f,%.1f) Bbbox=[%.1f,%.1f]-[%.1f,%.1f] Abbox=[%.1f,%.1f]-[%.1f,%.1f] IFPbbox=[%.1f,%.1f]-[%.1f,%.1f]\n",
-            B.source.value_or(-1),B.Rotation,B[0].x,B[0].y,bbx0,bby0,bbx1,bby1,abx0,aby0,abx1,aby1,mnx,mny,mxx,mxy);
+        double mnx = 1e18, mny = 1e18, mxx = -1e18, mxy = -1e18;
+        for (auto& ch : ifpLoops)
+            for (int q = 0; q < ch->length(); q++) {
+                auto& p = (*ch)[q];
+                mnx = std::min(mnx, p.x);
+                mny = std::min(mny, p.y);
+                mxx = std::max(mxx, p.x);
+                mxy = std::max(mxy, p.y);
+            }
+        double abx0 = 1e18, aby0 = 1e18, abx1 = -1e18, aby1 = -1e18;
+        for (int q = 0; q < A.length(); q++) {
+            mnx = mnx;
+            double x = A[q].x, y = A[q].y;
+            abx0 = std::min(abx0, x);
+            aby0 = std::min(aby0, y);
+            abx1 = std::max(abx1, x);
+            aby1 = std::max(aby1, y);
+        }
+        double bbx0 = 1e18, bby0 = 1e18, bbx1 = -1e18, bby1 = -1e18;
+        for (int q = 0; q < B.length(); q++) {
+            double x = B[q].x, y = B[q].y;
+            bbx0 = std::min(bbx0, x);
+            bby0 = std::min(bby0, y);
+            bbx1 = std::max(bbx1, x);
+            bby1 = std::max(bby1, y);
+        }
+        fprintf(stderr,
+                "[IFP] B.src=%d rot=%.0f B[0]=(%.1f,%.1f) Bbbox=[%.1f,%.1f]-[%.1f,%.1f] Abbox=[%.1f,%.1f]-[%.1f,%.1f] "
+                "IFPbbox=[%.1f,%.1f]-[%.1f,%.1f]\n",
+                B.source.value_or(-1), B.Rotation, B[0].x, B[0].y, bbx0, bby0, bbx1, bby1, abx0, aby0, abx1, aby1, mnx,
+                mny, mxx, mxy);
     }
 #endif
     if (A.source.has_value() && B.source.has_value()) {
@@ -558,13 +606,12 @@ std::vector<std::shared_ptr<NFP>> NfpWorker::getInnerNfp(NFP& A, NFP& B, int typ
         doc.B = B.source.value();
         doc.ARotation = 0;
         doc.BRotation = B.Rotation;
-        doc.Type = config.exactFit ? 4 : 1;   // inner-fit entry (see find above — avoids outer-key collision)
+        doc.Type = config.exactFit ? 4 : 1; // inner-fit entry (see find above — avoids outer-key collision)
         doc.nfp = ifpLoops;
         window->db->insert(doc, true);
     }
     return ifpLoops;
 }
-
 
 NfpPair NfpWorker::process(NfpPair pair) {
     auto A = rotatePolygon(*pair.A, pair.ARotation);
@@ -598,8 +645,8 @@ NfpPair NfpWorker::process(NfpPair pair) {
     // Primary outer = the largest CCW loop (most-negative SVGNest-signed area). A concave
     // NFP is often MULTI-REGION: keep EVERY other loop too — CCW loops are additional
     // forbidden lobes (forbiddenLobe=true), CW loops are holes/pockets where B fits.
-    // The old "largest loop only" selection dropped real exclusion zones, letting parts
-    // be placed inside a discarded lobe (exactly on top of an identical part).
+    // With the largest loop only, parts could be placed inside a lobe that is missing
+    // (exactly on top of an identical part).
     for (size_t i = 0; i < solution.size(); i++) {
         NFP n = toNestCoordinates(solution[i], 10000000);
         double sarea = -GeometryUtil::polygonArea(n);
@@ -626,7 +673,7 @@ NfpPair NfpWorker::process(NfpPair pair) {
             // CW loop = either a genuine NFP hole (pocket where B fits without overlap)
             // or the deep-overlap interior ARTIFACT of the quad-union sweep. Validate by
             // actually testing overlap; drop artifacts (their area stays covered by the
-            // outer loop's fill, so dropping is exactly the old correct convex behavior).
+            // outer loop's fill).
             Clipper2Lib::Point64 ip;
             if (!interiorPointOf(solution[i], ip) || !isGenuineNfpHole(Ac, Bc, ip)) continue;
         }
@@ -649,11 +696,10 @@ NfpPair NfpWorker::process(NfpPair pair) {
     pair.nfp = clipperNfp;
 
     if (std::getenv("NFP_DUMP_PAIR") != nullptr && clipperNfp) {
-        std::cerr << "[NFP_DUMP_PAIR] (" << pair.Asource << "," << pair.Bsource
-                  << "," << pair.ARotation << "," << pair.BRotation << ") "
-                  << clipperNfp->length() << " pts, area="
-                  << GeometryUtil::polygonArea(*clipperNfp) << ", loops_in_solution="
-                  << solution.size() << ":";
+        std::cerr << "[NFP_DUMP_PAIR] (" << pair.Asource << "," << pair.Bsource << "," << pair.ARotation << ","
+                  << pair.BRotation << ") " << clipperNfp->length()
+                  << " pts, area=" << GeometryUtil::polygonArea(*clipperNfp)
+                  << ", loops_in_solution=" << solution.size() << ":";
         for (int i = 0; i < clipperNfp->length(); i++)
             std::cerr << " " << (*clipperNfp)[i].x << "," << (*clipperNfp)[i].y;
         std::cerr << "\n";
@@ -670,8 +716,7 @@ NfpCache::NfpCache() {
     db = std::make_unique<dbCache>(this);
 }
 
-NfpCache::NfpCache(NfpCache&& other) noexcept
-    : nfpCache(std::move(other.nfpCache)), db(std::move(other.db)) {
+NfpCache::NfpCache(NfpCache&& other) noexcept : nfpCache(std::move(other.nfpCache)), db(std::move(other.db)) {
     if (db) db->setWindow(this);
 }
 
@@ -688,10 +733,10 @@ uint64_t dbCache::getKey(const DbCacheKey& obj) const {
     uint64_t k = 0;
     k = hashCombine(k, static_cast<uint64_t>(static_cast<uint32_t>(obj.A.value_or(-1) + 1)));
     k = hashCombine(k, static_cast<uint64_t>(static_cast<uint32_t>(obj.B.value_or(-1) + 1)));
-    k = hashCombine(k, static_cast<uint64_t>(static_cast<uint32_t>(
-        static_cast<int32_t>(std::round(obj.ARotation * 10000)))));
-    k = hashCombine(k, static_cast<uint64_t>(static_cast<uint32_t>(
-        static_cast<int32_t>(std::round(obj.BRotation * 10000)))));
+    k = hashCombine(
+        k, static_cast<uint64_t>(static_cast<uint32_t>(static_cast<int32_t>(std::round(obj.ARotation * 10000)))));
+    k = hashCombine(
+        k, static_cast<uint64_t>(static_cast<uint32_t>(static_cast<int32_t>(std::round(obj.BRotation * 10000)))));
     k = hashCombine(k, static_cast<uint64_t>(static_cast<uint32_t>(obj.Type)));
     return k;
 }
@@ -715,7 +760,7 @@ std::vector<std::shared_ptr<NFP>> dbCache::find(const DbCacheKey& obj, bool inne
     auto key = getKey(obj);
     auto it = window->nfpCache.find(key);
     if (it != window->nfpCache.end()) {
-        return it->second;  // Return cached shared_ptrs directly — callers clone before modifying
+        return it->second; // Return cached shared_ptrs directly — callers clone before modifying
     }
     return {};
 }
