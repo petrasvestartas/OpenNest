@@ -9,12 +9,13 @@ using opennest_2;
 // Nests with OpenNestCore.Nesting and all solvers; nesting_test.py checks the layouts.
 internal static class NestingRuns
 {
+    private static readonly Solver[] Solvers = { Solver.OpenNest, Solver.Collision, Solver.Constructive };
     private static readonly double[] Plate = { 0, 0, 300, 0, 300, 200, 0, 200 }, Window = { 50, 40, 250, 40, 250, 160, 50, 160 },
         Triangle = { 0, 0, 120, 0, 0, 90 }, Ell = { 10, 10, 110, 10, 110, 40, 40, 40, 40, 130, 10, 130 }, Strip = { 0, 0, 180, 0, 180, 25, 0, 25 };
 
     public static object Run() => new
     {
-        layouts = Enum.GetValues<Solver>().SelectMany(solver => new[]
+        layouts = Solvers.SelectMany(solver => new[]
         {
             Layout(solver, "plain", n => { }),
             Layout(solver, "spacing", n => { n.Spacing = 4; n.Margin = 6; }),
@@ -23,13 +24,13 @@ internal static class NestingRuns
             Layout(solver, "as needed", n => n.Spacing = 3, counted: false),
             Layout(solver, "kerf", n => { n.Kerf = 3; n.Rotations = 4; }),
             Layout(solver, "grain", n => { n.Kerf = 2; n.Spacing = 4; n.Grain(1, 30, true); n.Grain(2, 90); n.SheetGrain(0, 90); n.SheetGrain(1, 90); }),
-        }).Concat(new[] { Solver.NoFitPolygon, Solver.Constructive }.SelectMany(solver => new[]
+        }).Concat(new[] { Solver.OpenNest, Solver.Constructive }.SelectMany(solver => new[]
         {
             Layout(solver, "loose", n => n.Order = PartOrder.Loose),
             Layout(solver, "strict", n => n.Order = PartOrder.Strict),
         })).Append(Layout(Solver.Constructive, "mirror", n => { n.Mirror = true; n.Tidy = false; })).ToList(),
-        stopped = Enum.GetValues<Solver>().Select(s => Stopped(s)).ToList(),
-        too_small = Enum.GetValues<Solver>().SelectMany(s => new[] { TooSmall(s, true), TooSmall(s, false) }).ToList(),
+        stopped = Solvers.Select(s => Stopped(s)).ToList(),
+        too_small = Solvers.SelectMany(s => new[] { TooSmall(s, true), TooSmall(s, false) }).ToList(),
         faults = Faults(),
         unroll = UnrollRuns.Run()
     };

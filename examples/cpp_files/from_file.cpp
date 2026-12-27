@@ -18,11 +18,11 @@ const char* const usage =
     "  --width N --height N   rectangular sheets, as many as needed, in place of those in the file\n"
     "  --sheet-layer NAME     shapes on this layer (DXF) or in this group (SVG) are sheets, default: sheet\n"
     "  --copies N             of every part, 1\n"
-    "  --solver NAME          collision (default), opennest2 or constructive\n"
+    "  --solver NAME          collision (default), opennest or constructive\n"
     "  --spacing N            between parts, default: as in the file, otherwise 0\n"
     "  --margin N             to the edge and the holes of a sheet, default: as the spacing\n"
     "  --rotations N          0 = any angle the solver finds (default), 4 = quarter turns, 1 = not turned\n"
-    "  --seconds N            time for opennest2 and constructive, 20\n"
+    "  --seconds N            time for opennest and constructive, 20\n"
     "  --iterations N         rounds of collision, 4000\n"
     "  --poles N              circles inside every part that collision works with, 48\n"
     "  --seed N               1\n"
@@ -31,7 +31,7 @@ const char* const usage =
     "  --out FOLDER           where the results go, default: the present folder\n";
 
 opennest::solver solver_named(const std::string& name) {
-    if (name == "opennest2") return opennest::solver::nfp;
+    if (name == "opennest" || name == "opennest2") return opennest::solver::opennest;
     if (name == "collision") return opennest::solver::collision;
     if (name == "constructive") return opennest::solver::constructive;
     throw std::runtime_error("There is no solver \"" + name + "\".");

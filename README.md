@@ -9,27 +9,29 @@
 ## Four solvers
 
 <table>
-<tr><th colspan="2">OpenNest2</th></tr>
+<tr><th colspan="2">OpenNest (in Grasshopper: OpenNest2)</th></tr>
 <tr align="center">
-<td width="50%"><img src="docs/assets/readme/cardboard_shell.svg" alt="Cardboard shell, 56 plates, 2 sheets"><br><b>Cardboard shell</b><br>56 plates, 2 sheets</td>
-<td width="50%"><img src="docs/assets/readme/steel_parts.svg" alt="Steel parts, 71 parts, 1 sheet"><br><b>Steel parts</b><br>71 parts, 1 sheet</td>
+<td width="50%"><img src="docs/assets/readme/cardboard_shell.svg" alt="Cardboard shell, 56 plates, 2 sheets"><br><b>Cardboard shell</b><br>56 plates, 2 sheets, 4 s</td>
+<td width="50%"><img src="docs/assets/readme/steel_parts.svg" alt="Steel parts, 71 parts, 1 sheet"><br><b>Steel parts</b><br>71 parts, 1 sheet, 6 s</td>
 </tr>
 <tr><th colspan="2">OpenNestCollision</th></tr>
 <tr align="center">
-<td width="50%"><img src="docs/assets/readme/strips.svg" alt="Curved strips, 48 strips, 1 sheet"><br><b>Curved strips</b><br>48 strips, 1 sheet</td>
-<td width="50%"><img src="docs/assets/readme/gaskets.svg" alt="Gaskets, 53 gaskets, 1 sheet"><br><b>Gaskets</b><br>53 gaskets, 1 sheet</td>
+<td width="50%"><img src="docs/assets/readme/strips.svg" alt="Curved strips, 48 strips, 1 sheet"><br><b>Curved strips</b><br>48 strips, 1 sheet, 19 min</td>
+<td width="50%"><img src="docs/assets/readme/gaskets.svg" alt="Gaskets, 53 gaskets, 1 sheet"><br><b>Gaskets</b><br>53 gaskets, 1 sheet, 21 s</td>
 </tr>
 <tr><th colspan="2">OpenNestConstructive</th></tr>
 <tr align="center">
-<td width="50%"><img src="docs/assets/readme/furniture.svg" alt="Plywood furniture, 33 parts, 1 sheet"><br><b>Plywood furniture</b><br>33 parts, 1 sheet</td>
-<td width="50%"><img src="docs/assets/readme/kitchen.svg" alt="Kitchen cabinets, 68 panels, 4 boards"><br><b>Kitchen cabinets</b><br>68 panels, 4 boards</td>
+<td width="50%"><img src="docs/assets/readme/furniture.svg" alt="Plywood furniture, 33 parts, 1 sheet"><br><b>Plywood furniture</b><br>33 parts, 1 sheet, 30 s</td>
+<td width="50%"><img src="docs/assets/readme/kitchen.svg" alt="Kitchen cabinets, 68 panels, 4 boards"><br><b>Kitchen cabinets</b><br>68 panels, 4 boards, 20 s</td>
 </tr>
 <tr><th colspan="2">OpenNest3D</th></tr>
 <tr align="center">
-<td width="50%"><img src="docs/assets/readme/machine_parts.webp" alt="Machine parts, 72 parts, 1 box"><br><b>Machine parts</b><br>72 parts, 1 box</td>
-<td width="50%"><img src="docs/assets/readme/blocks.webp" alt="Blocks, 20 parts, 1 box"><br><b>Blocks</b><br>20 parts, 1 box</td>
+<td width="50%"><img src="docs/assets/readme/machine_parts.webp" alt="Machine parts, 72 parts, 1 box"><br><b>Machine parts</b><br>72 parts, 1 box, 0.4 s</td>
+<td width="50%"><img src="docs/assets/readme/blocks.webp" alt="Blocks, 20 parts, 1 box"><br><b>Blocks</b><br>20 parts, 1 box, 1.3 s</td>
 </tr>
 </table>
+
+Times on a Lenovo Legion Pro 7 (Intel Core i9-13900HX, 32 GB), Ubuntu 26.04. OpenNestConstructive uses all the time it is given.
 
 Small parts also go into the openings of large ones. [The files of these pictures and the command for each](examples/cpp_files/README.md#the-pictures-of-the-first-page)
 
@@ -65,7 +67,7 @@ int main() {
     nest.add_sheet({{0, 0}, {100, 0}, {100, 50}, {0, 50}});
     nest.add_part({{0, 0}, {20, 0}, {0, 10}}, {}, 30);
 
-    auto result = nest.solve(opennest::solver::nfp);
+    auto result = nest.solve(opennest::solver::opennest);
     for (auto& p : result.parts)
         std::cout << p.sheet << " " << p.x << " " << p.y
                   << " " << p.angle() << "\n";
@@ -123,7 +125,7 @@ var nest = new Nesting { Spacing = 1 };
 nest.AddSheet(new double[] { 0,0, 100,0, 100,50, 0,50 });
 nest.AddPart(new double[] { 0,0, 20,0, 0,10 }, copies: 30);
 
-var result = nest.Solve(Solver.NoFitPolygon);
+var result = nest.Solve(Solver.OpenNest);
 foreach (var p in result.Parts)
     Console.WriteLine($"{p.Sheet} {p.X} {p.Y} {p.Angle}");
 ```

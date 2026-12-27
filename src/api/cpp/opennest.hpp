@@ -26,7 +26,7 @@
 //   nest.spacing = 2;
 //   nest.add_sheet({{0,0},{1000,0},{1000,500},{0,500}});       // as many as needed; a number is a limit
 //   nest.add_part({{0,0},{90,0},{0,60}}, {}, 20);
-//   nesting_result r = nest.solve(solver::constructive);         // or solver::nfp, solver::collision
+//   nesting_result r = nest.solve(solver::constructive);         // or solver::opennest, solver::collision
 //
 // The native engine libraries (nfp_nest, nest_physics, nest_constructive) are loaded at RUNTIME and must sit next to the
 // executable (the CMake superbuild copies them there) — there is no link step.
@@ -605,7 +605,8 @@ private:
 
 } // namespace detail
 
-enum class solver { nfp, collision, constructive };   // OpenNest1 and OpenNest2, OpenNestCollision, OpenNestConstructive
+// opennest is the solver of OpenNest1 and OpenNest2 in Grasshopper; nfp, for no-fit polygon, is its older name.
+enum class solver { nfp, opennest = nfp, collision, constructive };
 enum class part_order { off = 0, loose = 1, strict = 2 };
 
 // One copy of a part: x' = m00 px + m01 py + x,  y' = m10 px + m11 py + y. Sheet -1 = left out, it lies beside the sheets.

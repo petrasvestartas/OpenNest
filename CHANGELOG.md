@@ -88,6 +88,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 - On Linux two versions of the engine loaded in one program no longer crash it.
 
 **C API, C# and C++**
+- The solver of OpenNest1 and OpenNest2 is also called `OpenNest`: `Solver.OpenNest` in C#, `solver::opennest` in C++. `NoFitPolygon` and `nfp` stay.
 - `on_nest_solve` does every step of a nest with any of the solvers, `on_nest_options` holds its options; the components, the Rhino command, C#
   `Nesting` and C++ `nesting` use it. The rules around a solve are functions too, for example `on_tidy_fill` (core version 17).
 - `on_nest_add_sheet_drawn` and `on_nest_add_part_drawn` take sheets and parts as drawn, with `spacing` and `margin` in the options.

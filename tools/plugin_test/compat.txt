@@ -999,6 +999,7 @@ MEMBER OpenNestCore.Solver :: Field Int32 value__
 MEMBER OpenNestCore.Solver :: Field OpenNestCore.Solver Collision = 1
 MEMBER OpenNestCore.Solver :: Field OpenNestCore.Solver Constructive = 2
 MEMBER OpenNestCore.Solver :: Field OpenNestCore.Solver NoFitPolygon = 0
+MEMBER OpenNestCore.Solver :: Field OpenNestCore.Solver OpenNest = 0
 MEMBER OpenNestCore.Unroll :: Constructor Void .ctor()
 MEMBER OpenNestCore.Unroll :: Field Boolean Separate
 MEMBER OpenNestCore.Unroll :: Field Double CurvatureLimit

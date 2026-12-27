@@ -34,8 +34,8 @@ From the folder `examples/cpp_files/data`:
 
 ```bash
 bin=../../../build/files/bin          # Windows: ../../../build/files/bin/Release, in Git Bash
-$bin/from_file cardboard_shell.svg  --solver opennest2    --width 1700 --height 1000 --spacing 5
-$bin/from_file steel_parts.svg      --solver opennest2    --width 1200 --height 900  --spacing 4 --seconds 40
+$bin/from_file cardboard_shell.svg  --solver opennest     --width 1700 --height 1000 --spacing 5
+$bin/from_file steel_parts.svg      --solver opennest     --width 1200 --height 900  --spacing 4 --seconds 40
 $bin/from_file strips.svg           --solver collision    --poles 16 --iterations 10000 --seed 100
 $bin/from_file gaskets.svg          --solver collision    --width 1000 --height 700  --spacing 3 --seconds 40
 $bin/from_file furniture.svg        --solver constructive --width 3000 --height 1500 --spacing 8 --margin 10 --seconds 30

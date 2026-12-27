@@ -15,9 +15,10 @@ namespace OpenNestCore
 {
     public enum Solver
     {
-        NoFitPolygon,   // OpenNest1 and OpenNest2
-        Collision,      // OpenNestCollision
-        Constructive    // OpenNestConstructive
+        NoFitPolygon,              // the older name of OpenNest
+        OpenNest = NoFitPolygon,   // OpenNest1 and OpenNest2 in Grasshopper
+        Collision,                 // OpenNestCollision
+        Constructive               // OpenNestConstructive
     }
 
     // One nest from plain numbers, with any of the solvers, without Rhino and Grasshopper. An outline is x0, y0, x1, y1, ... .
