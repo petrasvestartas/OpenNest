@@ -26,6 +26,7 @@
     <Compile Include="..\..\src\opennest_2\nest_lib\OpenNestCore\CoreNative.cs" />
     <Compile Include="..\..\src\opennest_2\nest_lib\OpenNestCore\curve_sampling.cs" />
     <Compile Include="..\..\src\opennest_2\nest_lib\OpenNestCore\polygon_offset.cs" />
+    <Compile Include="..\..\src\opennest_2\nest_lib\NestConstructiveWrapper.cs" />
     <None Include="$(NfpNest)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <Compile Include="Program.cs" />
   </ItemGroup>

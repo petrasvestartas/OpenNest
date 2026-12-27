@@ -899,7 +899,7 @@ private:
     bool title() {
         constexpr int RULED = 3;
         double best = 0;
-        for (int x = 0; x < 2; x++) for (int y = 2; y < 4; y++) {
+        for (const int x : {0, 1}) for (const int y : {2, 3}) {
             // How far a row runs from the other side of the corner without a gap.
             const auto reach = [&](const Row& r, int from) {
                 std::vector<std::pair<double, double>> parts = r.parts;
