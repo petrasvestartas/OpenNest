@@ -73,7 +73,6 @@ Other projects list the sources of the engines by name, so a new `.cpp` file bre
 | `docs` | the website |
 | `examples` | programs that use OpenNest, also the ones to download |
 | `grasshopper_plugin` | manifests of the Rhino packages |
-| `icons` | drawings of the icons |
 | `research` | how the solvers work, experiments, measurements |
 | `tools` | tests, benchmarks, release; `tools/docs` makes the website's pictures and examples |
 

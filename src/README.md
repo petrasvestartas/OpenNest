@@ -15,7 +15,6 @@ api/                  calls it
   grasshopper1/       plug-in for Grasshopper 1 (opennest_2.gha)
   grasshopper2/       plug-in for Grasshopper 2, Rhino 9 (opennest_gh2.rhp)
   rhino_command/      command OpenNest in Rhino (opennest_commands.rhp)
-  console/            C# program that calls two solvers without Rhino
   mcp/                server for AI assistants (opennest-mcp)
 ```
 
