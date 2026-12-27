@@ -598,6 +598,11 @@ def build(engine, jobs, base_source=None):
             log = (p.stdout + p.stderr).splitlines()
             return "\n".join([line for line in log if "error" in line.lower()][:10] or log[-10:])
 
+        warnings = [line for line in (p.stdout + p.stderr).splitlines() if " warning: " in line]
+
+        if warnings and base_source is None and os.name != "nt":
+            return "\n".join(["compiler warnings:", *warnings[:10]])
+
     return None
 
 
