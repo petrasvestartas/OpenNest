@@ -464,7 +464,7 @@ HolePass fill_holes(Geometry& geometry, const Config& config, const std::vector<
     return pass;
 }
 // Options of the layout search for this configuration. The NC_LS_* variables are experiment switches and no
-// part of the interface (README.md lists them).
+// part of the interface (research/solvers/constructive.md lists them).
 detail::LayoutSearch::Options layout_options(const Config& config, bool trace) {
     detail::LayoutSearch::Options options;
     options.directions = config.pack_axis == 1 ? std::vector<int>{4} :

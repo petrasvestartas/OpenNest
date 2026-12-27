@@ -85,7 +85,8 @@ constructive::Config config(const NcParams* p) {
         c.pack_axis = (flags & STRIP_X) ? 1 : (flags & STRIP_Y) ? 2 : 0;
         c.align_rotations = (flags & ALIGNED_ROTATIONS) != 0;
         c.tight_proxies = (flags & ONE_SIDED_PROXIES) != 0;
-        // Experiment switches, read from the environment, are no part of the interface. All of them: README.md.
+        // Experiment switches, read from the environment, are no part of the interface. All of them:
+        // research/solvers/constructive.md.
         if (const char* v = std::getenv("NC_HOLE_PLACES")) c.hole_places = std::atoi(v) != 0;
         if (const char* v = std::getenv("NC_FILL_HOLES")) c.fill_holes = std::atoi(v) != 0;
         if (c.conservative_proxies || c.tight_proxies) {

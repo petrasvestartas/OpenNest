@@ -5,7 +5,7 @@
 //
 // This is the server-side worker entry point: one process per job, no GUI, no Rhino, standard library only.
 // It links the nest_physics solver directly (nest_physics_capi.cpp is compiled into this executable), so the
-// same C ABI the Grasshopper plugin P/Invokes is exercised here. Schemas: see README.md next to this file.
+// same C ABI the Grasshopper plugin P/Invokes is exercised here. Schemas: see FORMAT.md next to this file.
 //
 // Exit codes: 0 ok or partial (some parts unplaced; see "status"), 1 error (invalid job or solver failure),
 // 2 usage, 124 cancelled (wall cap or signal; the best-so-far layout is still written).

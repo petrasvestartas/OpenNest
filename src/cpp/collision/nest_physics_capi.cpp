@@ -873,7 +873,7 @@ static int np_nest_units(
         // build_part, which builds each part's smart set.
         // DEFAULTS (2026-10): the levers measured neutral-or-better are ON by default; NP_LEGACY=1 restores every
         // old default at once (byte-identical to the pre-change engine), and each lever's own env var still
-        // switches it off (=0) or sets it. See README "Defaults".
+        // switches it off (=0) or sets it. See "Defaults" in research/solvers/collision.md.
         bool legacy = false;
         if (const char* e = std::getenv("NP_LEGACY")) legacy = (std::atoi(e) != 0);
         g_geom_fixes = !legacy;
@@ -890,7 +890,7 @@ static int np_nest_units(
         if (const char* e = std::getenv("NP_EXPL_STEP0")) { float v = (float)std::atof(e); if (v > 0.0f && v <= 0.2f) g_expl_step0 = v; }
         // NP_SIMPL_MAXDEV (model units): cap the collision-outline simplification error (shape.hpp). Must be
         // set before build_part and before any container/hole is converted. Unset/<=0 => off (byte-identical).
-        // Upstream-sync switches (README "Upstream sync"); all default off => byte-identical.
+        // Upstream-sync switches ("Upstream sync" in research/solvers/collision.md); all default off => byte-identical.
         //   NP_SIMPL_BBOX=1       simplification never moves a vertex outside the source bbox (before build_part)
         //   NP_MIN_WIDTH_STOP=1|2 conservative minimum strip width stops exploration / compression
         //   NP_LOSS_GUARD=0       do not cap GLS weights (cap: NP_LOSS_GUARD_CAP, default 1e10 as in sparrow #190)

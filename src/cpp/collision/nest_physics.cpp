@@ -136,8 +136,14 @@ static void export_svg(const std::string& out_path, const std::vector<SheetPlace
 }
 
 int main(int argc, char** argv) {
-    std::string svg_in = (argc > 1) ? argv[1] : "C:/pc/3_code/code_cpp/shadoks-CGSHOP2024/sample_polygons.svg";
-    std::string svg_out = (argc > 2) ? argv[2] : "C:/pc/3_code/code_cpp/shadoks-CGSHOP2024/nest_output.svg";
+    if (argc < 3) {
+        std::fprintf(stderr,
+                     "use: nest_physics parts.svg layout.svg [seconds, or rounds as 3000i] [workers] [circles]"
+                     " [seed] [runs]\n");
+        return 2;
+    }
+    std::string svg_in = argv[1];
+    std::string svg_out = argv[2];
     // Budget arg: "120" = 120 SECONDS (anytime, wall-clock). "3000i" = 3000 RELAXATION ROUNDS
     // (deterministic, machine-independent, fully reproducible). Iteration mode is the way to get
     // identical results every run regardless of CPU speed.

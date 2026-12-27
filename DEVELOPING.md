@@ -55,10 +55,10 @@ All of this except the engines is in `src/cpp/core/`. It calls `nfp_nest` direct
 | You want to know | Read, in this order |
 | --- | --- |
 | what a solve does | `src/cpp/core/on_core_capi.h` (nesting job), then `NestJob::solve_once` in `src/cpp/core/nest_solve.cpp` |
-| how `nfp_nest` works | [its README](src/cpp/nfp/README.md), then `placeParts` in `src/cpp/nfp/worker/place_parts.inc` |
-| how `nest_physics` works | [its README](src/cpp/collision/README.md), then `run_strip` in `src/cpp/collision/solver/driver.hpp` |
-| how `nest_constructive` works | [its README](src/cpp/constructive/README.md), then `Search::construct` in `src/cpp/constructive/engine.cpp` |
-| how `nest_spectral` works | [its README](src/cpp/packing_3d/README.md), then `src/cpp/packing_3d/spectral/packer.hpp` |
+| how `nfp_nest` works | [how it works](research/solvers/nfp.md), then `placeParts` in `src/cpp/nfp/worker/place_parts.inc` |
+| how `nest_physics` works | [how it works](research/solvers/collision.md), then `run_strip` in `src/cpp/collision/solver/driver.hpp` |
+| how `nest_constructive` works | [how it works](research/solvers/constructive.md), then `Search::construct` in `src/cpp/constructive/engine.cpp` |
+| how `nest_spectral` works | [how it works](research/solvers/packing_3d.md), then `src/cpp/packing_3d/spectral/packer.hpp` |
 | how two layouts are compared | `src/cpp/core/layout_value.h` |
 
 The `.inc` files of `nfp_nest` are parts of one source file each: `NfpWorker.cpp` and `nfp_nest_capi.cpp` include them.

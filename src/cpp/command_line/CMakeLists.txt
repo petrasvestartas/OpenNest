@@ -1,4 +1,4 @@
-# opennest_job — headless OpenNest worker: one JSON job in, one JSON result out (see README.md).
+# opennest_job — headless OpenNest worker: one JSON job in, one JSON result out (see FORMAT.md).
 # Compiles the nest_physics C ABI (../collision/nest_physics_capi.cpp) straight into the executable,
 # so no shared library has to be shipped next to it.
 #

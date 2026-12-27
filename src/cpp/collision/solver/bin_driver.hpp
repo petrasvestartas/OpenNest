@@ -184,7 +184,7 @@ struct BinSolution {
 struct BinParams {
     f32 step_cap = 0.02f;    // max shrink step (fraction of W) the adaptive step may grow to
     bool bisect = true;      // feasibility-wall bisection (g_expl_bisect logic), on by default here
-    bool rotate_col = false; // NP_BIN_ROTATE_COL=1 (default OFF: measured neutral-to-harmful, see README;
+    bool rotate_col = false; // NP_BIN_ROTATE_COL=1 (default OFF: measured neutral-to-harmful, see research/solvers/collision.md;
                              //   forced off when per-column holes differ)
     bool evict = false;      // NP_BIN_EVICT=1
     int evict_every = 4;     // NP_BIN_EVICT_EVERY: evict after every N failed relaxations since the last SNAP
