@@ -1,0 +1,14 @@
+{"job": "few_cut_0", "seed": 1, "sheets_of_parts": 5.0, "solve": 8, "groups": 5, "step": 5, "left": 0, "valid": true, "groups_cpu": 8.0, "step_cpu": 0.1, "layout": "89fcaca4"}
+{"job": "few_cut_0", "seed": 2, "sheets_of_parts": 5.0, "solve": 8, "groups": 5, "step": 5, "left": 0, "valid": true, "groups_cpu": 1.9, "step_cpu": 0.1, "layout": "7b0110dd"}
+{"job": "few_cut_10", "seed": 1, "sheets_of_parts": 5.4, "solve": 9, "groups": 6, "step": 6, "left": 0, "valid": true, "groups_cpu": 2.5, "step_cpu": 0.1, "layout": "5467880a"}
+{"job": "few_cut_10", "seed": 2, "sheets_of_parts": 5.4, "solve": 8, "groups": 6, "step": 6, "left": 0, "valid": true, "groups_cpu": 13.8, "step_cpu": 0.1, "layout": "2a810d64"}
+{"job": "few_cut_10_holes", "seed": 1, "sheets_of_parts": 5.32, "solve": 8, "groups": 6, "step": 6, "left": 0, "valid": true, "groups_cpu": 2.8, "step_cpu": 0.0, "layout": "e860991d"}
+{"job": "few_cut_10_holes", "seed": 2, "sheets_of_parts": 5.32, "solve": 8, "groups": 6, "step": 6, "left": 0, "valid": true, "groups_cpu": 1.2, "step_cpu": 0.0, "layout": "cc1368c2"}
+{"job": "few_cut_5", "seed": 1, "sheets_of_parts": 5.7, "solve": 9, "groups": 6, "step": 6, "left": 0, "valid": true, "groups_cpu": 7.0, "step_cpu": 0.1, "layout": "4d16e323"}
+{"job": "few_cut_5", "seed": 2, "sheets_of_parts": 5.7, "solve": 9, "groups": 6, "step": 6, "left": 0, "valid": true, "groups_cpu": 6.5, "step_cpu": 0.1, "layout": "c136b6e1"}
+{"job": "few_marques", "seed": 1, "sheets_of_parts": 3.285, "solve": 5, "groups": 4, "step": 4, "left": 0, "valid": true, "groups_cpu": 6.7, "step_cpu": 0.1, "layout": "74cf9d97"}
+{"job": "few_marques", "seed": 2, "sheets_of_parts": 3.285, "solve": 5, "groups": 4, "step": 4, "left": 0, "valid": true, "groups_cpu": 15.0, "step_cpu": 0.1, "layout": "f7687496"}
+{"job": "few_strips_curved", "seed": 1, "sheets_of_parts": 4.105, "solve": 7, "groups": 7, "step": 6, "left": 0, "valid": true, "groups_cpu": 15.1, "step_cpu": 20.9, "layout": "30dd7d36"}
+{"job": "few_strips_curved", "seed": 2, "sheets_of_parts": 4.105, "solve": 7, "groups": 7, "step": 6, "left": 0, "valid": true, "groups_cpu": 16.8, "step_cpu": 15.4, "layout": "6fcb53f7"}
+{"job": "few_strips_straight", "seed": 1, "sheets_of_parts": 3.42, "solve": 6, "groups": 5, "step": 5, "left": 0, "valid": true, "groups_cpu": 15.2, "step_cpu": 19.8, "layout": "76735126"}
+{"job": "few_strips_straight", "seed": 2, "sheets_of_parts": 3.42, "solve": 6, "groups": 5, "step": 5, "left": 0, "valid": true, "groups_cpu": 12.9, "step_cpu": 20.3, "layout": "911470f0"}

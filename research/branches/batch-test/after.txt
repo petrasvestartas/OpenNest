@@ -1,0 +1,75 @@
+build 212 s
+ok      core                                 3.1 s
+ok      cut lines                           36.6 s
+ok      attempts                             5.8 s
+ok      labels                              14.1 s
+ok      plates                               8.8 s
+ok      bodies                               7.0 s
+ok      drawings                             1.9 s
+ok      unroll                               3.2 s
+ok      offcuts                             32.0 s
+ok      report                              16.5 s
+ok      tidy layouts, 1 of 4                10.3 s
+ok      tidy layouts, 2 of 4                10.7 s
+ok      tidy layouts, 3 of 4                53.6 s
+ok      tidy layouts, 4 of 4                25.3 s
+ok      fewer sheets                        26.8 s
+ok      two solves at once, 1 of 4          66.3 s
+ok      two solves at once, 2 of 4          54.5 s
+ok      two solves at once, 3 of 4          57.6 s
+ok      two solves at once, 4 of 4          58.6 s
+ok      part rotations                       0.5 s
+ok      same seed, same layout, 1 of 5      20.8 s
+ok      same seed, same layout, 2 of 5      20.6 s
+ok      same seed, same layout, 3 of 5       4.9 s
+ok      same seed, same layout, 4 of 5      16.6 s
+ok      same seed, same layout, 5 of 5      10.2 s
+ok      mixed sheets                         3.4 s
+ok      round parts                          3.6 s
+ok      nfp regressions                      9.6 s
+ok      input order, sequence                1.7 s
+ok      input order, trace                   3.8 s
+ok      input order, repeat                  6.0 s
+ok      extended search                     43.5 s
+ok      regular rows                        35.2 s
+ok      input order, strict, 1 of 4         17.1 s
+ok      input order, strict, 2 of 4         19.4 s
+ok      input order, strict, 3 of 4         28.5 s
+ok      input order, strict, 4 of 4         28.7 s
+ok      nfp layouts are valid                6.5 s
+ok      collision geometry and threads       4.1 s
+ok      collision short cuts                21.3 s
+ok      collision defects                    5.6 s
+ok      collision, jobs that nearly fit      7.2 s
+ok      3D against plain loops               0.0 s
+ok      3D clearance                         7.9 s
+ok      3D jobs                              1.9 s
+ok      constructive                        19.6 s
+ok      constructive jobs                   36.8 s
+ok      whole solve, 1 of 4                 59.9 s
+ok      whole solve, 2 of 4                 88.8 s
+ok      whole solve, 3 of 4                 40.1 s
+ok      whole solve, 4 of 4                 45.2 s
+ok      batches on their sheets, 1 of 4    110.9 s
+ok      batches on their sheets, 2 of 4    113.7 s
+ok      batches on their sheets, 3 of 4    109.3 s
+ok      batches on their sheets, 4 of 4    108.1 s
+ok      round sheets, 1 of 4                18.2 s
+ok      round sheets, 2 of 4                22.7 s
+ok      round sheets, 3 of 4                12.6 s
+ok      round sheets, 4 of 4                21.9 s
+ok      API in step                          0.1 s
+ok      C# API                             136.2 s
+ok      plug-in, older callers and files   161.7 s
+ok      layout validator                     3.6 s
+ok      input order, validator              14.3 s
+ok      bench3dm, bench                      7.9 s
+ok      bench3dm, bench_geom                 0.2 s
+ok      bench3dm, constructive               0.2 s
+ok      bench3dm, constructive_export        0.2 s
+ok      bench3dm, engines                    0.9 s
+ok      bench3dm, missed                    10.6 s
+ok      bench3dm, multisheet                 0.5 s
+ok      bench3dm, np_failures                1.8 s
+ok      bench3dm, validate_strict            0.2 s
+73 passed, 0 failed, 0 not run, 984 s

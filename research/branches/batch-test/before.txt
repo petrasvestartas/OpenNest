@@ -1,0 +1,53 @@
+build 205 s
+ok      core                                 3.0 s
+ok      cut lines                           35.1 s
+ok      attempts                             5.6 s
+ok      labels                              15.0 s
+ok      plates                               8.5 s
+ok      bodies                               6.7 s
+ok      drawings                             1.8 s
+ok      unroll                               3.1 s
+ok      offcuts                             75.4 s
+ok      report                              16.3 s
+ok      tidy layouts                        96.5 s
+ok      fewer sheets                        24.9 s
+ok      two solves at once                 199.8 s
+ok      part rotations                       0.5 s
+ok      same seed, same layout              65.8 s
+ok      mixed sheets                         3.4 s
+ok      round parts                          3.4 s
+ok      nfp regressions                      9.1 s
+ok      input order, sequence                1.6 s
+ok      input order, trace                   3.6 s
+ok      input order, repeat                  5.9 s
+ok      extended search                     43.3 s
+ok      regular rows                        35.5 s
+ok      input order, strict                 93.5 s
+ok      nfp layouts are valid                6.2 s
+ok      collision geometry and threads       4.0 s
+ok      collision short cuts                20.9 s
+ok      collision defects                    5.5 s
+ok      collision, jobs that nearly fit      7.2 s
+ok      3D against plain loops               0.0 s
+ok      3D clearance                         7.7 s
+ok      3D jobs                              1.8 s
+ok      constructive                        19.9 s
+ok      constructive jobs                   34.5 s
+ok      whole solve                        365.0 s
+ok      batches on their sheets           2013.5 s
+ok      round sheets                        99.4 s
+ok      API in step                          0.1 s
+ok      C# API                             219.6 s
+ok      plug-in, older callers and files   168.3 s
+ok      layout validator                     3.8 s
+ok      input order, validator              14.4 s
+ok      bench3dm, bench                      7.9 s
+ok      bench3dm, bench_geom                 0.3 s
+ok      bench3dm, constructive               0.2 s
+ok      bench3dm, constructive_export        0.2 s
+ok      bench3dm, engines                    0.9 s
+ok      bench3dm, missed                    10.0 s
+ok      bench3dm, multisheet                 0.5 s
+ok      bench3dm, np_failures                2.2 s
+ok      bench3dm, validate_strict            0.2 s
+51 passed, 0 failed, 0 not run, 2460 s

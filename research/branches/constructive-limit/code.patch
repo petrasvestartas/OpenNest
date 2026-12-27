@@ -1,0 +1,90 @@
+diff --git a/src/opennest_core/nest_solve.cpp b/src/opennest_core/nest_solve.cpp
+index 1b0b5c8b..c6f0c938 100644
+--- a/src/opennest_core/nest_solve.cpp
++++ b/src/opennest_core/nest_solve.cpp
+@@ -324,7 +324,8 @@ void NestJob::solve_once(const on_nest_options& options) {
+ 
+     FewPartsSettings few;
+     const bool search = few_parts_settings(o, few);
+-    // The time the user gave. The searches after the solve take at most as long again; without it they end by work.
++    // The time the user gave. Constructive keeps to it with all searches; after Collision they take at most as long again. Without a
++    // time given they end by work.
+     const double given = o.solver != ON_SOLVER_CONSTRUCTIVE ? std::max(0.0, o.time_limit) : typed && o.restarts <= 0 ? std::max(1.0, o.seconds) : 0;
+     time_given = given > 0;
+     const auto seconds_since = [](std::chrono::steady_clock::time_point start) {
+@@ -369,7 +370,9 @@ void NestJob::solve_once(const on_nest_options& options) {
+         const bool few_here = search && few_parts(b, false);
+         on_nest_options own = o;
+         if (few_here) own.time_limit = solver_seconds(o.time_limit);       // of Collision, for an engine with a limit in seconds
+-        if (few_here && given > 0) own.seconds = solver_seconds(given);    // of Constructive; the search and the rest of the solve follow
++        const bool keeps_time = given > 0 && o.solver == ON_SOLVER_CONSTRUCTIVE;
++        // the searches and the rest of the solve follow
++        if (keeps_time) own.seconds = few_here ? solver_seconds(given) : (1 - SOLVER_SHARE) * given;
+         std::vector<NcPlacement> layout;             // of the engine of Constructive
+         // the time the user gave begins with the first solve, not while another one has the engine
+         const EngineTurn::Engine used_here = o.solver == ON_SOLVER_COLLISION ? EngineTurn::collision : EngineTurn::constructive;
+@@ -381,24 +384,27 @@ void NestJob::solve_once(const on_nest_options& options) {
+         show(engine_results[b].parts);
+         stage = ON_STAGE_EXACT_FIT;
+         const int quarters = allowed_angles.empty() ? steps_of(o) : quarter_steps(allowed_angles);
++        const auto left = [&] { return given - seconds_since(started); };
+         double most = exact_fit_seconds(seconds_since(started));
+-        if (given > 0) most = std::min(most, few_here ? SOLVER_SHARE * given : given);
++        if (few_here && given > 0) most = std::min(most, SOLVER_SHARE * given);
++        else if (given > 0) most = std::min(most, keeps_time ? std::max(1e-3, left()) : given);
+         if (o.exact_fit && !stop_requested && !one_sheet(o) && (quarters > 0 || allowed_angles.empty()) &&
+             exact_fit(b, exact_fit_settings(quarters, o.seed, o.use_holes != 0, o.order), most, given > 0)) {
+             verdict = before;                        // that layout has no overlaps
+             show(engine_results[b].parts);
+         }
+-        if (!search || verdict.overlaps > before.overlaps) continue;       // the search takes a layout without overlaps only
+-        stage = ON_STAGE_FEWER_SHEETS;
+-        const auto left = [&] { return given - seconds_since(started); };
+-        few.search.seconds = given > 0 ? std::max(0.0, left()) : 0;
+-        few.search.only_fewer = given > 0 && o.solver == ON_SOLVER_CONSTRUCTIVE;      // then the solve has a better use for the time
++        if (verdict.overlaps > before.overlaps || (!search && !keeps_time)) continue;       // the search takes a layout without overlaps only
+         const std::vector<Instance> made = engine_results[b].parts;
+         std::vector<Instance> parts = made;
+-        if (given <= 0 || left() >= 0.05 * given) parts = fewer_or_same(b, made, few);
++        if (search && (given <= 0 || left() >= 0.05 * given)) {
++            stage = ON_STAGE_FEWER_SHEETS;
++            few.search.seconds = given > 0 ? std::max(0.0, left()) : 0;
++            few.search.only_fewer = keeps_time;      // then the solve has a better use for the time
++            parts = fewer_or_same(b, made, few);
++        }
+         if (better(value(b, parts), value(b, made))) verdict = before;
+-        // The time the search leaves goes back to Constructive, which goes on from its layout.
+-        if (few_here && o.solver == ON_SOLVER_CONSTRUCTIVE && !stop_requested && left() >= std::max(1.0, 0.05 * given) && !better(value(b, parts), value(b, made))) {
++        // The time the searches leave goes back to Constructive, which goes on from its layout.
++        if (keeps_time && !stop_requested && left() >= std::max(1.0, 0.05 * given) && !better(value(b, parts), value(b, made))) {
+             stage = ON_STAGE_ENGINE;
+             const double wait = 0.9 * left();
+             const auto asked = std::chrono::steady_clock::now();
+@@ -412,7 +418,7 @@ void NestJob::solve_once(const on_nest_options& options) {
+             turn.reset();
+         }
+         if (parts.empty()) continue;
+-        regrouped = true;
++        regrouped = regrouped || search;
+         int last = -1;
+         for (const Instance& i : parts) last = std::max(last, i.sheet);
+         engine_results[b].parts = std::move(parts);
+@@ -636,7 +642,7 @@ void NestJob::run_constructive(int batch, const on_nest_options& o, std::vector<
+     all.struct_size = static_cast<int>(sizeof all);
+     if (o.strip) all.flags |= o.strip == 1 ? NC_STRIP_X : NC_STRIP_Y;
+     double left = all.time_limit;            // for all runs
+-    bool resume = go_on && !go_on->empty();
++    bool resume = go_on && !go_on->empty(), first = true;
+     do {
+         on_constructive_batch run{};
+         if (constructive_run(batch, s, run) == 0) return;
+@@ -665,7 +671,8 @@ void NestJob::run_constructive(int batch, const on_nest_options& o, std::vector<
+         }
+         if (code < 0) throw std::runtime_error(engine.nc_last_error());
+         left = std::max(0.1, left - stats.elapsed);
+-        if (go_on) *go_on = at;
++        if (go_on) *go_on = first ? at : std::vector<NcPlacement>();       // sheets of several shapes take several runs: no layout to go on from
++        first = false;
+         const Moves m(at);
+         set_run(batch, m.tx.data(), m.ty.data(), m.angle.data(), m.sheet.data(), m.mirrored.data());
+         show(engine_results[batch].parts);

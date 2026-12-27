@@ -1,0 +1,550 @@
+diff --git a/CHANGELOG.md b/CHANGELOG.md
+index a2f97bc4..a02df8a8 100644
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -63,6 +63,8 @@ GitHub Releases. Each entry describes what the release actually changed.
+ - `max_sheets`, `edge_angles`, `strip`, a list of `angles` and `start_angles`; `on_nest_stage` tells what a solve does now (core version 23). Structs of
+   older programs are still accepted, and `on_nest_solve` keeps quarter turns as its default.
+ - `NfpOptions.workLimit` limits a search by work instead of seconds. `nfp_clock_ended` and `on_nest_message` tell when the time ended it.
++- `ON_SOLVER_AUTOMATIC`, a prototype: a quick OpenNest2 search, then OpenNestCollision where one sheet is enough and OpenNestConstructive
++  where it is not. The better layout stays, `time_limit` holds for everything, and `on_nest_message` says which solver made it.
+ - `on_bodies_slants` names the slanted edges that Prepare did not engrave (core version 22).
+ 
+ ## [2.111.0.0] - 2026-12-26
+diff --git a/src/nest_physics_cpp/nest_physics_capi.cpp b/src/nest_physics_cpp/nest_physics_capi.cpp
+index 39df3fc0..739b3b80 100644
+--- a/src/nest_physics_cpp/nest_physics_capi.cpp
++++ b/src/nest_physics_cpp/nest_physics_capi.cpp
+@@ -922,7 +922,8 @@ static int np_nest_units(
+         if (const char* e = std::getenv("NP_STRIP_FULL_BUDGET")) g_strip_full_budget = (std::atoi(e) != 0);
+         g_smart_rot_p = 0.5f;
+         if (const char* e = std::getenv("NP_SMART_ROT_P")) { float v = (float)std::atof(e); if (v >= 0.0f && v <= 1.0f) g_smart_rot_p = v; }
+-        g_iter_mode = (P.iter_mode != 0);
++        g_iter_mode = (P.iter_mode == 1);
++        g_use_all_time = (P.iter_mode == 2);
+         g_iter_count = 0;
+         g_iter_pub.store(0, std::memory_order_relaxed);   // reset the host-facing progress sum
+         g_cancel.store(false);   // clear any stale cancel from a previous (cancelled) run
+diff --git a/src/nest_physics_cpp/nest_physics_capi.h b/src/nest_physics_cpp/nest_physics_capi.h
+index e53d394f..90ed34a9 100644
+--- a/src/nest_physics_cpp/nest_physics_capi.h
++++ b/src/nest_physics_cpp/nest_physics_capi.h
+@@ -21,7 +21,8 @@ typedef struct NpParams {
+     int       seed;                // base RNG seed (>=0)
+     double    time_budget_secs;    // wall-clock budget, used when iter_mode == 0
+     long long iter_budget;         // relaxation-round budget, used when iter_mode != 0 (deterministic)
+-    int       iter_mode;           // 0 = wall-clock, 1 = deterministic iteration count
++    int       iter_mode;           // 0 = wall-clock, 1 = deterministic iteration count, 2 = wall-clock, and the time left
++                                   //     when all parts fit one sheet is spent on a shorter layout (np_nest, np_nest_ex)
+     int       max_sheets;          // cap on sheets used (0 -> default 6)
+     int       n_starts;            // multi-start: run this many seeds, keep the densest (0/1 -> single)
+     int       part_holes_mode;     // 0 = keep-empty (default, part holes ignored); 1 = fill-holes
+diff --git a/src/nest_physics_cpp/solver/driver.hpp b/src/nest_physics_cpp/solver/driver.hpp
+index b89812fd..c0a5c9b4 100644
+--- a/src/nest_physics_cpp/solver/driver.hpp
++++ b/src/nest_physics_cpp/solver/driver.hpp
+@@ -118,6 +118,11 @@ inline std::optional<Part> build_part(usize id, std::vector<Point> pts, Point* i
+ // after 13 s, a "12000 round" run after 2600 rounds). The switch is for strip benchmarks and for hosts that want
+ // the remaining time spent on a tighter layout (larger offcut).
+ inline bool g_strip_full_budget = false;
++// NpParams.iter_mode 2: when all parts are on the last sheet, the time left goes into a shorter layout of it.
++inline bool g_use_all_time = false;
++// Share of the time for its first pass. The whole time is 0.2 points better where the parts fit, but leaves nothing for
++// parts that nearly fit (push_onto_sheet).
++inline constexpr double FIRST_PASS = 0.6;
+ // NP_TIME_BUDGET_TOTAL (default on, off under NP_LEGACY; time budgets only): greedy_fill keeps the search of all
+ // sheets together within the time budget (see there). Iteration budgets are not touched: they are a unit of work
+ // per sheet that hosts and the regression gates are calibrated on.
+@@ -388,6 +393,18 @@ inline StripResult push_onto_sheet(StripResult r, const std::vector<std::pair<Pa
+     return r;
+ }
+ 
++// Spends `seconds` on a shorter layout, starting from the given one.
++inline StripResult shorten(StripResult r, const std::vector<std::pair<Part, usize>>& parts, const CollisionConfig& engine,
++                           f32 sheet_w, f32 sheet_h, double seconds, uint64_t seed, const std::vector<Polygon>* holes,
++                           SolutionListener* listener) {
++    if (seconds < 0.1 || g_cancel.load()) return r;
++    std::vector<Placement> start;
++    r.sol.layout_snapshot.placed_parts.for_each(
++        [&](PartKey, const PlacedPart& pi) { start.push_back({pi.part_id, pi.d_transf}); });
++    StripResult next = run_strip(parts, engine, sheet_h, sheet_w, seconds, seed, 1, holes, listener, 0.0f, &start, r.width);
++    return next.width < r.width ? next : r;
++}
++
+ struct SheetPlacement {
+     std::vector<Point> verts;   // placed collision polygon, sheet-local coords
+     usize color_id;             // GLOBAL part id (index into the master parts list)
+@@ -763,6 +780,10 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
+             const double left = std::max(total_budget - (now_seconds() - t_start), 0.0);
+             b = std::min(sheet == 0 ? total_budget * 0.65 : left, 1.3 * left / (double)n_est);
+             b = std::max(b, 1e-3);
++            if (g_use_all_time && n_est == 1) {        // one long pass is a little better than three short ones
++                b = FIRST_PASS * left;
++                passes = 1;
++            }
+         }
+ 
+         // MIXED SIZES: a part whose minimum width exceeds THIS sheet's height cannot fit it at any
+@@ -815,6 +836,9 @@ inline Sheets greedy_fill(const std::vector<std::pair<Part, usize>>& parts, cons
+                     R = std::move(pushed);
+             }
+         }
++        if (g_use_all_time && R.fits && defer.empty())
++            R = shorten(std::move(R), sub, engine, cur_w, cur_h, total_budget - (now_seconds() - t_start),
++                        base_seed + (uint64_t)sheet * 7 + 2000, holes, listener);
+         Layout live = Layout::from_snapshot(R.sol.layout_snapshot);
+ 
+         // CANCELLED (host pressed ESC): freeze the current strip as-is. Emit every part THAT WENT INTO
+diff --git a/src/opennest_core/automatic.h b/src/opennest_core/automatic.h
+new file mode 100644
+index 00000000..2303d61b
+--- /dev/null
++++ b/src/opennest_core/automatic.h
+@@ -0,0 +1,39 @@
++#pragma once
++#include <algorithm>
++#include <vector>
++
++#include "on_core_capi.h"
++
++// Which solvers ON_SOLVER_AUTOMATIC takes, and how it divides the time (NestJob::solve_automatic).
++namespace on_core {
++
++// What the choice depends on, for one batch.
++struct AutomaticJob {
++    bool one_sheet = true;       // the quick layout, or the area of the parts, says that one sheet is enough
++    bool order = false;          // an order of the parts to keep
++    bool mirror = false;         // parts may be turned over
++};
++
++// The solvers for a batch, the better one first. Measured with 32 jobs, 3 seeds, 20 s of one processor: Collision 76.2 and
++// Constructive 72.6 points where one sheet is enough, 63.9 and 69.3 where more are needed.
++//   order of the parts      Constructive. Collision cannot keep one
++//   list of angles, strip   Constructive for all of it, without the quick search: no other solver knows them
++//   parts turned over       Constructive, the only one that does it
++//   rotation limits         both keep them exactly
++//   holes of parts          both fill them, or leave them empty
++//   sheets that differ in size or shape, sheets with holes      both
++//   batches                 every batch has its own choice
++inline std::vector<int> automatic_solvers(const AutomaticJob& job) {
++    if (job.order || job.mirror) return {ON_SOLVER_CONSTRUCTIVE};
++    if (job.one_sheet) return {ON_SOLVER_COLLISION, ON_SOLVER_CONSTRUCTIVE};
++    return {ON_SOLVER_CONSTRUCTIVE};      // twice the time gives it more than Collision beside it does
++}
++
++constexpr double QUICK_SHARE = 0.1;       // of the time, for the first search
++constexpr int QUICK_WORK = 2000;          // the same without a time limit, see NfpOptions.workLimit: a tenth of what Constructive takes
++
++// Seconds of one processor from which the second solver gets half the time. With 40 s, two halves are as good as Collision
++// alone in the mean (76.7 and 76.5 points) and 7.8 points better on a job that only Constructive packs well; with 20 s they lose 0.7.
++constexpr double SECOND_SOLVER = 40;
++
++} // namespace on_core
+diff --git a/src/opennest_core/nest_job.cpp b/src/opennest_core/nest_job.cpp
+index 42c93511..6162329c 100644
+--- a/src/opennest_core/nest_job.cpp
++++ b/src/opennest_core/nest_job.cpp
+@@ -239,7 +239,7 @@ void NestJob::solve_nfp_batch(int batch, const on_nfp_settings& settings, int sh
+     const std::vector<int> order = sheet_order(batch);
+     const bool again = attempt.sheets == SheetOrder::largest_first && std::is_sorted(order.begin(), order.end());
+     std::vector<Instance> best;
+-    if (!again) best = nfp_batch(batch, settings, true, seconds);
++    if (!again) best = nfp_batch(batch, settings, true, seconds, nfp_work);
+     else for (int g = 0; g < static_cast<int>(groups.size()); g++)
+         if (groups[g].batch == batch) best.insert(best.end(), std::max(1, groups[g].copies), Instance{g, -1, IDENTITY});
+ 
+@@ -493,6 +493,7 @@ void NestJob::stop() {
+     for (const auto& job : beside) job->stop_requested = true;
+     if (running || !beside.empty()) nfp_cancel();   // never cancels a solve of another job
+     if (cancel_engine) cancel_engine();
++    if (inner) inner->stop();
+ }
+ 
+ bool NestJob::progress(int& batch, int& attempt, long long& generation, double& fitness) {
+diff --git a/src/opennest_core/nest_job.h b/src/opennest_core/nest_job.h
+index 7841cc8b..05070cd2 100644
+--- a/src/opennest_core/nest_job.h
++++ b/src/opennest_core/nest_job.h
+@@ -196,6 +196,9 @@ private:
+     void run_collision(int batch, const on_nest_options& options);
+     // go_on: the layout of the last run of the engine, in its own order; with one in it the engine goes on from it.
+     void run_constructive(int batch, const on_nest_options& options, std::vector<NcPlacement>* go_on = nullptr);
++    void solve_automatic(const on_nest_options& options);
++    NestJob(const NestJob& of, int batch);                          // this batch alone, its sheets where it nests on them
++    void take_kept();                                               // the best layouts become the result
+ 
+     struct NfpRun {                    // one batch as nfp_nest sees it
+         std::vector<int> order;        // group of every engine part
+@@ -255,6 +258,10 @@ private:
+     long long rounds_before = 0;                           // of the batches that are done
+     bool solving = false, counts_rounds = false;           // solve() runs, and with another engine than NFP
+     std::vector<Instance> live_before, live_parts;         // of the batches that are done, of this one
++    NestJob* inner = nullptr;          // solve_automatic: the job of the batch that is solved
++    bool collision_by_time = false;    // time_limit in place of the rounds
++    int nfp_work = 0;                  // NfpOptions.workLimit of the searches of solve_nfp
++    std::vector<Message> choices;      // of solve_automatic
+ 
+     // While it lives, stop() cancels this engine, and never the solve of another job.
+     struct Running {
+diff --git a/src/opennest_core/nest_solve.cpp b/src/opennest_core/nest_solve.cpp
+index 1b0b5c8b..0a9f382e 100644
+--- a/src/opennest_core/nest_solve.cpp
++++ b/src/opennest_core/nest_solve.cpp
+@@ -3,6 +3,7 @@
+ #include <algorithm>
+ #include <chrono>
+ #include <cmath>
++#include <cstdio>
+ #include <exception>
+ #include <condition_variable>
+ #include <functional>
+@@ -14,6 +15,7 @@
+ #include <tuple>
+ 
+ #include "attempts.h"
++#include "automatic.h"
+ #include "capi/nfp_nest_capi.h"
+ #include "clearance.h"
+ #include "engines.h"
+@@ -249,7 +251,7 @@ NestJob::DrawnResult NestJob::drawn_result() const {
+ }
+ 
+ void NestJob::tell() {
+-    messages.clear();
++    messages = choices;
+     for (size_t s = 0; s < problems.size(); s++)
+         if (problems[s]) messages.push_back({ON_MESSAGE_SHEET_NOT_USED, static_cast<int>(s), problems[s], "Sheet " + std::to_string(s) +
+             (problems[s] == 1 ? " is not used: nothing is left of it inside the margin." : " is not used: a hole cannot be grown by the margin.")});
+@@ -268,7 +270,7 @@ void NestJob::tell() {
+ 
+ void NestJob::solve(const on_nest_options& options) {
+     if (drawn() ? drawn_sheets.empty() || drawn_parts.empty() : sheets.empty() || groups.empty()) throw std::invalid_argument("Add sheets and parts first.");
+-    if (options.solver < ON_SOLVER_NFP || options.solver > ON_SOLVER_CONSTRUCTIVE) throw std::invalid_argument("There is no such solver.");
++    if (options.solver < ON_SOLVER_NFP || options.solver > ON_SOLVER_AUTOMATIC) throw std::invalid_argument("There is no such solver.");
+     if (options.solver == ON_SOLVER_COLLISION && options.order != 0)
+         throw std::invalid_argument("OpenNestCollision cannot keep an order of the parts.");
+     if (options.strip < 0 || options.strip > 2 || options.angle_count < 0 || (options.angle_count > 0 && !options.angles))
+@@ -289,12 +291,13 @@ void NestJob::solve(const on_nest_options& options) {
+         solving = true;
+         counts_rounds = options.solver != ON_SOLVER_NFP;
+         allowed_angles.clear();
+-        if (options.solver == ON_SOLVER_CONSTRUCTIVE)
++        if (options.solver >= ON_SOLVER_CONSTRUCTIVE)
+             for (int k = 0; k < options.angle_count; k++) allowed_angles.push_back(options.angles[k] * TURN / 360.0);
+         if (drawn()) use_drawn(options);
+     }
+     const StopRepeater repeater([this] { if (stop_requested) stop(); });
+-    solve_once(options);
++    choices.clear();
++    if (options.solver == ON_SOLVER_AUTOMATIC) solve_automatic(options); else solve_once(options);
+     tell();
+ }
+ 
+@@ -446,6 +449,10 @@ void NestJob::show(std::vector<Instance> parts) {
+ std::vector<Instance> NestJob::layout_now() {
+     if (!searched.empty()) return searched;
+     std::vector<Instance> now;
++    if (!running && !kept.empty()) {                     // solve_automatic: the best so far
++        for (const Kept& k : kept) now.insert(now.end(), k.parts.begin(), k.parts.end());
++        return now;
++    }
+     if (running) {
+         // of the search after another engine only the end tells whether it is taken
+         if (!live_after || !solving) now = nfp_layout();
+@@ -470,6 +477,115 @@ std::vector<Instance> NestJob::live_drawn() {
+     return out;
+ }
+ 
++NestJob::NestJob(const NestJob& of, int batch) {
++    batches = sheet_sets = 1;
++    sheet_edge = of.sheet_edge;
++    const Point3 move = of.batch_move(batch);
++    for (int s : of.sheets_of_batch(batch)) {
++        SheetEntry sheet = of.sheets[s];
++        sheet.set = 0;
++        for (std::vector<Point3>& ring : sheet.rings) for (Point3& p : ring) { p.x += move.x; p.y += move.y; }
++        sheets.push_back(std::move(sheet));
++    }
++    for (const GroupEntry& g : of.groups)
++        if (g.batch == batch) { groups.push_back(g); groups.back().batch = 0; }
++}
++
++void NestJob::solve_automatic(const on_nest_options& options) {
++    const auto start = std::chrono::steady_clock::now();
++    const double all = std::max(0.0, options.time_limit);
++    const auto spent = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
++    const char* const names[] = {"OpenNest2", "OpenNestCollision", "OpenNestConstructive"};
++    struct Clear {
++        NestJob& job;
++        ~Clear() { std::lock_guard<std::mutex> lock(job.live_mutex); job.kept.clear(); job.inner = nullptr; job.nfp_work = 0; }
++    } clear{*this};
++
++    // only Constructive knows a list of angles and the direction of a strip
++    if (options.angle_count > 0 || options.strip) {
++        on_nest_options own = options;
++        own.solver = ON_SOLVER_CONSTRUCTIVE;
++        own.seconds = all;
++        solve_once(own);
++        const int sheets_used = static_cast<int>(used.size());
++        choices.push_back({ON_MESSAGE_SOLVER, -1, ON_SOLVER_CONSTRUCTIVE, std::string(names[ON_SOLVER_CONSTRUCTIVE]) + ", " +
++                           std::to_string(sheets_used) + (sheets_used == 1 ? " sheet." : " sheets.")});
++        return;
++    }
++
++    // a quick layout: something to see, to compare with, and it says how many sheets a batch needs
++    on_nest_options quick = options;
++    quick.solver = ON_SOLVER_NFP;
++    quick.attempts = 1;
++    quick.generations = 10;
++    quick.fewer_sheets = 0;
++    quick.time_limit = QUICK_SHARE * all;
++    if (all == 0) nfp_work = QUICK_WORK;
++    solve_once(quick);
++    const int count = std::max(1, batches);
++    {
++        std::lock_guard<std::mutex> lock(live_mutex);
++        kept.clear();
++        for (int b = 0; b < count; b++) kept.push_back(kept_of(b));
++    }
++
++    for (int b = 0; b < count; b++) {
++        const double before = spent(), until = all > 0 ? before + (all - before) / (count - b) : 0;
++        std::vector<int> mine;                       // the groups of the batch
++        double parts = 0, sheet = 0;
++        for (int g = 0; g < static_cast<int>(groups.size()); g++)
++            if (groups[g].batch == b) { mine.push_back(g); parts += groups[g].copies * net_area(groups[g]); }
++        for (int s : sheets_of_batch(b)) sheet = std::max(sheet, net_area(sheets[s]));
++        if (mine.empty() || sheet <= 0) continue;
++        int made_by = ON_SOLVER_NFP;
++        AutomaticJob job;
++        job.one_sheet = kept[b].value.left == 0 ? kept[b].sheets.size() == 1 : parts <= 0.6 * sheet;
++        job.order = options.order != 0;
++        job.mirror = options.mirror != 0;
++        std::vector<int> solvers = automatic_solvers(job);
++        if (all == 0) solvers.resize(1);
++        const bool halves = (until - before) * std::max(1, options.threads) >= (1 - QUICK_SHARE) * SECOND_SOLVER;
++
++        for (size_t k = 0; k < solvers.size() && !stop_requested; k++) {
++            // a solver after the first gets what is left: its half of a long time, or because the first ended early
++            const double rest = until - spent(), left = all == 0 ? 0 : halves && k + 1 < solvers.size() ? 0.5 * rest : rest;
++            if (all > 0 && k > 0 && rest < std::max(1.0, 0.3 * (until - before))) break;
++            NestJob one(*this, b);
++            on_nest_options own = options;
++            own.solver = solvers[k];
++            own.exact_fit = 0;                       // the quick search was that already
++            own.seconds = own.time_limit = left;
++            one.collision_by_time = true;
++            {
++                std::lock_guard<std::mutex> lock(live_mutex);
++                live_batch = b;
++                inner = &one;
++            }
++            struct Leave {
++                NestJob& job;
++                ~Leave() { std::lock_guard<std::mutex> lock(job.live_mutex); job.inner = nullptr; }
++            } leave{*this};
++            stage = ON_STAGE_ENGINE;
++            one.solve_once(own);
++            Kept now = one.kept_of(0);
++            if (all == 0) clock_ended = clock_ended || one.clock_ended;
++            if (one.verdict.overlaps > 0 || !better(now.value, kept[b].value)) continue;
++            for (Instance& i : now.parts) i.group = mine[i.group];
++            std::lock_guard<std::mutex> lock(live_mutex);
++            kept[b] = std::move(now);
++            made_by = own.solver;
++        }
++        const int used_here = static_cast<int>(kept[b].sheets.size());
++        char took[32];
++        std::snprintf(took, sizeof took, "%.0f s", spent() - before + (b == 0 ? before : 0));
++        choices.push_back({ON_MESSAGE_SOLVER, count > 1 ? b : -1, made_by, (count > 1 ? "Batch " + std::to_string(b) + ": " : std::string()) +
++                           names[made_by] + ", " + std::to_string(used_here) + (used_here == 1 ? " sheet, " : " sheets, ") + took + "."});
++    }
++    verdict = {};
++    take_kept();
++    solved = count;
++}
++
+ NestJob::Kept NestJob::kept_of(int batch) const {
+     Kept k;
+     for (const SheetRef& s : used) if (s.batch == batch) k.sheets.push_back(s.index);
+@@ -549,9 +665,15 @@ void NestJob::try_attempts(const std::vector<Attempt>& plan, double seconds, con
+         keep_best(*this);
+         for (const auto& job : beside) keep_best(*job);
+     }
++    take_kept();
++    solved = most;
++    best_fitness = fitness;
++}
++
++void NestJob::take_kept() {
+     instances.clear();
+     used.clear();
+-    for (int b = 0; b < count; b++) {
++    for (int b = 0; b < static_cast<int>(kept.size()); b++) {
+         std::map<int, int> position;
+         for (int s : kept[b].sheets) {
+             position[s] = static_cast<int>(used.size());
+@@ -562,8 +684,6 @@ void NestJob::try_attempts(const std::vector<Attempt>& plan, double seconds, con
+             instances.push_back(i);
+         }
+     }
+-    solved = most;
+-    best_fitness = fitness;
+ }
+ 
+ void NestJob::run_collision(int batch, const on_nest_options& o) {
+@@ -576,6 +696,7 @@ void NestJob::run_collision(int batch, const on_nest_options& o) {
+     p.n_starts = std::max(1, o.starts);
+     p.iter_mode = 1;
+     p.iter_budget = std::max(1, o.rounds);
++    if (collision_by_time && o.time_limit > 0) { p.iter_mode = 2; p.time_budget_secs = o.time_limit; }
+     p.max_sheets = f.sheet_count;
+     p.part_holes_mode = std::clamp(o.use_holes, 0, 2);
+     p.pole_max = std::max(0, o.poles);
+diff --git a/src/opennest_core/on_core_capi.h b/src/opennest_core/on_core_capi.h
+index 26ca71b3..b097c65c 100644
+--- a/src/opennest_core/on_core_capi.h
++++ b/src/opennest_core/on_core_capi.h
+@@ -399,6 +399,10 @@ ON_API int on_nest_set_mirrored(on_nest* job, int batch, const double* tx, const
+ #define ON_SOLVER_NFP          0       // OpenNest1 and OpenNest2
+ #define ON_SOLVER_COLLISION    1
+ #define ON_SOLVER_CONSTRUCTIVE 2
++// A quick search of NFP, then the solver that suits every batch: Collision where one sheet is enough, else Constructive. The
++// better layout stays. time_limit holds for everything together. Without one, the quick search ends by work, and the solver has
++// its own default. on_nest_message says which solver made the layout.
++#define ON_SOLVER_AUTOMATIC    3
+ 
+ typedef struct on_nest_options {
+     int struct_size;         // sizeof(on_nest_options), required. Fields a shorter struct does not have keep their default
+@@ -435,6 +439,7 @@ typedef struct on_nest_options {
+     int sheet_order;         // 0: the sheets are filled in the given order. 1: any order. Then the largest sheets first are tried as well,
+                              // in one more search when sheets differ in size. NFP, without an order of the parts
+     double time_limit;       // 0 = none. NFP: seconds for all attempts and batches together. The first attempt is always made.
++                             // Automatic: seconds for everything.
+                              // A time that is given, here or in seconds of Constructive, also holds for the search for exact rows and
+                              // for one sheet less: it takes at most as long again, and on_nest_message says when the time ended it
+     // Since version 21:
+@@ -496,6 +501,7 @@ ON_API int on_nest_sheets_drawn(on_nest* job, int* out_counts, int* out_ring_cou
+ #define ON_MESSAGE_PART_LEFT_OUT  2    // number: part; count: copies
+ #define ON_MESSAGE_OVERLAPS       3    // number: -1; count: pairs of parts
+ #define ON_MESSAGE_CLOCK_ENDED    4    // number: -1; count: 1. The clock ended a search after the solve
++#define ON_MESSAGE_SOLVER         5    // number: batch, -1 with one; count: the ON_SOLVER_ whose layout was kept. Only with ON_SOLVER_AUTOMATIC
+ typedef struct on_message {
+     int struct_size;         // sizeof(on_message), required
+     int code, number, count; // ON_MESSAGE_...
+diff --git a/src/opennest_core/tests/automatic_test.py b/src/opennest_core/tests/automatic_test.py
+new file mode 100644
+index 00000000..0f75701d
+--- /dev/null
++++ b/src/opennest_core/tests/automatic_test.py
+@@ -0,0 +1,98 @@
++"""ON_SOLVER_AUTOMATIC: a quick search of NFP, then the solver that suits every batch, and the better layout stays.
++
++    python src/opennest_core/tests/automatic_test.py NFP_NEST NEST_PHYSICS NEST_CONSTRUCTIVE
++"""
++import shutil
++import sys
++import tempfile
++import threading
++import time
++
++import solve_test as st
++from solve_test import Job, box, check, load, options, rectangle
++
++AUTOMATIC = 3
++NFP, COLLISION, CONSTRUCTIVE = range(3)
++ELL = [(0, 0), (160, 0), (160, 45), (45, 45), (45, 120), (0, 120)]
++KITE = [(0, 0), (110, 25), (140, 120), (20, 90)]
++
++
++def make(lib, copies, sheets=8, turn=0, batches=1):
++    job = Job(lib)
++    for _ in range(sheets):
++        job.drawn_sheet(rectangle(600, 400), copies=1)
++    for b in range(batches):
++        job.drawn_part(ELL, copies=copies[b] if batches > 1 else copies, rotations=turn, batch=b)
++        job.drawn_part(KITE, copies=copies[b] if batches > 1 else copies, rotations=turn, batch=b)
++    return job
++
++
++def solve(lib, job, **changed):
++    """[(part, sheet, box)], {batch: solver}, messages"""
++    left = job.solve(options(lib, AUTOMATIC, **changed))
++    placed, sheets, messages = job.drawn_result()
++    check("solved", left == sum(p[2] < 0 for p in placed), (left, job.error()))
++    for part, copy, s, ring in placed:
++        if s >= 0:
++            (x0, y0, x1, y1), (X0, Y0, X1, Y1) = box(ring), box(sheets[s][0][0])
++            if min(x0 - X0, y0 - Y0, X1 - x1, Y1 - y1) < -1e-4:
++                check("every part lies on its sheet", False, (part, copy, s))
++    return placed, {m[1]: m[2] for m in messages if m[0] == 5}, messages
++
++
++def main():
++    folder = tempfile.mkdtemp()
++    try:
++        lib = load([shutil.copy(f, folder) for f in sys.argv[1:4]][0])
++        placed, by, messages = solve(lib, make(lib, 6))
++        check("one sheet: Collision or the quick search", by[-1] in (NFP, COLLISION) and len({p[2] for p in placed}) == 1, messages)
++        placed, by, messages = solve(lib, make(lib, 24))
++        check("several sheets: Constructive or the quick search", by[-1] in (NFP, CONSTRUCTIVE) and len({p[2] for p in placed}) > 1, messages)
++        check("the message names solver and sheets", messages[0][3].startswith("OpenNest") and f"{len({p[2] for p in placed})} sheets" in messages[0][3], messages)
++
++        for copies in (6, 24):
++            check(f"{copies} copies: the same seed, the same layout", solve(lib, make(lib, copies))[0] == solve(lib, make(lib, copies))[0])
++
++        # every batch has its own solver, and its parts lie on sheets of their own
++        placed, by, messages = solve(lib, make(lib, (5, 24), batches=2))
++        sheets = [{p[2] for p in placed if p[0] // 2 == b} for b in (0, 1)]
++        check("two batches", set(by) == {0, 1} and by[0] in (NFP, COLLISION) and by[1] in (NFP, CONSTRUCTIVE) and not sheets[0] & sheets[1] and
++              len(sheets[0]) == 1 < len(sheets[1]), (messages, sheets))
++
++        for order in (1, 2):
++            by = solve(lib, make(lib, 6), order=order)[1]
++            check(f"order {order}: never Collision", by[-1] in (NFP, CONSTRUCTIVE), by)
++        check("parts turned over: never Collision", solve(lib, make(lib, 6), mirror=1)[1][-1] in (NFP, CONSTRUCTIVE))
++        straight = [p for p in solve(lib, make(lib, 6, turn=1))[0] if p[2] >= 0]
++        check("a part that may not turn does not", all(abs(p[3][1][1] - p[3][0][1] - (0 if p[0] == 0 else 25)) < 1e-9 for p in straight))
++
++        # a part that fits nowhere is left out, the others are placed
++        job = make(lib, 6)
++        job.drawn_part(rectangle(900, 900))
++        placed, _, messages = solve(lib, job)
++        check("a part larger than the sheets is left out", [p[0] for p in placed if p[2] < 0] == [2], messages)
++
++        # the time is one for everything
++        for copies in (6, 24):
++            start = time.monotonic()
++            solve(lib, make(lib, copies), time_limit=3.0, restarts=0, rounds=4000)
++            took = time.monotonic() - start
++            print(f"      {copies} copies, 3 s: {took:.1f} s")
++            check(f"{copies} copies: the time limit holds for everything", took < 12, took)       # wide, the computer may be busy
++
++        # a stop during any step leaves the best layout so far
++        for after in (0.2, 2.0):
++            job = make(lib, 24)
++            threading.Timer(after, lib.on_nest_stop, [job.job]).start()
++            start = time.monotonic()
++            placed = solve(lib, job, time_limit=60.0, restarts=0)[0]
++            check(f"stop after {after} s", time.monotonic() - start < after + 15 and len(placed) == 48, time.monotonic() - start)
++        check("then again without a stop", solve(lib, make(lib, 6))[1])
++    finally:
++        shutil.rmtree(folder, ignore_errors=True)
++    print("passed" if not st.failed else f"{st.failed} failed")
++    return st.failed != 0
++
++
++if __name__ == "__main__":
++    sys.exit(main())
+diff --git a/tools/run_tests.py b/tools/run_tests.py
+index 259b97d0..d0818bb9 100644
+--- a/tools/run_tests.py
++++ b/tools/run_tests.py
+@@ -94,6 +94,7 @@ def tests(full, base):
+     api = ["nfp", "physics", "constructive"]
+     yield "whole solve", [[*PY, "src/opennest_core/tests/solve_test.py", nfp, physics, constructive]], api, []
+     yield "batches on their sheets", [[*PY, "src/opennest_core/tests/batch_sheets_test.py", nfp, physics, constructive, *quick]], api, []
++    yield "automatic", [[*PY, "src/opennest_core/tests/automatic_test.py", nfp, physics, constructive]], api, []
+     yield "round sheets", [[*PY, "src/opennest_core/tests/round_sheet_test.py", nfp, constructive, physics, *quick]], api, ["shapely"]
+     yield "API in step", [[*PY, "tools/api_test/consistency_test.py"]], [], []
+     # one command after the other: they share build folders

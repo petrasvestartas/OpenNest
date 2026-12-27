@@ -1,0 +1,6 @@
+{"job": "g_curved_one", "seed": 1, "var": "C", "T": 10.0, "cpu": 9.1, "msg": "", "valid": true, "complete": true, "filled": 79.8237, "sheets": 1, "placed": 14, "parts": 14, "violations": {}, "shortfall": 0.0}
+{"job": "g_curved_one", "seed": 1, "var": "A", "T": 10.0, "cpu": 9.47, "msg": "OpenNestCollision, 1 sheet, 9 s.", "valid": true, "complete": true, "filled": 79.6726, "sheets": 1, "placed": 14, "parts": 14, "violations": {}, "shortfall": 0.0}
+{"job": "g_curved_one", "seed": 1, "var": "O", "T": 10.0, "cpu": 9.69, "msg": "", "valid": true, "complete": true, "filled": 73.6333, "sheets": 1, "placed": 14, "parts": 14, "violations": {}, "shortfall": 0.0}
+{"job": "g_curved_one", "seed": 1, "var": "K", "T": 10.0, "cpu": 10.02, "msg": "", "valid": true, "complete": true, "filled": 73.5884, "sheets": 1, "placed": 14, "parts": 14, "violations": {}, "shortfall": 0.0}
+{"job": "g_curved_one", "seed": 1, "var": "D", "T": 10.0, "cpu": 9.57, "msg": "", "valid": true, "complete": true, "filled": 79.5351, "sheets": 1, "placed": 14, "parts": 14, "violations": {}, "shortfall": 0.0}
+{"job": "g_curved_one", "seed": 1, "var": "E", "T": 10.0, "cpu": 10.02, "msg": "", "valid": true, "complete": true, "filled": 73.5884, "sheets": 1, "placed": 14, "parts": 14, "violations": {}, "shortfall": 0.0}

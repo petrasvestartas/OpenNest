@@ -1,0 +1,81 @@
+{"job": "straight_407", "seed": 1, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 64.5567, "cpu": 4.4, "generations": 10}
+{"job": "straight_407", "seed": 1, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 68.3942, "cpu": 28.7, "generations": 10}
+{"job": "straight_407", "seed": 1, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 64.9375, "cpu": 29.5, "generations": 65}
+{"job": "straight_407", "seed": 2, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 64.5567, "cpu": 4.3, "generations": 10}
+{"job": "straight_407", "seed": 2, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 68.5152, "cpu": 28.0, "generations": 10}
+{"job": "straight_407", "seed": 2, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 64.5567, "cpu": 25.1, "generations": 65}
+{"job": "straight_407", "seed": 3, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 64.1785, "cpu": 4.3, "generations": 10}
+{"job": "straight_407", "seed": 3, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 68.062, "cpu": 28.7, "generations": 10}
+{"job": "straight_407", "seed": 3, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 65.2612, "cpu": 26.8, "generations": 67}
+{"job": "straight_408", "seed": 1, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 60.7183, "cpu": 4.4, "generations": 10}
+{"job": "straight_408", "seed": 1, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 69.7403, "cpu": 27.8, "generations": 10}
+{"job": "straight_408", "seed": 1, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 61.9506, "cpu": 26.8, "generations": 63}
+{"job": "straight_408", "seed": 2, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 60.8969, "cpu": 4.2, "generations": 10}
+{"job": "straight_408", "seed": 2, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 70.2037, "cpu": 24.7, "generations": 10}
+{"job": "straight_408", "seed": 2, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 60.9068, "cpu": 25.5, "generations": 59}
+{"job": "straight_408", "seed": 3, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 61.0474, "cpu": 4.9, "generations": 10}
+{"job": "straight_408", "seed": 3, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 69.8123, "cpu": 25.2, "generations": 10}
+{"job": "straight_408", "seed": 3, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 62.8401, "cpu": 21.2, "generations": 51}
+{"job": "straight_430", "seed": 1, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 65.5437, "cpu": 4.4, "generations": 10}
+{"job": "straight_430", "seed": 1, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 69.6318, "cpu": 25.9, "generations": 10}
+{"job": "straight_430", "seed": 1, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 66.3839, "cpu": 27.1, "generations": 59}
+{"job": "straight_430", "seed": 2, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 64.2879, "cpu": 4.7, "generations": 10}
+{"job": "straight_430", "seed": 2, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 69.4316, "cpu": 25.9, "generations": 10}
+{"job": "straight_430", "seed": 2, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 66.7122, "cpu": 24.5, "generations": 55}
+{"job": "straight_430", "seed": 3, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 65.4192, "cpu": 4.7, "generations": 10}
+{"job": "straight_430", "seed": 3, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 69.6131, "cpu": 27.8, "generations": 10}
+{"job": "straight_430", "seed": 3, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 67.4142, "cpu": 27.3, "generations": 59}
+{"job": "straight_438", "seed": 1, "arm": "13", "sheets": 5, "left": 0, "valid": true, "filled": 70.7196, "cpu": 4.7, "generations": 10}
+{"job": "straight_438", "seed": 1, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 71.2421, "cpu": 22.9, "generations": 10}
+{"job": "straight_438", "seed": 1, "arm": "13, same time", "sheets": 5, "left": 0, "valid": true, "filled": 71.6003, "cpu": 23.7, "generations": 49}
+{"job": "straight_438", "seed": 2, "arm": "13", "sheets": 5, "left": 0, "valid": true, "filled": 70.5954, "cpu": 4.6, "generations": 10}
+{"job": "straight_438", "seed": 2, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 71.3105, "cpu": 26.6, "generations": 10}
+{"job": "straight_438", "seed": 2, "arm": "13, same time", "sheets": 5, "left": 0, "valid": true, "filled": 71.5291, "cpu": 27.0, "generations": 58}
+{"job": "straight_438", "seed": 3, "arm": "13", "sheets": 5, "left": 0, "valid": true, "filled": 70.4262, "cpu": 5.0, "generations": 10}
+{"job": "straight_438", "seed": 3, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 70.8044, "cpu": 26.3, "generations": 10}
+{"job": "straight_438", "seed": 3, "arm": "13, same time", "sheets": 5, "left": 0, "valid": true, "filled": 70.6353, "cpu": 26.0, "generations": 53}
+{"job": "straight_448", "seed": 1, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 65.226, "cpu": 4.8, "generations": 10}
+{"job": "straight_448", "seed": 1, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 71.2287, "cpu": 28.0, "generations": 10}
+{"job": "straight_448", "seed": 1, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 67.4975, "cpu": 25.8, "generations": 58}
+{"job": "straight_448", "seed": 2, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 65.4486, "cpu": 4.6, "generations": 10}
+{"job": "straight_448", "seed": 2, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 72.2408, "cpu": 29.2, "generations": 10}
+{"job": "straight_448", "seed": 2, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 67.1531, "cpu": 31.8, "generations": 63}
+{"job": "straight_448", "seed": 3, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 66.3021, "cpu": 4.8, "generations": 10}
+{"job": "straight_448", "seed": 3, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 70.8852, "cpu": 26.7, "generations": 10}
+{"job": "straight_448", "seed": 3, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 67.4975, "cpu": 25.1, "generations": 56}
+{"job": "straight_451", "seed": 1, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 65.5241, "cpu": 5.2, "generations": 10}
+{"job": "straight_451", "seed": 1, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 71.0964, "cpu": 27.5, "generations": 10}
+{"job": "straight_451", "seed": 1, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 66.7586, "cpu": 27.9, "generations": 53}
+{"job": "straight_451", "seed": 2, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 66.9582, "cpu": 5.0, "generations": 10}
+{"job": "straight_451", "seed": 2, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 71.4854, "cpu": 28.2, "generations": 10}
+{"job": "straight_451", "seed": 2, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 68.2887, "cpu": 29.9, "generations": 56}
+{"job": "straight_451", "seed": 3, "arm": "13", "sheets": 6, "left": 0, "valid": true, "filled": 65.1452, "cpu": 5.2, "generations": 10}
+{"job": "straight_451", "seed": 3, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 71.6738, "cpu": 27.3, "generations": 10}
+{"job": "straight_451", "seed": 3, "arm": "13, same time", "sheets": 6, "left": 0, "valid": true, "filled": 66.7999, "cpu": 30.3, "generations": 52}
+{"job": "bins_mao", "seed": 1, "arm": "13", "sheets": 2, "left": 0, "valid": true, "filled": 75.9357, "cpu": 1.6, "generations": 10}
+{"job": "bins_mao", "seed": 1, "arm": "18", "sheets": 2, "left": 0, "valid": true, "filled": 75.9357, "cpu": 4.4, "generations": 10}
+{"job": "bins_mao", "seed": 1, "arm": "13, same time", "sheets": 2, "left": 0, "valid": true, "filled": 75.9357, "cpu": 3.6, "generations": 28}
+{"job": "bins_mao", "seed": 2, "arm": "13", "sheets": 2, "left": 0, "valid": true, "filled": 75.9357, "cpu": 1.5, "generations": 10}
+{"job": "bins_mao", "seed": 2, "arm": "18", "sheets": 2, "left": 0, "valid": true, "filled": 75.9357, "cpu": 3.1, "generations": 10}
+{"job": "bins_mao", "seed": 2, "arm": "13, same time", "sheets": 2, "left": 0, "valid": true, "filled": 76.0588, "cpu": 2.8, "generations": 21}
+{"job": "bins_mao", "seed": 3, "arm": "13", "sheets": 2, "left": 0, "valid": true, "filled": 75.8458, "cpu": 1.5, "generations": 10}
+{"job": "bins_mao", "seed": 3, "arm": "18", "sheets": 2, "left": 0, "valid": true, "filled": 75.8458, "cpu": 3.5, "generations": 10}
+{"job": "bins_mao", "seed": 3, "arm": "13, same time", "sheets": 2, "left": 0, "valid": true, "filled": 75.9357, "cpu": 2.9, "generations": 23}
+{"job": "bins_shirts", "seed": 1, "arm": "13", "sheets": 9, "left": 0, "valid": true, "filled": 70.1071, "cpu": 4.2, "generations": 10}
+{"job": "bins_shirts", "seed": 1, "arm": "18", "sheets": 8, "left": 0, "valid": true, "filled": 74.5921, "cpu": 56.5, "generations": 10}
+{"job": "bins_shirts", "seed": 1, "arm": "13, same time", "sheets": 8, "left": 0, "valid": true, "filled": 72.9946, "cpu": 35.6, "generations": 135}
+{"job": "bins_shirts", "seed": 2, "arm": "13", "sheets": 9, "left": 0, "valid": true, "filled": 70.1071, "cpu": 3.9, "generations": 10}
+{"job": "bins_shirts", "seed": 2, "arm": "18", "sheets": 8, "left": 0, "valid": true, "filled": 74.0931, "cpu": 47.1, "generations": 10}
+{"job": "bins_shirts", "seed": 2, "arm": "13, same time", "sheets": 8, "left": 0, "valid": true, "filled": 72.9946, "cpu": 33.1, "generations": 121}
+{"job": "bins_shirts", "seed": 3, "arm": "13", "sheets": 9, "left": 0, "valid": true, "filled": 70.1071, "cpu": 4.0, "generations": 10}
+{"job": "bins_shirts", "seed": 3, "arm": "18", "sheets": 8, "left": 0, "valid": true, "filled": 74.5921, "cpu": 39.8, "generations": 10}
+{"job": "bins_shirts", "seed": 3, "arm": "13, same time", "sheets": 8, "left": 0, "valid": true, "filled": 74.0931, "cpu": 28.8, "generations": 100}
+{"job": "bins_swim", "seed": 1, "arm": "13", "sheets": 5, "left": 0, "valid": true, "filled": 63.0071, "cpu": 4.7, "generations": 10}
+{"job": "bins_swim", "seed": 1, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 63.0071, "cpu": 46.3, "generations": 10}
+{"job": "bins_swim", "seed": 1, "arm": "13, same time", "sheets": 5, "left": 0, "valid": true, "filled": 63.8648, "cpu": 30.2, "generations": 99}
+{"job": "bins_swim", "seed": 2, "arm": "13", "sheets": 5, "left": 0, "valid": true, "filled": 62.9989, "cpu": 4.7, "generations": 10}
+{"job": "bins_swim", "seed": 2, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 62.9989, "cpu": 56.4, "generations": 10}
+{"job": "bins_swim", "seed": 2, "arm": "13, same time", "sheets": 5, "left": 0, "valid": true, "filled": 67.011, "cpu": 42.2, "generations": 120}
+{"job": "bins_swim", "seed": 3, "arm": "13", "sheets": 5, "left": 0, "valid": true, "filled": 64.6912, "cpu": 5.0, "generations": 10}
+{"job": "bins_swim", "seed": 3, "arm": "18", "sheets": 5, "left": 0, "valid": true, "filled": 64.6912, "cpu": 50.9, "generations": 10}
+{"job": "bins_swim", "seed": 3, "arm": "13, same time", "sheets": 5, "left": 0, "valid": true, "filled": 64.4526, "cpu": 31.1, "generations": 102}

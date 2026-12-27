@@ -1,0 +1,13 @@
+diff --git a/src/cpp/core/fewer_sheets.cpp b/src/cpp/core/fewer_sheets.cpp
+index eedfb592..ee2f0c65 100644
+--- a/src/cpp/core/fewer_sheets.cpp
++++ b/src/cpp/core/fewer_sheets.cpp
+@@ -16,7 +16,7 @@ namespace on_core {
+ 
+ namespace {
+ 
+-constexpr double MOST_PARTS = 13;        // per sheet's worth of area; with more the solvers are as good or better
++constexpr double MOST_PARTS = 18;        // per sheet's worth of area; with more the solvers are as good or better
+ 
+ } // namespace
+ 

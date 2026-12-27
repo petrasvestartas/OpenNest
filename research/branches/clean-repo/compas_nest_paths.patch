@@ -1,0 +1,98 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 1cc4b41..a5cbaae 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -22,3 +22,3 @@ endif()
+ # OpenNest C++ engine sources — the SAME source tree as the OpenNest repo, vendored as a git submodule
+-# (external/nest -> github.com/petrasvestartas/OpenNest). The engines live under src/ there, so compas_nest
++# (external/nest -> github.com/petrasvestartas/OpenNest). The engines live under src/cpp there, so compas_nest
+ # always builds the exact engine OpenNest ships; updating = bumping the submodule. No CGAL/Boost/Eigen
+@@ -27,6 +27,7 @@ endif()
+ set(NEST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external/nest")
+-set(PHYSICS_DIR "${NEST_DIR}/src/nest_physics_cpp")
+-set(NFP_DIR "${NEST_DIR}/src/opennest_cpp")
+-set(CONSTRUCTIVE_DIR "${NEST_DIR}/src/nest_constructive_cpp")
+-set(CORE_DIR "${NEST_DIR}/src/opennest_core")
++set(PHYSICS_DIR "${NEST_DIR}/src/cpp/collision")
++set(NFP_DIR "${NEST_DIR}/src/cpp/nfp")
++set(THIRD_PARTY_DIR "${NEST_DIR}/src/cpp/third_party")
++set(CONSTRUCTIVE_DIR "${NEST_DIR}/src/cpp/constructive")
++set(CORE_DIR "${NEST_DIR}/src/cpp/core")
+ 
+@@ -56,5 +57,5 @@ find_package(nanobind CONFIG REQUIRED)
+ add_library(nest_geometry STATIC
+-    "${NFP_DIR}/src/clipper2/clipper.engine.cpp"
+-    "${NFP_DIR}/src/clipper2/clipper.offset.cpp"
+-    "${NFP_DIR}/src/clipper2/clipper.rectclip.cpp"
++    "${THIRD_PARTY_DIR}/clipper2/clipper.engine.cpp"
++    "${THIRD_PARTY_DIR}/clipper2/clipper.offset.cpp"
++    "${THIRD_PARTY_DIR}/clipper2/clipper.rectclip.cpp"
+     "${CORE_DIR}/clearance.cpp"
+@@ -64,3 +65,3 @@ add_library(nest_geometry STATIC
+ set_target_properties(nest_geometry PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden)
+-target_include_directories(nest_geometry PUBLIC "${NFP_DIR}/src" "${CORE_DIR}")
++target_include_directories(nest_geometry PUBLIC "${NFP_DIR}" "${THIRD_PARTY_DIR}" "${CORE_DIR}")
+ if(MSVC)
+@@ -74,8 +75,8 @@ endif()
+ add_library(nfp_engine STATIC
+-    "${NFP_DIR}/src/capi/nfp_nest_capi.cpp"
+-    "${NFP_DIR}/src/GeometryUtil.cpp"
+-    "${NFP_DIR}/src/NfpWorker.cpp"
+-    "${NFP_DIR}/src/GeneticAlgorithm.cpp"
+-    "${NFP_DIR}/src/NestingEngine.cpp"
+-    "${NFP_DIR}/src/NestingContext.cpp")
++    "${NFP_DIR}/capi/nfp_nest_capi.cpp"
++    "${NFP_DIR}/GeometryUtil.cpp"
++    "${NFP_DIR}/NfpWorker.cpp"
++    "${NFP_DIR}/GeneticAlgorithm.cpp"
++    "${NFP_DIR}/NestingEngine.cpp"
++    "${NFP_DIR}/NestingContext.cpp")
+ set_target_properties(nfp_engine PROPERTIES POSITION_INDEPENDENT_CODE ON CXX_VISIBILITY_PRESET hidden)
+diff --git a/pyproject.toml b/pyproject.toml
+index 8907b51..d99fa8f 100644
+--- a/pyproject.toml
++++ b/pyproject.toml
+@@ -9,3 +9,3 @@ readme = "README.md"
+ license = "MIT"
+-license-files = ["LICENSE", "CREDITS.md", "external/nest/LICENSE", "external/nest/src/opennest_cpp/src/clipper2/LICENSE"]
++license-files = ["LICENSE", "CREDITS.md", "external/nest/LICENSE", "external/nest/src/cpp/third_party/clipper2/LICENSE"]
+ requires-python = ">=3.12"
+@@ -90,6 +90,10 @@ sdist.include = [
+     "external/nest/LICENSE*",
+-    "external/nest/src/nest_constructive_cpp/**",
+-    "external/nest/src/nest_physics_cpp/**",
+-    "external/nest/src/opennest_core/**",
+-    "external/nest/src/opennest_cpp/src/**",
++    "external/nest/src/cpp/collision/**",
++    "external/nest/src/cpp/constructive/**",
++    "external/nest/src/cpp/core/**",
++    "external/nest/src/cpp/nfp/*.cpp",
++    "external/nest/src/cpp/nfp/*.h",
++    "external/nest/src/cpp/nfp/capi/**",
++    "external/nest/src/cpp/nfp/worker/**",
++    "external/nest/src/cpp/third_party/clipper2/**",
+ ]
+diff --git a/src/_constructive.cpp b/src/_constructive.cpp
+index 83f46ca..25c4199 100644
+--- a/src/_constructive.cpp
++++ b/src/_constructive.cpp
+@@ -1,2 +1,2 @@
+-// nanobind binding of the part-by-part engine (external/nest/src/nest_constructive_cpp/include/nest_constructive.h).
++// nanobind binding of the part-by-part engine (external/nest/src/cpp/constructive/include/nest_constructive.h).
+ //
+diff --git a/src/_nest_physics.cpp b/src/_nest_physics.cpp
+index 7000e26..c8b79fc 100644
+--- a/src/_nest_physics.cpp
++++ b/src/_nest_physics.cpp
+@@ -1,2 +1,2 @@
+-// nanobind binding of the collision engine (external/nest/src/nest_physics_cpp/nest_physics_capi.h).
++// nanobind binding of the collision engine (external/nest/src/cpp/collision/nest_physics_capi.h).
+ //
+diff --git a/src/_nfp_nest.cpp b/src/_nfp_nest.cpp
+index 1749d9e..826d476 100644
+--- a/src/_nfp_nest.cpp
++++ b/src/_nfp_nest.cpp
+@@ -1,2 +1,2 @@
+-// nanobind binding of the NFP engine (external/nest/src/opennest_cpp/src/capi/nfp_nest_capi.h), and of the
++// nanobind binding of the NFP engine (external/nest/src/cpp/nfp/capi/nfp_nest_capi.h), and of the
+ // geometry helpers in the same library: grid layout, offset, engraving text, cutting lines, labels.

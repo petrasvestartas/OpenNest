@@ -1,0 +1,2 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net8.0</TargetFramework><AllowUnsafeBlocks>true</AllowUnsafeBlocks><RollForward>Major</RollForward></PropertyGroup>
+<ItemGroup><PackageReference Include="System.Reflection.MetadataLoadContext" Version="8.0.0" /></ItemGroup></Project>
