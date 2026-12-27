@@ -10,6 +10,7 @@ if(NOT DEFINED ENGINE_ROOT)
 endif()
 
 add_executable(nest_demo main.cpp)
+target_include_directories(nest_demo PRIVATE "${ENGINE_ROOT}/src/api/cpp")
 
 # Runtime dynamic loading needs libdl on Linux; std::thread (live-animation demo) needs pthread.
 find_package(Threads REQUIRED)
@@ -21,18 +22,18 @@ endif()
 # Copy the engine runtime libraries next to the executable so the runtime LoadLibrary/dlopen finds
 # them. Covers MSVC (build/Release/), single-config generators (build/), and Unix (.dylib/.so).
 file(GLOB _engine_libs
-    "${ENGINE_ROOT}/src/opennest_cpp/build/Release/nfp_nest.dll"
-    "${ENGINE_ROOT}/src/opennest_cpp/build/nfp_nest.dll"
-    "${ENGINE_ROOT}/src/opennest_cpp/build/nfp_nest.dylib"
-    "${ENGINE_ROOT}/src/opennest_cpp/build/nfp_nest.so"
-    "${ENGINE_ROOT}/src/nest_physics_cpp/build/Release/nest_physics.dll"
-    "${ENGINE_ROOT}/src/nest_physics_cpp/build/nest_physics.dll"
-    "${ENGINE_ROOT}/src/nest_physics_cpp/build/nest_physics.dylib"
-    "${ENGINE_ROOT}/src/nest_physics_cpp/build/nest_physics.so"
-    "${ENGINE_ROOT}/src/nest_constructive_cpp/build/Release/nest_constructive.dll"
-    "${ENGINE_ROOT}/src/nest_constructive_cpp/build/nest_constructive.dll"
-    "${ENGINE_ROOT}/src/nest_constructive_cpp/build/nest_constructive.dylib"
-    "${ENGINE_ROOT}/src/nest_constructive_cpp/build/nest_constructive.so")
+    "${ENGINE_ROOT}/src/cpp/nfp/build/Release/nfp_nest.dll"
+    "${ENGINE_ROOT}/src/cpp/nfp/build/nfp_nest.dll"
+    "${ENGINE_ROOT}/src/cpp/nfp/build/nfp_nest.dylib"
+    "${ENGINE_ROOT}/src/cpp/nfp/build/nfp_nest.so"
+    "${ENGINE_ROOT}/src/cpp/collision/build/Release/nest_physics.dll"
+    "${ENGINE_ROOT}/src/cpp/collision/build/nest_physics.dll"
+    "${ENGINE_ROOT}/src/cpp/collision/build/nest_physics.dylib"
+    "${ENGINE_ROOT}/src/cpp/collision/build/nest_physics.so"
+    "${ENGINE_ROOT}/src/cpp/constructive/build/Release/nest_constructive.dll"
+    "${ENGINE_ROOT}/src/cpp/constructive/build/nest_constructive.dll"
+    "${ENGINE_ROOT}/src/cpp/constructive/build/nest_constructive.dylib"
+    "${ENGINE_ROOT}/src/cpp/constructive/build/nest_constructive.so")
 
 foreach(_lib ${_engine_libs})
     add_custom_command(TARGET nest_demo POST_BUILD

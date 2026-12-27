@@ -4,7 +4,7 @@
      Exit code 0 = every check passed.
 
      It compiles the plug-in's own thin classes and calls the real C++ core inside nfp_nest, so the assertions
-     bind to what ships. Build src/opennest_cpp first; pass -p:NfpNest=<path> if it is not in its build folder. CI does not build this project (the publish
+     bind to what ships. Build src/cpp/nfp first; pass -p:NfpNest=<path> if it is not in its build folder. CI does not build this project (the publish
      workflow names its csproj paths explicitly), so it is a developer tool, not part of the plugin. -->
 <Project Sdk="Microsoft.NET.Sdk">
 
@@ -17,16 +17,16 @@
     <RootNamespace>nest_geo_harness</RootNamespace>
     <NoWarn>CS0168;CS0219;CS0162;CS0649;CS0169;CS0414;CS0660;CS0661</NoWarn>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <NfpNest Condition="'$(NfpNest)' == '' AND '$(OS)' == 'Windows_NT'">..\..\src\opennest_cpp\build\Release\nfp_nest.dll</NfpNest>
-    <NfpNest Condition="'$(NfpNest)' == '' AND Exists('..\..\src\opennest_cpp\build\nfp_nest.dylib')">..\..\src\opennest_cpp\build\nfp_nest.dylib</NfpNest>
-    <NfpNest Condition="'$(NfpNest)' == ''">..\..\src\opennest_cpp\build\nfp_nest.so</NfpNest>
+    <NfpNest Condition="'$(NfpNest)' == '' AND '$(OS)' == 'Windows_NT'">..\..\src\cpp\nfp\build\Release\nfp_nest.dll</NfpNest>
+    <NfpNest Condition="'$(NfpNest)' == '' AND Exists('..\..\src\cpp\nfp\build\nfp_nest.dylib')">..\..\src\cpp\nfp\build\nfp_nest.dylib</NfpNest>
+    <NfpNest Condition="'$(NfpNest)' == ''">..\..\src\cpp\nfp\build\nfp_nest.so</NfpNest>
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\..\src\opennest_2\nest_lib\OpenNestCore\CoreNative.cs" />
-    <Compile Include="..\..\src\opennest_2\nest_lib\OpenNestCore\curve_sampling.cs" />
-    <Compile Include="..\..\src\opennest_2\nest_lib\OpenNestCore\polygon_offset.cs" />
-    <Compile Include="..\..\src\opennest_2\nest_lib\NestConstructiveWrapper.cs" />
+    <Compile Include="..\..\src\api\dotnet\nest_lib\OpenNestCore\CoreNative.cs" />
+    <Compile Include="..\..\src\api\dotnet\nest_lib\OpenNestCore\curve_sampling.cs" />
+    <Compile Include="..\..\src\api\dotnet\nest_lib\OpenNestCore\polygon_offset.cs" />
+    <Compile Include="..\..\src\api\dotnet\nest_lib\NestConstructiveWrapper.cs" />
     <None Include="$(NfpNest)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <Compile Include="Program.cs" />
   </ItemGroup>

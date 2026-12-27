@@ -1,9 +1,9 @@
-# opennest_cpp: the no-fit polygon solver (OpenNest1/2)
+# nfp: the no-fit polygon solver (OpenNest1/2)
 
-Builds `nfp_nest` (shared library, C ABI in `src/capi/nfp_nest_capi.h`). It also carries `../opennest_core`.
+Builds `nfp_nest` (shared library, C ABI in `capi/nfp_nest_capi.h`). It also carries `../core`.
 Grasshopper, the Rhino command, compas_nest, the .NET API and the MCP server all call this one library.
 
-    cmake -S src/opennest_cpp -B build/nfp -DCMAKE_BUILD_TYPE=Release -DNFP_BUILD_TESTS=ON
+    cmake -S src/cpp/nfp -B build/nfp -DCMAKE_BUILD_TYPE=Release -DNFP_BUILD_TESTS=ON
     cmake --build build/nfp -j2
 
 ## Architecture
@@ -35,7 +35,7 @@ compiles alone (target `nfp_capi_parts`), so the include order does not matter.
 | simplified search | `capi/stage_simplified_search.inc` | search on enclosing outlines, one placement on the given ones | `simplifiedSearch` |
 | search | `capi/search.inc` | rectangle packer or genetic search | always |
 
-The interfaces set `exactFit` and `thinOutlines`, and `extendedSearch` with the gravity placement when OpenNest2 is the solver asked for (`opennest_core/nest_job.cpp`; the engine leaves it out with a strict order); Tidy adds `tidy` and `blocks`.
+The interfaces set `exactFit` and `thinOutlines`, and `extendedSearch` with the gravity placement when OpenNest2 is the solver asked for (`src/cpp/core/nest_job.cpp`; the engine leaves it out with a strict order); Tidy adds `tidy` and `blocks`.
 
 ### Placing one individual (`NfpWorker::placeParts`, `worker/place_parts.inc`)
 
@@ -90,20 +90,20 @@ would move the complexity, not remove it, so the split stops there.
   `tools/`), then either a field of `NestConfig` set in `searchConfig()` or a new `stage_*.inc`: its function
   declared in `capi/solve.h`, one line in `solve()`, one in `NFP_CAPI_PARTS` of CMakeLists.txt.
 - A new placement rule: `PlacementTypeEnum` and the scoring loop of `placeParts`.
-- Shared geometry (areas, offsets, reduced rings, tidy): `../opennest_core`, not here.
+- Shared geometry (areas, offsets, reduced rings, tidy): `../core`, not here.
 - Constants live beside their use with the measurement that chose them (`kThinAllowanceShare`, `kGain`, ...).
 
 ### Testing
 
     python tools/run_tests.py                         quick set
     python tools/run_tests.py --full --base v2.107.0.0 also: same layouts as that version
-    python src/opennest_cpp/tools/speed_bench.py NEW.so --against OLD.so     CPU time and layout hash per job
-    python src/opennest_cpp/tools/version_compare.py run --libs old=OLD.so,new=NEW.so --out DIR
-    python src/opennest_cpp/tools/version_compare.py table DIR/*.jsonl       parts, sheets, length, CPU, validity
+    python src/cpp/nfp/tools/speed_bench.py NEW.so --against OLD.so     CPU time and layout hash per job
+    python src/cpp/nfp/tools/version_compare.py run --libs old=OLD.so,new=NEW.so --out DIR
+    python src/cpp/nfp/tools/version_compare.py table DIR/*.jsonl       parts, sheets, length, CPU, validity
 
-    python src/opennest_cpp/tools/version_compare.py same old new DIR/*.jsonl  same layouts, number for number?
+    python src/cpp/nfp/tools/version_compare.py same old new DIR/*.jsonl  same layouts, number for number?
 
 A refactoring commit must pass `same`; a commit that changes layouts shows its table. CPU seconds under load
 differ by 5 % between two runs: for smaller claims count work (`NFP_PROFILE`) or repeat in turn (`--reps`). `NFP_PROFILE=1` prints the time per phase of `placeParts`; `NFP_THREADS=N` limits threads.
 
-`RESEARCH_NOTES.md` is the log of experiments, `../../research/speed/nfp.md` the speed study.
+`RESEARCH_NOTES.md` is the log of experiments, `../../../research/speed/nfp.md` the speed study.

@@ -21,8 +21,8 @@
 
   <!-- Reuse the existing P/Invoke wrappers verbatim (single source of truth for the C ABI). -->
   <ItemGroup>
-    <Compile Include="..\opennest_2\nest_lib\NfpNestWrapper\NfpNestWrapper.cs" Link="Wrappers\NfpNestWrapper.cs" />
-    <Compile Include="..\opennest_2\nest_lib\NestPhysicsWrapper\NestPhysicsWrapper.cs" Link="Wrappers\NestPhysicsWrapper.cs" />
+    <Compile Include="..\dotnet\nest_lib\NfpNestWrapper\NfpNestWrapper.cs" Link="Wrappers\NfpNestWrapper.cs" />
+    <Compile Include="..\dotnet\nest_lib\NestPhysicsWrapper\NestPhysicsWrapper.cs" Link="Wrappers\NestPhysicsWrapper.cs" />
   </ItemGroup>
 
   <!-- Copy whichever native solver DLLs exist next to the exe so the bare-name P/Invoke resolves.
@@ -31,8 +31,8 @@
        console still builds and degrades gracefully when an engine has not been built. -->
   <Target Name="CopyNativeDlls" AfterTargets="Build">
     <ItemGroup>
-      <NativeDll Include="..\nest_physics_cpp\build\Release\nest_physics.dll" />
-      <NativeDll Include="..\opennest_cpp\build\Release\nfp_nest.dll" />
+      <NativeDll Include="..\..\cpp\collision\build\Release\nest_physics.dll" />
+      <NativeDll Include="..\..\cpp\nfp\build\Release\nfp_nest.dll" />
     </ItemGroup>
     <Copy SourceFiles="@(NativeDll)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true"
           Condition="Exists('%(NativeDll.Identity)')" />

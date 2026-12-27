@@ -9,7 +9,7 @@
 #include "GeometryUtil.h"
 #include "RectPack.h"
 #include "OuterSimplify.h"
-#include "../../../opennest_core/unit_scale.h"
+#include "../../core/unit_scale.h"
 
 #include <chrono>
 #include <cstdio>

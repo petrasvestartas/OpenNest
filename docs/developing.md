@@ -33,9 +33,9 @@ C++ does the work, C# and Python are the interface. So build the engines before 
 ## 4. Build the plug-ins
 
 ```sh
-dotnet build src/opennest_2/opennest_2.csproj -c Release
-dotnet build src/opennest_commands/opennest_commands.csproj -c Release
-dotnet build src/opennest_gh2/opennest_gh2.csproj -c Release
+dotnet build src/api/grasshopper1/opennest_2.csproj -c Release
+dotnet build src/api/rhino_command/opennest_commands.csproj -c Release
+dotnet build src/api/grasshopper2/opennest_gh2.csproj -c Release
 ```
 
 These are Grasshopper 1, the Rhino command and Grasshopper 2. The engines are copied next to `opennest_2.gha`. Close Rhino before you replace files.

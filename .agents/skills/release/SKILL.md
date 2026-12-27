@@ -11,11 +11,11 @@ One release goes through all steps, on the same day. A step starts when the one 
 | --- | --- | --- | --- | --- |
 | 1 | OpenNest | Yak: Rhino 8 and 9, Windows and Mac | counted up by the workflow | push to `main`, or `publish.yml` by hand |
 | 2 | compas_nest | PyPI | git tag `vX.Y.Z` | push of `main` with the tag |
-| 3 | OpenNest, folder `mcp/` | PyPI and MCP registry | git tag `mcp-vX.Y.Z` | push of the tag |
+| 3 | OpenNest, folder `src/api/mcp/` | PyPI and MCP registry | git tag `mcp-vX.Y.Z` | push of the tag |
 | 4 | opennest-mcp-plugin | stores of the assistants | updates itself every day | nothing to do, only look |
 | 5 | OpenNest and compas_nest | websites | - | `docs.yml` |
 
-Steps 2 to 4 are needed when `src/opennest_cpp`, `src/nest_physics_cpp`, `src/nest_constructive_cpp` or `src/opennest_core` changed.
+Steps 2 to 4 are needed when `src/cpp/nfp`, `src/cpp/collision`, `src/cpp/constructive` or `src/cpp/core` changed.
 Changes only in Grasshopper or Rhino need steps 1 and 5.
 
 Where things stand: `python tools/release.py status`
@@ -26,12 +26,12 @@ The engines are C++ with a C interface that only grows. All others only pass val
 
 | Interface | Place |
 | --- | --- |
-| C headers | `src/opennest_core/on_core_capi.h` and the C header of each solver in `src` |
-| C++ helper | `examples/cpp_console/opennest.hpp` |
-| C# class `Nesting` | `src/opennest_2/nest_lib/OpenNestCore/Nesting.cs` |
-| Grasshopper 1, Grasshopper 2, Rhino command | `src/opennest_2`, `src/opennest_gh2`, `src/opennest_commands` |
+| C headers | `src/cpp/core/on_core_capi.h` and the C header of each solver in `src/cpp` |
+| C++ helper | `src/api/cpp/opennest.hpp` |
+| C# class `Nesting` | `src/api/dotnet/nest_lib/OpenNestCore/Nesting.cs` |
+| Grasshopper 1, Grasshopper 2, Rhino command | `src/api/grasshopper1`, `src/api/grasshopper2`, `src/api/rhino_command` |
 | Python | compas_nest, `src/` |
-| MCP server | `mcp/src/opennest_mcp` |
+| MCP server | `src/api/mcp/src/opennest_mcp` |
 
 - A new option goes into all of them with the same name, default, unit and meaning of empty or 0. If one leaves it out, the change says why.
 - Never rename, remove or reorder a public function, input or option. Add at the end. Old Grasshopper files must open without a message.

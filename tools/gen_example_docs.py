@@ -120,7 +120,7 @@ nest.AddPart(new double[] { 0,0, 120,0, 0,90 }, copies: 30);
 NestingResult result = nest.Solve(Solver.Constructive);    // or NoFitPolygon, Collision
 ```
 
-Add `src/opennest_net/opennest_net.csproj` to your program and put the libraries `nfp_nest`, `nest_physics` and `nest_constructive`
+Add `src/api/dotnet/opennest_net/opennest_net.csproj` to your program and put the libraries `nfp_nest`, `nest_physics` and `nest_constructive`
 next to it. In Rhino the class is in `opennest_2.gha` (namespace `OpenNestCore`). [Full example](14_all_solvers.md).
 
 01 to 13 call the C functions directly.""")

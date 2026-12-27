@@ -6,7 +6,7 @@
 #include <vector>
 #include <cmath>
 #include <cstddef>
-#include "../third_party/pocketfft_hdronly.h"
+#include "../../third_party/pocketfft/pocketfft_hdronly.h"
 #include "grid.hpp"
 
 namespace nsp {

@@ -2,10 +2,10 @@
 REM OpenNest C# example - Windows. Builds the engine Program.cs imports from source, then runs.
 if not exist OpenNest git clone --depth 1 https://github.com/petrasvestartas/OpenNest.git || exit /b 1
 dotnet build -c Release || exit /b 1
-call :engine nfp_nest          opennest_cpp          || exit /b 1
-call :engine nest_physics      nest_physics_cpp      || exit /b 1
-call :engine nest_constructive nest_constructive_cpp || exit /b 1
-call :engine nest_spectral     nest_spectral_cpp     || exit /b 1
+call :engine nfp_nest          cpp\nfp          || exit /b 1
+call :engine nest_physics      cpp\collision    || exit /b 1
+call :engine nest_constructive cpp\constructive || exit /b 1
+call :engine nest_spectral     cpp\packing_3d   || exit /b 1
 dotnet bin\Release\net8.0\example.dll
 exit /b
 

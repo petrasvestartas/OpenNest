@@ -5,7 +5,7 @@
        commands live here and REUSE the nesting code compiled into opennest_2 via a ProjectReference
        (NpRun, nest_geo/nest_sheets, rhino_example, the P/Invoke wrappers).
        Built for Rhino 8 only, like opennest_2. Rhino 9 loads the same file (tried in Rhino 9.2); only the
-       Grasshopper 2 plug-in (src/opennest_gh2) is built for Rhino 9.
+       Grasshopper 2 plug-in (src/api/grasshopper2) is built for Rhino 9.
        net48 is for Rhino 8 on Windows running on .NET Framework (_SetDotNetRuntime); it is not for Rhino 7. -->
 
   <PropertyGroup>
@@ -27,7 +27,7 @@
   <ItemGroup>
     <!-- Reuse opennest_2's public nesting types. Private=false: do NOT copy opennest_2.gha into this
          .rhp's output — Yak installs both files into one folder and the .gha is loaded by Grasshopper. -->
-    <ProjectReference Include="..\opennest_2\opennest_2.csproj" Private="false" />
+    <ProjectReference Include="..\grasshopper1\opennest_2.csproj" Private="false" />
   </ItemGroup>
 
 </Project>

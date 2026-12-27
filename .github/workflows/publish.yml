@@ -45,23 +45,23 @@ jobs:
         run: |
           set -e
           ARCH="-DCMAKE_OSX_ARCHITECTURES=x86_64;arm64"
-          cmake -S src/opennest_cpp     -B src/opennest_cpp/build     -DCMAKE_BUILD_TYPE=Release "$ARCH"
-          cmake --build src/opennest_cpp/build --target nfp_nest -j3
-          cmake -S src/nest_physics_cpp -B src/nest_physics_cpp/build -DCMAKE_BUILD_TYPE=Release "$ARCH"
-          cmake --build src/nest_physics_cpp/build --target nest_physics -j3
-          cmake -S src/nest_constructive_cpp -B src/nest_constructive_cpp/build -DCMAKE_BUILD_TYPE=Release "$ARCH"
-          cmake --build src/nest_constructive_cpp/build --target nest_constructive -j3
-          cmake -S src/nest_spectral_cpp -B src/nest_spectral_cpp/build -DCMAKE_BUILD_TYPE=Release "$ARCH"
-          cmake --build src/nest_spectral_cpp/build --target nest_spectral -j3
+          cmake -S src/cpp/nfp     -B src/cpp/nfp/build     -DCMAKE_BUILD_TYPE=Release "$ARCH"
+          cmake --build src/cpp/nfp/build --target nfp_nest -j3
+          cmake -S src/cpp/collision -B src/cpp/collision/build -DCMAKE_BUILD_TYPE=Release "$ARCH"
+          cmake --build src/cpp/collision/build --target nest_physics -j3
+          cmake -S src/cpp/constructive -B src/cpp/constructive/build -DCMAKE_BUILD_TYPE=Release "$ARCH"
+          cmake --build src/cpp/constructive/build --target nest_constructive -j3
+          cmake -S src/cpp/packing_3d -B src/cpp/packing_3d/build -DCMAKE_BUILD_TYPE=Release "$ARCH"
+          cmake --build src/cpp/packing_3d/build --target nest_spectral -j3
 
       - name: Stage + verify universal dylibs (must list arm64 + x86_64)
         run: |
           set -e
           mkdir -p mac_out
-          cp src/opennest_cpp/build/nfp_nest.dylib          mac_out/
-          cp src/nest_physics_cpp/build/nest_physics.dylib  mac_out/
-          cp src/nest_constructive_cpp/build/nest_constructive.dylib mac_out/
-          cp src/nest_spectral_cpp/build/nest_spectral.dylib mac_out/
+          cp src/cpp/nfp/build/nfp_nest.dylib          mac_out/
+          cp src/cpp/collision/build/nest_physics.dylib  mac_out/
+          cp src/cpp/constructive/build/nest_constructive.dylib mac_out/
+          cp src/cpp/packing_3d/build/nest_spectral.dylib mac_out/
           for f in mac_out/*.dylib; do echo "== $f =="; lipo -archs "$f"; done
 
       - uses: actions/upload-artifact@v4
@@ -140,40 +140,40 @@ jobs:
       # ---- 3) Build the four native engines FROM SOURCE (Windows x64) ----
       - name: Build nfp_nest.dll
         run: |
-          cmake -S src/opennest_cpp -B src/opennest_cpp/build -A x64
-          cmake --build src/opennest_cpp/build --config Release --target nfp_nest
+          cmake -S src/cpp/nfp -B src/cpp/nfp/build -A x64
+          cmake --build src/cpp/nfp/build --config Release --target nfp_nest
 
       - name: Build nest_physics.dll
         run: |
-          cmake -S src/nest_physics_cpp -B src/nest_physics_cpp/build -A x64
-          cmake --build src/nest_physics_cpp/build --config Release --target nest_physics
+          cmake -S src/cpp/collision -B src/cpp/collision/build -A x64
+          cmake --build src/cpp/collision/build --config Release --target nest_physics
 
       - name: Build nest_constructive.dll
         run: |
-          cmake -S src/nest_constructive_cpp -B src/nest_constructive_cpp/build -A x64
-          cmake --build src/nest_constructive_cpp/build --config Release --target nest_constructive
+          cmake -S src/cpp/constructive -B src/cpp/constructive/build -A x64
+          cmake --build src/cpp/constructive/build --config Release --target nest_constructive
 
       - name: Build nest_spectral.dll
         run: |
-          cmake -S src/nest_spectral_cpp -B src/nest_spectral_cpp/build -A x64
-          cmake --build src/nest_spectral_cpp/build --config Release --target nest_spectral
+          cmake -S src/cpp/packing_3d -B src/cpp/packing_3d/build -A x64
+          cmake --build src/cpp/packing_3d/build --config Release --target nest_spectral
 
       # ---- 4) Build the plugin (all TFMs); PostBuild copies the Windows DLLs next to each .gha ----
       - name: Build opennest_2.gha
-        run: dotnet build src/opennest_2/opennest_2.csproj -c Release
+        run: dotnet build src/api/grasshopper1/opennest_2.csproj -c Release
 
       # ---- 4b) Build the Rhino COMMAND plug-in (.rhp). A .gha cannot expose Rhino commands, so the
       #          OpenNest2 / OpenNestCollision commands ship as a SEPARATE .rhp that reuses opennest_2's
       #          code (project reference) and is dropped into the SAME Yak folder below, so one install
       #          delivers both the Grasshopper components and the Rhino commands. ----
       - name: Build opennest_commands.rhp
-        run: dotnet build src/opennest_commands/opennest_commands.csproj -c Release
+        run: dotnet build src/api/rhino_command/opennest_commands.csproj -c Release
 
       # ---- 4c) Build the Grasshopper 2 plug-in (.rhp) for Rhino 9. The packages take the net8.0 build. The
       #          SDK is released and its version is fixed in the project, so a failure here is a real one and
       #          stops the release: without this file an update would take Grasshopper 2 away from its users. ----
       - name: Build opennest_gh2.rhp (Grasshopper 2, Rhino 9)
-        run: dotnet build src/opennest_gh2/opennest_gh2.csproj -c Release
+        run: dotnet build src/api/grasshopper2/opennest_gh2.csproj -c Release
 
       # ---- 5) Pull the universal macOS dylibs built by the mac job ----
       - name: Download macOS dylibs
@@ -306,7 +306,7 @@ jobs:
                 Copy-Item "mac_dylibs/*.dylib" $g2 -Force
                 Copy-Item "grasshopper_plugin/GRASSHOPPER2_INSTALL.txt" $g2 -Force
               }
-              foreach ($f in @("rhp", "deps.json", "runtimeconfig.json")) { Copy-Item "src/opennest_gh2/bin/Release/net8.0/opennest_gh2.$f" $g2 -Force -ErrorAction Stop }
+              foreach ($f in @("rhp", "deps.json", "runtimeconfig.json")) { Copy-Item "src/api/grasshopper2/bin/Release/net8.0/opennest_gh2.$f" $g2 -Force -ErrorAction Stop }
             }
             # manifest.yml MUST sit at the root, outside the framework folders (McNeel: "the manifest.yml must
             # now be outside the framework directory, rather than inside of it").
@@ -314,10 +314,10 @@ jobs:
             # The ids of the Grasshopper 2 plug-in and its components: Grasshopper 2 finds the package by them when a
             # file needs it. yak adds them only when it happens to inspect opennest_gh2.rhp.
             if ($rh -like "rh9*") {
-              $src = (Get-ChildItem "src/opennest_gh2" -Recurse -Filter *.cs | Where-Object { $_.FullName -notmatch '[\\/](obj|bin)[\\/]' } | Get-Content -Raw) -join "`n"
+              $src = (Get-ChildItem "src/api/grasshopper2" -Recurse -Filter *.cs | Where-Object { $_.FullName -notmatch '[\\/](obj|bin)[\\/]' } | Get-Content -Raw) -join "`n"
               $ids  = @([regex]::Matches($src, 'assembly: Guid\("([0-9a-fA-F-]{36})"') | ForEach-Object { "- guid:" + $_.Groups[1].Value.ToLower() })
               $ids += @([regex]::Matches($src, 'IoId\("([0-9a-fA-F-]{36})"') | ForEach-Object { "- ioid:" + $_.Groups[1].Value.ToLower() } | Sort-Object -Unique)
-              if ($ids.Count -lt 20) { throw "only $($ids.Count) Grasshopper 2 ids found in src/opennest_gh2" }
+              if ($ids.Count -lt 20) { throw "only $($ids.Count) Grasshopper 2 ids found in src/api/grasshopper2" }
               $m = Get-Content "$stage/manifest.yml" -Raw
               $m = $m -replace '(?m)^keywords:\r?\n', ("keywords:`n" + ($ids -join "`n") + "`n")
               Set-Content "$stage/manifest.yml" $m -NoNewline
@@ -337,10 +337,10 @@ jobs:
             }
             Get-ChildItem "$stage/*.yak" | Select-Object Name
           }
-          Build-Pkg "yak_win_rh8" "win" "rh8_0" "src/opennest_2/bin/Release/net7.0-windows" "src/opennest_commands/bin/Release/net7.0-windows" "grasshopper_plugin/opennest_win" $false "src/opennest_2/bin/Release/net48" "src/opennest_commands/bin/Release/net48"
-          Build-Pkg "yak_win_rh9" "win" "rh9_0" "src/opennest_2/bin/Release/net7.0-windows" "src/opennest_commands/bin/Release/net7.0-windows" "grasshopper_plugin/opennest_win" $false
-          Build-Pkg "yak_mac_rh8" "mac" "rh8_0" "src/opennest_2/bin/Release/net7.0"         "src/opennest_commands/bin/Release/net7.0"         "grasshopper_plugin/opennest_mac" $true
-          Build-Pkg "yak_mac_rh9" "mac" "rh9_0" "src/opennest_2/bin/Release/net7.0"         "src/opennest_commands/bin/Release/net7.0"         "grasshopper_plugin/opennest_mac" $true
+          Build-Pkg "yak_win_rh8" "win" "rh8_0" "src/api/grasshopper1/bin/Release/net7.0-windows" "src/api/rhino_command/bin/Release/net7.0-windows" "grasshopper_plugin/opennest_win" $false "src/api/grasshopper1/bin/Release/net48" "src/api/rhino_command/bin/Release/net48"
+          Build-Pkg "yak_win_rh9" "win" "rh9_0" "src/api/grasshopper1/bin/Release/net7.0-windows" "src/api/rhino_command/bin/Release/net7.0-windows" "grasshopper_plugin/opennest_win" $false
+          Build-Pkg "yak_mac_rh8" "mac" "rh8_0" "src/api/grasshopper1/bin/Release/net7.0"         "src/api/rhino_command/bin/Release/net7.0"         "grasshopper_plugin/opennest_mac" $true
+          Build-Pkg "yak_mac_rh9" "mac" "rh9_0" "src/api/grasshopper1/bin/Release/net7.0"         "src/api/rhino_command/bin/Release/net7.0"         "grasshopper_plugin/opennest_mac" $true
           # Guard the rule the whole fix hinges on: a multi-targeted package with a loadable file in its root
           # silently degrades to "root only", i.e. straight back to the .NET-Core-only bug.
           if (Get-ChildItem "yak_win_rh8/*.gha","yak_win_rh8/*.rhp" -ErrorAction SilentlyContinue) { throw "yak_win_rh8 has a plug-in in its ROOT - that disables the net48/net7.0 framework folders" }
@@ -365,7 +365,7 @@ jobs:
       #         stripped it throws on the first package under both yak versions.
       #
       #         REPRODUCE: extract this step and step 6 from this YAML, run them over a tree containing
-      #         src/opennest_{2,commands,gh2}/bin/Release/**, grasshopper_plugin/opennest_{win,mac}/ and a
+      #         src/api/{grasshopper1,rhino_command,grasshopper2}/bin/Release/**, grasshopper_plugin/opennest_{win,mac}/ and a
       #         mac_dylibs/ with the four dylibs, once per yak build, pointing GITHUB_WORKSPACE at the
       #         folder holding that yak. ----
       - name: Verify Yak package contents (framework payloads + guid keywords + distribution tag)
@@ -398,7 +398,7 @@ jobs:
           #         stripped it throws on the first package under both yak versions.
           #
           #         REPRODUCE: extract this step and step 6 from this YAML, run them over a tree containing
-          #         src/opennest_{2,commands,gh2}/bin/Release/**, grasshopper_plugin/opennest_{win,mac}/ and a
+          #         src/api/{grasshopper1,rhino_command,grasshopper2}/bin/Release/**, grasshopper_plugin/opennest_{win,mac}/ and a
           #         mac_dylibs/ with the four dylibs, once per yak build, pointing GITHUB_WORKSPACE at the
           #         folder holding that yak. ----
           # ==============================================================================
@@ -516,7 +516,7 @@ jobs:
                 if ($tfm -notmatch '^\.NETFramework,Version=v4\.') { throw "$label/opennest_2.gha targets '$tfm', not .NET Framework - a .NET Core .gha cannot load under the .NET Framework runtime, so this folder is dead weight" }
                 if ($hasCfg) { throw "$label has opennest_2.runtimeconfig.json - that is a .NET Core build wearing a net48 folder name" }
                 foreach ($d in $requiredNetfxDeps) {
-                  if (-not (Test-Path "$dir/$d")) { throw "$label is missing $d - .NET Framework 4.8 does not provide it and Grasshopper probes only the .gha's own folder, so the .gha would throw FileNotFoundException on load. Check CopyLocalLockFileAssemblies / PrivateAssets on the net48 TFM in src/opennest_2/opennest_2.csproj." }
+                  if (-not (Test-Path "$dir/$d")) { throw "$label is missing $d - .NET Framework 4.8 does not provide it and Grasshopper probes only the .gha's own folder, so the .gha would throw FileNotFoundException on load. Check CopyLocalLockFileAssemblies / PrivateAssets on the net48 TFM in src/api/grasshopper1/opennest_2.csproj." }
                 }
                 $cmdTfm = Get-AssemblyTfm "$dir/opennest_commands.rhp"
                 if ($cmdTfm -notmatch '^\.NETFramework,Version=v4\.') { throw "$label/opennest_commands.rhp targets '$cmdTfm', not .NET Framework" }

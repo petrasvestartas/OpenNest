@@ -1,7 +1,7 @@
 // OpenNestConstructive in the browser.
 #include "web.h"
-#include "nest_constructive_cpp/include/nest_constructive.h"
-#include "nest_constructive_cpp/include/constructive.hpp"
+#include "constructive/include/nest_constructive.h"
+#include "constructive/include/constructive.hpp"
 #include <algorithm>
 #include <cmath>
 

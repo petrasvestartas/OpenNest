@@ -18,7 +18,7 @@ namespace OpenNestCore
         }
     }
 
-    // Box packing by the C++ core (src/opennest_core/box_packing.cpp).
+    // Box packing by the C++ core (src/cpp/core/box_packing.cpp).
     public static class BoxPacking
     {
         // Fills one bin as full as it can and writes into each box where it went. Boxes only turn about the

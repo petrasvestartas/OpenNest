@@ -94,8 +94,8 @@ def main():
     version = Path(a.version)
     job = json.loads(Path(a.job).read_text())
     row = {"version": version.name, "job": job["name"], "seed": a.seed, "seconds": a.seconds, "restarts": a.restarts if not a.seconds else 0}
-    header = (version / "src/opennest_core/on_core_capi.h").read_text()
-    nc_header = (version / "src/nest_constructive_cpp/include/nest_constructive.h").read_text()
+    header = next(p for p in (version / "src/cpp/core/on_core_capi.h", version / "src" / "opennest_core" / "on_core_capi.h") if p.exists()).read_text()
+    nc_header = next(p for p in (version / "src/cpp/constructive/include/nest_constructive.h", version / "src" / "nest_constructive_cpp" / "include" / "nest_constructive.h") if p.exists()).read_text()
     core, engine = C.CDLL(str(version / "nfp_nest.so")), C.CDLL(str(version / "nest_constructive.so"))
     core.on_nest_create.restype = P
     core.on_nest_error.restype = C.c_char_p

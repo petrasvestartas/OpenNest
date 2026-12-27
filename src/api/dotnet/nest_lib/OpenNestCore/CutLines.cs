@@ -8,7 +8,7 @@ using nest_rhino_lib;
 namespace OpenNestCore
 {
     // Cutting lines for parts that touch: every piece of line once. Done by the C++ core
-    // (src/opennest_core/cut_lines.cpp); this turns curves into polylines and back.
+    // (src/cpp/core/cut_lines.cpp); this turns curves into polylines and back.
     public sealed class CutLines
     {
         // Lines per sheet, in cutting order. Without sheets there is one list. Parts on no sheet come last.

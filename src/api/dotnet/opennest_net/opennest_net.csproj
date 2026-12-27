@@ -8,13 +8,13 @@
     <RootNamespace>OpenNestCore</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../opennest_2/nest_lib/OpenNestCore/CoreNative.cs" />
-    <Compile Include="../opennest_2/nest_lib/OpenNestCore/Nesting.cs" />
-    <Compile Include="../opennest_2/nest_lib/OpenNestCore/Unroll.cs" />
-    <Compile Include="../opennest_2/grasshopper/EngineGate.cs" />
-    <Compile Include="../opennest_2/nest_lib/NfpNestWrapper/NfpNestWrapper.cs" />
-    <Compile Include="../opennest_2/nest_lib/NestPhysicsWrapper/NestPhysicsWrapper.cs" />
-    <Compile Include="../opennest_2/nest_lib/NestConstructiveWrapper.cs" />
-    <Compile Include="../opennest_2/nest_lib/NestSpectralWrapper.cs" />
+    <Compile Include="../nest_lib/OpenNestCore/CoreNative.cs" />
+    <Compile Include="../nest_lib/OpenNestCore/Nesting.cs" />
+    <Compile Include="../nest_lib/OpenNestCore/Unroll.cs" />
+    <Compile Include="../nest_lib/EngineGate.cs" />
+    <Compile Include="../nest_lib/NfpNestWrapper/NfpNestWrapper.cs" />
+    <Compile Include="../nest_lib/NestPhysicsWrapper/NestPhysicsWrapper.cs" />
+    <Compile Include="../nest_lib/NestConstructiveWrapper.cs" />
+    <Compile Include="../nest_lib/NestSpectralWrapper.cs" />
   </ItemGroup>
 </Project>

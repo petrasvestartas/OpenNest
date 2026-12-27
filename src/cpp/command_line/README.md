@@ -3,7 +3,7 @@
 Headless OpenNest worker: one JSON job in, one JSON result out. It runs on its own from the command line
 or a script and can write progress events.
 
-It links the `nest_physics` solver directly (`../nest_physics_cpp/nest_physics_capi.cpp` is compiled into
+It links the `nest_physics` solver directly (`../collision/nest_physics_capi.cpp` is compiled into
 the executable): the same C ABI the Grasshopper components call, standard library and threads only, so the
 same source builds on Linux, Windows and macOS.
 
@@ -11,15 +11,15 @@ same source builds on Linux, Windows and macOS.
 
 ```sh
 # Linux / macOS (static binary, runs on any x86-64 Linux)
-cmake -S src/opennest_job -B build/opennest_job -DCMAKE_BUILD_TYPE=Release -DOPENNEST_JOB_STATIC=ON
+cmake -S src/cpp/command_line -B build/opennest_job -DCMAKE_BUILD_TYPE=Release -DOPENNEST_JOB_STATIC=ON
 cmake --build build/opennest_job -j
 
 # Windows (MSVC)
-cmake -S src/opennest_job -B build/opennest_job -A x64
+cmake -S src/cpp/command_line -B build/opennest_job -A x64
 cmake --build build/opennest_job --config Release
 
 # Container (from the repository root)
-docker build -f src/opennest_job/Dockerfile -t opennest-job:0.1.0 .
+docker build -f src/cpp/command_line/Dockerfile -t opennest-job:0.1.0 .
 ```
 
 No `-march=native` and no fast-math: a binary built on one machine runs on any x86-64 server, and

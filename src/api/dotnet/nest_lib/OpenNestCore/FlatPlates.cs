@@ -6,7 +6,7 @@ using Rhino.Geometry;
 namespace OpenNestCore
 {
     // Solids made of flat plates, laid flat and sorted. Reads the solids; what is a plate, its outline, equal plates and
-    // thickness groups come from the C++ core (src/opennest_core/plates.cpp).
+    // thickness groups come from the C++ core (src/cpp/core/plates.cpp).
     public sealed partial class FlatPlates
     {
         public sealed class Part

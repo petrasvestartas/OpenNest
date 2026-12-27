@@ -11,9 +11,9 @@ The DLL and command-line benchmark perform geometry, search, parallel strategy s
 From the repository root, with Visual Studio 2022 C++ tools and CMake:
 
 ```powershell
-cmake -S src/nest_constructive_cpp -B src/nest_constructive_cpp/build -A x64
-cmake --build src/nest_constructive_cpp/build --config Release --parallel 8
-ctest --test-dir src/nest_constructive_cpp/build -C Release --output-on-failure
+cmake -S src/cpp/constructive -B src/cpp/constructive/build -A x64
+cmake --build src/cpp/constructive/build --config Release --parallel 8
+ctest --test-dir src/cpp/constructive/build -C Release --output-on-failure
 ```
 
 The outputs are `build/Release/nest_constructive.dll` and `build/Release/constructive_bench.exe`. The public ABI is in `include/nest_constructive.h`. Geometry passed to the ABI is already offset for the required spacing; the DLL does not silently add another part offset.
@@ -22,7 +22,7 @@ The outputs are `build/Release/nest_constructive.dll` and `build/Release/constru
 
 **Data flow.** `nc_solve` (`capi.cpp`) checks the arrays, turns `NcParams` into a `Config` and the rings into a `Problem`,
 calls `solve` (`engine.cpp`) and writes one `NcPlacement` per copy. `nc_poll` reads the best layout so far from another thread.
-The interfaces do not call it directly: `src/opennest_core/nest_job.cpp` prepares the arrays from sheets and parts in world
+The interfaces do not call it directly: `src/cpp/core/nest_job.cpp` prepares the arrays from sheets and parts in world
 coordinates (`on_nest_constructive_run`, one call for every run of equal sheets) and turns the answer into world transforms.
 
 | File | Purpose |
@@ -33,7 +33,7 @@ coordinates (`on_nest_constructive_run`, one call for every run of equal sheets)
 | `geometry.cpp` | integer outlines, proxies, convex pieces, no-fit polygons with their cache, the position query, the exact test |
 | `engine.cpp` | the stages of a solve (below), scoring, the construction of sheets |
 | `include/layout_search.hpp` | local search over whole layouts |
-| `include/row_starts.hpp` | regular rows of many equal parts on an empty sheet, from `src/opennest_core/regular_rows.h` |
+| `include/row_starts.hpp` | regular rows of many equal parts on an empty sheet, from `src/cpp/core/regular_rows.h` |
 | `include/ordered_search.hpp` | the search for a given order of parts (loose, strict) |
 | `include/sheet_patterns.hpp`, `prefix_archive.hpp`, `coverage_archive.hpp` | finished sheets and first sheets that later constructions reuse |
 | `include/variant_sampling.hpp`, `search_extensions.hpp` | order of the orientations tried, priority feedback, densest sheets |
@@ -97,7 +97,7 @@ Export an instance with `tools/bench3dm/export_constructive.py`. Its `--smart` o
 
 ```powershell
 $env:NC_TRACE='1'
-src/nest_constructive_cpp/build/Release/constructive_bench.exe input.ncb placements.csv 300 5
+src/cpp/constructive/build/Release/constructive_bench.exe input.ncb placements.csv 300 5
 python -I tools/bench3dm/validate_constructive_csv.py --input input.ncb --csv placements.csv --out validation
 ```
 

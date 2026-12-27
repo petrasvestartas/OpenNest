@@ -2,7 +2,7 @@
 // Glue between the engines and docs/javascripts/opennest_worker.js. See wasm.sh.
 #include <emscripten.h>
 #include <vector>
-#include "opennest_core/on_core_capi.h"
+#include "core/on_core_capi.h"
 
 // What a message to the page is about; the numbers are repeated in opennest_worker.js.
 enum WebKind { WEB_CANDIDATE = 1, WEB_ROUND = 2, WEB_BEST = 3, WEB_RESULT = 4 };

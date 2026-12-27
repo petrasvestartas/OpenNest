@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace NestConstructive
 {
-    // P/Invoke into the part-by-part solver, src/nest_constructive_cpp/include/nest_constructive.h.
+    // P/Invoke into the part-by-part solver, src/cpp/constructive/include/nest_constructive.h.
     public static class Native
     {
         private const string Dll = "nest_constructive";

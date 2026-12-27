@@ -9,16 +9,14 @@ on:
     branches: [main]
     paths:
       - 'examples/**'
-      - 'src/opennest_cpp/**'
-      - 'src/opennest_core/**'
-      - 'src/nest_physics_cpp/**'
+      - 'src/cpp/**'
+      - 'src/api/cpp/**'
       - '.github/workflows/examples.yml'
   pull_request:
     paths:
       - 'examples/**'
-      - 'src/opennest_cpp/**'
-      - 'src/opennest_core/**'
-      - 'src/nest_physics_cpp/**'
+      - 'src/cpp/**'
+      - 'src/api/cpp/**'
       - '.github/workflows/examples.yml'
   workflow_dispatch:
 

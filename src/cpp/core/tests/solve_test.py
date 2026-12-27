@@ -1,6 +1,6 @@
 """on_nest_solve: every step of a nest in one call, with all three solvers.
 
-    python src/opennest_core/tests/solve_test.py NFP_NEST NEST_PHYSICS NEST_CONSTRUCTIVE
+    python src/cpp/core/tests/solve_test.py NFP_NEST NEST_PHYSICS NEST_CONSTRUCTIVE
 
 The core looks for the two other libraries in the folder of the first one, so all three are copied into one folder.
 """

@@ -94,7 +94,7 @@ For each engine (`find_dll` in `engines.py`), first hit wins:
    (a missing explicit path is an error, never a silent fallback)
 2. env var `BENCH3DM_NP_DLL` / `BENCH3DM_NFP_DLL` (same rule)
 3. `tools/bench3dm/out/dll_baseline/nest_physics.dll` / `nfp_nest.dll`
-4. `src/nest_physics_cpp/build/Release/nest_physics.dll` / `src/opennest_cpp/build/Release/nfp_nest.dll`
+4. `src/cpp/collision/build/Release/nest_physics.dll` / `src/cpp/nfp/build/Release/nfp_nest.dll`
 
 The resolved path, sha256 and mtime are written into every `placements.json` and CSV row. Both DLLs
 are cdecl, static CRT (no VC redist), loaded by absolute path.
@@ -160,7 +160,7 @@ against the baseline.
 
 ### 8. Cross-check with the C++ `nfp_bench`
 ```
-src\opennest_cpp\build_bench5\Release\nfp_bench.exe --dataset file:tools/bench3dm/out/job1/instance.nfp.txt --sheets 10 --rotations 4 --placement 1 --pop 10 --gens 10 --tryAllRotations 1 --exactNfp 1 --compaction 0 --stagnation 30 --seed 30 --dumpPlacements
+src\cpp\nfp\build_bench5\Release\nfp_bench.exe --dataset file:tools/bench3dm/out/job1/instance.nfp.txt --sheets 10 --rotations 4 --placement 1 --pop 10 --gens 10 --tryAllRotations 1 --exactNfp 1 --compaction 0 --stagnation 30 --seed 30 --dumpPlacements
 ```
 Should agree with `engines.py --config gh_nfp --seed 30 --cap 900`. The bench's `NfpParams` differ
 from `gh_nfp` only in `numSeeds 4` (used by `mode 2` turbo only) and `useHoles 0` (a no-op in
@@ -168,7 +168,7 @@ from `gh_nfp` only in `numSeeds 4` (used by `mode 2` turbo only) and `useHoles 0
 
 ## Configs
 
-`gh_np` mirrors `src/opennest_2/grasshopper/component_nest.cs` 1262-1286: `num_rotations 3600,
+`gh_np` mirrors `src/api/grasshopper1/components/component_nest.cs` 1262-1286: `num_rotations 3600,
 spacing 0, simplify_tolerance 0, iter_mode 1, iter_budget 4000, max_sheets 10, n_starts 1,
 part_holes_mode 1, pole_max 48, final_compact 1, fit_mode 0`. `gh_nfp` mirrors
 `rhino_example_cpp.cs` 97-137: `placementType 1, rotations 4, mutationRate 10, populationSize 10,

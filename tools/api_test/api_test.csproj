@@ -6,6 +6,6 @@
     <RollForward>Major</RollForward>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/opennest_net/opennest_net.csproj" />
+    <ProjectReference Include="../../src/api/dotnet/opennest_net/opennest_net.csproj" />
   </ItemGroup>
 </Project>

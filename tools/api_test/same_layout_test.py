@@ -109,7 +109,7 @@ def main():
         shutil.copy(library, folder)
         shutil.copy(library, cpp.parent)
     all_jobs = list(jobs(a.compas))
-    env = dict(os.environ, NFP_THREADS="2", PYTHONPATH=str(ROOT / "mcp" / "src"))
+    env = dict(os.environ, NFP_THREADS="2", PYTHONPATH=str(ROOT / "src" / "api" / "mcp" / "src"))
     layouts = {"C++": [rows(output([cpp], input=words(j), cwd=cpp.parent)) for j in all_jobs],
                "C#": [rows(t) for t in output([net, folder / "api_test.dll", "same"], input="\n".join(map(words, all_jobs)) + "\n").split("\n\n")[:len(all_jobs)]]}
     failed = 0

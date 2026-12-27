@@ -59,7 +59,7 @@ addopts = ["-ra", "--strict-markers"]
 filterwarnings = ["error::DeprecationWarning:opennest_mcp"]
 
 [tool.ruff]
-extend = "../ruff.toml"
+extend = "../../../ruff.toml"
 extend-exclude = ["*_pb2.py"]
 
 [tool.ruff.lint]

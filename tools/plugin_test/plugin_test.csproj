@@ -1,7 +1,7 @@
 <!-- Tests the built plug-in without Rhino: only the parts that need no Rhino geometry kernel and no window.
-     Build src/opennest_cpp first, then from the repo root:
+     Build src/cpp/nfp first, then from the repo root:
          dotnet run -c Release (this project) -p:NfpNest=<path to nfp_nest.dll/.dylib/.so>
-     TidyTest (Stop, holes), OffcutsTest and PartOrderTest also need the libraries of src/nest_constructive_cpp and src/nest_physics_cpp
+     TidyTest (Stop, holes), OffcutsTest and PartOrderTest also need the libraries of src/cpp/constructive and src/cpp/collision
      beside nfp_nest in the folder plugin/ of the output.
      MixedSheetsTest also needs rhino_stub.c built into the output folder as rhcommon_c.so (.dylib on a Mac).
      plugin_test.py does all this; tools/run_tests.py calls it.
@@ -14,20 +14,20 @@
     <NoWarn>NU1701;CA1416</NoWarn>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <GenerateDependencyFile>false</GenerateDependencyFile>
-    <NfpNest Condition="'$(NfpNest)' == '' AND '$(OS)' == 'Windows_NT'">..\..\src\opennest_cpp\build\Release\nfp_nest.dll</NfpNest>
-    <NfpNest Condition="'$(NfpNest)' == '' AND Exists('..\..\src\opennest_cpp\build\nfp_nest.dylib')">..\..\src\opennest_cpp\build\nfp_nest.dylib</NfpNest>
-    <NfpNest Condition="'$(NfpNest)' == ''">..\..\src\opennest_cpp\build\nfp_nest.so</NfpNest>
+    <NfpNest Condition="'$(NfpNest)' == '' AND '$(OS)' == 'Windows_NT'">..\..\src\cpp\nfp\build\Release\nfp_nest.dll</NfpNest>
+    <NfpNest Condition="'$(NfpNest)' == '' AND Exists('..\..\src\cpp\nfp\build\nfp_nest.dylib')">..\..\src\cpp\nfp\build\nfp_nest.dylib</NfpNest>
+    <NfpNest Condition="'$(NfpNest)' == ''">..\..\src\cpp\nfp\build\nfp_nest.so</NfpNest>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs" />
     <ProjectReference Include="forms\forms.csproj" Condition="'$(OS)' != 'Windows_NT'" ReferenceOutputAssembly="false" OutputItemType="None" />
-    <ProjectReference Include="..\..\src\opennest_2\opennest_2.csproj" Private="false" />
+    <ProjectReference Include="..\..\src\api\grasshopper1\opennest_2.csproj" Private="false" />
     <PackageReference Include="Grasshopper" Version="8.0.23304.9001" GeneratePathProperty="true" />
     <PackageReference Include="RhinoCommon" Version="8.0.23304.9001" GeneratePathProperty="true" />
     <PackageReference Include="System.Drawing.Common" Version="7.0.0" />
     <!-- the packages are compile-only; copy the assemblies so the tests can run -->
     <None Include="$(PkgGrasshopper)\lib\net48\*.dll;$(PkgRhinoCommon)\lib\net48\*.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
     <!-- not next to the test program, so that only the plug-in's own search can find the library -->
-    <None Include="..\..\src\opennest_2\bin\Release\net7.0\opennest_2.gha;$(NfpNest)" CopyToOutputDirectory="PreserveNewest" Link="plugin/%(Filename)%(Extension)" Visible="false" />
+    <None Include="..\..\src\api\grasshopper1\bin\Release\net7.0\opennest_2.gha;$(NfpNest)" CopyToOutputDirectory="PreserveNewest" Link="plugin/%(Filename)%(Extension)" Visible="false" />
   </ItemGroup>
 </Project>

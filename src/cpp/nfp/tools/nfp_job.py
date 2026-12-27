@@ -1,4 +1,4 @@
-"""Headless driver + A/B suite for the nfp_nest C ABI (src/opennest_cpp), with independent validation.
+"""Headless driver + A/B suite for the nfp_nest C ABI (src/cpp/nfp), with independent validation.
 
     python nfp_job.py run   --lib BUILD/nfp_nest.so --label base --out DIR
                             [--cases concave,holes | --strip swim,shirts --strip-dir DIR | --instance INSTANCE.json]
@@ -45,7 +45,7 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
+REPO = HERE.parents[3]
 MM = {"mm": 1.0, "m": 1000.0, "cm": 10.0}
 
 # ------------------------------------------------------------------------------------------------ C ABI

@@ -18,7 +18,7 @@ from shapely import affinity
 from shapely.geometry import LineString, Polygon, box
 from shapely.ops import split
 
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "opennest_core", "tests"))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "tests"))
 from fair_time import load  # noqa: E402
 
 SIZE, PIECES, FILL = 100.0, 14, 0.80

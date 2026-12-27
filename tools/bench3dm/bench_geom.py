@@ -3,7 +3,7 @@
 Ring = list[tuple[float, float]], NO closing duplicate. Outer rings are CCW, holes CW, unless a
 function says otherwise.
 
-Conventions mirror src/opennest_2/nest_rhino_lib (nest_geo.identify_groups, polygon_offset.offset_ring:
+Conventions mirror src/api/dotnet/nest_rhino_lib (nest_geo.identify_groups, polygon_offset.offset_ring:
 round joins for the part clearance offset, mitre for the sheet inset / role allowance).
 """
 from __future__ import annotations

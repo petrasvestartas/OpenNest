@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(ROOT / "src/opennest_cpp/tests"))
+sys.path.insert(0, str(ROOT / "src/cpp/nfp/tests"))
 from strict_order_test import solve  # noqa: E402
 
 W, H = 1000, 570

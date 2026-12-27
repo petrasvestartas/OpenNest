@@ -4,7 +4,7 @@ using OpenNestCore;
 namespace nest_rhino_lib
 {
     // Ring offset used for part clearance, sheet margins and curve allowances. The work is done by the C++
-    // core (src/opennest_core/ring_math.cpp); this only converts arrays.
+    // core (src/cpp/core/ring_math.cpp); this only converts arrays.
     internal static class polygon_offset
     {
         // Smallest distance offset_ring can express for this ring, in model units.

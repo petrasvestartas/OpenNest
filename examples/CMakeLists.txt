@@ -16,19 +16,19 @@ include(ExternalProject)
 get_filename_component(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
 
 # --- 1) the two 2D engines (reuse their standalone CMakeLists, unchanged). OpenNest has THREE native
-#        engines; the third, nest_spectral (3D mesh packing, src/nest_spectral_cpp), is deliberately not
+#        engines; the third, nest_spectral (3D mesh packing, src/cpp/packing_3d), is deliberately not
 #        built here because none of the example apps call it. The repo-root CMakeLists.txt builds all three.
 ExternalProject_Add(nfp_engine
-  SOURCE_DIR  ${REPO_ROOT}/src/opennest_cpp
-  BINARY_DIR  ${REPO_ROOT}/src/opennest_cpp/build
+  SOURCE_DIR  ${REPO_ROOT}/src/cpp/nfp
+  BINARY_DIR  ${REPO_ROOT}/src/cpp/nfp/build
   CMAKE_ARGS  -DCMAKE_BUILD_TYPE=Release
   BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --config Release --target nfp_nest
   INSTALL_COMMAND ""
   BUILD_ALWAYS 1)
 
 ExternalProject_Add(np_engine
-  SOURCE_DIR  ${REPO_ROOT}/src/nest_physics_cpp
-  BINARY_DIR  ${REPO_ROOT}/src/nest_physics_cpp/build
+  SOURCE_DIR  ${REPO_ROOT}/src/cpp/collision
+  BINARY_DIR  ${REPO_ROOT}/src/cpp/collision/build
   CMAKE_ARGS  -DCMAKE_BUILD_TYPE=Release
   BUILD_COMMAND ${CMAKE_COMMAND} --build <BINARY_DIR> --config Release --target nest_physics
   INSTALL_COMMAND ""

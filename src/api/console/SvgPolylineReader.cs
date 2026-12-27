@@ -6,7 +6,7 @@ namespace OpenNestConsole
 {
     // Minimal reader for the `<polyline points="x,y x,y ...">` elements in the 48-element example
     // (shadoks-CGSHOP2024/sample_polygons.svg). Mirrors the convention of the C++ CLI parser in
-    // nest_physics_cpp/nest_physics.cpp: every polyline is one closed ring, the FIRST one is the
+    // src/cpp/collision/nest_physics.cpp: every polyline is one closed ring, the FIRST one is the
     // decorative container (the caller skips it and uses a fixed sheet). Returns each ring as an
     // interleaved [x0,y0,x1,y1,...] array with any closing-duplicate vertex dropped.
     internal static class SvgPolylineReader

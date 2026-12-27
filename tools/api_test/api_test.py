@@ -1,6 +1,6 @@
 """Compares the C# declarations of the C API with the C headers. Exit code 0 = they agree.
 
-    python tools/api_test/api_test.py                  the declarations in src/opennest_net (and so in the plug-ins)
+    python tools/api_test/api_test.py                  the declarations in src/api/dotnet/opennest_net (and so in the plug-ins)
     python tools/api_test/api_test.py --table FILE     writes every function, struct and field side by side
 
 The C side is read from the headers; sizes, offsets and error codes come from a small program built with the C++
@@ -19,10 +19,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 HERE = Path(__file__).resolve().parent
 HEADERS = {
-    "nfp_nest": ["src/opennest_cpp/src/capi/nfp_nest_capi.h", "src/opennest_core/on_core_capi.h"],
-    "nest_physics": ["src/nest_physics_cpp/nest_physics_capi.h"],
-    "nest_constructive": ["src/nest_constructive_cpp/include/nest_constructive.h"],
-    "nest_spectral": ["src/nest_spectral_cpp/nest_spectral_capi.h"],
+    "nfp_nest": ["src/cpp/nfp/capi/nfp_nest_capi.h", "src/cpp/core/on_core_capi.h"],
+    "nest_physics": ["src/cpp/collision/nest_physics_capi.h"],
+    "nest_constructive": ["src/cpp/constructive/include/nest_constructive.h"],
+    "nest_spectral": ["src/cpp/packing_3d/nest_spectral_capi.h"],
 }
 NOT_IN_CSHARP = {}
 VALUES = {"int": "Int32", "double": "Double", "long long": "Int64", "int64_t": "Int64", "void": "Void"}
@@ -219,10 +219,10 @@ class Comparison:
             self.fault(f"NcParams.flags {value}: " + (f"{flags[value]} in C#, not in the header" if value in flags else "no constant in NestConstructive.Native"))
         for file in sorted((ROOT / "src").rglob("*.cs")):
             if not {"obj", "bin"} & set(file.parts) and file.name not in PROJECT and re.search(r"\[[\w.]*DllImport\(", file.read_text(encoding="utf-8")):
-                self.fault(f"{file.relative_to(ROOT).as_posix()}: declares a C function that this test does not see; put it into a file of src/opennest_net")
+                self.fault(f"{file.relative_to(ROOT).as_posix()}: declares a C function that this test does not see; put it into a file of src/api/dotnet/opennest_net")
 
 
-PROJECT = set(re.findall(r'(\w+\.cs)"', (ROOT / "src/opennest_net/opennest_net.csproj").read_text(encoding="utf-8")))
+PROJECT = set(re.findall(r'(\w+\.cs)"', (ROOT / "src/api/dotnet/opennest_net/opennest_net.csproj").read_text(encoding="utf-8")))
 
 
 def write_table(file, header, sizes, comparison, declared):

@@ -21,7 +21,7 @@ namespace OpenNestCore
     }
 
     // Sheets and parts of one nest on their way to an engine, and the world transforms on their way back. The work is
-    // done in C++ (src/opennest_core/nest_job.h). Only Stop, Progress and Live may be called during a solve.
+    // done in C++ (src/cpp/core/nest_job.h). Only Stop, Progress and Live may be called during a solve.
     public sealed partial class NestJob
     {
         private readonly CoreNative.JobHandle handle = CoreNative.on_nest_create();

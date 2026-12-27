@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 namespace OpenNestCore
 {
-    // P/Invoke into the OpenNest core (src/opennest_core/on_core_capi.h), which ships inside nfp_nest.
+    // P/Invoke into the OpenNest core (src/cpp/core/on_core_capi.h), which ships inside nfp_nest.
     // Points are interleaved x,y unless a parameter is named xyz. Sizes: see Buffer. What the functions do is written in
     // that header; tools/api_test compares it with this file. Outside Rhino, Nesting is the simple way in.
     public static class CoreNative

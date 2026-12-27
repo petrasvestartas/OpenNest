@@ -6,9 +6,9 @@
     python version_compare.py table DIR/*.jsonl [--base now] [--detail]
     python version_compare.py same  OLD NEW DIR/*.jsonl      same layouts, number for number? (for refactoring)
 
-Builds of other versions: `git archive TAG src/opennest_cpp src/opennest_core | tar -x -C SCRATCH`, then cmake there.
+Builds of other versions: `git archive TAG src | tar -x -C SCRATCH`, then cmake there.
 
-Every job is solved with the call the interfaces make today (opennest_core/nest_job.cpp: nfp_params and the
+Every job is solved with the call the interfaces make today (src/cpp/core/nest_job.cpp: nfp_params and the
 options exactFit and thinOutlines, 20 generations) through nfp_nest_ex. An older library reads the options it
 knows and ignores the rest, so every version does what its release did with these inputs.
 
@@ -40,7 +40,7 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-REPO = HERE.parents[2]
+REPO = HERE.parents[3]
 STRIPS = REPO.parent / "sparrow" / "data" / "input"
 TOL = 0.05          # mm: deeper than this into another part, or further off the sheet, is a fault. The engine
                     # itself works on a 1e-5 grid and may move a vertex by 0.0072 (1 % of curveTolerance).
@@ -66,7 +66,7 @@ class NfpOptions(ctypes.Structure):
     _fields_ = [(n, ctypes.c_int) for n in OPTION_FIELDS]
 
 
-# opennest_core/nest_job.cpp nfp_params(), and SolverSettings.cs for the numbers the user does not set.
+# src/cpp/core/nest_job.cpp nfp_params(), and SolverSettings.cs for the numbers the user does not set.
 INTERFACE_PARAMS = dict(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=1, curveTolerance=0.72,
                         clipperScale=1e5, spacing=0.0, sheetSpacing=0.0, rotationLimit=360.0, useHoles=0,
                         exploreConcave=1, clipByHull=0, clipByRects=1, simplify=0, mode=1, generations=20, numSeeds=0,
@@ -290,9 +290,9 @@ def web_case(name, sheet=(400.0, 300.0), count=4, **more):
 
 
 def job_case(name):
-    """opennest.job/1 of src/opennest_job/examples. A margin is taken off the sheet here (mitred, as the interfaces do)."""
+    """opennest.job/1 of src/cpp/command_line/examples. A margin is taken off the sheet here (mitred, as the interfaces do)."""
     from shapely.geometry import Polygon
-    job = json.loads((REPO / "src" / "opennest_job" / "examples" / name).read_text())
+    job = json.loads((REPO / "src" / "cpp" / "command_line" / "examples" / name).read_text())
     spacing, margin = job.get("spacing", 0), job.get("margin", 0)
     sheets = []
     for s in job["sheets"]:
@@ -312,7 +312,7 @@ def scaled(case, factor, mm):
     out["parts"] = [dict(p, outer=f(p["outer"]), holes=[f(h) for h in p["holes"]]) for p in case["parts"]]
     out["sheets"] = [dict(s, outer=f(s["outer"]), holes=[f(h) for h in s["holes"]]) for s in case["sheets"]]
     side = max(abs(c) for s in out["sheets"] for p in s["outer"] for c in p)
-    times = 1.0                                 # opennest_core/unit_scale.h
+    times = 1.0                                 # src/cpp/core/unit_scale.h
     if 0 < side < 100:
         while times < 1e9 and times * side < 1000:
             times *= 10

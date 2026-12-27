@@ -4,10 +4,10 @@ The functions of the four engines. The headers in the source have every detail.
 
 | Library | Header | Used by |
 | --- | --- | --- |
-| `nfp_nest` | [`nfp_nest_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_cpp/src/capi/nfp_nest_capi.h) | OpenNest1, OpenNest2 |
-| `nest_physics` | [`nest_physics_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_physics_cpp/nest_physics_capi.h) | OpenNestCollision, `opennest_job` |
-| `nest_constructive` | [`nest_constructive.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_constructive_cpp/include/nest_constructive.h) | OpenNestConstructive |
-| `nest_spectral` | [`nest_spectral_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/nest_spectral_cpp/nest_spectral_capi.h) | OpenNest3D |
+| `nfp_nest` | [`nfp_nest_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/nfp/capi/nfp_nest_capi.h) | OpenNest1, OpenNest2 |
+| `nest_physics` | [`nest_physics_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/collision/nest_physics_capi.h) | OpenNestCollision, `opennest_job` |
+| `nest_constructive` | [`nest_constructive.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/constructive/include/nest_constructive.h) | OpenNestConstructive |
+| `nest_spectral` | [`nest_spectral_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/packing_3d/nest_spectral_capi.h) | OpenNest3D |
 
 ## Rules for all engines
 
@@ -36,12 +36,12 @@ The functions of the four engines. The headers in the source have every detail.
 | `nfp_pack` | Lay parts out in a grid, without nesting | [06](cpp/06_pack_array.md), [07](cpp/07_pack_distance.md) |
 | `nfp_offset_polygon` | Grow or shrink one polygon | [04](cpp/04_offset.md) |
 | `nfp_text_to_polylines` | Text as single-line strokes for engraving | [08](cpp/08_text.md) |
-| `on_cut_lines` | Turn placed outlines that touch into cutting lines, every shared line once. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_core/on_core_capi.h). See [Cut Lines](../components/cut_lines.md). | [13](cpp/13_cut_lines.md) |
-| `on_place_labels` | Find the place, size and direction of a name or number on every part. `on_move_label` moves it with the part, `on_labels_beside` finds places next to parts without room. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_core/on_core_capi.h). See [Label](../components/label.md). | |
+| `on_cut_lines` | Turn placed outlines that touch into cutting lines, every shared line once. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/core/on_core_capi.h). See [Cut Lines](../components/cut_lines.md). | [13](cpp/13_cut_lines.md) |
+| `on_place_labels` | Find the place, size and direction of a name or number on every part. `on_move_label` moves it with the part, `on_labels_beside` finds places next to parts without room. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/core/on_core_capi.h). See [Label](../components/label.md). | |
 | `on_nest_report` | Numbers about a finished layout: area used, parts, cut length, starts and the largest empty rectangle per sheet. `on_report_text` writes them as text or CSV, `on_sheets_of_rings` sorts loose outlines into sheets with holes. |
 | `on_sheet_rest` | What is left of every sheet behind one straight cut, as an outline for the next job. |
 | `on_plates_create` | Flat plates out of solids: thickness, outline with holes, equal plates, groups of one thickness and the move from the model to the sheet. `on_plates_counts`, `on_plates_solids` and `on_plates_parts` read the result, `on_plates_destroy` frees it. |
-| `on_unroll_create` | Lays surfaces flat: NURBS surfaces with trim loops, flat faces, joints between faces, and curves and points that go along. `on_unroll_counts`, `on_unroll_faces`, `on_unroll_parts` and `on_unroll_carried` read the result, `on_unroll_destroy` frees it. From C#: the class `Unroll`; from Python: `src/opennest_core/tests/unroll_io.py` shows every call. |
+| `on_unroll_create` | Lays surfaces flat: NURBS surfaces with trim loops, flat faces, joints between faces, and curves and points that go along. `on_unroll_counts`, `on_unroll_faces`, `on_unroll_parts` and `on_unroll_carried` read the result, `on_unroll_destroy` frees it. From C#: the class `Unroll`; from Python: `src/cpp/core/tests/unroll_io.py` shows every call. |
 | `nfp_poll_layout` | Best layout so far, while a solve runs on another thread | [03](cpp/03_live.md) |
 | `nfp_progress`, `nfp_fitness` | Generation and fitness reached so far | [03](cpp/03_live.md) |
 | `nfp_clock_ended` | 1 = the clock ended the last call before `workLimit` did: the same seed may give another layout |

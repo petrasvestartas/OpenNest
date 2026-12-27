@@ -1,5 +1,5 @@
 # vendored
-src/opennest_cpp/src/clipper2/*
-src/nest_spectral_cpp/third_party/*
+src/cpp/third_party/clipper2/*
+src/cpp/third_party/pocketfft/*
 # generated
-src/opennest_cpp/src/capi/engraving_font.inc
+src/cpp/nfp/capi/engraving_font.inc

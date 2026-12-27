@@ -83,7 +83,7 @@ namespace opennest_2
             DA.SetDataList(2, outOffsets);
         }
 
-        // The reduction and the offset are done by the C++ core (src/opennest_core/outline_simplify.cpp).
+        // The reduction and the offset are done by the C++ core (src/cpp/core/outline_simplify.cpp).
         // offsetUsed = the outward distance actually applied (0 if none was needed).
         private static Polyline SimplifyCurve(Curve crv, double amount, out double offsetUsed)
         {

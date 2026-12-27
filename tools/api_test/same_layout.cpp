@@ -1,5 +1,5 @@
 // Solves the job on standard input with opennest::nesting and prints the layout. See same_layout_test.py.
-#include "../../examples/cpp_console/opennest.hpp"
+#include "../../src/api/cpp/opennest.hpp"
 
 #include <cstdio>
 #include <iostream>

@@ -155,7 +155,7 @@ namespace OpenNestConsole
             }
             catch (DllNotFoundException)
             {
-                Console.WriteLine("nest_physics.dll not found next to the exe - build it (nest_physics_cpp) or copy it in.");
+                Console.WriteLine("nest_physics.dll not found next to the exe - build it (src/cpp/collision) or copy it in.");
             }
         }
 
@@ -249,9 +249,9 @@ namespace OpenNestConsole
             catch (DllNotFoundException)
             {
                 Console.WriteLine("nfp_nest.dll not found. Build the OpenNest2 engine first:");
-                Console.WriteLine("    cmake -S opennest_cpp -B opennest_cpp/build -DCMAKE_BUILD_TYPE=Release");
-                Console.WriteLine("    cmake --build opennest_cpp/build --config Release");
-                Console.WriteLine("then copy opennest_cpp/build/Release/nfp_nest.dll next to this exe and re-run.");
+                Console.WriteLine("    cmake -S src/cpp/nfp -B src/cpp/nfp/build -DCMAKE_BUILD_TYPE=Release");
+                Console.WriteLine("    cmake --build src/cpp/nfp/build --config Release");
+                Console.WriteLine("then copy src/cpp/nfp/build/Release/nfp_nest.dll next to this exe and re-run.");
             }
         }
 

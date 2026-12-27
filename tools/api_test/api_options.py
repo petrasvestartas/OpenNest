@@ -6,7 +6,7 @@ One row per option. A cell is the name in the code and its default, `name=defaul
 does not have the option, and then `why` must say why, as it must when two defaults differ.
 
     c       field of the engine's C struct
-    cpp     class nesting in examples/cpp_console/opennest.hpp
+    cpp     class nesting in src/api/cpp/opennest.hpp
     small   struct opennest_nfp or opennest_collision there, the older and simpler ones, superseded by nesting
     cs      class Nesting in C#
     py      opennest, opennest_collision, opennest_constructive of compas_nest

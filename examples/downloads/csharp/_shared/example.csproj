@@ -12,7 +12,7 @@
   </PropertyGroup>
   <!-- Only for the examples that use OpenNest's own C# classes instead of declaring the C functions. -->
   <ItemGroup Condition="$([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)/Program.cs').Contains('// engines:'))">
-    <ProjectReference Include="$(OpenNest)/src/opennest_net/opennest_net.csproj" />
+    <ProjectReference Include="$(OpenNest)/src/api/dotnet/opennest_net/opennest_net.csproj" />
   </ItemGroup>
   <!-- The native engine is built from source by run.bat / run.command and
        copied next to the executable; it is P/Invoked by bare name at runtime. -->

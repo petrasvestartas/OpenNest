@@ -6,7 +6,7 @@ using Rhino.Geometry;
 namespace OpenNestCore
 {
     // Any body with a flat side: pockets, holes in the edge, meshes, open surfaces, flat drawings. Reads them; which side lies up,
-    // the outline and the engravings come from the C++ core (read_body in src/opennest_core/plates.cpp).
+    // the outline and the engravings come from the C++ core (read_body in src/cpp/core/plates.cpp).
     public sealed partial class FlatPlates
     {
         public sealed class Body

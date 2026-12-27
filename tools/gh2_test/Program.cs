@@ -62,14 +62,14 @@ internal static class Program
 
     private static int Main()
     {
-        string src = Path.Combine(Directory.GetCurrentDirectory(), "src");
-        var source = Sources(Path.Combine(src, "opennest_gh2"));
-        var oldSource = Sources(Path.Combine(src, "opennest_2", "grasshopper"));
+        string src = Path.Combine(Directory.GetCurrentDirectory(), "src", "api");
+        var source = Sources(Path.Combine(src, "grasshopper2"));
+        var oldSource = Sources(Path.Combine(src, "grasshopper1", "components"));
         string migration = source["Gh1Migration"];
 
         foreach (string framework in new[] { "net8.0", "net48" })
         {
-            string file = Path.Combine(src, "opennest_gh2", "bin", "Release", framework, "opennest_gh2.rhp");
+            string file = Path.Combine(src, "grasshopper2", "bin", "Release", framework, "opennest_gh2.rhp");
             using var context = new MetadataLoadContext(new PathAssemblyResolver(References(src, framework)), "System.Private.CoreLib");
             CheckAssembly(framework, context.LoadFromAssemblyPath(file), source);
         }
@@ -179,7 +179,7 @@ internal static class Program
     {
         string Package(string name) => typeof(Program).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().First(a => a.Key == name).Value;
         var folders = new[] { Path.Combine(Package("Grasshopper2"), "ref", framework), Path.Combine(Package("RhinoCommon"), "lib", framework) }
-            .Append(Path.Combine(src, "opennest_2", "bin", "Release", framework == "net48" ? "net48" : "net7.0"))
+            .Append(Path.Combine(src, "grasshopper1", "bin", "Release", framework == "net48" ? "net48" : "net7.0"))
             .Append(RuntimeEnvironment.GetRuntimeDirectory());
         return folders.SelectMany(f => Directory.GetFiles(f)).Where(f => f.EndsWith(".dll") || f.EndsWith(".gha"))
             .GroupBy(Path.GetFileNameWithoutExtension).Select(g => g.First());

@@ -27,12 +27,13 @@ LIB = {"nt": ".dll"}.get(os.name, ".dylib" if sys.platform == "darwin" else ".so
 
 # name: source folder, CMake options
 ENGINES = {
-    "nfp": ("src/opennest_cpp", ["-DNFP_BUILD_TESTS=ON"]),
-    "physics": ("src/nest_physics_cpp", ["-DNEST_PHYSICS_BUILD_TESTS=ON"]),
-    "job": ("src/opennest_job", []),
-    "spectral": ("src/nest_spectral_cpp", ["-DNEST_SPECTRAL_BUILD_CLI=ON"]),
-    "constructive": ("src/nest_constructive_cpp", ["-DBUILD_TESTING=ON"]),
+    "nfp": ("src/cpp/nfp", ["-DNFP_BUILD_TESTS=ON"]),
+    "physics": ("src/cpp/collision", ["-DNEST_PHYSICS_BUILD_TESTS=ON"]),
+    "job": ("src/cpp/command_line", []),
+    "spectral": ("src/cpp/packing_3d", ["-DNEST_SPECTRAL_BUILD_CLI=ON"]),
+    "constructive": ("src/cpp/constructive", ["-DBUILD_TESTING=ON"]),
 }
+OLD_FOLDERS = {"nfp": "opennest_cpp", "spectral": "nest_spectral_cpp"}   # in src, of a base version before the sources moved
 
 
 def built(engine, file, base=False):
@@ -46,55 +47,55 @@ def tests(full, base):
     nfp, job = str(built("nfp", "nfp_nest" + LIB)), str(built("job", "opennest_job" + EXE))
     spectral = str(built("spectral", "nest_spectral" + LIB))
     quick = [] if full else ["--quick"]
-    order = [*PY, "src/opennest_cpp/tools/input_order_test.py", nfp, *quick]
-    sweep = [*PY, "src/opennest_cpp/tools/exact_mode_sweep.py", nfp]
-    yield "core", [[*PY, "src/opennest_core/tests/core_test.py", nfp]], ["nfp"], []
-    yield "cut lines", [[*PY, "src/opennest_core/tests/cut_lines_test.py", nfp, str(built("physics", "nest_physics" + LIB)), *quick]], \
+    order = [*PY, "src/cpp/nfp/tools/input_order_test.py", nfp, *quick]
+    sweep = [*PY, "src/cpp/nfp/tools/exact_mode_sweep.py", nfp]
+    yield "core", [[*PY, "src/cpp/core/tests/core_test.py", nfp]], ["nfp"], []
+    yield "cut lines", [[*PY, "src/cpp/core/tests/cut_lines_test.py", nfp, str(built("physics", "nest_physics" + LIB)), *quick]], \
         ["nfp", "physics"], ["numpy", "shapely"]
-    yield "attempts", [[*PY, "src/opennest_core/tests/attempts_test.py", nfp]], ["nfp"], []
-    yield "labels", [[*PY, "src/opennest_core/tests/labels_test.py", nfp, *quick]], ["nfp"], ["shapely"]
-    yield "plates", [[*PY, "src/opennest_core/tests/plates_test.py", nfp, *quick]], ["nfp"], ["numpy", "shapely"]
-    yield "bodies", [[*PY, "src/opennest_core/tests/bodies_test.py", nfp, *quick]], ["nfp"], ["numpy", "shapely"]
-    yield "drawings", [[*PY, "src/opennest_core/tests/drawing_test.py", nfp]], ["nfp"], ["numpy", "shapely"]
-    yield "unroll", [[*PY, "src/opennest_core/tests/unroll_test.py", nfp, *quick]], ["nfp"], ["numpy"]
-    yield "offcuts", [[*PY, "src/opennest_core/tests/offcuts_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)),
+    yield "attempts", [[*PY, "src/cpp/core/tests/attempts_test.py", nfp]], ["nfp"], []
+    yield "labels", [[*PY, "src/cpp/core/tests/labels_test.py", nfp, *quick]], ["nfp"], ["shapely"]
+    yield "plates", [[*PY, "src/cpp/core/tests/plates_test.py", nfp, *quick]], ["nfp"], ["numpy", "shapely"]
+    yield "bodies", [[*PY, "src/cpp/core/tests/bodies_test.py", nfp, *quick]], ["nfp"], ["numpy", "shapely"]
+    yield "drawings", [[*PY, "src/cpp/core/tests/drawing_test.py", nfp]], ["nfp"], ["numpy", "shapely"]
+    yield "unroll", [[*PY, "src/cpp/core/tests/unroll_test.py", nfp, *quick]], ["nfp"], ["numpy"]
+    yield "offcuts", [[*PY, "src/cpp/core/tests/offcuts_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)),
                        str(built("physics", "nest_physics" + LIB)), *quick]], ["nfp", "constructive", "physics"], ["shapely"]
-    yield "report", [[*PY, "src/opennest_core/tests/report_test.py", nfp, *quick]], ["nfp"], ["shapely"]
-    yield "tidy layouts", [[*PY, "src/opennest_core/tests/tidy_test.py", nfp, str(built("physics", "nest_physics" + LIB)),
+    yield "report", [[*PY, "src/cpp/core/tests/report_test.py", nfp, *quick]], ["nfp"], ["shapely"]
+    yield "tidy layouts", [[*PY, "src/cpp/core/tests/tidy_test.py", nfp, str(built("physics", "nest_physics" + LIB)),
                             str(built("constructive", "nest_constructive" + LIB))]], ["nfp", "physics", "constructive"], ["shapely"]
-    yield "fewer sheets", [[*PY, "src/opennest_core/tests/sheet_groups_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)), *quick]], \
+    yield "fewer sheets", [[*PY, "src/cpp/core/tests/sheet_groups_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)), *quick]], \
         ["nfp", "constructive"], ["shapely"]
-    yield "two solves at once", [[*PY, "src/opennest_core/tests/two_solves_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)),
+    yield "two solves at once", [[*PY, "src/cpp/core/tests/two_solves_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)),
                                   str(built("physics", "nest_physics" + LIB)), *quick]], ["nfp", "constructive", "physics"], ["shapely"]
-    yield "part rotations", [[*PY, "src/opennest_cpp/tests/part_rotations_test.py", nfp]], ["nfp"], []
-    yield "same seed, same layout", [[*PY, "src/opennest_cpp/tests/same_seed_test.py", nfp]], ["nfp"], []
-    yield "mixed sheets", [[*PY, "src/opennest_cpp/tests/mixed_sheets_test.py", nfp]], ["nfp"], []
-    yield "round parts", [[*PY, "src/opennest_cpp/tests/round_parts_test.py", nfp]], ["nfp"], []
+    yield "part rotations", [[*PY, "src/cpp/nfp/tests/part_rotations_test.py", nfp]], ["nfp"], []
+    yield "same seed, same layout", [[*PY, "src/cpp/nfp/tests/same_seed_test.py", nfp]], ["nfp"], []
+    yield "mixed sheets", [[*PY, "src/cpp/nfp/tests/mixed_sheets_test.py", nfp]], ["nfp"], []
+    yield "round parts", [[*PY, "src/cpp/nfp/tests/round_parts_test.py", nfp]], ["nfp"], []
     yield "nfp regressions", [[str(built("nfp", "nfp_tests" + EXE))]], ["nfp"], []
     for part in ("sequence", "trace", "repeat"):
         yield "input order, " + part, [[*order, "--only", part]], ["nfp"], []
-    yield "extended search", [[*PY, "src/opennest_cpp/tests/extended_search_test.py", nfp, *quick]], ["nfp"], ["shapely"]
-    yield "regular rows", [[*PY, "src/opennest_cpp/tests/rows_test.py", nfp]], ["nfp"], ["shapely"]
-    yield "input order, strict", [[*PY, "src/opennest_cpp/tests/strict_order_test.py", nfp, *quick]], ["nfp"], ["shapely"]
+    yield "extended search", [[*PY, "src/cpp/nfp/tests/extended_search_test.py", nfp, *quick]], ["nfp"], ["shapely"]
+    yield "regular rows", [[*PY, "src/cpp/nfp/tests/rows_test.py", nfp]], ["nfp"], ["shapely"]
+    yield "input order, strict", [[*PY, "src/cpp/nfp/tests/strict_order_test.py", nfp, *quick]], ["nfp"], ["shapely"]
     yield "nfp layouts are valid", [[*sweep, *(("60", "3") if full else ("20", "2"))],
                                     [*sweep, *(("30", "2") if full else ("6", "1")), "curved"]], ["nfp"], ["shapely"]
     yield "collision geometry and threads", [[str(built("physics", "np_geom_test" + EXE))]], ["physics"], []
     yield "collision short cuts", [[str(built("physics", "np_speed_equiv_test" + EXE))]], ["physics"], []
     yield "collision defects", [[*PY, "tools/opennest_job_defects.py", "--binary", job]], ["job"], ["shapely"]
-    yield "collision, jobs that nearly fit", [[*PY, "src/nest_physics_cpp/bench/near_fit_test.py",
+    yield "collision, jobs that nearly fit", [[*PY, "src/cpp/collision/bench/near_fit_test.py",
                                                str(built("physics", "nest_physics" + LIB)), *quick]], ["physics"], ["shapely"]
     yield "3D against plain loops", [[str(built("spectral", "correlator_test" + EXE))]], ["spectral"], []
     yield "3D clearance", [[str(built("spectral", "gap_test" + EXE)), *quick]], ["spectral"], []
-    yield "3D jobs", [[*PY, "src/nest_spectral_cpp/tools/pack_bench.py", spectral, *quick]], ["spectral"], []
+    yield "3D jobs", [[*PY, "src/cpp/packing_3d/tools/pack_bench.py", spectral, *quick]], ["spectral"], []
     yield "constructive", [["ctest", "--test-dir", str(BUILD / "constructive"), "-C", "Release", "--output-on-failure"]], \
         ["constructive"], []
-    yield "constructive jobs", [[*PY, "src/opennest_core/tests/constructive_job_test.py", nfp,
+    yield "constructive jobs", [[*PY, "src/cpp/core/tests/constructive_job_test.py", nfp,
                                  str(built("constructive", "nest_constructive" + LIB))]], ["nfp", "constructive"], ["shapely"]
     constructive, physics = str(built("constructive", "nest_constructive" + LIB)), str(built("physics", "nest_physics" + LIB))
     api = ["nfp", "physics", "constructive"]
-    yield "whole solve", [[*PY, "src/opennest_core/tests/solve_test.py", nfp, physics, constructive]], api, []
-    yield "batches on their sheets", [[*PY, "src/opennest_core/tests/batch_sheets_test.py", nfp, physics, constructive, *quick]], api, []
-    yield "round sheets", [[*PY, "src/opennest_core/tests/round_sheet_test.py", nfp, constructive, physics, *quick]], api, ["shapely"]
+    yield "whole solve", [[*PY, "src/cpp/core/tests/solve_test.py", nfp, physics, constructive]], api, []
+    yield "batches on their sheets", [[*PY, "src/cpp/core/tests/batch_sheets_test.py", nfp, physics, constructive, *quick]], api, []
+    yield "round sheets", [[*PY, "src/cpp/core/tests/round_sheet_test.py", nfp, constructive, physics, *quick]], api, ["shapely"]
     yield "API in step", [[*PY, "tools/api_test/consistency_test.py"]], [], []
     # one command after the other: they share build folders
     yield "C# API", [[*PY, "tools/api_test/api_test.py"], [*PY, "tools/api_test/nesting_test.py", nfp, physics, constructive],
@@ -119,9 +120,9 @@ def tests(full, base):
     if base:
         yield "nfp layouts as in the base", [[*order, "--only", "off", "--base", str(built("nfp", "nfp_nest" + LIB, True))]], \
             ["nfp"], []
-        yield "input order as in the base", [[*PY, "src/opennest_cpp/tests/strict_order_test.py", nfp, *quick, "--only-base",
+        yield "input order as in the base", [[*PY, "src/cpp/nfp/tests/strict_order_test.py", nfp, *quick, "--only-base",
                                               "--base", str(built("nfp", "nfp_nest" + LIB, True))]], ["nfp"], ["shapely"]
-        yield "3D layouts as in the base", [[*PY, "src/nest_spectral_cpp/tools/pack_bench.py", spectral, *quick, "--base",
+        yield "3D layouts as in the base", [[*PY, "src/cpp/packing_3d/tools/pack_bench.py", spectral, *quick, "--base",
                                              str(built("spectral", "nest_spectral" + LIB, True))]], ["spectral"], []
 
 
@@ -136,6 +137,8 @@ def missing(need):
 def build(engine, jobs, base_source=None):
     """Returns the build log when the build fails."""
     source, options = ENGINES[engine]
+    if base_source and not (base_source / source).exists():
+        source = Path("src", OLD_FOLDERS[engine])
     folder = BUILD / (engine + "_base" if base_source else engine)
     platform = ["-A", "x64"] if os.name == "nt" else ["-DCMAKE_BUILD_TYPE=Release"]
     for command in (["cmake", "-S", str((base_source or ROOT) / source), "-B", str(folder), *platform, *options],

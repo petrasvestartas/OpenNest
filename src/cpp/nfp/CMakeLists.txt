@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(opennest_cpp LANGUAGES CXX)
+project(nfp LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -28,45 +28,45 @@ endif()
 
 # Clipper2 (vendored in-tree)
 set(CLIPPER2_SOURCES
-    src/clipper2/clipper.engine.cpp
-    src/clipper2/clipper.offset.cpp
-    src/clipper2/clipper.rectclip.cpp
+    ../third_party/clipper2/clipper.engine.cpp
+    ../third_party/clipper2/clipper.offset.cpp
+    ../third_party/clipper2/clipper.rectclip.cpp
 )
 add_library(Clipper2 STATIC ${CLIPPER2_SOURCES})
-target_include_directories(Clipper2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(Clipper2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../third_party)
 
 # --- Source files (the core nesting library) ---
 set(NEST_SOURCES
-    src/Point.h
-    src/NestConfig.h
-    src/HelperTypes.h
-    src/NFP.h
-    src/GeometryUtil.h
-    src/GeometryUtil.cpp
-    src/Simplify.h
-    src/D3.h
-    src/ClipperUtil.h
-    src/ConvexDecomp.h
-    src/OuterSimplify.h
-    src/EngineTurn.h
-    src/NfpWorker.h
-    src/NfpWorker.cpp
-    src/Random.h
-    src/GeneticAlgorithm.h
-    src/GeneticAlgorithm.cpp
-    src/NestingEngine.h
-    src/NestingEngine.cpp
-    src/NestingContext.h
-    src/NestingContext.cpp
+    Point.h
+    NestConfig.h
+    HelperTypes.h
+    NFP.h
+    GeometryUtil.h
+    GeometryUtil.cpp
+    Simplify.h
+    D3.h
+    ClipperUtil.h
+    ConvexDecomp.h
+    OuterSimplify.h
+    EngineTurn.h
+    NfpWorker.h
+    NfpWorker.cpp
+    Random.h
+    GeneticAlgorithm.h
+    GeneticAlgorithm.cpp
+    NestingEngine.h
+    NestingEngine.cpp
+    NestingContext.h
+    NestingContext.cpp
 )
 
 # --- Nest static library ---
-set(ON_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../opennest_core")
+set(ON_CORE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../core")
 set(ON_CORE_RINGS ${ON_CORE_DIR}/clearance.cpp ${ON_CORE_DIR}/ring_math.cpp)   # the engine uses these itself
 add_library(nest_lib STATIC ${NEST_SOURCES} ${ON_CORE_RINGS})
 target_include_directories(nest_lib
     PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/src
+        ${CMAKE_CURRENT_SOURCE_DIR}
     PRIVATE
         ${ON_CORE_DIR}
 )
@@ -82,7 +82,7 @@ endif()
 
 # --- Shared C-API DLL (nfp_nest.dll) bound to C# via P/Invoke ---
 # This is the only product the OpenNest plugin needs from this project.
-# It also carries the OpenNest core (../opennest_core, on_* functions): geometry and layout helpers shared by
+# It also carries the OpenNest core (../core, on_* functions): geometry and layout helpers shared by
 # every interface. Contraction is off there so results match .NET's double arithmetic on every CPU.
 set(ON_CORE_SOURCES
     ${ON_CORE_DIR}/on_core_capi.cpp
@@ -112,9 +112,9 @@ set(ON_CORE_SOURCES
 if(NOT MSVC)
     set_source_files_properties(${ON_CORE_SOURCES} ${ON_CORE_RINGS} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-ffp-contract=off")
 endif()
-add_library(nfp_nest SHARED src/capi/nfp_nest_capi.h src/capi/nfp_nest_capi.cpp ${ON_CORE_SOURCES})
+add_library(nfp_nest SHARED capi/nfp_nest_capi.h capi/nfp_nest_capi.cpp ${ON_CORE_SOURCES})
 target_link_libraries(nfp_nest PRIVATE nest_lib ${CMAKE_DL_LIBS})    # engines.cpp opens the other two
-target_include_directories(nfp_nest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_include_directories(nfp_nest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # Emit exactly nfp_nest.dll / nfp_nest.dylib (no "lib" prefix on macOS) to match the P/Invoke name.
 set_target_properties(nfp_nest PROPERTIES PREFIX "")
 if(MSVC)
@@ -132,9 +132,9 @@ endif()
 # entry path (toConfig, modes 0/1/2, snapshot plumbing) without DLL friction.
 option(NFP_BUILD_BENCH "Build the nfp_bench research CLI" OFF)
 if(NFP_BUILD_BENCH)
-    add_executable(nfp_bench bench/nfp_bench.cpp src/capi/nfp_nest_capi.cpp ${ON_CORE_DIR}/tidy_layout.cpp)
+    add_executable(nfp_bench bench/nfp_bench.cpp capi/nfp_nest_capi.cpp ${ON_CORE_DIR}/tidy_layout.cpp)
     target_link_libraries(nfp_bench PRIVATE nest_lib)
-    target_include_directories(nfp_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src ${CMAKE_CURRENT_SOURCE_DIR}/bench)
+    target_include_directories(nfp_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/bench)
     if(MSVC)
         target_compile_definitions(nfp_bench PRIVATE _USE_MATH_DEFINES)
         target_compile_options(nfp_bench PRIVATE /W3 /wd4244 /wd4267 /wd4305)
@@ -145,19 +145,19 @@ endif()
 option(NFP_BUILD_TESTS "Build the nfp_tests regression tests" OFF)
 if(NFP_BUILD_TESTS)
     enable_testing()
-    add_executable(nfp_tests tests/nfp_tests.cpp src/capi/nfp_nest_capi.cpp ${ON_CORE_DIR}/tidy_layout.cpp)
+    add_executable(nfp_tests tests/nfp_tests.cpp capi/nfp_nest_capi.cpp ${ON_CORE_DIR}/tidy_layout.cpp)
     target_link_libraries(nfp_tests PRIVATE nest_lib)
-    target_include_directories(nfp_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_include_directories(nfp_tests PRIVATE ${CMAKE_SOURCE_DIR})
     if(MSVC)
         target_compile_definitions(nfp_tests PRIVATE _USE_MATH_DEFINES)
         target_compile_options(nfp_tests PRIVATE /W3 /wd4244 /wd4267 /wd4305)
     endif()
     # Every part of the C API compiled alone: none may depend on what was included before it (capi/solve.h).
-    set(NFP_CAPI_PARTS src/capi/search.inc src/capi/stage_holes.inc src/capi/stage_tidy.inc src/capi/stage_exact_fit.inc
-        src/capi/stage_thin_outlines.inc src/capi/stage_blocks.inc src/capi/stage_simplified_search.inc)
+    set(NFP_CAPI_PARTS capi/search.inc capi/stage_holes.inc capi/stage_tidy.inc capi/stage_exact_fit.inc
+        capi/stage_thin_outlines.inc capi/stage_blocks.inc capi/stage_simplified_search.inc)
     set_source_files_properties(${NFP_CAPI_PARTS} PROPERTIES LANGUAGE CXX)
     add_library(nfp_capi_parts OBJECT ${NFP_CAPI_PARTS})
-    target_include_directories(nfp_capi_parts PRIVATE ${CMAKE_SOURCE_DIR}/src)
+    target_include_directories(nfp_capi_parts PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/../third_party)
     if(MSVC)
         target_compile_definitions(nfp_capi_parts PRIVATE _USE_MATH_DEFINES)
         target_compile_options(nfp_capi_parts PRIVATE /W3 /wd4244 /wd4267 /wd4305)

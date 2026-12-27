@@ -3,9 +3,9 @@
 // Many equal parts are offered in regular rows (on_core::RegularRows), as many as a sheet takes in one block.
 
 #include "solve.h"
-#include "../../../opennest_core/layout_value.h"
-#include "../../../opennest_core/regular_rows.h"
-#include "../../../opennest_core/tidy_layout.h"
+#include "../../core/layout_value.h"
+#include "../../core/regular_rows.h"
+#include "../../core/tidy_layout.h"
 #include <chrono>
 #include <limits>
 #include <optional>

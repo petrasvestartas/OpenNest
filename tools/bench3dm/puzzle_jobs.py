@@ -9,7 +9,7 @@ half the spacing and then drawn in its own rotation (a quarter turn for half of 
 the others). The pieces of one design therefore fit on one sheet, in one known way among others, and the
 parts of a job fill about 82.5 % of its sheets. Each large piece covers at least a tenth of a sheet.
 
-Used to judge "large parts first" of nest_constructive_cpp (value 65536 of NcParams.flags) through
+Used to judge "large parts first" of OpenNestConstructive (value 65536 of NcParams.flags) through
 constructive_suite.py. Everything here is generated.
 """
 import json

@@ -1,4 +1,4 @@
-"""Write instance files for src/nest_physics_cpp/bench/np_prof.cpp.
+"""Write instance files for src/cpp/collision/bench/np_prof.cpp.
 
     python np_prof_instance.py --sparrow <dir>/swim.json --out swim.txt [--free] [--copies 2]
     python np_prof_instance.py --synthetic rect|ell|gear|mix --n 60 --out job.txt [--sheet 3000x1500]

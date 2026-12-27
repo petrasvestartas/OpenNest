@@ -18,8 +18,8 @@
 // (rotations: 0 = free, k = k equal steps). tools/bench3dm/np_prof_instance.py writes these files from sparrow's
 // JSON instances or as synthetic jobs.
 //
-// Build (one line):  g++ -std=c++20 -O3 -g -fno-omit-frame-pointer -no-pie -pthread -I src/nest_physics_cpp
-//                    src/nest_physics_cpp/bench/np_prof.cpp -o np_prof
+// Build (one line):  g++ -std=c++20 -O3 -g -fno-omit-frame-pointer -no-pie -pthread -I src/cpp/collision
+//                    src/cpp/collision/bench/np_prof.cpp -o np_prof
 #include "../nest_physics_capi.cpp"
 
 #include <cinttypes>

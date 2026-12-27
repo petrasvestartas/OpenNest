@@ -2,7 +2,7 @@
 
 OpenNest2, OpenNestCollision and OpenNestConstructive all run through the nesting job of the core (on_nest_*):
 the same preparation, the same settings, the exact-fit search after Collision and Constructive, the tidy finish.
-The settings are the defaults of src/opennest_2/grasshopper/nest_options_catalog.cs; `settings` overrides them.
+The settings are the defaults of src/api/grasshopper1/components/nest_options_catalog.cs; `settings` overrides them.
 One exception: on a strip Constructive gets its value 2048 (shortest length). Grasshopper has no switch for it, and without
 it the solver keeps the rest across the strip small, so that the length says nothing. `strip=0` gives the plain settings.
 """

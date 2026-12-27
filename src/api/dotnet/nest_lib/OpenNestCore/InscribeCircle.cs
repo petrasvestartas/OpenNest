@@ -6,7 +6,7 @@ namespace nest_rhino_lib
 {
     // Largest circle inside a set of closed polylines; the one with the largest bounding box is the
     // container, the others are holes. The search is done by the C++ core
-    // (src/opennest_core/inscribed_circle.cpp); this moves the outlines into their plane and back.
+    // (src/cpp/core/inscribed_circle.cpp); this moves the outlines into their plane and back.
     public static class InscribeCircle
     {
         public static Circle Compute(List<Polyline> outlines, double precision = 1.0)

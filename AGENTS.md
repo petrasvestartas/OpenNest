@@ -11,14 +11,14 @@ Solver, geometry and packing logic goes in C++. C# and Python only convert data
 and provide the interface: Grasshopper components, Rhino commands, drawing,
 baking, and the compas_nest bindings.
 
-- Shared geometry and layout helpers live in `src/opennest_core`, behind the
+- Shared geometry and layout helpers live in `src/cpp/core`, behind the
   append-only C ABI `on_core_capi.h`. It is compiled into `nfp_nest`, so there
   is no extra library to ship. Do not remove or change an existing entry point.
 - Keep Rhino types out of C++. The interface layer converts to plain arrays.
 - Do not copy an algorithm between Grasshopper 1, Grasshopper 2 and the Rhino
   command. Call the core from all of them.
 - When moving code from C# or Python, compare old and new output first, on
-  ordinary and degenerate input. Then add the piece to `src/opennest_core/tests/core_test.py`, which checks
+  ordinary and degenerate input. Then add the piece to `src/cpp/core/tests/core_test.py`, which checks
   the core against rules and stored results.
 
 # Provenance

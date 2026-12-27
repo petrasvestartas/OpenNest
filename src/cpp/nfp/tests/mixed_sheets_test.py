@@ -17,7 +17,7 @@ import sys
 
 from part_rotations_test import L, RECT, TRI, Params
 
-sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "opennest_core", "tests"))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "core", "tests"))
 from fair_time import Clock  # noqa: E402
 
 SMALL, BIG = (15, 15), (300, 200)

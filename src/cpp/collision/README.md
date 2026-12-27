@@ -12,7 +12,7 @@ several sheets, the passes after the nest and the checks are our own.
 ### Data flow of one `np_nest` call
 
 ```
-host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches are enlarged (opennest_core/unit_scale.h)
+host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches are enlarged (src/cpp/core/unit_scale.h)
                           └► np_nest_units  reads the switches, builds parts and sheets, picks the driver
  1 prepare    build_part (solver/driver.hpp): clean ring ► Polygon ► simplified collision outline
               (geometry/shape_ops.hpp) ► inner circles "poles" (geometry/polygon.hpp, surrogate.hpp).
@@ -91,7 +91,7 @@ host arrays (double) ──► np_nest_impl      jobs drawn in metres or inches 
 
 ```
 python tools/run_tests.py                 # all engines; add --full --base <tag> before a release
-cmake -S src/nest_physics_cpp -B build/np -DNEST_PHYSICS_BUILD_TESTS=ON && cmake --build build/np
+cmake -S src/cpp/collision -B build/np -DNEST_PHYSICS_BUILD_TESTS=ON && cmake --build build/np
 build/np/np_geom_test                     # geometry, loss, contact skin, threads (--old shows the old defects)
 build/np/np_speed_equiv_test              # every speed shortcut against its plain version
 python tools/bench3dm/np_versions.py ...  # quality and CPU time of several versions on one fixed public set

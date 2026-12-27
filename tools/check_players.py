@@ -33,9 +33,9 @@ def block(text, at):
 
 
 class Source:
-    def __init__(self, folder):
+    def __init__(self, *folders):
         self.classes, self.consts = {}, {}
-        for d, _, files in os.walk(os.path.join(ROOT, "src", folder)):
+        for d, _, files in (found for folder in folders for found in os.walk(os.path.join(ROOT, "src", "api", folder))):
             for f in files:
                 if not f.endswith(".cs") or re.search(r"[\\/](obj|bin)([\\/]|$)", d):
                     continue
@@ -91,7 +91,7 @@ class Source:
 
 
 def options():
-    text = open(os.path.join(ROOT, "src/opennest_2/grasshopper/nest_options_catalog.cs"), encoding="utf-8-sig").read()
+    text = open(os.path.join(ROOT, "src/api/grasshopper1/components/nest_options_catalog.cs"), encoding="utf-8-sig").read()
     body = block(text, text.index("new List<NestOption>", text.index("List<NestOption> OpenNest2()")))
     row = r'NestOption\.\w+\("\w+", "([^"]+)"'
 
@@ -101,7 +101,7 @@ def options():
 
 
 def check():
-    one, two, faults, seen = Source("opennest_2"), Source("opennest_gh2"), [], set()
+    one, two, faults, seen = Source("grasshopper1", "dotnet"), Source("grasshopper2"), [], set()
     for f in sorted(glob.glob(os.path.join(ROOT, "docs", "assets", "players", "*.json"))):
         if f.endswith("_gh1.json"):
             continue

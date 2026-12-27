@@ -23,7 +23,7 @@
   <ItemGroup>
     <PackageReference Include="Grasshopper2" Version="9.0.26300.9401" ExcludeAssets="runtime" />
     <!-- opennest_2.gha lies next to the .rhp in the package; OpenNestAssembly.cs loads it from there. -->
-    <ProjectReference Include="..\opennest_2\opennest_2.csproj" Private="false" />
+    <ProjectReference Include="..\grasshopper1\opennest_2.csproj" Private="false" />
     <EmbeddedResource Include="icons\*.svg" />
   </ItemGroup>
 

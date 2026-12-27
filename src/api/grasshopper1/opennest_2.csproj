@@ -63,39 +63,45 @@
 
   <Target Name="PostBuild" AfterTargets="PostBuildEvent">
     <!-- Copy the nest_constructive solver DLL next to the .gha for OpenNestConstructive -->
-    <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../nest_constructive_cpp/build/Release/nest_constructive.dll') " SourceFiles="../nest_constructive_cpp/build/Release/nest_constructive.dll" DestinationFolder="$(TargetDir)" />
+    <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../../cpp/constructive/build/Release/nest_constructive.dll') " SourceFiles="../../cpp/constructive/build/Release/nest_constructive.dll" DestinationFolder="$(TargetDir)" />
     <!-- Copy the nest_physics solver DLL next to the .gha so the component_nest P/Invoke finds it.
          Read from the CMake build dir, exactly like the two engines below. It used to be copied from a
          checked-in `nest_physics.dll` sitting next to this csproj, so every build shipped that stale binary
-         and NOTHING built from src/nest_physics_cpp/ ever reached a user - publish.yml's "Build
+         and NOTHING built from src/cpp/collision/ ever reached a user - publish.yml's "Build
          nest_physics.dll" step produced an artefact no one consumed. -->
-    <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../nest_physics_cpp/build/Release/nest_physics.dll') " SourceFiles="../nest_physics_cpp/build/Release/nest_physics.dll" DestinationFolder="$(TargetDir)" />
+    <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../../cpp/collision/build/Release/nest_physics.dll') " SourceFiles="../../cpp/collision/build/Release/nest_physics.dll" DestinationFolder="$(TargetDir)" />
     <!-- Copy the nfp_nest NFP/SvgNest solver DLL next to the .gha for component_nest2 -->
-    <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../opennest_cpp/build/Release/nfp_nest.dll') " SourceFiles="../opennest_cpp/build/Release/nfp_nest.dll" DestinationFolder="$(TargetDir)" />
+    <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../../cpp/nfp/build/Release/nfp_nest.dll') " SourceFiles="../../cpp/nfp/build/Release/nfp_nest.dll" DestinationFolder="$(TargetDir)" />
     <!-- Copy the nest_spectral 3D FFT solver DLL next to the .gha for OpenNest3DComponent -->
-    <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../nest_spectral_cpp/build/Release/nest_spectral.dll') " SourceFiles="../nest_spectral_cpp/build/Release/nest_spectral.dll" DestinationFolder="$(TargetDir)" />
+    <Copy Condition=" '$(OS)' == 'Windows_NT' AND Exists('../../cpp/packing_3d/build/Release/nest_spectral.dll') " SourceFiles="../../cpp/packing_3d/build/Release/nest_spectral.dll" DestinationFolder="$(TargetDir)" />
     <!-- macOS: the universal (x86_64 + arm64) dylibs, emitted with no "lib" prefix into each engine's build/ root -->
-    <Copy Condition=" '$(OS)' != 'Windows_NT' AND Exists('../opennest_cpp/build/nfp_nest.dylib') " SourceFiles="../opennest_cpp/build/nfp_nest.dylib" DestinationFolder="$(TargetDir)" />
-    <Copy Condition=" '$(OS)' != 'Windows_NT' AND Exists('../nest_physics_cpp/build/nest_physics.dylib') " SourceFiles="../nest_physics_cpp/build/nest_physics.dylib" DestinationFolder="$(TargetDir)" />
-    <Copy Condition=" '$(OS)' != 'Windows_NT' AND Exists('../nest_constructive_cpp/build/nest_constructive.dylib') " SourceFiles="../nest_constructive_cpp/build/nest_constructive.dylib" DestinationFolder="$(TargetDir)" />
-    <Copy Condition=" '$(OS)' != 'Windows_NT' AND Exists('../nest_spectral_cpp/build/nest_spectral.dylib') " SourceFiles="../nest_spectral_cpp/build/nest_spectral.dylib" DestinationFolder="$(TargetDir)" />
+    <Copy Condition=" '$(OS)' != 'Windows_NT' AND Exists('../../cpp/nfp/build/nfp_nest.dylib') " SourceFiles="../../cpp/nfp/build/nfp_nest.dylib" DestinationFolder="$(TargetDir)" />
+    <Copy Condition=" '$(OS)' != 'Windows_NT' AND Exists('../../cpp/collision/build/nest_physics.dylib') " SourceFiles="../../cpp/collision/build/nest_physics.dylib" DestinationFolder="$(TargetDir)" />
+    <Copy Condition=" '$(OS)' != 'Windows_NT' AND Exists('../../cpp/constructive/build/nest_constructive.dylib') " SourceFiles="../../cpp/constructive/build/nest_constructive.dylib" DestinationFolder="$(TargetDir)" />
+    <Copy Condition=" '$(OS)' != 'Windows_NT' AND Exists('../../cpp/packing_3d/build/nest_spectral.dylib') " SourceFiles="../../cpp/packing_3d/build/nest_spectral.dylib" DestinationFolder="$(TargetDir)" />
     <!-- Every copy above is guarded by Exists(...), so a missing engine is a silent no-op and the .gha still
          builds - the P/Invoke then throws DllNotFoundException the first time the component runs, inside
          Rhino, far from the build. Say so at build time instead. CI builds all four engines first (see
          publish.yml steps 3), so these never fire on a release run. -->
-    <Warning Condition=" ('$(OS)' == 'Windows_NT' AND !Exists('../opennest_cpp/build/Release/nfp_nest.dll')) OR ('$(OS)' != 'Windows_NT' AND !Exists('../opennest_cpp/build/nfp_nest.dylib')) "
-             Text="nfp_nest engine not built - OpenNest2 will fail at runtime. Build src/opennest_cpp (docs/developing.md)." />
-    <Warning Condition=" ('$(OS)' == 'Windows_NT' AND !Exists('../nest_physics_cpp/build/Release/nest_physics.dll')) OR ('$(OS)' != 'Windows_NT' AND !Exists('../nest_physics_cpp/build/nest_physics.dylib')) "
-             Text="nest_physics engine not built - OpenNestCollision will fail at runtime. Build src/nest_physics_cpp (docs/developing.md)." />
-    <Warning Condition=" ('$(OS)' == 'Windows_NT' AND !Exists('../nest_constructive_cpp/build/Release/nest_constructive.dll')) OR ('$(OS)' != 'Windows_NT' AND !Exists('../nest_constructive_cpp/build/nest_constructive.dylib')) "
-             Text="nest_constructive engine not built - OpenNestConstructive will fail at runtime. Build src/nest_constructive_cpp (docs/developing.md)." />
-    <Warning Condition=" ('$(OS)' == 'Windows_NT' AND !Exists('../nest_spectral_cpp/build/Release/nest_spectral.dll')) OR ('$(OS)' != 'Windows_NT' AND !Exists('../nest_spectral_cpp/build/nest_spectral.dylib')) "
-             Text="nest_spectral engine not built - OpenNest3D will fail at runtime. Build src/nest_spectral_cpp (docs/developing.md)." />
+    <Warning Condition=" ('$(OS)' == 'Windows_NT' AND !Exists('../../cpp/nfp/build/Release/nfp_nest.dll')) OR ('$(OS)' != 'Windows_NT' AND !Exists('../../cpp/nfp/build/nfp_nest.dylib')) "
+             Text="nfp_nest engine not built - OpenNest2 will fail at runtime. Build src/cpp/nfp (docs/developing.md)." />
+    <Warning Condition=" ('$(OS)' == 'Windows_NT' AND !Exists('../../cpp/collision/build/Release/nest_physics.dll')) OR ('$(OS)' != 'Windows_NT' AND !Exists('../../cpp/collision/build/nest_physics.dylib')) "
+             Text="nest_physics engine not built - OpenNestCollision will fail at runtime. Build src/cpp/collision (docs/developing.md)." />
+    <Warning Condition=" ('$(OS)' == 'Windows_NT' AND !Exists('../../cpp/constructive/build/Release/nest_constructive.dll')) OR ('$(OS)' != 'Windows_NT' AND !Exists('../../cpp/constructive/build/nest_constructive.dylib')) "
+             Text="nest_constructive engine not built - OpenNestConstructive will fail at runtime. Build src/cpp/constructive (docs/developing.md)." />
+    <Warning Condition=" ('$(OS)' == 'Windows_NT' AND !Exists('../../cpp/packing_3d/build/Release/nest_spectral.dll')) OR ('$(OS)' != 'Windows_NT' AND !Exists('../../cpp/packing_3d/build/nest_spectral.dylib')) "
+             Text="nest_spectral engine not built - OpenNest3D will fail at runtime. Build src/cpp/packing_3d (docs/developing.md)." />
   </Target>
 
   <!-- OpenNest3D component icon: embedded so OpenNest3DComponent.Icon finds it by manifest-resource suffix. -->
   <ItemGroup>
-    <EmbeddedResource Include="grasshopper\OpenNest3D.png" />
+    <EmbeddedResource Include="components\OpenNest3D.png" LogicalName="opennest_2.grasshopper.OpenNest3D.png" />
+  </ItemGroup>
+
+  <!-- The classes without a Grasshopper component. -->
+  <ItemGroup>
+    <Compile Include="..\dotnet\nest_lib\**\*.cs;..\dotnet\nest_rhino_lib\**\*.cs" />
+    <EmbeddedResource Include="..\dotnet\nest_rhino_lib\Properties\Resources.resx" LogicalName="opennest_2.nest_rhino_lib.Properties.Resources.resources" />
   </ItemGroup>
 
   <ItemGroup>

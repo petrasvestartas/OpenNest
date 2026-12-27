@@ -5,7 +5,7 @@
     python np_versions.py matrix OUT.jsonl --libs a.so b.so --jobs DIR --seeds 1 2 3 --rounds 4000
     python np_versions.py report OUT.jsonl [...]                           table, and where the last build is worse
 
-Build each version from `git archive <ref> src/nest_physics_cpp src/opennest_core` into its own folder
+Build each version from `git archive <ref> src/cpp/collision src/cpp/core` into its own folder
 (`g++ -std=c++20 -O3 -fPIC -shared -pthread nest_physics_capi.cpp`), never by a checkout. A library whose file
 name starts with `bc2ea14` is called with the interface of June 2026 (no rotation limits per part).
 

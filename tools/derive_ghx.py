@@ -199,7 +199,7 @@ def read_curve(curve_item):
 
 def source_texts(type_guid):
     """Descriptions of a component in the C# source: ({input name: text}, {output name: text})."""
-    for path in glob.glob(os.path.join(ROOT, "src", "opennest_2", "grasshopper", "*.cs")):
+    for path in glob.glob(os.path.join(ROOT, "src", "api", "grasshopper1", "components", "*.cs")):
         text = open(path, encoding="utf-8-sig").read()
         if f'ComponentGuid => new Guid("{type_guid}")'.lower() not in text.lower():
             continue

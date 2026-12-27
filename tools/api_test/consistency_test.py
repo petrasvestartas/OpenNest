@@ -21,17 +21,17 @@ from pathlib import Path
 from api_options import INTERFACES, NO_FIELD, NO_OPTION, NOT_BOUND, OPTIONS, RESULTS
 from api_test import HERE, ROOT, Header
 
-HPP = "examples/cpp_console/opennest.hpp"
-NESTING = "src/opennest_2/nest_lib/OpenNestCore/Nesting.cs"
-CATALOG = "src/opennest_2/grasshopper/nest_options_catalog.cs"
-COMMAND = "src/opennest_commands/OpenNestCommand.cs"
-SERVER = "mcp/src/opennest_mcp/server.py"
+HPP = "src/api/cpp/opennest.hpp"
+NESTING = "src/api/dotnet/nest_lib/OpenNestCore/Nesting.cs"
+CATALOG = "src/api/grasshopper1/components/nest_options_catalog.cs"
+COMMAND = "src/api/rhino_command/OpenNestCommand.cs"
+SERVER = "src/api/mcp/src/opennest_mcp/server.py"
 C_LIST, COMPAS_LIST, TABLE = HERE / "c_api.txt", HERE / "compas_nest_api.json", ROOT / "research" / "API_CONSISTENCY.md"
 SOLVERS = {"NFP": "opennest", "Collision": "opennest_collision", "Constructive": "opennest_constructive"}
-GH1, GH2 = "src/opennest_2/grasshopper/", "src/opennest_gh2/components/"
+GH1, GH2 = "src/api/grasshopper1/components/", "src/api/grasshopper2/components/"
 BUDGET = {"NFP": (GH1 + "component_nest2.cs", GH2 + "OpenNest2Component.cs"), "Collision": (GH1 + "component_nest.cs", GH2 + "OpenNestCollisionComponent.cs"),
           "Constructive": (GH1 + "OpenNestConstructiveComponent.cs", GH2 + "OpenNestConstructiveComponent.cs")}
-WHERE = {"cpp": [HPP], "small": [HPP], "cs": [NESTING], "gh": [CATALOG], "rhino": [COMMAND], "mcp": [SERVER, "mcp/src/opennest_mcp/models.py"]}
+WHERE = {"cpp": [HPP], "small": [HPP], "cs": [NESTING], "gh": [CATALOG], "rhino": [COMMAND], "mcp": [SERVER, "src/api/mcp/src/opennest_mcp/models.py"]}
 
 
 def read(path):

@@ -9,10 +9,10 @@
 #include "NFP.h"
 #include "GeometryUtil.h"
 #include "RectPack.h"
-#include "../../../opennest_core/tidy_layout.h"
-#include "../../../opennest_core/clearance.h"
-#include "../../../opennest_core/unit_scale.h"
-#include "../../../opennest_core/shrink_outline.h"
+#include "../../core/tidy_layout.h"
+#include "../../core/clearance.h"
+#include "../../core/unit_scale.h"
+#include "../../core/shrink_outline.h"
 
 #include <vector>
 #include <memory>

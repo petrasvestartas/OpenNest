@@ -1,6 +1,6 @@
 name: MCP server (PyPI + MCP registry)
 
-# Publishes the Python package in mcp/ as opennest-mcp. Runs only for tags mcp-v<version>, for example mcp-v0.2.0, and
+# Publishes the Python package in src/api/mcp as opennest-mcp. Runs only for tags mcp-v<version>, for example mcp-v0.2.0, and
 # has nothing to do with the Yak release in publish.yml, which runs for pushes to main.
 # A tag on a commit with "[skip ci]" in its message does not start it; then start it by hand for the tag:
 #   gh workflow run mcp.yml --ref mcp-v0.2.0
@@ -28,7 +28,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     defaults:
       run:
-        working-directory: mcp
+        working-directory: src/api/mcp
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
@@ -47,9 +47,9 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF#refs/tags/mcp-v}"
-          grep -qx "version = \"$version\"" mcp/pyproject.toml
-          test "$(jq -r .version mcp/server.json)" = "$version"
-      - run: uv build --out-dir dist mcp
+          grep -qx "version = \"$version\"" src/api/mcp/pyproject.toml
+          test "$(jq -r .version src/api/mcp/server.json)" = "$version"
+      - run: uv build --out-dir dist src/api/mcp
       - uses: actions/upload-artifact@v4
         with:
           name: dist
@@ -93,7 +93,7 @@ jobs:
       - name: Wait until PyPI shows the version
         timeout-minutes: 10
         run: |
-          version="$(jq -r '.packages[0].version' mcp/server.json)"
+          version="$(jq -r '.packages[0].version' src/api/mcp/server.json)"
           until curl -fsS -o /dev/null "https://pypi.org/pypi/opennest-mcp/$version/json"; do sleep 15; done
       - run: ./mcp-publisher login github-oidc
-      - run: cd mcp && ../mcp-publisher publish
+      - run: cd src/api/mcp && ../../../mcp-publisher publish

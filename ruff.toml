@@ -1,6 +1,6 @@
 line-length = 179
 target-version = "py312"
-extend-exclude = ["src/opennest_cpp/src/clipper2", "src/nest_spectral_cpp/third_party"]
+extend-exclude = ["src/cpp/third_party/clipper2", "src/cpp/third_party/pocketfft"]
 
 [lint]
 select = ["E", "F", "I"]

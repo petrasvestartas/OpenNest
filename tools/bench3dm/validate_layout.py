@@ -1,6 +1,6 @@
 """Independent shapely validator for np_bench layouts with IRREGULAR sheet outlines and SHEET HOLES.
 
-np_bench (src/nest_physics_cpp/bench/np_bench.cpp) writes `--json=PATH`: every sheet's TRUE outline and TRUE
+np_bench (src/cpp/collision/bench/np_bench.cpp) writes `--json=PATH`: every sheet's TRUE outline and TRUE
 interior holes (not the engine's keep-out decomposition) and every part's world outer ring + holes. This script
 re-checks the layout with shapely, independent of the engine and of np_bench's own convex-clip measurement:
 

@@ -1,7 +1,7 @@
 // NfpOptions::tidy: when the search is done, loose parts are put where they touch most (on_core::tidy_layout).
 
 #include "solve.h"
-#include "../../../opennest_core/tidy_layout.h"
+#include "../../core/tidy_layout.h"
 #include <chrono>
 #include <set>
 

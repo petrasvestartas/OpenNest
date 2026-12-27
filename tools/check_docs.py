@@ -81,7 +81,7 @@ for gh in (1, 2):
             errors.append(f"{name}: {n} is out of date, run tools/pack_grasshopper_examples.py")
 
 source, classes = {}, {}
-for f in walk(os.path.join(ROOT, "src", "opennest_2"), ".cs"):
+for f in walk(os.path.join(ROOT, "src", "api", "dotnet"), ".cs") + walk(os.path.join(ROOT, "src", "api", "grasshopper1"), ".cs"):
     text = open(f, encoding="utf-8-sig").read()
     classes.update((c, text) for c in re.findall(r"class (\w+)", text))
     for g in re.findall(r'"\{?([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})\}?"', text):
@@ -97,7 +97,7 @@ for f in walk(files, ".ghx"):
             continue
         text += "".join(classes.get(b, "") for b in re.findall(r"class \w+ : (\w+)", text))     # inputs of a shared base class
         if name.startswith(("NestOptions", "OpenNest")):       # inputs built from the shared option code
-            text += '"Options"' + open(os.path.join(ROOT, "src/opennest_2/grasshopper/nest_options_catalog.cs"), encoding="utf-8-sig").read()
+            text += '"Options"' + open(os.path.join(ROOT, "src/api/grasshopper1/components/nest_options_catalog.cs"), encoding="utf-8-sig").read()
         # inputs are bound by position, so an old spelling ("tolerabce") still loads
         for p in (c for c in o.iter("chunk") if c.get("name") in ("param_input", "InputParam")):
             if f'"{get(p, "Name")}"' not in text and not re.match(r"(Attributes|Geometry|tolerabce$)", get(p, "Name")):

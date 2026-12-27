@@ -35,7 +35,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import nfp_job  # noqa: E402
 
-REPO = HERE.parents[2]
+REPO = HERE.parents[3]
 STRIPS = REPO.parent / "sparrow" / "data" / "input"
 VALIDATION = REPO.parent / "wt_validation" / "tools" / "validation"
 

@@ -10,7 +10,7 @@
     <NoWarn>NU1701</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\opennest_gh2\opennest_gh2.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\..\src\api\grasshopper2\opennest_gh2.csproj" ReferenceOutputAssembly="false" SkipGetTargetFrameworkProperties="true" />
     <PackageReference Include="System.Reflection.MetadataLoadContext" Version="8.0.0" />
     <PackageReference Include="Grasshopper2" Version="9.0.26300.9401" ExcludeAssets="all" GeneratePathProperty="true" />
     <PackageReference Include="RhinoCommon" Version="9.0.26300.9401" ExcludeAssets="all" GeneratePathProperty="true" />

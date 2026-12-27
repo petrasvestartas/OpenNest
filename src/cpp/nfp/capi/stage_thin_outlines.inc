@@ -2,7 +2,7 @@
 // (on_core::reduce_ring); the positions hold for the outlines as given. Notches a part of the job can enter stay open.
 
 #include "solve.h"
-#include "../../../opennest_core/clearance.h"
+#include "../../core/clearance.h"
 #include "clipper2/clipper.h"
 
 namespace nfp_capi {

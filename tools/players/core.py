@@ -1,4 +1,4 @@
-"""The nesting job of the core library, called the way the Grasshopper component calls it (src/opennest_core/on_core_capi.h)."""
+"""The nesting job of the core library, called the way the Grasshopper component calls it (src/cpp/core/on_core_capi.h)."""
 import ctypes as C
 import math
 import os

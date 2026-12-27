@@ -7,7 +7,7 @@ using Rhino.Geometry.Collections;
 namespace OpenNestCore
 {
     // Unrolls the faces of a Brep, surface, extrusion or mesh with what is drawn on them. Reads the faces, their trims and joints; the
-    // unrolling itself is done by the C++ core through the class Unroll (src/opennest_core/unroll.cpp).
+    // unrolling itself is done by the C++ core through the class Unroll (src/cpp/core/unroll.cpp).
     public sealed class UnrollRhino
     {
         public List<Brep> Breps { get; } = new List<Brep>();            // one flat surface per part, in a row along x on the world XY plane

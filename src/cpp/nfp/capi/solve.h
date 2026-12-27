@@ -10,7 +10,7 @@
 #include "capi/nfp_nest_capi.h"
 #include "NfpStore.h"
 #include "NfpWorker.h"
-#include "../../../opennest_core/layout_value.h"
+#include "../../core/layout_value.h"
 
 #include <algorithm>
 #include <atomic>

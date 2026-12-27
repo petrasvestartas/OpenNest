@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OWNER = "petrasvestartas"
 GRACE = timedelta(days=2)
-ENGINES = ["src/opennest_cpp", "src/nest_physics_cpp", "src/nest_constructive_cpp", "src/opennest_core"]  # built into compas_nest
+ENGINES = ["src/cpp/nfp", "src/cpp/collision", "src/cpp/constructive", "src/cpp/core"]  # built into compas_nest
 SOURCE = (".c", ".cc", ".cpp", ".h", ".hpp", ".inl")
 errors = []
 
@@ -72,7 +72,7 @@ wanted = [r for r in json.loads(get(f"https://pypi.org/pypi/opennest-mcp/{server
 low, high = re.search(r">=([\d.]+)", wanted), re.search(r"<([\d.]+)", wanted)
 fits = (not low or number(solvers) >= number(low[1])) and (not high or number(solvers) < number(high[1]))
 report(fits, f"opennest-mcp {server} {'accepts' if fits else 'refuses'} compas_nest {solvers} ({wanted})", solvers_date,
-       "Raise the range in mcp/pyproject.toml, test, release the server")
+       "Raise the range in src/api/mcp/pyproject.toml, test, release the server")
 
 # 3 the registry names the newest server
 found = json.loads(get(f"https://registry.modelcontextprotocol.io/v0/servers?search=io.github.{OWNER}/opennest-mcp&version=latest"))["servers"]
@@ -90,7 +90,7 @@ if fits:
     report(good, f"plugins start compas_nest {lock['compas-nest']}, PyPI has {solvers}", solvers_date, f"See the runs of {OWNER}/opennest-mcp-plugin")
 
 # only a note: work on the server that no user has yet
-waiting = git("log", "--format=%h %s", f"mcp-v{server}..HEAD", "--", "mcp/src", "mcp/pyproject.toml").splitlines()
+waiting = git("log", "--format=%h %s", f"mcp-v{server}..HEAD", "--", "src/api/mcp/src", "src/api/mcp/pyproject.toml").splitlines()
 if waiting:
     print(f"note    {len(waiting)} change(s) of the server since {server} are not released:\n        " + "\n        ".join(waiting))
 

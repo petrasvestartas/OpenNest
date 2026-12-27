@@ -37,7 +37,7 @@ OpenNestCollision is a C++ port of these two projects, with our own additions.
 
 ## Geometry libraries (used directly)
 
-- **Clipper2** — Angus Johnson. Polygon clipping & offsetting. Vendored unchanged in `src/opennest_cpp/src/clipper2`: version 2.0.1 with the
+- **Clipper2** — Angus Johnson. Polygon clipping & offsetting. Vendored unchanged in `src/cpp/third_party/clipper2`: version 2.0.1 with the
   repairs after it, commit `46f63917` of 4 March 2026 (without the triangulation source, which is not used). <https://github.com/AngusJohnson/Clipper2>
 
 ## OpenNest
@@ -47,5 +47,5 @@ Original **OpenNest** Grasshopper plugin, the C++ translation, and all enhanceme
 
 ---
 
-Clipper2 is under the Boost Software License 1.0, full text in [src/opennest_cpp/src/clipper2/LICENSE](src/opennest_cpp/src/clipper2/LICENSE).
+Clipper2 is under the Boost Software License 1.0, full text in [src/cpp/third_party/clipper2/LICENSE](src/cpp/third_party/clipper2/LICENSE).
 Each project above keeps its own license. If you redistribute OpenNest, include the upstream licenses for the components you bundle (Clipper2).

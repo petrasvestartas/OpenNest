@@ -1,8 +1,8 @@
 #pragma once
 #include "on_core_capi.h"
 
-#include "../nest_constructive_cpp/include/nest_constructive.h"
-#include "../nest_physics_cpp/nest_physics_capi.h"
+#include "../constructive/include/nest_constructive.h"
+#include "../collision/nest_physics_capi.h"
 
 // The two engines that are not in this library, as functions. See on_set_engines.
 namespace on_core {

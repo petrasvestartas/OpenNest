@@ -9,12 +9,12 @@ their C ABIs (`nest_spectral`, 3D mesh packing, and `nest_constructive` are not 
 | **OpenNest2** | `nfp_nest.dll` | `nfp_nest` | no-fit polygon + genetic algorithm |
 
 It reuses the exact P/Invoke wrappers the Grasshopper plugin uses
-(`opennest_2/nest_lib/NfpNestWrapper`, `.../NestPhysicsWrapper`) so the C-ABI contract has one source of truth.
+(`src/api/dotnet/nest_lib/NfpNestWrapper`, `.../NestPhysicsWrapper`) so the C-ABI contract has one source of truth.
 
 ## What it does
 
 1. Parses the 48-element example `shadoks-CGSHOP2024/sample_polygons.svg` into plain polygon rings
-   (first `<polyline>` = decorative container, skipped — same convention as `nest_physics_cpp/nest_physics.cpp`),
+   (first `<polyline>` = decorative container, skipped — same convention as `src/cpp/collision/nest_physics.cpp`),
    leaving 47 parts.
 2. Flattens them into the flat `int[]`/`double[]` arrays each engine expects (`NestFlatten`).
 3. Runs each solver on a fixed **510×635** sheet (matching the C++ CLI) and reads back the per-part
@@ -46,15 +46,15 @@ cmake --build build --config Release
 or just the two this console needs, one folder at a time:
 
 ```powershell
-cmake -S src/nest_physics_cpp -B src/nest_physics_cpp/build -A x64
-cmake --build src/nest_physics_cpp/build --config Release
+cmake -S src/cpp/collision -B src/cpp/collision/build -A x64
+cmake --build src/cpp/collision/build --config Release
 
-cmake -S src/opennest_cpp -B src/opennest_cpp/build -A x64
-cmake --build src/opennest_cpp/build --config Release
+cmake -S src/cpp/nfp -B src/cpp/nfp/build -A x64
+cmake --build src/cpp/nfp/build --config Release
 ```
 
-Then rebuild this project; the post-build picks up `nest_physics_cpp/build/Release/nest_physics.dll` and
-`opennest_cpp/build/Release/nfp_nest.dll`. Each copy is `Exists()`-guarded, so a missing engine just
+Then rebuild this project; the post-build picks up `src/cpp/collision/build/Release/nest_physics.dll` and
+`src/cpp/nfp/build/Release/nfp_nest.dll`. Each copy is `Exists()`-guarded, so a missing engine just
 disables its workflow instead of failing the build.
 
 ## Transform contract (per placed part)

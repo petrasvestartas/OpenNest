@@ -15,13 +15,13 @@ For developers who build OpenNest from source or contribute to it. A short versi
 >
 > You need the SDK even though most targets are `net7.0` / `net48`: Grasshopper 2 is `net8.0`. Building the `net48` target on Windows works because the projects set `EnableWindowsTargeting=true`.
 
-All engines are **fully self-contained** — no external dependencies. Everything they need is **vendored** in-repo: Clipper2 in `src/opennest_cpp` (`nest_constructive` and `opennest_job` use the same files), pocketfft in `src/nest_spectral_cpp`.
+All engines are **fully self-contained** — no external dependencies. Everything they need is **vendored** in-repo: Clipper2 in `src/cpp/third_party` (`nest_constructive` and `opennest_job` use the same files), pocketfft in `src/cpp/packing_3d`.
 
 ## 2. How the code is organised
 
 OpenNest has two layers:
 
-- **C++ does the work.** The four engines solve the nests. The shared core, `src/opennest_core`, does the geometry around
+- **C++ does the work.** The four engines solve the nests. The shared core, `src/cpp/core`, does the geometry around
   them: offsets, hulls, simplification, sheet layout, box packing, inscribed circles. The core is compiled into
   `nfp_nest`, so there is no extra library to ship.
 - **C# and Python are the interface.** The Grasshopper components, the Rhino command and `compas_nest` read the input,
@@ -52,19 +52,19 @@ NestJob        solve() -> solve_once(), the same steps for every solver
 result         one transform per copy, and the sheet it lies on (on_nest_result_drawn)
 ```
 
-All of this except the engines is in `src/opennest_core/`. It calls `nfp_nest` directly and loads the two other engines as libraries
+All of this except the engines is in `src/cpp/core/`. It calls `nfp_nest` directly and loads the two other engines as libraries
 (`engines.cpp`). Each engine can also be used alone, through its own C header. `nest_spectral`, the 3D engine, does not go through `NestJob`.
 
 ### Where to start reading
 
 | You want to know | Read, in this order |
 | --- | --- |
-| what a solve does | `src/opennest_core/on_core_capi.h` (nesting job), then `NestJob::solve_once` in `src/opennest_core/nest_solve.cpp` |
-| how `nfp_nest` works | [its README](src/opennest_cpp/README.md), then `placeParts` in `src/opennest_cpp/src/worker/place_parts.inc` |
-| how `nest_physics` works | [its README](src/nest_physics_cpp/README.md), then `run_strip` in `src/nest_physics_cpp/solver/driver.hpp` |
-| how `nest_constructive` works | [its README](src/nest_constructive_cpp/README.md), then `Search::construct` in `src/nest_constructive_cpp/engine.cpp` |
-| how `nest_spectral` works | [its README](src/nest_spectral_cpp/README.md), then `src/nest_spectral_cpp/spectral/packer.hpp` |
-| how two layouts are compared | `src/opennest_core/layout_value.h` |
+| what a solve does | `src/cpp/core/on_core_capi.h` (nesting job), then `NestJob::solve_once` in `src/cpp/core/nest_solve.cpp` |
+| how `nfp_nest` works | [its README](src/cpp/nfp/README.md), then `placeParts` in `src/cpp/nfp/worker/place_parts.inc` |
+| how `nest_physics` works | [its README](src/cpp/collision/README.md), then `run_strip` in `src/cpp/collision/solver/driver.hpp` |
+| how `nest_constructive` works | [its README](src/cpp/constructive/README.md), then `Search::construct` in `src/cpp/constructive/engine.cpp` |
+| how `nest_spectral` works | [its README](src/cpp/packing_3d/README.md), then `src/cpp/packing_3d/spectral/packer.hpp` |
+| how two layouts are compared | `src/cpp/core/layout_value.h` |
 
 The `.inc` files of `nfp_nest` are parts of one source file each: `NfpWorker.cpp` and `nfp_nest_capi.cpp` include them.
 Other projects list the sources of the engines by name, so a new `.cpp` file breaks their build until their list follows.
@@ -73,16 +73,16 @@ Other projects list the sources of the engines by name, so a new `.cpp` file bre
 
 | Folder | Builds / contains |
 |---|---|
-| `src/opennest_cpp` | `nfp_nest.dll` — NFP/SVGnest GA engine. Vendored Clipper2 (static). C++17. The C ABI is in `src/capi/nfp_nest_capi.{h,cpp}`. |
-| `src/nest_physics_cpp` | `nest_physics.dll` — physics/overlap-relaxation (collision) solver. Header-only, threads only, no external deps. C++20. C ABI in `nest_physics_capi.{h,cpp}`. |
-| `src/nest_spectral_cpp` | `nest_spectral.dll` — 3D mesh nesting by spectral/FFT packing (the `OpenNest3D` component). Vendored header-only pocketfft; CPU by default, optional cuFFT backend with `-DNEST_SPECTRAL_CUDA=ON`. C++17. C ABI in `nest_spectral_capi.{h,cpp}`. |
-| `src/nest_constructive_cpp` | `nest_constructive.dll` — constructive search on identical rectangular sheets (the `OpenNestConstructive` component). C++17. C ABI in `include/nest_constructive.h`. |
-| `src/opennest_core` | The shared core described above. No library of its own: its sources are compiled into `nfp_nest`. C ABI in `on_core_capi.h`, tests in `tests/core_test.py`. |
-| `src/opennest_job` | `opennest_job` — command-line worker, JSON in and out, on top of `nest_physics`. See [Command line](docs/api/command_line.md). |
-| `src/opennest_2` | `opennest_2.gha` — the C# **Grasshopper 1** plug-in (components) + the shared nesting/`nest_geo`/`nest_sheets` logic the other managed projects reuse. |
-| `src/opennest_commands` | `opennest_commands.rhp` — the **Rhino command** plug-in (`OpenNest` command). Reuses `opennest_2` via a project reference. |
-| `src/opennest_gh2` | `opennest_gh2.rhp` — the **Grasshopper 2** plug-in (Rhino 9 only). Built against the released Grasshopper 2 SDK. |
-| `src/opennest_console` | Console program (`net9.0`) for trying the engines without Rhino. |
+| `src/cpp/nfp` | `nfp_nest.dll` — NFP/SVGnest GA engine. Vendored Clipper2 (static). C++17. The C ABI is in `capi/nfp_nest_capi.{h,cpp}`. |
+| `src/cpp/collision` | `nest_physics.dll` — physics/overlap-relaxation (collision) solver. Header-only, threads only, no external deps. C++20. C ABI in `nest_physics_capi.{h,cpp}`. |
+| `src/cpp/packing_3d` | `nest_spectral.dll` — 3D mesh nesting by spectral/FFT packing (the `OpenNest3D` component). Vendored header-only pocketfft; CPU by default, optional cuFFT backend with `-DNEST_SPECTRAL_CUDA=ON`. C++17. C ABI in `nest_spectral_capi.{h,cpp}`. |
+| `src/cpp/constructive` | `nest_constructive.dll` — constructive search on identical rectangular sheets (the `OpenNestConstructive` component). C++17. C ABI in `include/nest_constructive.h`. |
+| `src/cpp/core` | The shared core described above. No library of its own: its sources are compiled into `nfp_nest`. C ABI in `on_core_capi.h`, tests in `tests/core_test.py`. |
+| `src/cpp/command_line` | `opennest_job` — command-line worker, JSON in and out, on top of `nest_physics`. See [Command line](docs/api/command_line.md). |
+| `src/api/grasshopper1` | `opennest_2.gha` — the C# **Grasshopper 1** plug-in (components) + the shared nesting/`nest_geo`/`nest_sheets` logic the other managed projects reuse. |
+| `src/api/rhino_command` | `opennest_commands.rhp` — the **Rhino command** plug-in (`OpenNest` command). Reuses `opennest_2` via a project reference. |
+| `src/api/grasshopper2` | `opennest_gh2.rhp` — the **Grasshopper 2** plug-in (Rhino 9 only). Built against the released Grasshopper 2 SDK. |
+| `src/api/console` | Console program (`net9.0`) for trying the engines without Rhino. |
 | `tools/` | `gen_example_docs.py` (generates the C++/C# example pages), `pack_examples.py` (zips the per-language download projects), `gen_figures.py` (figures), `gen_players.py` (interactive examples), `test_players.py` (clicks through them), `derive_ghx.py` (the script-made Grasshopper examples), `check_docs.py` (links and example files). |
 | `examples/downloads/{cpp,csharp,python}` | Self-contained, runnable example projects (one per API example) that are zipped into `docs/api/*/downloads/`. |
 | `docs/` | MkDocs Material source. `overrides/` holds the header template override (inline section tabs). |
@@ -115,21 +115,21 @@ Each engine is its own standalone CMake project, so you *can* configure and buil
 ### Windows (MSVC, x64)
 
 ```powershell
-# nfp_nest.dll  ->  src/opennest_cpp/build/Release/nfp_nest.dll
-cmake -S src/opennest_cpp -B src/opennest_cpp/build -A x64
-cmake --build src/opennest_cpp/build --config Release
+# nfp_nest.dll  ->  src/cpp/nfp/build/Release/nfp_nest.dll
+cmake -S src/cpp/nfp -B src/cpp/nfp/build -A x64
+cmake --build src/cpp/nfp/build --config Release
 
-# nest_physics.dll  ->  src/nest_physics_cpp/build/Release/nest_physics.dll
-cmake -S src/nest_physics_cpp -B src/nest_physics_cpp/build -A x64
-cmake --build src/nest_physics_cpp/build --config Release
+# nest_physics.dll  ->  src/cpp/collision/build/Release/nest_physics.dll
+cmake -S src/cpp/collision -B src/cpp/collision/build -A x64
+cmake --build src/cpp/collision/build --config Release
 
-# nest_spectral.dll  ->  src/nest_spectral_cpp/build/Release/nest_spectral.dll
-cmake -S src/nest_spectral_cpp -B src/nest_spectral_cpp/build -A x64
-cmake --build src/nest_spectral_cpp/build --config Release
+# nest_spectral.dll  ->  src/cpp/packing_3d/build/Release/nest_spectral.dll
+cmake -S src/cpp/packing_3d -B src/cpp/packing_3d/build -A x64
+cmake --build src/cpp/packing_3d/build --config Release
 
-# nest_constructive.dll  ->  src/nest_constructive_cpp/build/Release/nest_constructive.dll
-cmake -S src/nest_constructive_cpp -B src/nest_constructive_cpp/build -A x64
-cmake --build src/nest_constructive_cpp/build --config Release
+# nest_constructive.dll  ->  src/cpp/constructive/build/Release/nest_constructive.dll
+cmake -S src/cpp/constructive -B src/cpp/constructive/build -A x64
+cmake --build src/cpp/constructive/build --config Release
 ```
 
 ### macOS (Clang)
@@ -137,14 +137,14 @@ cmake --build src/nest_constructive_cpp/build --config Release
 Drop `-A x64`. To match CI's universal build, pass the OSX arch flag (every engine needs it explicitly):
 
 ```bash
-cmake -S src/opennest_cpp      -B src/opennest_cpp/build      -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"
-cmake --build src/opennest_cpp/build --config Release
+cmake -S src/cpp/nfp      -B src/cpp/nfp/build      -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"
+cmake --build src/cpp/nfp/build --config Release
 
-cmake -S src/nest_physics_cpp  -B src/nest_physics_cpp/build  -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"
-cmake --build src/nest_physics_cpp/build --config Release
+cmake -S src/cpp/collision  -B src/cpp/collision/build  -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"
+cmake --build src/cpp/collision/build --config Release
 
-cmake -S src/nest_spectral_cpp -B src/nest_spectral_cpp/build -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"
-cmake --build src/nest_spectral_cpp/build --config Release
+cmake -S src/cpp/packing_3d -B src/cpp/packing_3d/build -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64"
+cmake --build src/cpp/packing_3d/build --config Release
 ```
 
 ### Linux (GCC)
@@ -152,10 +152,10 @@ cmake --build src/nest_spectral_cpp/build --config Release
 There is no Rhino for Linux, but the engines build there. This is useful for tests and for `compas_nest`:
 
 ```bash
-cmake -S src/opennest_cpp     -B build/nfp     -DCMAKE_BUILD_TYPE=Release
+cmake -S src/cpp/nfp     -B build/nfp     -DCMAKE_BUILD_TYPE=Release
 cmake --build build/nfp --target nfp_nest -j2          # build/nfp/nfp_nest.so
 
-cmake -S src/nest_physics_cpp -B build/physics -DCMAKE_BUILD_TYPE=Release
+cmake -S src/cpp/collision -B build/physics -DCMAKE_BUILD_TYPE=Release
 cmake --build build/physics --target nest_physics -j2  # build/physics/nest_physics.so
 ```
 
@@ -170,9 +170,9 @@ cmake --build build/physics --target nest_physics -j2  # build/physics/nest_phys
 Build them with the .NET SDK:
 
 ```powershell
-dotnet build src/opennest_2/opennest_2.csproj             -c Release   # GH1 components (.gha)
-dotnet build src/opennest_commands/opennest_commands.csproj -c Release   # Rhino command (.rhp)
-dotnet build src/opennest_gh2/opennest_gh2.csproj          -c Release   # Grasshopper 2 (.rhp, Rhino 9)
+dotnet build src/api/grasshopper1/opennest_2.csproj             -c Release   # GH1 components (.gha)
+dotnet build src/api/rhino_command/opennest_commands.csproj -c Release   # Rhino command (.rhp)
+dotnet build src/api/grasshopper2/opennest_gh2.csproj          -c Release   # Grasshopper 2 (.rhp, Rhino 9)
 ```
 
 > **SDK version for Grasshopper 2**
@@ -190,10 +190,10 @@ A `PostBuild` target copies each native engine library next to the `.gha`, strai
 
 | Native lib | Windows source | macOS source |
 |---|---|---|
-| `nest_physics` | `../nest_physics_cpp/build/Release/nest_physics.dll` | `../nest_physics_cpp/build/nest_physics.dylib` |
-| `nfp_nest` | `../opennest_cpp/build/Release/nfp_nest.dll` | `../opennest_cpp/build/nfp_nest.dylib` |
-| `nest_spectral` | `../nest_spectral_cpp/build/Release/nest_spectral.dll` | `../nest_spectral_cpp/build/nest_spectral.dylib` |
-| `nest_constructive` | `../nest_constructive_cpp/build/Release/nest_constructive.dll` | `../nest_constructive_cpp/build/nest_constructive.dylib` |
+| `nest_physics` | `../../cpp/collision/build/Release/nest_physics.dll` | `../../cpp/collision/build/nest_physics.dylib` |
+| `nfp_nest` | `../../cpp/nfp/build/Release/nfp_nest.dll` | `../../cpp/nfp/build/nfp_nest.dylib` |
+| `nest_spectral` | `../../cpp/packing_3d/build/Release/nest_spectral.dll` | `../../cpp/packing_3d/build/nest_spectral.dylib` |
+| `nest_constructive` | `../../cpp/constructive/build/Release/nest_constructive.dll` | `../../cpp/constructive/build/nest_constructive.dylib` |
 
 > **Build the engines before the plug-in**
 >
@@ -258,19 +258,19 @@ by the path of the library, for example `build/nfp/nfp_nest.so`:
 
 | What | Command |
 | --- | --- |
-| Shared core, for example box packing and inscribed circles | `python src/opennest_core/tests/core_test.py <nfp_nest>` |
-| All steps of a nest in one call | `python src/opennest_core/tests/solve_test.py <nfp_nest> <nest_physics> <nest_constructive>` |
-| Cut lines | `python src/opennest_core/tests/cut_lines_test.py <nfp_nest> [<nest_physics>]` |
-| Labels | `python src/opennest_core/tests/labels_test.py <nfp_nest>` |
+| Shared core, for example box packing and inscribed circles | `python src/cpp/core/tests/core_test.py <nfp_nest>` |
+| All steps of a nest in one call | `python src/cpp/core/tests/solve_test.py <nfp_nest> <nest_physics> <nest_constructive>` |
+| Cut lines | `python src/cpp/core/tests/cut_lines_test.py <nfp_nest> [<nest_physics>]` |
+| Labels | `python src/cpp/core/tests/labels_test.py <nfp_nest>` |
 | Plug-in without Rhino, older callers and files | `python tools/plugin_test/plugin_test.py <nfp_nest> <nest_physics> <nest_constructive>` |
-| Flat plates | `python src/opennest_core/tests/plates_test.py <nfp_nest>` |
-| Bodies with pockets, meshes | `python src/opennest_core/tests/bodies_test.py <nfp_nest>` |
-| Repair of drawings | `python src/opennest_core/tests/drawing_test.py <nfp_nest>` |
-| Nest report | `python src/opennest_core/tests/report_test.py <nfp_nest>` |
-| Rotation limits per part | `python src/opennest_cpp/tests/part_rotations_test.py <nfp_nest>` |
-| Input order | `python src/opennest_cpp/tools/input_order_test.py <nfp_nest>` |
-| Input order, strict | `python src/opennest_cpp/tests/strict_order_test.py <nfp_nest>` |
-| `nest_constructive` | `cmake --build src/nest_constructive_cpp/build --config Release`, then `ctest --test-dir src/nest_constructive_cpp/build -C Release` |
+| Flat plates | `python src/cpp/core/tests/plates_test.py <nfp_nest>` |
+| Bodies with pockets, meshes | `python src/cpp/core/tests/bodies_test.py <nfp_nest>` |
+| Repair of drawings | `python src/cpp/core/tests/drawing_test.py <nfp_nest>` |
+| Nest report | `python src/cpp/core/tests/report_test.py <nfp_nest>` |
+| Rotation limits per part | `python src/cpp/nfp/tests/part_rotations_test.py <nfp_nest>` |
+| Input order | `python src/cpp/nfp/tools/input_order_test.py <nfp_nest>` |
+| Input order, strict | `python src/cpp/nfp/tests/strict_order_test.py <nfp_nest>` |
+| `nest_constructive` | `cmake --build src/cpp/constructive/build --config Release`, then `ctest --test-dir src/cpp/constructive/build -C Release` |
 | Grasshopper 2 plug-in: ids, icons, rules for opening Grasshopper 1 files | `dotnet run -c Release --project tools/gh2_test/gh2_test.csproj` |
 | Documentation | `python tools/check_docs.py`, then `mkdocs build --strict` |
 
@@ -278,10 +278,10 @@ Test the command-line worker with an example job, then check the layout it wrote
 between the parts and needs the Python package `shapely`:
 
 ```bash
-cmake -S src/opennest_job -B build/job -DCMAKE_BUILD_TYPE=Release
+cmake -S src/cpp/command_line -B build/job -DCMAKE_BUILD_TYPE=Release
 cmake --build build/job --config Release
-build/job/opennest_job src/opennest_job/examples/clearance.json result.json
-python tools/opennest_job_check.py src/opennest_job/examples/clearance.json result.json
+build/job/opennest_job src/cpp/command_line/examples/clearance.json result.json
+python tools/opennest_job_check.py src/cpp/command_line/examples/clearance.json result.json
 ```
 
 The C++ and C# example programs also work as a quick test of the engines:
@@ -331,16 +331,16 @@ Publishing is automated by the **Build & Publish (Windows + macOS → Yak)** wor
 
 ### MCP server
 
-`mcp/` holds the Python package `opennest-mcp` ([AI (MCP)](docs/mcp.md)). It has its own workflow, `.github/workflows/mcp.yml`,
+`src/api/mcp/` holds the Python package `opennest-mcp` ([AI (MCP)](docs/mcp.md)). It has its own workflow, `.github/workflows/mcp.yml`,
 which runs only for tags `mcp-v<version>`: tests, PyPI, then the MCP registry. For a new version change the number in
-`mcp/pyproject.toml`, `mcp/server.json` and `mcp/desktop/`. The solvers come from the
+`src/api/mcp/pyproject.toml`, `src/api/mcp/server.json` and `src/api/mcp/desktop/`. The solvers come from the
 released `compas_nest`.
 
 After a release with new engines, by hand:
 
 1. compas_nest: move `external/nest` to the release, test, tag, push. PyPI follows.
-2. Only when the first or second number of compas_nest rises: raise its range in `mcp/pyproject.toml` and release the server.
-3. Only when `mcp/` has changed: new version, tag `mcp-v<version>`. PyPI and the registry follow.
+2. Only when the first or second number of compas_nest rises: raise its range in `src/api/mcp/pyproject.toml` and release the server.
+3. Only when `src/api/mcp/` has changed: new version, tag `mcp-v<version>`. PyPI and the registry follow.
 
 The [store plugins](https://github.com/petrasvestartas/opennest-mcp-plugin) follow by themselves within a day. `chain.yml` looks every day and is
 red when a step is more than two days behind: `python tools/check_chain.py`.
@@ -420,7 +420,7 @@ The style follows [COMPAS](https://github.com/compas-dev/compas_framework/tree/c
 - **Functions** have one task and fit on a screen. A block that needs a heading becomes a function with that name. Return early.
 - **Files** have one subject, named in their first lines.
 - **Names** say what a thing is: `free_area`, not `fa`. The same thing has the same name everywhere. C++: types `CamelCase`,
-  the rest `snake_case` (`camelCase` in `src/opennest_cpp`), private members end with `_`.
+  the rest `snake_case` (`camelCase` in `src/cpp/nfp`), private members end with `_`.
 - **Comments** say why, with the number that proves it: "without this the part is lost, because ...". What the code was before
   belongs in the commit message, long measurements in `research/`.
 - **Layouts are results.** A cleanup changes no layout, not even the last digit: keep the order of floating-point operations,

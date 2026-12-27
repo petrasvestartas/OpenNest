@@ -1,5 +1,5 @@
 """Bridge between the bench3dm instance/placements files and the headless `opennest_job` CLI
-(src/opennest_job). Lets the server-side runner be benchmarked with the existing evaluator.
+(src/cpp/command_line). Lets the server-side runner be benchmarked with the existing evaluator.
 
     python -I tools/bench3dm/opennest_job_io.py to-job <instance.json> <job.json>
         [--config gh_np] [--seed 100] [--set fit_mode=3 --set iter_budget=4000 ...] [--sheets N] [--wall S]

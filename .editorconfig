@@ -32,12 +32,12 @@ indent_size = 2
 insert_final_newline = false
 
 # vendored
-[src/opennest_cpp/src/clipper2/**]
+[src/cpp/third_party/clipper2/**]
 indent_size = unset
 insert_final_newline = unset
 trim_trailing_whitespace = unset
 
-[src/nest_spectral_cpp/third_party/**]
+[src/cpp/third_party/pocketfft/**]
 indent_size = unset
 insert_final_newline = unset
 trim_trailing_whitespace = unset

@@ -16,7 +16,7 @@ import time
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-DEFAULT_DLL = HERE.parent.parent / "src/nest_constructive_cpp/build/Release/nest_constructive.dll"
+DEFAULT_DLL = HERE.parent.parent / "src/cpp/constructive/build/Release/nest_constructive.dll"
 
 
 class NcParams(C.Structure):

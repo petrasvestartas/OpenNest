@@ -21,7 +21,7 @@ lapack/reference
 .*project
 .settings
 bin/
-src/opennest_2/bin/
+src/api/grasshopper1/bin/
 
 # External dependencies
 **nest_cpp/external/**
@@ -69,10 +69,10 @@ _probe*/
 _iconcheck/
 
 # nfp_bench research output (keep baseline.csv + repro datasets, ignore the rest)
-src/opennest_cpp/out/*
-!src/opennest_cpp/out/baseline.csv
-!src/opennest_cpp/out/part5.txt
-!src/opennest_cpp/out/tshape.txt
+src/cpp/nfp/out/*
+!src/cpp/nfp/out/baseline.csv
+!src/cpp/nfp/out/part5.txt
+!src/cpp/nfp/out/tshape.txt
 
 out.svg
 **/out.svg

@@ -1,7 +1,7 @@
 #pragma once
 #include <algorithm>
 
-#include "../nest_constructive_cpp/include/nest_constructive.h"
+#include "../constructive/include/nest_constructive.h"
 #include "on_core_capi.h"
 
 // What every solve has to decide around the engines: see "rules of a solve" in on_core_capi.h.

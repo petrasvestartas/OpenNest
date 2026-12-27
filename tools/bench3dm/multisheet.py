@@ -1,4 +1,4 @@
-"""Thin caller of the global multi-sheet search (np_nest_multi, src/nest_physics_cpp/solver/multi_sheet.hpp).
+"""Thin caller of the global multi-sheet search (np_nest_multi, src/cpp/collision/solver/multi_sheet.hpp).
 
   python multisheet.py --instance I.json --sheets 5 --warm incumbent/placements.json --iters 3000 \
       --legs 10 --seed 1 --out out/ms_run1 [--holes-mode 2] [--flags 1] [--env NP_MS_STRATEGY=0]
@@ -20,7 +20,7 @@ sys.path.insert(0, str(HERE))
 import engines as E
 from validate_strict import validate_strict
 
-DEFAULT_DLL = HERE.parents[1] / "src" / "nest_physics_cpp" / "build_ms" / "nest_physics.so"
+DEFAULT_DLL = HERE.parents[1] / "src" / "cpp" / "collision" / "build_ms" / "nest_physics.so"
 
 
 def bind(lib):

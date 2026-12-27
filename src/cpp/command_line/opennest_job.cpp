@@ -15,7 +15,7 @@
 #include "json_mini.hpp"
 #include "nest_physics_capi.h"
 #include "on_core_capi.h"     // on_nest_exact_fit: parts that fill a sheet exactly
-#include "clipper2/clipper.h" // vendored in src/opennest_cpp/src (margin offsets)
+#include "clipper2/clipper.h" // margin offsets
 
 #include <algorithm>
 #include <atomic>

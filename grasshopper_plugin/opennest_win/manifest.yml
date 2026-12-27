@@ -37,7 +37,7 @@ url: https://ko-fi.com/petrasvestartas
 #      the assembly guid 73f7a328-... for the .NET Core .gha we actually ship; 0.15.2 reads GH_AssemblyInfo
 #      out of the .NET Core .gha too and adds 69663e7d-... instead. Neither ever adds both. Declaring both
 #      here is what makes the shipped metadata independent of which yak built the package.
-# 69663e7d-... is opennest_2Info.Id (src/opennest_2/opennest_2Info.cs) - the id Grasshopper actually writes
+# 69663e7d-... is opennest_2Info.Id (src/api/grasshopper1/opennest_2Info.cs) - the id Grasshopper actually writes
 # into documents (every saved .ghx carries it as Library/Id and as each object's "Lib") and therefore the one
 # restore searches for. 73f7a328-... is the assembly-guid fallback every published version has carried;
 # keeping it preserves `yak search guid:73f7a328-...`. Both are OpenNest's own ids - no collision risk.

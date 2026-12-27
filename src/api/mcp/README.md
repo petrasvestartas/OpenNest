@@ -62,7 +62,7 @@ Works on your computer: no network, no usage data, your files stay where they ar
 ## Develop
 
 ```sh
-cd mcp
+cd src/api/mcp
 uv run --group dev pytest
 ```
 

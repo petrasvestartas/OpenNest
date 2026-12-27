@@ -36,8 +36,8 @@ def load(path, name):
     return m
 
 
-order = load(ROOT / "src/opennest_cpp/tools/input_order_test.py", "input_order_test")
-cut_test = load(ROOT / "src/opennest_core/tests/cut_lines_test.py", "cut_lines_test")
+order = load(ROOT / "src/cpp/nfp/tools/input_order_test.py", "input_order_test")
+cut_test = load(ROOT / "src/cpp/core/tests/cut_lines_test.py", "cut_lines_test")
 rect = lambda w, h: [[0, 0], [w, 0], [w, h], [0, h]]
 ints = lambda v: (C.c_int * max(1, len(v)))(*v)
 dbls = lambda v: (C.c_double * max(1, len(v)))(*v)

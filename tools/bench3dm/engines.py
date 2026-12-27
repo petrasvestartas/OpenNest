@@ -15,9 +15,9 @@ The DLLs print diagnostics on the process stdout/stderr; run_matrix.py runs this
 subprocess and captures that output into engine_stdout.txt.
 
 C ABIs mirrored here (keep in sync):
-  src/nest_physics_cpp/nest_physics_capi.h      (NpParams, np_nest, np_nest_prio, np_last_quality,
+  src/cpp/collision/nest_physics_capi.h      (NpParams, np_nest, np_nest_prio, np_last_quality,
                                                  np_last_prio, np_cancel ...)
-  src/opennest_cpp/src/capi/nfp_nest_capi.h     (NfpParams, nfp_nest, nfp_cancel ...)
+  src/cpp/nfp/capi/nfp_nest_capi.h     (NfpParams, nfp_nest, nfp_cancel ...)
 """
 from __future__ import annotations
 
@@ -48,8 +48,8 @@ ENGINE_NFP = "nfp_nest"
 DLL_NAMES = {ENGINE_NP: "nest_physics.dll", ENGINE_NFP: "nfp_nest.dll"}
 DLL_ENV = {ENGINE_NP: "BENCH3DM_NP_DLL", ENGINE_NFP: "BENCH3DM_NFP_DLL"}
 DLL_FALLBACK = {
-    ENGINE_NP: REPO / "src" / "nest_physics_cpp" / "build" / "Release" / "nest_physics.dll",
-    ENGINE_NFP: REPO / "src" / "opennest_cpp" / "build" / "Release" / "nfp_nest.dll",
+    ENGINE_NP: REPO / "src" / "cpp" / "collision" / "build" / "Release" / "nest_physics.dll",
+    ENGINE_NFP: REPO / "src" / "cpp" / "nfp" / "build" / "Release" / "nfp_nest.dll",
 }
 DLL_BASELINE_DIR = HERE / "out" / "dll_baseline"
 

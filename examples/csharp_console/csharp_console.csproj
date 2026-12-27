@@ -18,14 +18,14 @@
        Covers MSVC (build/Release/), single-config (build/), and Unix (.dylib/.so). -->
   <Target Name="CopyNativeLibs" AfterTargets="Build">
     <ItemGroup>
-      <NativeLib Include="..\..\src\opennest_cpp\build\Release\nfp_nest.dll" />
-      <NativeLib Include="..\..\src\opennest_cpp\build\nfp_nest.dll" />
-      <NativeLib Include="..\..\src\opennest_cpp\build\nfp_nest.dylib" />
-      <NativeLib Include="..\..\src\opennest_cpp\build\nfp_nest.so" />
-      <NativeLib Include="..\..\src\nest_physics_cpp\build\Release\nest_physics.dll" />
-      <NativeLib Include="..\..\src\nest_physics_cpp\build\nest_physics.dll" />
-      <NativeLib Include="..\..\src\nest_physics_cpp\build\nest_physics.dylib" />
-      <NativeLib Include="..\..\src\nest_physics_cpp\build\nest_physics.so" />
+      <NativeLib Include="..\..\src\cpp\nfp\build\Release\nfp_nest.dll" />
+      <NativeLib Include="..\..\src\cpp\nfp\build\nfp_nest.dll" />
+      <NativeLib Include="..\..\src\cpp\nfp\build\nfp_nest.dylib" />
+      <NativeLib Include="..\..\src\cpp\nfp\build\nfp_nest.so" />
+      <NativeLib Include="..\..\src\cpp\collision\build\Release\nest_physics.dll" />
+      <NativeLib Include="..\..\src\cpp\collision\build\nest_physics.dll" />
+      <NativeLib Include="..\..\src\cpp\collision\build\nest_physics.dylib" />
+      <NativeLib Include="..\..\src\cpp\collision\build\nest_physics.so" />
     </ItemGroup>
     <Copy SourceFiles="@(NativeLib)" DestinationFolder="$(OutDir)" SkipUnchangedFiles="true"
           Condition="Exists('%(NativeLib.Identity)')" />

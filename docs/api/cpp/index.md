@@ -18,7 +18,7 @@ int main() {
 
 The options and defaults are those of the C# class [`Nesting`](../csharp/14_all_solvers.md). `nesting` supersedes `opennest_nfp` and `opennest_collision`; old programs keep running.
 
-One header: [`opennest.hpp`](https://github.com/petrasvestartas/OpenNest/blob/main/examples/cpp_console/opennest.hpp). The engine libraries lie next to the program.
+One header: [`opennest.hpp`](https://github.com/petrasvestartas/OpenNest/blob/main/src/api/cpp/opennest.hpp). The engine libraries lie next to the program.
 
 ## Examples with the plain C functions
 

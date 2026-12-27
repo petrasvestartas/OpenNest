@@ -1,6 +1,6 @@
 """Rhino curve -> nesting ring conversion, mirroring the OpenNest GH plugin (rhino3dm + shapely).
 
-Mirrors (see src/opennest_2/nest_rhino_lib):
+Mirrors (see src/api/dotnet/nest_rhino_lib):
   curve_explode.MakeCurveSegments (recursive): PolyCurve -> RemoveNesting + Explode, PolylineCurve -> one
       LineCurve per span, other polyline-able curves -> spans, Arc/Line as is, anything else whole
       (rhino3dm cannot split a NURBS at C1 kinks; the input jobs contain none).

@@ -5,7 +5,7 @@ using Rhino.Geometry;
 
 namespace OpenNestCore
 {
-    // Drawings: curves are laid into planes here. Joining, doubles, gaps and sorting are done by the C++ core (src/opennest_core/drawing.cpp).
+    // Drawings: curves are laid into planes here. Joining, doubles, gaps and sorting are done by the C++ core (src/cpp/core/drawing.cpp).
     public sealed partial class Prepare
     {
         private const string FLATTENED = "curve at another height or not flat, seen from above";

@@ -1,8 +1,8 @@
 // Rhino-free reproduction harness for OpenNestCollision (nest_physics.dll / .dylib).
 //
 // Drives np_nest through the SAME C ABI + the SAME argument marshalling that
-// src/opennest_2/nest_lib/NestPhysicsWrapper/NestPhysicsWrapper.cs uses, and reassembles the world
-// placement exactly like NpRun.PartTransform in src/opennest_2/grasshopper/component_nest.cs:
+// src/api/dotnet/nest_lib/NestPhysicsWrapper/NestPhysicsWrapper.cs uses, and reassembles the world
+// placement exactly like NpRun.PartTransform in src/api/grasshopper1/components/component_nest.cs:
 //
 //     world = Translation(sheetOrigin[sid]) * Translation(tx,ty) * Rotation(angle) * to_xy
 //
@@ -11,11 +11,11 @@
 // HOST-side reassembly, it catches the whole class of bug where the solver's own numbers are fine but
 // the sheet the part is reported on is wrong — which is exactly what --sw2/--sh2 exercises.
 //
-// Metrics mirror src/opennest_cpp/bench/nfp_bench.cpp: placed count, per-sheet distribution,
+// Metrics mirror src/cpp/nfp/bench/nfp_bench.cpp: placed count, per-sheet distribution,
 // pairwise overlap area (exact, convex clip), and out-of-bounds area.
 //
 // Build (opt-in; never part of the shipped DLL build):
-//     cmake -S src/nest_physics_cpp -B build -A x64 -DNEST_PHYSICS_BUILD_BENCH=ON
+//     cmake -S src/cpp/collision -B build -A x64 -DNEST_PHYSICS_BUILD_BENCH=ON
 //     cmake --build build --config Release --target np_bench
 //
 // Regression cases that matter:

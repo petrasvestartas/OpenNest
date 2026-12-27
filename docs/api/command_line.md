@@ -7,15 +7,15 @@ OpenNest without Rhino, with the collision solver: one JSON job in, one JSON res
 Build and run it from the repository root (on Windows add `-A x64` and `--config Release`):
 
 ```sh
-cmake -S src/opennest_job -B build/opennest_job -DCMAKE_BUILD_TYPE=Release
+cmake -S src/cpp/command_line -B build/opennest_job -DCMAKE_BUILD_TYPE=Release
 cmake --build build/opennest_job -j
-./build/opennest_job/opennest_job src/opennest_job/examples/clearance.json result.json
+./build/opennest_job/opennest_job src/cpp/command_line/examples/clearance.json result.json
 ```
 
 The repository has two example jobs:
-[small.json](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_job/examples/small.json) (mixed parts,
+[small.json](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/command_line/examples/small.json) (mixed parts,
 sheet with a hole) and
-[clearance.json](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_job/examples/clearance.json) (spacing
+[clearance.json](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/command_line/examples/clearance.json) (spacing
 and margin).
 
 ## A job
@@ -51,7 +51,7 @@ and margin).
 | `limits.wall_seconds` | Time limit |
 
 Unknown keys are refused, so a typing error cannot go unnoticed. The
-[README](https://github.com/petrasvestartas/OpenNest/blob/main/src/opennest_job/README.md) lists every parameter.
+[README](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/command_line/README.md) lists every parameter.
 
 ## The result
 

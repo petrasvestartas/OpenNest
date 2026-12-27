@@ -5,7 +5,7 @@
   python tools/release.py preflight                  before a push: authors, private paths, changelog heading, size of new files
   python tools/release.py yak 2.110.0                waits until Yak lists all four packages
   python tools/release.py pypi compas-nest 0.7.0     waits until PyPI lists the version
-  python tools/release.py mcp-version 0.5.2 0.6.4    writes the version into all files of mcp/ and the oldest compas_nest it takes
+  python tools/release.py mcp-version 0.5.2 0.6.4    writes the version into all files of src/api/mcp and the oldest compas_nest it takes
 
 Publishes nothing. Needs git, and gh for the state of the GitHub checks.
 """
@@ -92,11 +92,11 @@ def preflight():
 def mcp_version(version, compas):
     low = tuple(int(n) for n in compas.split("."))
     edits = {
-        "mcp/pyproject.toml": [(r'(?m)^version = "[^"]+"', f'version = "{version}"', 1),
+        "src/api/mcp/pyproject.toml": [(r'(?m)^version = "[^"]+"', f'version = "{version}"', 1),
                                (r'"compas_nest>=[^"]+"', f'"compas_nest>={compas},<{low[0]}.{low[1] + 1}"', 1)],
-        "mcp/server.json": [(r'"version": "[^"]+"', f'"version": "{version}"', 2)],
-        "mcp/desktop/manifest.json": [(r'(?m)^  "version": "[^"]+"', f'  "version": "{version}"', 1)],
-        "mcp/desktop/pyproject.toml": [(r'(?m)^version = "[^"]+"', f'version = "{version}"', 1),
+        "src/api/mcp/server.json": [(r'"version": "[^"]+"', f'"version": "{version}"', 2)],
+        "src/api/mcp/desktop/manifest.json": [(r'(?m)^  "version": "[^"]+"', f'  "version": "{version}"', 1)],
+        "src/api/mcp/desktop/pyproject.toml": [(r'(?m)^version = "[^"]+"', f'version = "{version}"', 1),
                                        (r'"opennest-mcp==[^"]+"', f'"opennest-mcp=={version}"', 1)],
     }
     texts = {}

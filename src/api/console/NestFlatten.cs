@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace OpenNestConsole
 {
-    // Rhino-free analogue of NpRun.Flatten (opennest_2/grasshopper/component_nest.cs:578): turns a list
+    // Rhino-free analogue of NpRun.Flatten (src/api/grasshopper1/components/component_nest.cs:578): turns a list
     // of plain polygon rings into the flat int[]/double[] arrays both C ABIs expect. v1 = outer rings only
     // (no part/sheet holes); each part has quantity 1. The array layout matches the wrappers exactly.
     internal static class NestFlatten

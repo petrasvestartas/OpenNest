@@ -1,7 +1,7 @@
 // Randomised equivalence tests for the speed short cuts of the collision solver: every short cut is compared with
 // the plain code it replaces, which is kept here. Exit code 0 = all equal.
 //
-//   g++ -std=c++20 -O2 -pthread -I src/nest_physics_cpp src/nest_physics_cpp/bench/np_speed_equiv_test.cpp -o t && ./t
+//   g++ -std=c++20 -O2 -pthread -I src/cpp/collision src/cpp/collision/bench/np_speed_equiv_test.cpp -o t && ./t
 //
 // Covered: point in polygon (clear-miss skip), edge against the four quadrants (shared ranges), the pole sum that
 // stops early (lower bound, and the full value when it is not stopped), the distance of the pole search (one square

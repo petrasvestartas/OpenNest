@@ -33,10 +33,10 @@ function(use_engine header target folder include)
     endif()
 endfunction()
 
-use_engine("nfp_nest_capi.h"      nfp_nest          opennest_cpp          opennest_cpp/src)
-use_engine("nest_physics_capi.h"  nest_physics      nest_physics_cpp      nest_physics_cpp)
-use_engine("nest_constructive.h"  nest_constructive nest_constructive_cpp nest_constructive_cpp/include)
-use_engine("nest_spectral_capi.h" nest_spectral     nest_spectral_cpp     nest_spectral_cpp)
+use_engine("nfp_nest_capi.h"      nfp_nest          cpp/nfp          cpp/nfp)
+use_engine("nest_physics_capi.h"  nest_physics      cpp/collision    cpp/collision)
+use_engine("nest_constructive.h"  nest_constructive cpp/constructive cpp/constructive/include)
+use_engine("nest_spectral_capi.h" nest_spectral     cpp/packing_3d   cpp/packing_3d)
 
 # The shared core is part of nfp_nest; its functions have their own header, on_core_capi.h.
-target_include_directories(example PRIVATE ${opennest_SOURCE_DIR}/src/opennest_core)
+target_include_directories(example PRIVATE ${opennest_SOURCE_DIR}/src/cpp/core)

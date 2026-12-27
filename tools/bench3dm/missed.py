@@ -38,7 +38,7 @@ ANGLES = 240                    # most angles of a freely turning part
 
 
 def library():
-    source, clipper = HERE / "missed_fit.cpp", ROOT / "src" / "opennest_cpp" / "src"
+    source, clipper = HERE / "missed_fit.cpp", ROOT / "src" / "cpp" / "third_party"
     target = ROOT / "build" / "bench" / f"missed_{hashlib.sha256(source.read_bytes()).hexdigest()[:10]}.so"
     if not target.exists():
         target.parent.mkdir(parents=True, exist_ok=True)

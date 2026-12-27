@@ -10,11 +10,11 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 obj="${1:-$root/build/web}"
 out="$root/docs/javascripts/wasm"
-src="$root/src"; nfp="$src/opennest_cpp"; web="$root/tools/web"
+src="$root/src/cpp"; nfp="$src/nfp"; web="$root/tools/web"
 mkdir -p "$obj" "$out"
 
 flags=(-std=c++20 -include "$web/std.h" -DNDEBUG -DOPENNEST_WEB -fwasm-exceptions -flto -ffp-contract=off -fno-math-errno
-       -I"$src" -I"$src/opennest_core" -I"$nfp/src" -I"$nfp/src/capi" -I"$src/nest_constructive_cpp/include")
+       -I"$src" -I"$src/core" -I"$nfp" -I"$nfp/capi" -I"$src/third_party" -I"$src/constructive/include")
 link=(-fwasm-exceptions -flto -sMODULARIZE -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH -sSTACK_SIZE=4MB
       -sMALLOC=emmalloc -sFILESYSTEM=0 -sEXPORTED_RUNTIME_METHODS=HEAPF64,HEAP32,UTF8ToString --js-library "$web/library.js")
 objects=()
@@ -28,11 +28,11 @@ cc() {   # level, source, further flags
 }
 
 fast="${WEB_OPT:--O2}"
-for f in clipper.engine clipper.offset clipper.rectclip; do cc "$fast" "$nfp/src/clipper2/$f.cpp"; done
-for f in GeometryUtil NfpWorker GeneticAlgorithm NestingEngine NestingContext; do cc "$fast" "$nfp/src/$f.cpp"; done
-cc "$fast" "$nfp/src/capi/nfp_nest_capi.cpp"
+for f in clipper.engine clipper.offset clipper.rectclip; do cc "$fast" "$src/third_party/clipper2/$f.cpp"; done
+for f in GeometryUtil NfpWorker GeneticAlgorithm NestingEngine NestingContext; do cc "$fast" "$nfp/$f.cpp"; done
+cc "$fast" "$nfp/capi/nfp_nest_capi.cpp"
 for f in on_core_capi box_packing clearance cut_lines drawing engines fewer_sheets inscribed_circle mesh_faces nest_job nest_solve nest_report nurbs_surface oriented_box outline_simplify part_labels plates quick_hull3 ring_math sheet_groups constructive_fill sheet_layout surface_develop tidy_layout unroll; do
-    cc -Os "$src/opennest_core/$f.cpp"
+    cc -Os "$src/core/$f.cpp"
 done
 cc -Os "$web/common_web.cpp"
 shared=("${objects[@]}")   # the job and its geometry need the NFP sources; the linker drops what a module does not use
@@ -48,16 +48,16 @@ cc -Os "$web/nfp_web.cpp"
 module nfp _web_solve_nfp,_web_regions
 
 objects=("${shared[@]}")
-cc "$fast" "$web/collision_web.cpp" -I"$src/nest_physics_cpp"
+cc "$fast" "$web/collision_web.cpp" -I"$src/collision"
 module collision _web_solve_collision,_web_circles
 
 objects=("${shared[@]}")
-cc "$fast" "$src/nest_constructive_cpp/geometry.cpp"
-cc "$fast" "$src/nest_constructive_cpp/engine.cpp"
-cc "$fast" "$src/nest_constructive_cpp/capi.cpp"
+cc "$fast" "$src/constructive/geometry.cpp"
+cc "$fast" "$src/constructive/engine.cpp"
+cc "$fast" "$src/constructive/capi.cpp"
 cc -Os "$web/constructive_web.cpp"
 module constructive _web_solve_constructive,_web_positions,_nc_last_error
 
 em++ "${flags[@]}" "$fast" "${link[@]}" -sEXPORT_NAME=OpenNestWasm_3d -sEXPORTED_FUNCTIONS=_malloc,_free,_nest_spectral \
-    -I"$src/nest_spectral_cpp" "$src/nest_spectral_cpp/nest_spectral_capi.cpp" -DPOCKETFFT_NO_MULTITHREADING -o "$out/opennest_3d.js"
+    -I"$src/packing_3d" "$src/packing_3d/nest_spectral_capi.cpp" -DPOCKETFFT_NO_MULTITHREADING -o "$out/opennest_3d.js"
 ls -l "$out"
