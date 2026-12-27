@@ -594,13 +594,16 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
         return true;
     };
 
+    // After a stop no part slides any more. The layout is valid between any two slides.
+    auto stopped = [] { return g_cancel.load(std::memory_order_relaxed); };
+
     if (!g_compact_multidir) {
         // ===== BASELINE 2-direction bottom-left slide (verbatim; this path == prior `compact 1`). =====
         const int SWEEPS = 24;
         // Slide part i maximally along one axis (xaxis => -x, else -y). Returns the distance moved.
         auto slide = [&](int i, bool xaxis) -> f32 {
             f32 maxd = xaxis ? ps[i].poly.bbox.x_min : ps[i].poly.bbox.y_min;  // can't cross the 0 wall
-            if (maxd <= TOL) return 0.0f;
+            if (maxd <= TOL || stopped()) return 0.0f;
             Polygon t = ps[i].poly;
             auto pose_at = [&](f32 d) { RigidTransform dt = ps[i].dt; (xaxis ? dt.tx : dt.ty) -= d; return dt; };
             auto feasible = [&](f32 d) -> bool {
@@ -652,7 +655,7 @@ inline void compact_left(Layout& live, f32 sheet_w, f32 sheet_h, const std::vect
                 if (t.bbox.x_max > width_cap + TOL) return false;               // never widen the strip
                 return is_free(t);
             };
-            if (maxd <= TOL) return 0.0f;
+            if (maxd <= TOL || stopped()) return 0.0f;
             look_ahead(i, ux * maxd, uy * maxd);
             if (!feasible(0.0f)) return 0.0f;
             f32 lo = 0.0f, hi = maxd, best = 0.0f;
