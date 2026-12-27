@@ -1,4 +1,4 @@
-﻿using Rhino.Geometry;
+using Rhino.Geometry;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -69,7 +69,6 @@ namespace nest_lib
             {
                 Mesh[] meshes = Mesh.CreateFromBrep(B);
 
-
                 Mesh mesh = new Mesh();
                 foreach (Mesh m in meshes)
                     mesh.Append(m);
@@ -83,8 +82,6 @@ namespace nest_lib
                     len[i] = polylines[i].Length;
                 }
                 Array.Sort(len, polylines);
-
-
 
                 return new Polyline[] { polylines[polylines.Length - 1] };
             }
@@ -101,8 +98,6 @@ namespace nest_lib
                 len[i] = polylines[i].Length;
             }
             Array.Sort(len, polylines);
-
-
 
             return new Polyline[] { polylines[polylines.Length - 1] };
         }
@@ -176,7 +171,6 @@ namespace nest_lib
 
             //Get average plane for loop of cross product
             plane = new Plane(projectedPolyline[0], AverageNormal(projectedPolyline));
-
 
             return new Tuple<Polyline, Plane>(projectedPolyline, plane);
         }

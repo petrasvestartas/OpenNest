@@ -51,11 +51,13 @@ namespace opennest_2
         {
             var solver = new Param_Integer
             {
-                Name = "Solver", NickName = "Solver",
+                Name = "Solver",
+                NickName = "Solver",
                 Description = "Which solver these options are for. -1 = Auto (follow the solver this output is wired into); "
                             + "0 = OpenNest2 (NFP + genetic algorithm); 1 = OpenNestCollision (physics); 2 = OpenNestConstructive (part by part). "
                             + "Changing it swaps the inputs below to that solver's option set.",
-                Access = GH_ParamAccess.item, Optional = true,
+                Access = GH_ParamAccess.item,
+                Optional = true,
             };
             solver.AddNamedValue("Auto (follow wired solver)", SOLVER_AUTO);
             solver.AddNamedValue("OpenNest2 (NFP-GA)", SOLVER_OPENNEST2);

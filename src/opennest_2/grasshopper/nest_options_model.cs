@@ -34,16 +34,26 @@ namespace opennest_2
         public static NestOption Choice(string key, string label, string[] labels, string[] tokens, int sel, string tip = null)
             => new NestOption
             {
-                Key = key, Label = label, Kind = NestOptionKind.Choice, Tooltip = tip,
-                ChoiceLabels = new List<string>(labels), ChoiceTokens = new List<string>(tokens),
+                Key = key,
+                Label = label,
+                Kind = NestOptionKind.Choice,
+                Tooltip = tip,
+                ChoiceLabels = new List<string>(labels),
+                ChoiceTokens = new List<string>(tokens),
                 SelectedIndex = ClampI(sel, 0, tokens.Length - 1)
             };
 
         public static NestOption Number(string key, string label, double value, double min, double max, int dec, string tip = null)
             => new NestOption
             {
-                Key = key, Label = label, Kind = NestOptionKind.Number, Tooltip = tip,
-                Value = ClampD(value, min, max), Min = min, Max = max, Decimals = dec
+                Key = key,
+                Label = label,
+                Kind = NestOptionKind.Number,
+                Tooltip = tip,
+                Value = ClampD(value, min, max),
+                Min = min,
+                Max = max,
+                Decimals = dec
             };
 
         public static NestOption Text(string key, string label, string value, string tip = null)

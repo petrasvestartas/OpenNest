@@ -184,8 +184,14 @@ namespace OpenNestCore
                 {
                     if (role[c] != 0) continue;
                     var inside = Enumerable.Range(0, n[0]).Where(k => outline[k] == c).ToLookup(k => role[k], k => chains[k]);
-                    Add(bodies, new FlatPlates.Body { Rings = chains[c].Concat(inside[1].SelectMany(l => l)).ToArray(), Engravings = inside[2].SelectMany(l => l).ToArray(),
-                                                      Up = up, Drawing = true, Kind = Kind(items[owner[c]].Name) }, owner[c], false);
+                    Add(bodies, new FlatPlates.Body
+                    {
+                        Rings = chains[c].Concat(inside[1].SelectMany(l => l)).ToArray(),
+                        Engravings = inside[2].SelectMany(l => l).ToArray(),
+                        Up = up,
+                        Drawing = true,
+                        Kind = Kind(items[owner[c]].Name)
+                    }, owner[c], false);
                 }
             }
         }

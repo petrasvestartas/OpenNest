@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 using Grasshopper.Kernel;
@@ -8,23 +8,28 @@ using OpenNestCore;
 
 namespace opennest_2
 {
-    public class Unroll : GH_Component {
-        public override Guid ComponentGuid {
+    public class Unroll : GH_Component
+    {
+        public override Guid ComponentGuid
+        {
             get { return new Guid("3718d679-f4f1-10ee-4c0f-84ad2b4e7811"); }
         }
         public override GH_Exposure Exposure => GH_Exposure.octonary;
 
-        protected override System.Drawing.Bitmap Icon {
-            get {
-
+        protected override System.Drawing.Bitmap Icon
+        {
+            get
+            {
                 return Properties.Resources.unroll;
             }
         }
 
-        public Unroll() : base("Unroll", "Unroll", "Lays a Brep, surface or mesh flat: planes, cylinders, cones and other faces that bend in one direction only. Curves, points and text on it go along.", "Params", "OpenNest2") {
+        public Unroll() : base("Unroll", "Unroll", "Lays a Brep, surface or mesh flat: planes, cylinders, cones and other faces that bend in one direction only. Curves, points and text on it go along.", "Params", "OpenNest2")
+        {
         }
 
-        protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager) {
+        protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
+        {
             pManager.AddGenericParameter("Mesh or Brep", "M or B", "Mesh or Brep to unroll.", 0);
             pManager.AddCurveParameter("Curves", "C", "Curves to unroll along with the surface", GH_ParamAccess.list);
             pManager.AddPointParameter("Points", "P", "Points to unroll along with the surface", GH_ParamAccess.list);
@@ -36,7 +41,8 @@ namespace opennest_2
             for (int i = 0; i < pManager.ParamCount; i++) pManager[i].Optional = true;
         }
 
-        protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager) {
+        protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
+        {
             pManager.AddBrepParameter("Brep", "B", "Unrolled Brep", 0);
             pManager.AddCurveParameter("Curves", "C", UnrollRhino.CURVES_TEXT, GH_ParamAccess.list);
             pManager.AddPointParameter("Points", "P", "Unrolled points", GH_ParamAccess.list);
@@ -54,14 +60,16 @@ namespace opennest_2
         private double _rowX;
         private readonly List<object> _inputs = new List<object>();
         private List<GeometryBase> _all;        // the same, read when curves or points are shared
-        protected override void BeforeSolveInstance() {
+        protected override void BeforeSolveInstance()
+        {
             _rowX = 0;
             _all = null;
             _inputs.Clear();
             _inputs.AddRange(Params.Input[0].VolatileData.AllData(true));
         }
 
-        private static GeometryBase Geometry(object input) {
+        private static GeometryBase Geometry(object input)
+        {
             var geometry = (input as Grasshopper.Kernel.Types.IGH_GeometricGoo)?.ScriptVariable() as GeometryBase;
             // a box or a sphere of Grasshopper is no geometry object of Rhino, but it knows its Brep
             return geometry == null && input is Grasshopper.Kernel.Types.IGH_GeometricGoo goo && goo.CastTo(out Brep cast) ? cast : geometry;
@@ -70,7 +78,8 @@ namespace opennest_2
         // One branch of curves (or points) for several Breps: each goes with the Brep it lies on. A branch per Brep: with that Brep.
         private bool Shared(int input) => _inputs.Count > 1 && Params.Input[input].VolatileData.PathCount < _inputs.Count;
 
-        protected override void SolveInstance(IGH_DataAccess DA) {
+        protected override void SolveInstance(IGH_DataAccess DA)
+        {
             object input = null;
             if (!DA.GetData(0, ref input) || input == null) return;
             GeometryBase geometry = Geometry(input);
@@ -89,20 +98,27 @@ namespace opennest_2
             double tolerance = 0;
             bool separate = false;
             int rulings = 0;
-            if (Params.Input.Count > 7) {
+            if (Params.Input.Count > 7)
+            {
                 DA.GetData(5, ref tolerance);
                 DA.GetData(6, ref separate);
                 DA.GetData(7, ref rulings);
             }
-            var options = new UnrollRhino.Options {
-                Tolerance = Math.Max(0, tolerance), FileTolerance = nest_rhino_lib.outline_input.tolerance(), Separate = separate, Rulings = Math.Max(0, rulings),
-                Unit = UnrollRhino.UnitName(Rhino.RhinoDoc.ActiveDoc), StartX = _rowX
+            var options = new UnrollRhino.Options
+            {
+                Tolerance = Math.Max(0, tolerance),
+                FileTolerance = nest_rhino_lib.outline_input.tolerance(),
+                Separate = separate,
+                Rulings = Math.Max(0, rulings),
+                Unit = UnrollRhino.UnitName(Rhino.RhinoDoc.ActiveDoc),
+                StartX = _rowX
             };
 
             if (_all == null && (Shared(1) || Shared(2) || Shared(4))) _all = _inputs.Select(Geometry).ToList();
             int mine = _all == null ? -1 : _inputs.FindIndex(o => ReferenceEquals(o, input));
             UnrollRhino flat = geometry == null ? null : UnrollRhino.Run(geometry, curves, points, texts, textPoints, options, _all, mine);
-            if (flat == null) {
+            if (flat == null)
+            {
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "Needs a surface, polysurface or mesh.");
                 return;
             }

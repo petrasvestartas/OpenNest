@@ -1,4 +1,4 @@
-﻿using Rhino.Geometry;
+using Rhino.Geometry;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -6,15 +6,12 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-
 namespace nest_rhino_lib
 {
     public class Typewriter
     {
         static Typewriter()
         {
-
-
             var regularFont = Font.Load(new StringReader(opennest_2.Properties.Resources.regular));
             var boldFont = Font.Load(new StringReader(opennest_2.Properties.Resources.bold));
 
@@ -41,7 +38,6 @@ namespace nest_rhino_lib
 
         // Regular with an open 0 and 8, for the numbers on parts.
         public static readonly Typewriter Label;
-
 
         public Typewriter(Font font)
         {

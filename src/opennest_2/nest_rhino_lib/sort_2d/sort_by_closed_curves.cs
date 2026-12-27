@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -6,8 +6,6 @@ using Rhino.Geometry;
 
 namespace nest_rhino_lib.sort_2d
 {
-
-
     public class sort_by_closed_curves
     {
         //input
@@ -18,13 +16,9 @@ namespace nest_rhino_lib.sort_2d
         private List<int> closed_crvs_ids = new List<int>();
         bool sort_open_and_closed_curves_separately = true;
 
-
         //result
         public List<List<int>> curves_in_curves = new List<List<int>>();//first curve id represents enclosing curve
         public List<int> curves_in_curves_flat_list = new List<int>();
-
-
-
 
         public sort_by_closed_curves(List<Curve> crvs, bool sort_open_and_closed_curves_separately = true)
         {
@@ -36,7 +30,6 @@ namespace nest_rhino_lib.sort_2d
                 bbox.Union(crvs[i].GetBoundingBox(true));
             bbox.Inflate(0.1);
             Curve curve = (new Polyline(){
-
         bbox.Corner(true,true,true),
         bbox.Corner(false,true,true),
         bbox.Corner(false,false,true),
@@ -45,20 +38,16 @@ namespace nest_rhino_lib.sort_2d
         }).ToNurbsCurve();
             this.crvs.Add(curve);
 
-
-
             split_into_open_and_closed();
             sort_closed_crvs_by_size();
             open_middle_point_inclusion_in_closed_crvs();
             open_proximity_search_and_alternating_flipping();
             collect_empty_closed_curves_and_assign_to_non_empty_lists();
             flat_list();
-
         }
 
         private void split_into_open_and_closed()
         {
-
             if (!sort_open_and_closed_curves_separately)
             {
                 open_crvs_ids.AddRange(Enumerable.Range(0, crvs.Count - 1).ToList());
@@ -72,7 +61,6 @@ namespace nest_rhino_lib.sort_2d
                     else
                         open_crvs_ids.Add(i);
             }
-
         }
 
         private void sort_closed_crvs_by_size()
@@ -91,7 +79,6 @@ namespace nest_rhino_lib.sort_2d
 
         private void open_middle_point_inclusion_in_closed_crvs()
         {
-
             List<Point3d> middles = open_crvs_ids.ConvertAll(id => crvs[id].PointAt(crvs[id].Domain.Mid));
             HashSet<int> visited = new HashSet<int>();
             for (int i = 0; i < closed_crvs_ids.Count; i++)
@@ -100,19 +87,16 @@ namespace nest_rhino_lib.sort_2d
                 BoundingBox bbox = crvs[cc].GetBoundingBox(true);
                 bbox.Inflate(outline_input.tolerance() * 100);
 
-
                 List<int> cc_and_oc = new List<int>() { cc };
 
                 if (visited.Count != open_crvs_ids.Count)
                 {
-
                     for (int j = 0; j < open_crvs_ids.Count; j++)
                     {
                         int oc = open_crvs_ids[j];
                         if (visited.Contains(oc)) continue;
 
                         if (!bbox.Contains(middles[j])) continue;
-
 
                         PointContainment result = crvs[cc].Contains(middles[j], Plane.WorldXY, outline_input.tolerance() * 1000);
                         if (result == PointContainment.Inside || result == PointContainment.Coincident)
@@ -128,8 +112,6 @@ namespace nest_rhino_lib.sort_2d
 
         private void open_proximity_search_and_alternating_flipping()
         {
-
-
             for (int i = 0; i < curves_in_curves.Count; i++)
             {
                 int n = curves_in_curves[i].Count - 1;
@@ -138,23 +120,14 @@ namespace nest_rhino_lib.sort_2d
                     continue;
                 }
 
-
-
-
-
-
-
-
                 //sort by coordinates
                 Tuple<int, Point3d>[] oc_id_oc_t = new Tuple<int, Point3d>[n];
                 for (int j = 0; j < n; j++)
                 {
                     int oc = curves_in_curves[i][j + 1];
                     oc_id_oc_t[j] = Tuple.Create(oc, crvs[oc].PointAt(crvs[oc].Domain.Mid));
-
                 }
                 oc_id_oc_t = oc_id_oc_t.OrderBy(p => p.Item2.X).ThenBy(p => p.Item2.Y).ToArray();
-
 
                 for (int j = 0; j < n; j++)
                 {
@@ -162,11 +135,8 @@ namespace nest_rhino_lib.sort_2d
                     curves_in_curves[i][j + 1] = oc_id_oc_t[j].Item1;
                 }
 
-
-
                 //flip by closest point pattern
                 Point3d last_point = crvs[curves_in_curves[i][0]].PointAtEnd;
-
 
                 for (int j = 0; j < n; j++)
                 {
@@ -180,7 +150,6 @@ namespace nest_rhino_lib.sort_2d
                     }
                 }
 
-
                 //Sort by division points
                 int divisions = this.sort_open_and_closed_curves_separately ? 1 : 2;
                 Rhino.Collections.Point3dList[] clouds = new Rhino.Collections.Point3dList[divisions + 1];
@@ -188,7 +157,6 @@ namespace nest_rhino_lib.sort_2d
 
                 for (int j = 0; j < clouds.Length; j++)
                     clouds[j] = new Rhino.Collections.Point3dList();
-
 
                 for (int j = 0; j < n; j++)
                 {
@@ -199,7 +167,6 @@ namespace nest_rhino_lib.sort_2d
                         clouds[k + 1].Add(p[k]);
                     clouds.Last().Add(crvs[curves_in_curves[i][j + 1]].PointAtEnd);
                 }
-
 
                 //first point
                 List<int> sorted_ids = new List<int>() { ids[0] };
@@ -231,7 +198,6 @@ namespace nest_rhino_lib.sort_2d
                     for (int k = 0; k < clouds.Length; k++)
                         clouds[k].RemoveAt(cloudid_pointid[0].Item2);
                     ids.RemoveAt(cloudid_pointid[0].Item2);
-
                 }
 
                 curves_in_curves[i] = new List<int> { curves_in_curves[i][0] };
@@ -245,18 +211,11 @@ namespace nest_rhino_lib.sort_2d
                         )
                         crvs[curves_in_curves[i][j]].Reverse();
                 }
-
-
-
             }
-
-
-
         }
 
         private void collect_empty_closed_curves_and_assign_to_non_empty_lists()
         {
-
             //separate empty curves and non-empty lists
             List<int> cc = new List<int>();
             List<List<int>> curves_in_curves_cleaned = new List<List<int>>();
@@ -316,7 +275,6 @@ namespace nest_rhino_lib.sort_2d
                     int oc = curves_in_curves_empty[i][j];
                     crvs[hole].ClosestPoints(crvs[oc], out Point3d point_on_this_curve, out Point3d point_on_other_curve);
                     crvs[hole].ClosestPoint(point_on_this_curve, out t[j]);
-
                 }
                 Array.Sort(t, ids);
                 curves_in_curves_empty[i] = ids.ToList();
@@ -328,7 +286,6 @@ namespace nest_rhino_lib.sort_2d
 
                 for (int j = 0; j < ids_list.Count; j++)
                     cloud.Add(crvs[ids_list[j]].PointAtStart);
-
 
                 int start_id = cloud.ClosestIndex(crvs.Last().PointAtStart);
                 List<int> sorted_ids = new List<int>() { ids_list[start_id] };
@@ -346,12 +303,9 @@ namespace nest_rhino_lib.sort_2d
                     search_point = cloud[start_id];
                     cloud.RemoveAt(start_id);
                     ids_list.RemoveAt(start_id);
-
                 }
                 curves_in_curves_empty[i] = sorted_ids;
-
             }
-
 
             //combine and replace
             for (int i = 0; i < curves_in_curves_cleaned.Count; i++)

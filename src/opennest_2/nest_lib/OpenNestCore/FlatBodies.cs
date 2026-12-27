@@ -92,8 +92,15 @@ namespace OpenNestCore
             Sides = new Side[read.Length];
             for (int i = 0, l = 0, at = 0; i < read.Length; i++)
             {
-                Sides[i] = new Side { Up = new Vector3d(normal[3 * i], normal[3 * i + 1], normal[3 * i + 2]), Loops = new Polyline[loops[i]],
-                                      MarksBelow = (flags[i] & 1) != 0, NotFound = (flags[i] & 2) != 0, Turned = (flags[i] & 4) != 0, Slant = slant[i] };
+                Sides[i] = new Side
+                {
+                    Up = new Vector3d(normal[3 * i], normal[3 * i + 1], normal[3 * i + 2]),
+                    Loops = new Polyline[loops[i]],
+                    MarksBelow = (flags[i] & 1) != 0,
+                    NotFound = (flags[i] & 2) != 0,
+                    Turned = (flags[i] & 4) != 0,
+                    Slant = slant[i]
+                };
                 for (int k = 0; k < loops[i]; at += loopSize[l], l++, k++)
                     Sides[i].Loops[k] = new Polyline(Enumerable.Range(at, loopSize[l]).Concat(new[] { at }).Select(j => new Point3d(xyz[3 * j], xyz[3 * j + 1], xyz[3 * j + 2])));
             }

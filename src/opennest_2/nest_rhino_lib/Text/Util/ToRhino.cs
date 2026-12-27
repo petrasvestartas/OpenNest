@@ -1,4 +1,4 @@
-﻿using Rhino.Geometry;
+using Rhino.Geometry;
 using Rhino.Geometry.Intersect;
 using System;
 using System.Collections.Generic;
@@ -52,7 +52,6 @@ namespace nest_rhino_lib
             }
             else
             {
-
                 var typeWriter = bold ? Typewriter.Bold : Typewriter.Regular;
 
                 var position = location.Origin;
