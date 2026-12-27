@@ -1,12 +1,11 @@
 // Contact skin of the final verification: tells parts that touch from parts that overlap.
-// Moved out of nest_physics_capi.cpp unchanged so that bench/np_geom_test.cpp can test it.
 #pragma once
 #include "driver.hpp"
 
 namespace nest_physics {
 
 // NP_POST_FIXES (default on, off under NP_LEGACY): the one-sided skin of real_overlap below, and the permitted
-// rotations in the hole / gap filling passes of nest_physics_capi.cpp.
+// rotations in the hole / gap filling passes (solver/passes/).
 inline bool g_post_fixes = true;
 
 // TANGENTIAL CONTACT vs REAL INTERPENETRATION. brute_overlap() is a boolean edge-intersection test, so two
