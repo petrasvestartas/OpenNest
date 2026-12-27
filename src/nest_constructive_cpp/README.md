@@ -54,7 +54,8 @@ coordinates (`on_nest_constructive_run`, one call for every run of equal sheets)
 origin may lie in; the forbidden region = union of the no-fit polygons of the placed parts; proposals (`propose_corners`
 for the first position alone, `propose_scan_rows` otherwise, alignments for parts in holes); order by the scan direction,
 holes first; choice of up to `limit` positions that lie apart. A proposal is located against the forbidden region
-(`EdgeRows`) and then passes `Impl::valid`, the exact test on the full outlines.
+(`EdgeRows`) and then passes `Impl::valid`, the exact test on the full outlines. The orders of the choice are made only as
+far as they are read (`OnDemand`), and the exact test keeps its last answers per thread (`Overlaps`): neither changes a layout.
 
 **Round and curved sheets** (`merge_stock`, `stock_region`). Such a sheet arrives as one keep-out per point of its outline. From 40
 points on curves on, the keep-outs are joined to the free area of the sheet, simplified to the inside (less than 0.01 % of the area),

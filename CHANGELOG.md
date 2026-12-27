@@ -61,6 +61,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   is saved.
 - OpenNestCollision fills the holes of a part that itself lies in a hole, such as a ring in a larger ring. Before, the parts for its hole went to
   the place where it had been.
+- OpenNestConstructive is faster, most of all with rings and other parts with holes drawn with many points. The same number of constructions gives
+  the same layout.
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets
