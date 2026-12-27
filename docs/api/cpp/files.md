@@ -12,7 +12,7 @@
     cmake -S examples/cpp_files -B build/files
     cmake --build build/files --config Release
     build/files/bin/from_memory
-    build/files/bin/uv_atlas examples/cpp_files/data/annen_plates.obj --solver collision
+    build/files/bin/uv_atlas examples/cpp_files/data/annen_plates.obj
     build/files/bin/from_file examples/cpp_files/data/brackets.dxf --spacing 4
     ```
 
@@ -24,7 +24,7 @@
     cmake -S examples/cpp_files -B build/files -A x64
     cmake --build build/files --config Release
     build\files\bin\Release\from_memory.exe
-    build\files\bin\Release\uv_atlas.exe examples\cpp_files\data\annen_plates.obj --solver collision
+    build\files\bin\Release\uv_atlas.exe examples\cpp_files\data\annen_plates.obj
     build\files\bin\Release\from_file.exe examples\cpp_files\data\brackets.dxf --spacing 4
     ```
 

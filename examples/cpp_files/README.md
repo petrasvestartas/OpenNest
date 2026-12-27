@@ -13,8 +13,8 @@ cmake -S examples/cpp_files -B build/files          # Windows: add -A x64
 cmake --build build/files --config Release
 build/files/bin/from_memory
 build/files/bin/from_file examples/cpp_files/data/annen_plates.svg --spacing 10
-build/files/bin/from_file examples/cpp_files/data/annen_solids.obj --width 5000 --height 2500 --spacing 10
-build/files/bin/uv_atlas examples/cpp_files/data/annen_plates.obj --solver collision
+build/files/bin/from_file examples/cpp_files/data/annen_solids.obj --width 5000 --height 2000 --spacing 10
+build/files/bin/uv_atlas examples/cpp_files/data/annen_plates.obj
 ```
 
 On Windows the programs are in `build\files\bin\Release`. You need CMake 3.20 and a C++20 compiler. `uv_atlas` downloads one
@@ -54,6 +54,17 @@ For a comparison give the other program the same file, sheet or texture size, di
 | `seconds`, `threads`, `seed`, `runs` | Time of the search, threads allowed to the solver, first seed, solver runs |
 
 ## The three solvers
+
+**`from_file`**, the 16 plates on sheets of 5000 x 2000, 10 mm apart. Two sheets are enough (70.9 % covered), but no solver finds that every
+time. The result depends on the seed and on the order of the parts, so try several `--seed` when a sheet matters.
+
+| Solver | Runs that needed 2 sheets | The others |
+| --- | --- | --- |
+| collision, 20 s | 2 of 10 | 3 sheets, 47.2 % |
+| constructive, 60 s | 0 of 4 | 3 sheets, 47.2 % |
+| opennest2, 20 s | 0 of 3 | 3 sheets, 47.2 % |
+
+**`uv_atlas`**
 
 Share of the square that the 16 plates cover, 16.8 % before. One run each with 2 threads, seed 1, a texture of 1024 pixels and
 4 pixels between islands, on a cloud computer with Linux. The search ends by the clock, so other computers give other numbers.

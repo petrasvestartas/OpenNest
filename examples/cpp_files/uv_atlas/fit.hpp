@@ -8,7 +8,7 @@
 enum class Solver { opennest2, collision, constructive };
 
 struct PackOptions {
-    Solver solver = Solver::opennest2;
+    Solver solver = Solver::collision;
     int texture = 1024; // pixels along one side of the texture
     double margin = 4;  // pixels between islands, and from an island to the edge of the texture
     int rotations = 0;  // 0 = any angle the solver finds, 4 = quarter turns, 1 = not turned

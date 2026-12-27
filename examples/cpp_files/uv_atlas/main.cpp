@@ -22,7 +22,7 @@ namespace {
 
 const char* const usage =
     "uv_atlas model.obj [options]\n"
-    "  --solver NAME     opennest2 (default), collision or constructive\n"
+    "  --solver NAME     collision (default), opennest2 or constructive\n"
     "  --texture N       pixels along one side of the texture, 1024\n"
     "  --margin N        pixels between islands and to the edge, at least 1, default 4\n"
     "  --rotations N     0 = any angle the solver finds (default), 4 = quarter turns, 1 = not turned\n"
@@ -40,7 +40,7 @@ Solver solver_named(const std::string& name) {
 
 PackOptions pack_options(const Arguments& arguments) {
     PackOptions options;
-    options.solver = solver_named(arguments.text("--solver", "opennest2"));
+    options.solver = solver_named(arguments.text("--solver", "collision"));
     options.texture = arguments.whole_number("--texture", options.texture, 16, 65536);
     options.margin = arguments.number("--margin", options.margin, 1, 1000);
     options.rotations = arguments.whole_number("--rotations", options.rotations, 0, 360);
@@ -135,7 +135,7 @@ void write_results(const Arguments& arguments, const PackOptions& options, const
 
     Numbers numbers;
     numbers.add("file", std::filesystem::path(arguments.file()).filename().string());
-    numbers.add("solver", arguments.text("--solver", "opennest2"));
+    numbers.add("solver", arguments.text("--solver", "collision"));
     numbers.add("faces", (int)model.faces.size());
     numbers.add("islands", (int)islands.size());
     numbers.add("covered_before", covered_before);

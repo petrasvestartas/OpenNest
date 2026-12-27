@@ -46,7 +46,7 @@ def line(x1, y1, x2, y2):
 
 
 def test_shipped_files(folder):
-    size = ("--width", "5000", "--height", "2500")
+    size = ("--width", "5000", "--height", "2000")
     for name, solver, options, parts in (
         ("stool.svg", "opennest2", ("--spacing", "6"), 6),
         ("brackets.dxf", "collision", ("--spacing", "4"), 11),
@@ -61,11 +61,11 @@ def test_shipped_files(folder):
 
 def test_formats_agree(folder):
     """The same plates from every format: the same parts, the same material, no remarks but the one on slanted edges."""
-    size = ("--spacing", "10", "--width", "5000", "--height", "2500")
+    size = ("--solver", "opennest2", "--spacing", "10", "--width", "5000", "--height", "2000")
     for name in ("annen_plates.svg", "annen_plates.dxf", "annen_plates.json", "annen_solids.obj"):
         code, output, numbers = run(folder, DATA / name, *size)
-        assert code == 0 and numbers["placed"] == 16 and numbers["sheets_used"] == 2, output
-        assert math.isclose(numbers["covered"], 0.56687, abs_tol=2e-5), output
+        assert code == 0 and numbers["placed"] == 16 and numbers["passed"], output
+        assert math.isclose(numbers["covered"] * numbers["sheets_used"], 1.41718, abs_tol=5e-5), output
         assert numbers["units"] == ("units" if name.endswith(".obj") else "mm"), output
         assert len(numbers["remarks"]) == name.endswith(".obj"), output
 

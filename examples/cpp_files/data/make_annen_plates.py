@@ -16,7 +16,7 @@ import shapely
 FOLDER = Path(__file__).resolve().parent
 CREDIT = "16 plates of the timber arch of the Annen head office, in millimetres. Research: IBOIS, EPFL"
 TOLERANCE = 0.1
-SHEET_WIDTH, SHEET_HEIGHT, SHEET_COUNT = 5000, 2500, 2
+SHEET_WIDTH, SHEET_HEIGHT, SHEET_COUNT = 5000, 2000, 3
 SPACING = 10
 
 

@@ -18,7 +18,7 @@ const char* const usage =
     "  --width N --height N   rectangular sheets, as many as needed, in place of those in the file\n"
     "  --sheet-layer NAME     shapes on this layer (DXF) or in this group (SVG) are sheets, default: sheet\n"
     "  --copies N             of every part, 1\n"
-    "  --solver NAME          opennest2 (default), collision or constructive\n"
+    "  --solver NAME          collision (default), opennest2 or constructive\n"
     "  --spacing N            between parts, default: as in the file, otherwise 0\n"
     "  --margin N             to the edge and the holes of a sheet, default: as the spacing\n"
     "  --rotations N          0 = any angle the solver finds (default), 4 = quarter turns, 1 = not turned\n"
@@ -79,7 +79,7 @@ bool nest_file(const Arguments& arguments) {
     for (const Part& part : job.parts) nest.add_part(part.shape.outer, part.shape.holes, part.copies, part.rotations);
     add_sheets(arguments, job, nest);
 
-    const std::string solver = arguments.text("--solver", "opennest2");
+    const std::string solver = arguments.text("--solver", "collision");
     const auto start = std::chrono::steady_clock::now();
     const opennest::nesting_result result = nest.solve(solver_named(solver));
     const std::chrono::duration<double> seconds = std::chrono::steady_clock::now() - start;
