@@ -1,0 +1,1 @@
+{"dtype": "compas_nest.datastructures/nest_sheets", "data": {"sheets": [{"outline": {"dtype": "compas.geometry/Polyline", "data": {"points": [[0.0, 0.0, 0.0], [1200.0, 0.0, 0.0], [1200.0, 900.0, 0.0], [0.0, 900.0, 0.0], [0.0, 0.0, 0.0]]}, "guid": "6a67afbc-8918-4fd5-bf14-861aab1dcecc"}, "holes": []}]}, "guid": "82aefda0-e0c6-4bc9-9122-7f3cf95a2298"}
