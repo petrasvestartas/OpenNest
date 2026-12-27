@@ -1,6 +1,6 @@
 # OpenNest
 
-**Packs parts onto sheets with little waste**, for laser, CNC and water jet cutting. For Rhino, Grasshopper, Python, .NET, C++ and AI assistants.
+**Packs parts onto sheets with little waste**, for laser, CNC and water jet cutting. For Rhino, Grasshopper, Python, C#, C++ and AI assistants.
 
 [![Support me on Ko-fi](docs/assets/support.svg)](https://ko-fi.com/petrasvestartas)
 
@@ -10,31 +10,106 @@
 
 ## Install
 
-| For | How |
+| | Windows | Mac | Linux |
+|---|---|---|---|
+| **Rhino 8, 9 and Grasshopper** | Command `PackageManager`, search **OpenNest** | The same | |
+| **Python 3.12+** | `pip install compas_nest` | The same | The same |
+| **C++, C#**: tools | Visual Studio 2022 with C++, then<br>`winget install Git.Git Kitware.CMake Microsoft.DotNet.SDK.8` | `xcode-select --install`<br>`brew install cmake dotnet` | `sudo apt install git g++ cmake dotnet-sdk-8.0` |
+| **AI assistants**: [uv](https://docs.astral.sh/uv/) | `winget install astral-sh.uv` | `brew install uv` | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
+
+**C++ and C#**: build the solvers and the examples below. Only C# needs .NET.
+
+```sh
+git clone --depth 1 https://github.com/petrasvestartas/OpenNest
+cd OpenNest
+cmake -S examples/cpp_files -B build/files
+cmake --build build/files --config Release
+```
+
+**AI assistants**: open a new terminal, download the solvers once (330 MB), then add the server to your program.
+
+```sh
+uvx opennest-mcp --version
+claude mcp add opennest -- uvx opennest-mcp     # Claude Code
+codex mcp add opennest -- uvx opennest-mcp      # Codex
+agy mcp add opennest uvx opennest-mcp           # Antigravity
+```
+
+[Other programs, and what you can say](https://petrasvestartas.github.io/OpenNest/mcp/)
+
+## First nest
+
+30 triangles on sheets of 100 x 50, 1 apart. For every triangle you get its sheet, the move and the turn about (0, 0), which comes first: in radians, in C# in degrees.
+
+**Python**: `python examples/hello/hello.py`
+
+```python
+from compas.geometry import Polyline
+from compas_nest import nest_geo, nest_sheets, opennest
+
+parts = nest_geo()
+parts.add_part(Polyline([[0, 0, 0], [20, 0, 0], [0, 10, 0], [0, 0, 0]]), copies=30)
+sheets = nest_sheets.from_size(100, 50)  # as many as needed
+solver = opennest(spacing=1, verbose=False)  # or opennest_collision, opennest_constructive
+result = solver.solve(parts, sheets)
+for part in result.placements:
+    print(part["sheet_id"], part["tx"], part["ty"], part["angle"])
+```
+
+**C#**: `dotnet run --project examples/hello`
+
+```csharp
+using System;
+using OpenNestCore;
+
+var nest = new Nesting { Spacing = 1 };
+nest.AddSheet(new double[] { 0,0, 100,0, 100,50, 0,50 });     // as many as needed
+nest.AddPart(new double[] { 0,0, 20,0, 0,10 }, copies: 30);
+var result = nest.Solve(Solver.NoFitPolygon);                 // or Collision, Constructive
+foreach (var part in result.Parts)
+    Console.WriteLine($"{part.Sheet}: {part.X} {part.Y} {part.Angle}");
+```
+
+**C++**: `build/files/bin/hello`, on Windows `build\files\bin\Release\hello`
+
+```cpp
+#include <iostream>
+#include "opennest.hpp"
+
+int main() {
+    opennest::nesting nest;
+    nest.spacing = 1;
+    nest.add_sheet({{0, 0}, {100, 0}, {100, 50}, {0, 50}});   // as many as needed
+    nest.add_part({{0, 0}, {20, 0}, {0, 10}}, {}, 30);        // outline, holes, copies
+    auto result = nest.solve(opennest::solver::nfp);          // or collision, constructive
+    for (auto& part : result.parts)
+        std::cout << part.sheet << ": " << part.x << " " << part.y << " " << part.angle() << "\n";
+}
+```
+
+**AI assistant**: say
+
+> Nest parts.dxf on sheets of 2500 x 1250, 5 mm apart, and write a DXF and a picture.
+
+**Rhino**: command `OpenNest`. **Grasshopper**: [example files](https://petrasvestartas.github.io/OpenNest/install/).
+
+## See that it works
+
+One small file for each solver. The answer is easy to check by eye: the two puzzles fill their sheets again, and the other parts lie clear of each other.
+
+| | |
 |---|---|
-| **Rhino 8 and 9** | Command `PackageManager`, search **OpenNest** |
-| **Python** | `pip install compas_nest` |
-| **AI assistants** | See below |
-| **.NET, C++** | [C# API](https://petrasvestartas.github.io/OpenNest/api/csharp/), [C++ API](https://petrasvestartas.github.io/OpenNest/api/cpp/) |
+| **OpenNest2**, [tangram.svg](examples/cpp_files/data/tangram.svg)<br><img src="docs/assets/readme/tangram.svg" alt="Seven pieces fill the square" width="420"> | **OpenNestConstructive**, [boxes.svg](examples/cpp_files/data/boxes.svg)<br><img src="docs/assets/readme/boxes.svg" alt="Twelve boxes fill three sheets" width="420"> |
+| **OpenNestCollision**, [brackets.dxf](examples/cpp_files/data/brackets.dxf)<br><img src="docs/assets/readme/brackets.svg" alt="Eleven parts beside the hole of the sheet" width="420"> | **OpenNest3D**, [blocks.stl](examples/cpp_files/data/blocks.stl), [turn the result](docs/assets/readme/blocks_packed.stl)<br><img src="docs/assets/readme/blocks.webp" alt="Twenty blocks in a box" width="420"> |
 
-### AI assistants (MCP)
+```sh
+build/files/bin/from_file examples/cpp_files/data/tangram.svg  --solver opennest2
+build/files/bin/from_file examples/cpp_files/data/boxes.svg    --solver constructive
+build/files/bin/from_file examples/cpp_files/data/brackets.dxf --solver collision
+build/files/bin/pack_3d   examples/cpp_files/data/blocks.stl 100 100 70 2
+```
 
-1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and open a new terminal.
-
-    Windows: `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`<br>
-    Mac, Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
-
-2. Download the solvers once (330 MB): `uvx opennest-mcp --version`
-
-3. Add the server:
-
-    Claude Code: `claude mcp add opennest -- uvx opennest-mcp`<br>
-    Codex: `codex mcp add opennest -- uvx opennest-mcp`<br>
-    Antigravity: `agy mcp add opennest uvx opennest-mcp`
-
-**Update:** `uvx opennest-mcp@latest --version`, then start your program again. The settings stay as they are.
-
-[Guide for AI assistants](https://petrasvestartas.github.io/OpenNest/mcp/)
+`from_file` writes such a picture and checks overlaps, distances and edges without the solvers. It also takes [your own SVG, DXF, JSON and OBJ files](examples/cpp_files/README.md).
 
 ## License
 

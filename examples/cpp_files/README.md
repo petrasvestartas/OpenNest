@@ -1,11 +1,12 @@
 # From points or a file to a checked layout
 
-Three programs. All use OpenNest's solvers, and a part or a sheet is always the same type: `Polygon`, an outline with holes.
+Four programs. `from_memory`, `from_file` and `uv_atlas` use OpenNest's solvers, and a part or a sheet is always the same type: `Polygon`, an outline with holes.
 
 | Program | Input |
 | --- | --- |
 | `from_memory` | Points in the source, the shortest start: [`from_memory.cpp`](from_memory.cpp) |
 | `from_file` | An SVG, DXF, JSON or OBJ file. The ending of the file picks the reader: [`from_file.cpp`](from_file.cpp) |
+| `pack_3d` | Solids of an STL file (text), packed into one box by OpenNest3D: [`pack_3d.cpp`](pack_3d.cpp) |
 | `uv_atlas` | The UV islands of an OBJ file, packed into one square texture as large as possible: [`uv_atlas/`](uv_atlas) |
 
 ```bash
@@ -15,12 +16,14 @@ build/files/bin/from_memory
 build/files/bin/from_file examples/cpp_files/data/annen_plates.svg --spacing 10
 build/files/bin/from_file examples/cpp_files/data/annen_solids.obj --width 5000 --height 2000 --spacing 10
 build/files/bin/uv_atlas examples/cpp_files/data/annen_plates.obj
+build/files/bin/pack_3d examples/cpp_files/data/blocks.stl 100 100 70 2        # box, spacing
 ```
 
 On Windows the programs are in `build\files\bin\Release`. You need CMake 3.20 and a C++20 compiler. `uv_atlas` downloads one
 header, [tinyobjloader](https://github.com/tinyobjloader/tinyobjloader) (MIT); `-DOPENNEST_UV_ATLAS=OFF` leaves this program out.
 
-Every program writes a picture with before and after, prints the numbers and writes them as JSON; `uv_atlas` also writes the
+`pack_3d` writes an STL file; GitHub and most viewers show it as a model that turns. It checks that every part is in the box, not the distances.
+The others write a picture with before and after, print the numbers and write them as JSON; `uv_atlas` also writes the
 OBJ file with new texture coordinates. The exit code is 0 when the layout passed the check, 1 for input that cannot be used,
 2 when the layout did not pass. Started without a file, `from_file` and `uv_atlas` show their options.
 
@@ -97,7 +100,8 @@ Rotation limits are not checked.
 
 ## The files
 
-`stool.svg`, `brackets.dxf` and `frames.json` were drawn for this example. The others are 16 plates of a timber arch: as solids in
+`stool.svg`, `brackets.dxf` and `frames.json` were drawn for this example. `tangram.svg` and `boxes.svg` are puzzles: the parts fill the sheets when the layout is right. `blocks.stl` has 20 solids for
+`pack_3d`. The others are 16 plates of a timber arch: as solids in
 `annen_solids.obj`, and as outlines in `annen_plates.obj`, `.svg`, `.dxf` and `.json`. The plates have slanted edges, so each outline
 is the union of the two sides. [`make_annen_plates.py`](data/make_annen_plates.py) makes the outlines from the solids with OpenNest's
 core. Research: IBOIS, EPFL.

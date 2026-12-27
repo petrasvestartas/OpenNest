@@ -41,10 +41,20 @@ else()
     target_compile_options(shared PUBLIC -Wall -Wextra)
 endif()
 
+# the smallest program, shown in the README of the repository
+add_executable(hello ../hello/hello.cpp)
+target_link_libraries(hello PRIVATE shared)
+
 add_executable(from_memory from_memory.cpp)
 target_link_libraries(from_memory PRIVATE shared)
 add_executable(from_file from_file.cpp)
 target_link_libraries(from_file PRIVATE shared)
+
+add_subdirectory(${REPOSITORY}/src/cpp/packing_3d nest_spectral EXCLUDE_FROM_ALL)
+add_executable(pack_3d pack_3d.cpp)
+target_compile_features(pack_3d PRIVATE cxx_std_17)
+target_include_directories(pack_3d PRIVATE ${REPOSITORY}/src/cpp/packing_3d)
+target_link_libraries(pack_3d PRIVATE nest_spectral)
 
 # --- uv_atlas: needs one header, tinyobjloader (MIT), which is downloaded once ---
 option(OPENNEST_UV_ATLAS "Build uv_atlas. OFF: nothing is downloaded" ON)
@@ -69,7 +79,14 @@ if(OPENNEST_FILES_TESTS)
     add_executable(check_test test/check_test.cpp)
     target_link_libraries(check_test PRIVATE shared)
     add_test(NAME check COMMAND check_test)
+    add_test(NAME hello COMMAND hello)
     add_test(NAME from_memory COMMAND from_memory)
+    # the two puzzles: they have to fill their sheets again
+    set(DATA ${CMAKE_CURRENT_SOURCE_DIR}/data)
+    add_test(NAME tangram COMMAND from_file ${DATA}/tangram.svg --solver opennest2)
+    add_test(NAME boxes COMMAND from_file ${DATA}/boxes.svg --solver constructive --seconds 10)
+    set_tests_properties(tangram boxes PROPERTIES PASS_REGULAR_EXPRESSION "covered +1[\r\n]")
+    add_test(NAME blocks COMMAND pack_3d ${DATA}/blocks.stl 100 100 70 2)
     add_test(NAME from_file
                  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/test/from_file_test.py $<TARGET_FILE:from_file>)
     if(OPENNEST_UV_ATLAS)

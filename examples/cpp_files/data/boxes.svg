@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 1960 1100" fill="none" stroke="black" stroke-width="2">
+  <title>Twelve boxes that fill three sheets</title>
+  <g id="sheet">
+    <rect x="0" y="0" width="600" height="400"/>
+    <rect x="640" y="0" width="600" height="400"/>
+    <rect x="1280" y="0" width="600" height="400"/>
+  </g>
+  <polygon points="0,440 250,440 250,640 0,640"/>
+  <polygon points="280,440 480,440 480,640 280,640"/>
+  <polygon points="510,440 860,440 860,720 510,720"/>
+  <polygon points="0,750 350,750 350,870 0,870"/>
+  <polygon points="380,750 780,750 780,1020 380,1020"/>
+  <polygon points="0,1050 100,1050 100,1450 0,1450"/>
+  <polygon points="130,1050 330,1050 330,1250 130,1250"/>
+  <polygon points="360,1050 610,1050 610,1250 360,1250"/>
+  <polygon points="0,1480 300,1480 300,1730 0,1730"/>
+  <polygon points="330,1480 630,1480 630,1630 330,1630"/>
+  <polygon points="660,1480 860,1480 860,1880 660,1880"/>
+  <polygon points="0,1910 400,1910 400,2040 0,2040"/>
+</svg>

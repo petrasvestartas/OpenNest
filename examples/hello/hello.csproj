@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- hello.cs with the solvers that examples/cpp_files builds into build/files -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <RollForward>Major</RollForward>
+    <Solvers Condition="'$(Solvers)' == ''">$(MSBuildProjectDirectory)/../../build/files/bin</Solvers>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/api/dotnet/opennest_net/opennest_net.csproj" />
+    <None Include="$(Solvers)/*.dll;$(Solvers)/Release/*.dll;$(Solvers)/*.so;$(Solvers)/*.dylib" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

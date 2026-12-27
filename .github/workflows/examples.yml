@@ -55,6 +55,10 @@ jobs:
       - name: Test the examples that read files
         run: ctest --test-dir examples/build/cpp_files -C Release --output-on-failure
 
+      - name: The C# example of the README
+        shell: bash
+        run: dotnet run --project examples/hello -c Release -p:Solvers=$(pwd -W 2>/dev/null || pwd)/examples/build/cpp_files/bin
+
       - name: Pack the shipped model with all three solvers
         shell: bash
         run: |

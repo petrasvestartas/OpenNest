@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 940 1100" fill="none" stroke="black" stroke-width="2">
+  <title>Seven pieces that fill the square</title>
+  <g id="sheet">
+    <rect x="0" y="0" width="400" height="400"/>
+  </g>
+  <polygon points="200,440 200,840 0,640"/>
+  <polygon points="230,640 430,440 630,640"/>
+  <polygon points="660,440 860,440 760,540"/>
+  <polygon points="100,870 200,970 100,1070 0,970"/>
+  <polygon points="330,970 230,870 430,870"/>
+  <polygon points="560,1170 460,1070 460,870 560,970"/>
+  <polygon points="590,1070 590,870 790,870"/>
+</svg>

@@ -9,6 +9,7 @@
 - every Grasshopper 1 file has the version that Rhino 8 and Rhino 9 open without a message (ghx_version.py)
 - every OpenNest component in a .ghx exists in the source, with the inputs the file stores
 - every component in the interactive examples has the inputs and outputs of the source (check_players.py)
+- README.md shows the code of examples/hello, and its links and pictures exist
 - docs/api/*/downloads/*.zip equal the sources under examples/downloads
 """
 import os
@@ -37,7 +38,7 @@ def walk(top, *ext):
 
 
 linked = set()
-for page in walk(DOCS, ".md"):
+for page in [*walk(DOCS, ".md"), os.path.join(ROOT, "README.md")]:
     text = re.sub(r"```.*?```", "", open(page, encoding="utf-8").read(), flags=re.S)
     for target in re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r'(?:src|href)="([^"]+)"', text):
         target = target.split("#")[0]
@@ -117,6 +118,11 @@ for lang, src in main.items():
             for n in z.namelist():
                 if z.read(n) != read(os.path.join(base, slug if n == src else "../_data" if n in DATA.get(slug, []) else "_shared", n)):
                     errors.append(f"{rel(path)}: {n} is out of date, run tools/docs/pack_examples.py")
+
+readme = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
+for hello in walk(os.path.join(ROOT, "examples", "hello"), "hello.py", "hello.cs", "hello.cpp"):
+    if os.path.dirname(hello).endswith("hello") and open(hello, encoding="utf-8").read().strip() not in readme:
+        errors.append(f"README.md: the code differs from {rel(hello)}")
 
 # the package server refuses the whole release for one keyword with a space
 for system in ("win", "mac"):
