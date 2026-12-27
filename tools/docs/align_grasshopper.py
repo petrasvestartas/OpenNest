@@ -7,6 +7,7 @@ left edge of the page. Only positions and the opening view change: components, w
 --check   changes nothing, names what lies outside the page or on something else
 --draw    a simple picture of every file, to look at the columns without Rhino
 """
+
 import collections
 import glob
 import os
@@ -19,17 +20,17 @@ import ghx_version  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FILES = os.path.join(ROOT, "docs", "components", "files")
-MARGIN, COLUMN, ROW, BAND, CLEAR = 40, 80, 20, 60, 8    # page margin, gap between columns, in a column, between definitions and groups, beside a wire
-VIEW = (1100, 620)                              # canvas for which the opening view is set
+MARGIN, COLUMN, ROW, BAND, CLEAR = 40, 80, 20, 60, 8  # page margin, gap between columns, in a column, between definitions and groups, beside a wire
+VIEW = (1100, 620)  # canvas for which the opening view is set
 NOTES = ("Scribble", "Sketch", "ScribbleObject", "SketchObject")
 
 
 class Node:
     def __init__(self, ident, name, label, box):
-        self.id, self.name, self.label, self.box = ident, name, label, list(box)     # box: x, y, width, height
-        self.ins, self.outs, self.members, self.move = [], [], None, (0, 0)          # ports: (id, y in the box, sources)
-        self.about = None                                                            # a panel with a remark: the component on its left
-        self.spot, self.shift = None, {}                                             # a block: its components and, for a port, how far inside its end is
+        self.id, self.name, self.label, self.box = ident, name, label, list(box)  # box: x, y, width, height
+        self.ins, self.outs, self.members, self.move = [], [], None, (0, 0)  # ports: (id, y in the box, sources)
+        self.about = None  # a panel with a remark: the component on its left
+        self.spot, self.shift = None, {}  # a block: its components and, for a port, how far inside its end is
 
     @property
     def note(self):
@@ -62,9 +63,12 @@ class One:
 
     def read(self, a, b):
         part = self.text[a:b]
-        value = lambda text, name: (re.search(r'<item name="%s"[^>]*>([^<]*)</item>' % name, text) or [0, ""])[1]
+
+        def value(text, name):
+            return (re.search(r'<item name="%s"[^>]*>([^<]*)</item>' % name, text) or [0, ""])[1]
+
         box = re.compile(r'<item name="Bounds"[^>]*>\s*<X>([^<]*)</X>\s*<Y>([^<]*)</Y>\s*<W>([^<]*)</W>\s*<H>([^<]*)</H>')
-        container = part[part.index('<chunk name="Container">'):]
+        container = part[part.index('<chunk name="Container">') :]
         name, ident = value(part, "Name"), value(container, "InstanceGuid")
         label = value(container, "Text") if name == "Scribble" else value(container, "NickName")
         first = box.search(container)
@@ -73,7 +77,7 @@ class One:
             node.members = re.findall(r'<item name="ID" index="\d+"[^>]*>([^<]*)</item>', container)
         inside = list(re.finditer(r'<chunk name="(param_input|InputParam|param_output|OutputParam)" index="\d+">', container))
         for k, m in enumerate(inside):
-            text = container[m.start():inside[k + 1].start() if k + 1 < len(inside) else len(container)]
+            text = container[m.start() : inside[k + 1].start() if k + 1 < len(inside) else len(container)]
             _, y, _, h = map(float, box.search(text).groups())
             port = (value(text, "InstanceGuid"), y + h / 2 - node.box[1], re.findall(r'<item name="Source"[^>]*>([^<]*)</item>', text))
             (node.ins if "nput" in m[1] else node.outs).append(port)
@@ -81,8 +85,9 @@ class One:
             node.ins = [(ident, node.box[3] / 2, re.findall(r'<item name="Source"[^>]*>([^<]*)</item>', container))]
             node.outs = [(ident, node.box[3] / 2, [])]
         names = "Bounds|Pivot|C[abcd]" + ("|V" if name == "Sketch" else "")
-        self.spots[ident] = [(a + m.start(k), a + m.end(k), k - 1) for m in re.finditer(
-            r'<item name="(?:%s)"[^>]*>\s*<X>([^<]*)</X>\s*<Y>([^<]*)</Y>' % names, part) for k in (1, 2)]
+        self.spots[ident] = [
+            (a + m.start(k), a + m.end(k), k - 1) for m in re.finditer(r'<item name="(?:%s)"[^>]*>\s*<X>([^<]*)</X>\s*<Y>([^<]*)</Y>' % names, part) for k in (1, 2)
+        ]
         self.nodes.append(node)
 
     def save(self):
@@ -94,8 +99,13 @@ class One:
         text = "".join(out) + self.text[at:]
         w, h, zoom = page(self.nodes)
         view = [round((VIEW[0] - w * zoom) / 2), round((VIEW[1] - h * zoom) / 2)]
-        text = re.sub(r'(<chunk name="Projection">.*?<X>)[^<]*(</X>\s*<Y>)[^<]*(</Y>.*?name="Zoom"[^>]*>)[^<]*',
-                      lambda m: f"{m[1]}{view[0]}{m[2]}{view[1]}{m[3]}{plain(zoom)}", text, count=1, flags=re.S)
+        text = re.sub(
+            r'(<chunk name="Projection">.*?<X>)[^<]*(</X>\s*<Y>)[^<]*(</Y>.*?name="Zoom"[^>]*>)[^<]*',
+            lambda m: f"{m[1]}{view[0]}{m[2]}{view[1]}{m[3]}{plain(zoom)}",
+            text,
+            count=1,
+            flags=re.S,
+        )
         with open(self.path, "wb") as f:
             f.write(ghx_version.stamp(text.encode("utf-8")))
 
@@ -146,7 +156,10 @@ class Two:
                         v[1] += n.move[1]
                         place[0].set("Val", gh2_file.struct.pack(f"<{len(v)}f", *v), place[1])
         w, h, zoom = page(self.nodes)
-        view = [["ProjectionPoint", -1, -0x200, gh2_file.struct.pack("<2f", w / 2, h / 2)], ["ProjectionZoom", -1, 0x200, gh2_file.struct.pack("<f", max(zoom, 0.85))]]     # further out the names of the inputs disappear
+        view = [
+            ["ProjectionPoint", -1, -0x200, gh2_file.struct.pack("<2f", w / 2, h / 2)],
+            ["ProjectionZoom", -1, 0x200, gh2_file.struct.pack("<f", max(zoom, 0.85))],
+        ]  # further out the names of the inputs disappear
         self.root.items = view + [i for i in self.root.items if not i[0].startswith("Projection")]
         gh2_file.save(self.path, self.root)
 
@@ -155,8 +168,7 @@ def read(path):
     file = (Two if path.endswith(".ghz") else One)(path)
     for n in file.nodes:
         if n.name == "Panel" and not wired(n, file.nodes):
-            left = [m for m in file.nodes if m.component and 0 < n.box[0] - m.box[0] - m.box[2] < 100
-                    and m.box[1] < n.box[1] + n.box[3] and n.box[1] < m.box[1] + m.box[3]]
+            left = [m for m in file.nodes if m.component and 0 < n.box[0] - m.box[0] - m.box[2] < 100 and m.box[1] < n.box[1] + n.box[3] and n.box[1] < m.box[1] + m.box[3]]
             n.about = min(left, key=lambda m: abs(m.box[1] + m.box[3] / 2 - n.box[1] - n.box[3] / 2), default=None)
     return file
 
@@ -165,8 +177,9 @@ def read(path):
 def wires(nodes):
     """[(from, y, to, y, ends)], y in the box of the component; ends: (component in the block, x) of both"""
     source = {p[0]: (n, p[1], n.shift.get(p[0], (None, n.box[2]))) for n in nodes for p in n.outs}
-    return ([(*source[s][:2], n, p[1], (source[s][2], n.shift.get(p[0], (None, 0)))) for n in nodes for p in n.ins for s in p[2] if s in source]
-            + [(n.about, n.about.box[3] / 2, n, n.box[3] / 2, ((None, n.about.box[2]), (None, 0))) for n in nodes if n.about in nodes])
+    return [(*source[s][:2], n, p[1], (source[s][2], n.shift.get(p[0], (None, 0)))) for n in nodes for p in n.ins for s in p[2] if s in source] + [
+        (n.about, n.about.box[3] / 2, n, n.box[3] / 2, ((None, n.about.box[2]), (None, 0))) for n in nodes if n.about in nodes
+    ]
 
 
 def wired(n, nodes):
@@ -200,7 +213,7 @@ def columns(nodes, lines):
 
     for n in nodes:
         first(n)
-    for n in sorted(nodes, key=lambda n: -level[n]):        # as close to the next component as possible
+    for n in sorted(nodes, key=lambda n: -level[n]):  # as close to the next component as possible
         if after[n]:
             level[n] = min(level[b] for b in after[n]) - 1
     return level
@@ -208,6 +221,7 @@ def columns(nodes, lines):
 
 class Gap:
     """Room for a wire that passes a column"""
+
     def __init__(self):
         self.box, self.name = [0, 0, 0, 0], ""
 
@@ -220,7 +234,7 @@ def order(level, lines):
     for a, ya, b, yb, _ in lines:
         at, y = a, ya
         for k in range(level[a] + 1, level[b]):
-            if (a, ya, k) not in passing:           # wires from one output share the way
+            if (a, ya, k) not in passing:  # wires from one output share the way
                 passing[a, ya, k] = Gap()
                 column[k].append(passing[a, ya, k])
                 short.append((at, y, passing[a, ya, k], 0))
@@ -236,11 +250,11 @@ def order(level, lines):
             for i, p in enumerate(e):
                 for q in e[:i]:
                     if (p[0] < q[0]) != (p[1] < q[1]) and p[0] != q[0] and p[1] != q[1]:
-                        total += 1.01 if p[2] is q[2] and p[0][0] != q[0][0] else 1     # the order of the inputs of one component counts more
+                        total += 1.01 if p[2] is q[2] and p[0][0] != q[0][0] else 1  # the order of the inputs of one component counts more
         way = sum(abs(place[a] / len(column[k]) - place[b] / len(column[k + 1])) for k in range(count - 1) for a, _, b, _ in by[k])
         return total, way
 
-    for turn in range(4):       # order of the inputs they go to; what only shows a result: order of the outputs
+    for turn in range(4):  # order of the inputs they go to; what only shows a result: order of the outputs
         for k in range(count - 2, -1, -1):
             place = {n: i for i, n in enumerate(column[k + 1])}
             goal = {n: [(place[b], yb) for a, _, b, yb in by[k] if a is n] for n in column[k]}
@@ -273,7 +287,7 @@ def curve(p, q, steps=16):
     out = []
     for k in range(steps + 1):
         t = k / steps
-        a, b, c, d = (1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t ** 3
+        a, b, c, d = (1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t * t, t**3
         out.append((a * p[0] + b * (p[0] + r) + c * (q[0] - r) + d * q[0], (a + b) * p[1] + (c + d) * q[1]))
     return out
 
@@ -292,8 +306,7 @@ def covered(spot, lines, nodes):
         between = [t for t in solid if t[0] not in ends and t[1] < q[0] and t[1] + t[0].box[2] > p[0] and t[2] < low and t[2] + t[0].box[3] > high]
         if between:
             way = curve(p, q, 16 + int(abs(q[1] - p[1]) / 5))
-            out += [(w, n) for n, x, y in between
-                    if any(x - 4 < u < x + n.box[2] + 4 and y - CLEAR < v < y + n.box[3] + CLEAR for u, v in way)]
+            out += [(w, n) for n, x, y in between if any(x - 4 < u < x + n.box[2] + 4 and y - CLEAR < v < y + n.box[3] + CLEAR for u, v in way)]
     return out
 
 
@@ -304,17 +317,17 @@ def place(nodes, lines):
     column, _ = order(columns(nodes, lines), lines)
     value, spot = heights(column, lines, nodes)
     tries = 0
-    while covered(spot, lines, nodes) and tries < 3:        # a wire still runs behind something: another order
+    while covered(spot, lines, nodes) and tries < 3:  # a wire still runs behind something: another order
         tries, best = tries + 1, None
         for k, c in enumerate(column):
             for i in range(len(c)):
                 for j in range(len(c)):
                     if i != j and len(nodes) < 20:
-                        d = c[:i] + c[i + 1:]
+                        d = c[:i] + c[i + 1 :]
                         d.insert(j, c[i])
-                        now = heights(column[:k] + [d] + column[k + 1:], lines, nodes)
+                        now = heights(column[:k] + [d] + column[k + 1 :], lines, nodes)
                         if now[0] < (best or [value])[0] - 1e-6:
-                            best = (*now, column[:k] + [d] + column[k + 1:])
+                            best = (*now, column[:k] + [d] + column[k + 1 :])
         if not best:
             break
         value, spot, column = best
@@ -332,7 +345,7 @@ def level_with_ports(c, spot, lines):
     together with equal gaps; components stay where they are."""
     goal = {n: [spot[b][1] + yb - ya for a, ya, b, yb, _ in lines if a is n] + [spot[a][1] + ya - yb for a, ya, b, yb, _ in lines if b is n] for n in c}
     other = {n: {b for a, _, b, _, _ in lines if a is n} | {a for a, _, b, _, _ in lines if b is n} for n in c}
-    stacks = []         # [components, wished heights of the first one, height]
+    stacks = []  # [components, wished heights of the first one, height]
     for n in c:
         if stacks and not n.component and not stacks[-1][0][-1].component and other[n] == other[stacks[-1][0][-1]]:
             s = stacks[-1]
@@ -378,7 +391,7 @@ def heights(column, lines, nodes):
     for c in column:
         width = max(n.box[2] for n in c)
         for n in c:
-            xs[n] = x + (0 if n.component and not n.id.startswith("block") else width - n.box[2])      # inputs and groups end on one line, components start on one line
+            xs[n] = x + (0 if n.component and not n.id.startswith("block") else width - n.box[2])  # inputs and groups end on one line, components start on one line
         x += width + COLUMN
     height = [sum(n.box[3] + n.gap for n in c) - c[-1].gap for c in column]
     room = max(height) + 200
@@ -397,7 +410,7 @@ def heights(column, lines, nodes):
         return 600 * len(covered(spot, lines, nodes)) + away + 1.5 * high
 
     best = None
-    for first in (0, 1):        # two beginnings: columns at the top, columns in the middle
+    for first in (0, 1):  # two beginnings: columns at the top, columns in the middle
         now = [round((max(height) - h) / 2) if first else 0 for h in height]
         value, better = cost(now), True
         while better:
@@ -406,7 +419,7 @@ def heights(column, lines, nodes):
                 straight = {round(now[level[b]] + inside[b] + yb - inside[a] - ya, 2) for a, ya, b, yb, _ in lines if level[a] == k and level[b] != k}
                 straight |= {round(now[level[a]] + inside[a] + ya - inside[b] - yb, 2) for a, ya, b, yb, _ in lines if level[b] == k and level[a] != k}
                 for s in sorted(straight | set(range(0, int(room - height[k]), 10))):
-                    trial = now[:k] + [s] + now[k + 1:]
+                    trial = now[:k] + [s] + now[k + 1 :]
                     c = cost(trial)
                     if c < value - 1e-6:
                         now, value, better = trial, c, True
@@ -438,9 +451,9 @@ def layout(nodes, groups):
         taken |= {n.id for n in mine}
     single = [n for n in nodes if n.id not in taken]
     texts = [n for n in single if n.note and "ko-fi" not in n.label and not n.name.startswith("Sketch")]
-    both = {n for n in nodes if not n.component and len({b for a, _, b, _, _ in wires(nodes) if a is n}) > 1}       # inputs of two definitions
+    both = {n for n in nodes if not n.component and len({b for a, _, b, _, _ in wires(nodes) if a is n}) > 1}  # inputs of two definitions
     rest = [n for n in nodes if not n.note and n not in both]
-    if len(texts) > 1 and len(bands(rest, wires(rest))) == 1:      # several titles in one definition: each goes above the component it stood at
+    if len(texts) > 1 and len(bands(rest, wires(rest))) == 1:  # several titles in one definition: each goes above the component it stood at
         for t in texts:
             under = [n for n in single if n.component and away(n, t) < 200 and n.box[0] < t.box[0] + t.box[2] and t.box[0] < n.box[0] + n.box[2]]
             if under:
@@ -459,9 +472,13 @@ def layout(nodes, groups):
     goals = {n: [(b, e[1][1]) for a, _, b, _, e in lines if a is n] for n in parts if not n.component and not any(p[2] for p in n.ins)}
     # an input for several groups, or for the middle of one
     shared = [n for n, g in goals.items() if g and all(b.spot for b, _ in g) and (len({b for b, _ in g}) > 1 or min(x for _, x in g) > 16)]
-    for n, g in goals.items():      # or one that alone joins two definitions
+    for n, g in goals.items():  # or one that alone joins two definitions
         rest = [m for m in parts if m not in shared and m is not n]
-        if n not in shared and len({b for b, _ in g}) > 1 and len(bands(rest, [w for w in lines if w[0] in rest])) > len(bands(rest + [n], [w for w in lines if w[0] not in shared])):
+        if (
+            n not in shared
+            and len({b for b, _ in g}) > 1
+            and len(bands(rest, [w for w in lines if w[0] in rest])) > len(bands(rest + [n], [w for w in lines if w[0] not in shared]))
+        ):
             shared.append(n)
     parts, all_lines = [n for n in parts if n not in shared], lines
     lines = [w for w in lines if w[0] not in shared]
@@ -472,7 +489,7 @@ def layout(nodes, groups):
     if loose:
         definitions = [b for b in definitions if b[0] not in loose]
     above = {}
-    for n in texts:         # a text stands above the definition that it stood above; support line and logo at the top
+    for n in texts:  # a text stands above the definition that it stood above; support line and logo at the top
         near = [(min(m.box[1] for m in b) - n.box[1], k) for k, b in enumerate(definitions) if b[0].name != "Block"]
         above[n] = -1 if "ko-fi" in n.label or n.name.startswith("Sketch") or not near else min(near, key=lambda d: (d[0] < -60, abs(d[0])))[1]
     out, spot_of, y, right = {}, {}, 0, 0
@@ -481,7 +498,7 @@ def layout(nodes, groups):
         nonlocal y, right
         for n in some:
             out[n] = (0, y)
-            if n.box[2] < 6:        # an empty sketch
+            if n.box[2] < 6:  # an empty sketch
                 out[n] = (0, 0)
                 continue
             y, right = y + n.box[3] + ROW, max(right, n.box[2])
@@ -501,14 +518,18 @@ def layout(nodes, groups):
         y += max(ny + n.box[3] for n, (_, ny) in spot.items()) + (BAND if k + 1 < len(definitions) or loose else ROW)
     if loose:
         stack(loose)
-    for n in shared:        # beside the components it goes to, in the room between the groups
+    for n in shared:  # beside the components it goes to, in the room between the groups
         x = min(spot_of[b][0] + e[1][1] for a, _, b, _, e in all_lines if a is n) - COLUMN - n.box[2]
         solid = [(*spot_of[b], b) for b in spot_of] + [(*out[t], t) for t in texts]
-        free = [h for h in range(0, int(y) + 100, 2) if all(x + n.box[2] < bx or bx + b.box[2] < x or h + n.box[3] + CLEAR < by or by + b.box[3] + CLEAR < h for bx, by, b in solid)]
+        free = [
+            h for h in range(0, int(y) + 100, 2) if all(x + n.box[2] < bx or bx + b.box[2] < x or h + n.box[3] + CLEAR < by or by + b.box[3] + CLEAR < h for bx, by, b in solid)
+        ]
         mine = [w for w in all_lines if w[0] is n]
+
         def cost(h):
             spot = {**spot_of, n: (x, h)}
             return (len(covered(spot, mine, list(spot))), sum(abs(h - spot[b][1] - yb) for _, _, b, yb, _ in mine))
+
         spot_of[n] = out[n] = (x, min(free, key=cost))
         y = max(y, out[n][1] + n.box[3] + ROW)
     return out, (right, y - ROW)
@@ -530,7 +551,7 @@ def cyclic(nodes, lines):
 
 def align(file):
     spot, _ = layout([n for n in file.nodes if not n.group], [n for n in file.nodes if n.group])
-    low = [min(p[k] for p in spot.values()) for k in (0, 1)]        # a group reaches a little further than its components
+    low = [min(p[k] for p in spot.values()) for k in (0, 1)]  # a group reaches a little further than its components
     for n, p in spot.items():
         n.move = tuple(round(p[k] - low[k] + MARGIN + (16 if low[k] else 0) - n.box[k], 4) for k in (0, 1))
 
@@ -539,7 +560,10 @@ def faults(file, names=lambda n: f"{n.name} {n.label[:24]!r}"):
     """What lies outside the page or on something else, as texts"""
     out = []
     shown = [n for n in file.nodes if not n.group]
-    box = lambda n: (n.box[0] + n.move[0], n.box[1] + n.move[1], n.box[0] + n.move[0] + n.box[2], n.box[1] + n.move[1] + n.box[3])
+
+    def box(n):
+        return (n.box[0] + n.move[0], n.box[1] + n.move[1], n.box[0] + n.move[0] + n.box[2], n.box[1] + n.move[1] + n.box[3])
+
     for k, n in enumerate(shown):
         a = box(n)
         if a[0] < 0 or a[1] < 0:
@@ -555,9 +579,14 @@ def faults(file, names=lambda n: f"{n.name} {n.label[:24]!r}"):
 
 
 def draw(file, path):
-    from PIL import Image, ImageDraw
+    from PIL import Image
+    from PIL import ImageDraw
+
     shown = [n for n in file.nodes if not n.group]
-    at = lambda n: (n.box[0] + n.move[0], n.box[1] + n.move[1])
+
+    def at(n):
+        return (n.box[0] + n.move[0], n.box[1] + n.move[1])
+
     w, h = (int(max(at(n)[k] + n.box[k + 2] for n in shown)) + MARGIN for k in (0, 1))
     im = Image.new("RGB", (w, h), "white")
     d = ImageDraw.Draw(im)
@@ -574,7 +603,7 @@ def draw(file, path):
     for n in shown:
         x, y = at(n)
         d.rectangle([x, y, x + n.box[2], y + n.box[3]], outline="black", fill=None if n.note else "#d8d8d8")
-        d.text((x + 3, y + 2), (n.label if n.note or not n.label else n.name[:10] + ": " + n.label)[:int(n.box[2] / 6) + 1].encode("latin-1", "replace"), fill="black")
+        d.text((x + 3, y + 2), (n.label if n.note or not n.label else n.name[:10] + ": " + n.label)[: int(n.box[2] / 6) + 1].encode("latin-1", "replace"), fill="black")
     im.save(path)
 
 
@@ -582,8 +611,7 @@ def main():
     args = sys.argv[1:]
     check = "--check" in args
     folder = args[args.index("--draw") + 1] if "--draw" in args else None
-    paths = [a for a in args if a.endswith((".ghx", ".ghz"))] or sorted(
-        f for end in ("ghx", "ghz") for f in glob.glob(os.path.join(FILES, "**", "*." + end), recursive=True))
+    paths = [a for a in args if a.endswith((".ghx", ".ghz"))] or sorted(f for end in ("ghx", "ghz") for f in glob.glob(os.path.join(FILES, "**", "*." + end), recursive=True))
     bad = 0
     for path in paths:
         file = read(path)

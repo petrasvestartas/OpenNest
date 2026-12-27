@@ -2,6 +2,7 @@
 
 The layouts are measured here, not by the core: parts placed, area of the sheets in use, largest rest behind one straight cut.
 """
+
 import ctypes as C
 import os
 import subprocess
@@ -9,20 +10,20 @@ import sys
 import threading
 import time
 
-D, I, P = C.c_double, C.c_int, C.c_void_p
+Double, Int, Pointer = C.c_double, C.c_int, C.c_void_p
 lib = C.CDLL(sys.argv[1])
-lib.on_nest_create.restype = P
+lib.on_nest_create.restype = Pointer
 failed = 0
 
 
 class At(C.Structure):
-    _fields_ = [(n, D) for n in "m00 m01 m10 m11 tx ty tz".split()]
+    _fields_ = [(n, Double) for n in "m00 m01 m10 m11 tx ty tz".split()]
 
 
 class Settings(C.Structure):
-    _fields_ = [(n, I) for n in "struct_size rotations placement seed mutation population generations attempts all_rotations "
-                "exact_nfp use_holes simplify input_order tidy".split()] + \
-               [(n, D) for n in "spacing curve_tolerance rotation_limit".split()]
+    _fields_ = [
+        (n, Int) for n in "struct_size rotations placement seed mutation population generations attempts all_rotations exact_nfp use_holes simplify input_order tidy".split()
+    ] + [(n, Double) for n in "spacing curve_tolerance rotation_limit".split()]
 
 
 def settings(**changes):
@@ -33,9 +34,11 @@ def settings(**changes):
 
 
 class Options(C.Structure):
-    _fields_ = [(n, I) for n in "struct_size solver rotations order use_holes tidy exact_fit seed generations placement mutation population all_rotations "
-                "rounds starts poles compact fit threads mirror layout_search restarts".split()] + \
-               [("seconds", D), ("spacing", D), ("margin", D), ("attempts", I), ("sheet_order", I), ("time_limit", D)]
+    _fields_ = [
+        (n, Int)
+        for n in "struct_size solver rotations order use_holes tidy exact_fit seed generations placement mutation population all_rotations "
+        "rounds starts poles compact fit threads mirror layout_search restarts".split()
+    ] + [("seconds", Double), ("spacing", Double), ("margin", Double), ("attempts", Int), ("sheet_order", Int), ("time_limit", Double)]
 
 
 def check(ok, text):
@@ -51,7 +54,7 @@ def rect(w, h, x=0.0, y=0.0):
 class Job:
     def __init__(self, sheets, parts):
         """sheets: (w, h) or (w, h, set); parts: (outline, copies) or (outline, copies, batch)"""
-        self.p, self.boxes, self.outlines, x = P(lib.on_nest_create()), [], [], 0.0
+        self.p, self.boxes, self.outlines, x = Pointer(lib.on_nest_create()), [], [], 0.0
         self.sets = []
         for w, h, *own in sheets:
             self.sets.append((*own, 0)[0])
@@ -65,7 +68,7 @@ class Job:
 
     def add(self, f, before, ring, after):
         ring = ring + ring[:1]
-        assert f(self.p, *before, 1, (I * 1)(len(ring)), (D * (3 * len(ring)))(*[v for x, y in ring for v in (x, y, 0.0)]), *after) >= 0
+        assert f(self.p, *before, 1, (Int * 1)(len(ring)), (Double * (3 * len(ring)))(*[v for x, y in ring for v in (x, y, 0.0)]), *after) >= 0
 
     def __del__(self):
         lib.on_nest_destroy(self.p)
@@ -81,7 +84,7 @@ class Job:
     def result(self):
         """(sheet as given, x0, y0, x1, y1) of every copy"""
         n = self.copies
-        group, sheet, at, pairs = (I * n)(), (I * n)(), (At * n)(), (I * (2 * len(self.boxes)))()
+        group, sheet, at, pairs = (Int * n)(), (Int * n)(), (At * n)(), (Int * (2 * len(self.boxes)))()
         lib.on_nest_result(self.p, n, group, sheet, at)
         lib.on_nest_result_sheets(self.p, len(self.boxes), pairs)
         out = []
@@ -112,8 +115,10 @@ different = [(110, 90, 0)] * 3 + [(70, 60, 1), (110, 90, 1), (80, 120, 1), (150,
 if sys.argv[2:] == ["--layout"]:
     print("layout", Job(different, [(*p, batch) for batch in (0, 1) for p in parts]).solve(attempts=5, sheet_order=1), flush=True)
     os._exit(0)
-layouts = {n: subprocess.run([sys.executable, "-B", __file__, sys.argv[1], "--layout"], env={**os.environ, "NFP_THREADS": str(n)}, capture_output=True,
-                             text=True).stdout.splitlines()[-1] for n in (1, 2, 3, 8)}
+layouts = {
+    n: subprocess.run([sys.executable, "-B", __file__, sys.argv[1], "--layout"], env={**os.environ, "NFP_THREADS": str(n)}, capture_output=True, text=True).stdout.splitlines()[-1]
+    for n in (1, 2, 3, 8)
+}
 check(layouts[1].startswith("layout") and len(set(layouts.values())) == 1, "1, 2, 3 and 8 threads: the same layout")
 
 # Four squares: one on each of the small sheets, or all on the large one, which is given last.
@@ -122,8 +127,7 @@ given, free = (Job(small_first, squares).solve(sheet_order=k) for k in (0, 1))
 check({b[0] for b in given} == {0, 1, 2, 3}, "given order: the four small sheets")
 check({b[0] for b in free} == {4}, "free order: the large sheet, under its own number")
 for order in (1, 2):
-    check(Job(small_first, squares).solve(sheet_order=1, order=order) == Job(small_first, squares).solve(order=order),
-          f"input order {order}: the sheets stay as given")
+    check(Job(small_first, squares).solve(sheet_order=1, order=order) == Job(small_first, squares).solve(order=order), f"input order {order}: the sheets stay as given")
 job = Job([(105, 105), (210, 210)], squares)
 check({b[0] for b in job.solve(sheet_order=1)} == {0}, "the small sheet stays where the large one is no gain")
 # Never worse than one attempt, and the same again with the same seed.
@@ -151,13 +155,13 @@ check(job.solve(attempts=0, generations=1) == job.solve(attempts=1, generations=
 # A stop during a later attempt keeps the best layout; the preview never falls behind the attempts before.
 job, done = Job([(110, 90)] * 6, parts), []
 one = job.value(job.solve())
-thread = threading.Thread(target=lambda: done.append(job.solve(attempts=10 ** 6)))
+thread = threading.Thread(target=lambda: done.append(job.solve(attempts=10**6)))
 thread.start()
-attempt, end, shown = I(), time.time() + 60, 0
+attempt, end, shown = Int(), time.time() + 60, 0
 while time.time() < end and attempt.value < 3:
     lib.on_nest_progress(job.p, None, C.byref(attempt), None, None)
     time.sleep(0.005)
-shown = lib.on_nest_live(job.p, job.copies, (I * job.copies)(), (At * job.copies)())
+shown = lib.on_nest_live(job.p, job.copies, (Int * job.copies)(), (At * job.copies)())
 lib.on_nest_stop(job.p)
 thread.join(20)
 check(done and job.value(done[0]) <= one, "a stop keeps the best layout so far")
@@ -165,7 +169,7 @@ check(shown == job.copies, "the preview shows a complete layout in later attempt
 
 # The time limit is one for all attempts. The first attempt is made in any case.
 job, start = Job([(110, 90)] * 6, parts), time.time()
-job.solve(attempts=10 ** 6, generations=10 ** 6, time_limit=2.0)
+job.solve(attempts=10**6, generations=10**6, time_limit=2.0)
 took = time.time() - start
 check(took < 12, f"a limit of 2 s for a million attempts: {took:.1f} s")
 start = time.time()
@@ -175,9 +179,9 @@ check(sum(b[0] >= 0 for b in job.solve(attempts=3, time_limit=0.001)) > 0, "a li
 for corner, taken in ((20, 1), (0, 0)):
     job = Job([(100, 100)] * 3, [(rect(60, 60), 3)])
     lib.on_nest_flatten(job.p, 0, (C.c_char * 256)())
-    where = (D * 3)(*[corner] * 3)
-    lib.on_nest_set_result(job.p, 0, where, where, (D * 3)(), (I * 3)(0, 1, 2), 3)
-    got = lib.on_nest_exact_fit(job.p, 0, C.byref(settings()), D(0.0))
+    where = (Double * 3)(*[corner] * 3)
+    lib.on_nest_set_result(job.p, 0, where, where, (Double * 3)(), (Int * 3)(0, 1, 2), 3)
+    got = lib.on_nest_exact_fit(job.p, 0, C.byref(settings()), Double(0.0))
     lib.on_nest_assemble(job.p)
     check(got == taken, f"squares {corner} from the corner: the short search is {'' if taken else 'not '}taken")
     check(job.value(job.result()) == (0, 30000, -4000), "the rest is as large as it can be")
@@ -189,7 +193,7 @@ half = job.copies // 2
 one = job.solve()
 many = job.solve(attempts=3, sheet_order=1)
 for batch, name in enumerate(("first", "second")):
-    was, now = (layout[batch * half:(batch + 1) * half] for layout in (one, many))
+    was, now = (layout[batch * half : (batch + 1) * half] for layout in (one, many))
     check({b[0] // 6 for b in now if b[0] >= 0} == {batch}, f"{name} batch: on its own sheets")
     check(job.value(now) <= job.value(was), f"{name} batch: {job.value(now)} is not worse than {job.value(was)}")
 

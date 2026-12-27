@@ -7,6 +7,7 @@
 A talk is a real session of an AI assistant with opennest-mcp. The page holds all of its text and drawings, so it can be
 read without a script; docs/javascripts/mcp-replay.js only plays it step by step.
 """
+
 import html
 import json
 import math
@@ -157,7 +158,9 @@ def drawing(layout, use, names, stacked=False):
             f'<rect class="talk-ground" x="0" y="{num(-h)}" width="{num(w)}" height="{num(h)}"/>{"".join(body)}</svg></figure>'
         )
     legend = "; ".join(f"{i} {esc(k)}" for i, k in enumerate(names, 1)) if not short else ""
-    return f'<div class="talk-sheets" data-cols="{cols if len(use) > 1 else 0}" data-count="{len(layout["placed"])}">{"".join(out)}</div>' + (f'<p class="talk-legend">{legend}</p>' if legend else "")
+    return f'<div class="talk-sheets" data-cols="{cols if len(use) > 1 else 0}" data-count="{len(layout["placed"])}">{"".join(out)}</div>' + (
+        f'<p class="talk-legend">{legend}</p>' if legend else ""
+    )
 
 
 # ---- the talk --------------------------------------------------------------------------------------
@@ -191,15 +194,18 @@ def fragment(s):
             if x.get("layout"):
                 body += drawing(x["layout"], x["use"], x["names"], bool(beside))
             elif x["tool"] == "inspect_parts":
-                body = body.replace('<div class="talk-table">', '<div class="talk-look"><div class="talk-table">') + f'<img src="../assets/mcp/sessions/{x["picture"]}" alt="{esc(x["alt"])}" width="{x["size"][0]}" height="{x["size"][1]}" loading="lazy"></div>'
+                body = (
+                    body.replace('<div class="talk-table">', '<div class="talk-look"><div class="talk-table">')
+                    + f'<img src="../assets/mcp/sessions/{x["picture"]}" alt="{esc(x["alt"])}" width="{x["size"][0]}" height="{x["size"][1]}" loading="lazy"></div>'
+                )
             if x.get("files"):
                 body += f'<p class="talk-files">Written: {files(x["files"])}</p>'
-            items.append(step("answer", f'OpenNest answers <span>after {esc(x["took"])}</span>', body))
+            items.append(step("answer", f"OpenNest answers <span>after {esc(x['took'])}</span>", body))
     inputs = f"Drawing: {files(s['inputs'])} " if s.get("inputs") else ""
     foot = f'<p class="talk-foot">{inputs}<span>{esc(s["note"])} <a href="../assets/mcp/sessions/{s["id"]}.json" download>Recording</a></span></p>'
     fold = s.get("fold")
     if fold:
-        foot = f'<div class="talk-fold"><p class="talk-who">{esc(fold["title"])}</p><ol class="talk-steps">{"".join(items[fold["from"]:])}</ol></div>' + foot
+        foot = f'<div class="talk-fold"><p class="talk-who">{esc(fold["title"])}</p><ol class="talk-steps">{"".join(items[fold["from"] :])}</ol></div>' + foot
         items = items[: fold["from"]]
     if beside:
         items = [x.replace("<li ", f'<li style="--col:{i // beside + 1};--row:{i % beside + 1}" ', 1) for i, x in enumerate(items)]

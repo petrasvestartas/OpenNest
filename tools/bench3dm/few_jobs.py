@@ -6,22 +6,25 @@
 Every part is then turned (any angle, or quarter turns with "turns": 4) and the parts are shuffled. `make` gives the job and
 the layout it was made from.
 """
+
 import math
 import random
 
-from puzzle_jobs import area, shrink
+from puzzle_jobs import area
+from puzzle_jobs import shrink
 
 W, H = 1000.0, 700.0
 
 
 def crossing(a, b, c, d):
-    side = lambda p, q, r: (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+
     return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
 
 
 def inside(p, poly):
-    return sum((a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
-               for a, b in zip(poly, poly[1:] + poly[:1])) % 2 == 1
+    return sum((a[1] > p[1]) != (b[1] > p[1]) and p[0] < a[0] + (p[1] - a[1]) * (b[0] - a[0]) / (b[1] - a[1]) for a, b in zip(poly, poly[1:] + poly[:1])) % 2 == 1
 
 
 def off(p, a, b):
@@ -49,7 +52,7 @@ def cut(poly, rng):
     path = [ends[0]] + [(px + u * (qx - px) - v * (qy - py), py + u * (qy - py) + v * (qx - px)) for u, v in bends] + [ends[1]]
     if any(crossing(a, b, *e) for a, b in zip(path, path[1:]) for e in edges):
         return None
-    pieces = path + poly[j + 1:] + poly[:i + 1], path[::-1] + poly[i + 1:j + 1]
+    pieces = path + poly[j + 1 :] + poly[: i + 1], path[::-1] + poly[i + 1 : j + 1]
     return None if any(area(p) < 0.25 * area(poly) or slim(p, 45.0) for p in pieces) else pieces
 
 
@@ -68,7 +71,7 @@ def cut_sheet(rng, spec):
             pieces[-1:] = two or pieces[-1:]
         pieces.sort(key=area)
         big, holes, extra = pieces[-1], [], []
-        if spec.get("holes"):                                      # a part that lies in a hole of the largest one
+        if spec.get("holes"):  # a part that lies in a hole of the largest one
             x, y = (sum(p[i] for p in big) / len(big) for i in (0, 1))
             a, r = rng.uniform(0, 6.28), rng.uniform(70, 95)
             ring = [(x + r * f * math.cos(a + b), y + r * f * math.sin(a + b)) for f, b in zip((1, 0.75, 1, 0.8, 0.9), (0, 1.3, 2.5, 3.8, 5.0))]
@@ -85,8 +88,9 @@ def straight(rng, gap):
     a, out = math.atan2(H, W), []
     c, s = math.cos(a), math.sin(a)
 
-    def free(t):                                                    # where the line at distance t from the diagonal is on the sheet
+    def free(t):  # where the line at distance t from the diagonal is on the sheet
         return max(t * s / c, -t * c / s), min((W + t * s) / c, (H - t * c) / s)
+
     start = rng.uniform(20, 60)
     for way in (1, -1):
         t = -start if way > 0 else -start - gap
@@ -106,7 +110,7 @@ def straight(rng, gap):
 def curved(rng, gap):
     """Rings about one centre below the sheet, from the top down, each as long as the sheet allows."""
     below, out = rng.uniform(150, 900), []
-    top, gap = below + H, gap + 0.6                                  # the outlines are polygons: they need 0.6 between two arcs
+    top, gap = below + H, gap + 0.6  # the outlines are polygons: they need 0.6 between two arcs
     while True:
         r1 = top
         r0 = r1 - rng.uniform(45, 95)
@@ -115,8 +119,7 @@ def curved(rng, gap):
             return out
         n = math.ceil(2 * half / math.sqrt(8 * 0.25 / r1))
         arc = [math.pi / 2 - half + 2 * half * k / n for k in range(n + 1)]
-        out.append(([(W / 2 + r1 * math.cos(a), r1 * math.sin(a) - below) for a in arc]
-                    + [(W / 2 + r0 * math.cos(a), r0 * math.sin(a) - below) for a in arc[::-1]], []))
+        out.append(([(W / 2 + r1 * math.cos(a), r1 * math.sin(a) - below) for a in arc] + [(W / 2 + r0 * math.cos(a), r0 * math.sin(a) - below) for a in arc[::-1]], []))
         top = r0 - gap
 
 
@@ -134,7 +137,10 @@ def make(spec):
     for i, (sheet, outer, holes) in enumerate(found):
         a = rng.randrange(4) * math.pi / 2 if spec.get("turns") else rng.uniform(0, 2 * math.pi)
         c, s = math.cos(a), math.sin(a)
-        turn = lambda ring: [(x * c - y * s, x * s + y * c) for x, y in ring]
+
+        def turn(ring):
+            return [(x * c - y * s, x * s + y * c) for x, y in ring]
+
         mx, my = (min(p[k] for p in turn(outer)) for k in (0, 1))
         rings = [[[round(x - mx, 6), round(y - my, 6)] for x, y in turn(r)] for r in [outer] + holes]
         parts.append({"id": i, "qty": 1, "rotations": spec.get("turns", 0), "outer": rings[0], "holes": rings[1:]})

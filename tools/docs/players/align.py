@@ -5,6 +5,7 @@ possible. gen_players.py and gh2.py call align(); a file that is already aligned
 
 align.py            aligns the stored players anew
 """
+
 import glob
 import hashlib
 import itertools
@@ -13,7 +14,7 @@ import os
 import re
 import sys
 
-GAP, WIDE, EDGE = 26, 76, 60   # smallest gap in a column (a message has room below a component), gap between columns, margin
+GAP, WIDE, EDGE = 26, 76, 60  # smallest gap in a column (a message has room below a component), gap between columns, margin
 FREE = ("param", "slider", "toggle", "panel")
 
 
@@ -28,17 +29,18 @@ def columns(nodes, wires):
     after = {i: [w[2] for w in wires if w[0] == i] for i in ids}
     before = {i: [w[0] for w in wires if w[2] == i] for i in ids}
 
-    def depth(i):   # longest way from the start
+    def depth(i):  # longest way from the start
         return 1 + max((depth(j) for j in before[i]), default=-1)
 
     def place(i):
         if i not in col:
             col[i] = min((place(j) - 1 for j in after[i]), default=depth(i)) if ids[i]["k"] in FREE and after[i] or not before[i] and after[i] else depth(i)
         return col[i]
+
     for i in ids:
         place(i)
     for i, n in ids.items():
-        if n["nm"] == "NestOptions":   # a column of its own: what feeds the solver as well goes one to the left
+        if n["nm"] == "NestOptions":  # a column of its own: what feeds the solver as well goes one to the left
             for j, m in ids.items():
                 if j != i and col[j] == col[i] and any(k in after[i] for k in after[j]) and m["k"] != "toggle":
                     col[j] -= 1
@@ -53,7 +55,7 @@ def columns(nodes, wires):
 
 def path(a, b, steps=24):
     """The curve of a wire, a little wider than both versions of Grasshopper draw it."""
-    d = max(abs(b[0] - a[0]) * .5, abs(b[1] - a[1]) * .75)
+    d = max(abs(b[0] - a[0]) * 0.5, abs(b[1] - a[1]) * 0.75)
     for k in range(1, steps):
         t = k / steps
         u = 1 - t
@@ -86,20 +88,21 @@ def between(a, b, x):
 def align(nodes, wires):
     ids = {n["id"]: n for n in nodes}
     cols = columns(nodes, wires)
-    where = {i: c for c, l in enumerate(cols) for i in l}
+    where = {i: c for c, members in enumerate(cols) for i in members}
     left, x = [], EDGE
-    for l in cols:
+    for members in cols:
         left.append(x)
-        x += max(ids[i]["b"][2] for i in l) + WIDE
+        x += max(ids[i]["b"][2] for i in members) + WIDE
     ends = [(w[0], port(ids[w[0]], "out", w[1]) - ids[w[0]]["b"][1], w[2], port(ids[w[2]], "in", w[3]) - ids[w[2]]["b"][1]) for w in wires]
 
-    def feeds(i):   # the order in a column: the order of the inputs they go to
+    def feeds(i):  # the order in a column: the order of the inputs they go to
         return min(((where[b], tb) for a, _, b, tb in ends if a == i), default=(0, 0))
+
     height = {i: n["b"][3] for i, n in ids.items()}
 
-    def stack(l, gap, y):
+    def stack(members, gap, y):
         out = {}
-        for i in l:
+        for i in members:
             out[i], y = y, y + height[i] + gap
         return out
 
@@ -117,21 +120,21 @@ def align(nodes, wires):
                     x0, x1, y1 = left[where[i]] - 8, left[where[i]] + ids[i]["b"][2] + 8, y + height[i] + 8
                     hits = sum(x0 < px < x1 and y - 8 < py < y1 for px, py in line)
                     total += (2000 + 400 * hits) * (hits > 0)
-        for (a, b, p), (c, d, q) in itertools.combinations(lines, 2):   # wires that cross, worse between the same two columns
+        for (a, b, p), (c, d, q) in itertools.combinations(lines, 2):  # wires that cross, worse between the same two columns
             total += (3000 if b == d and where[a] == where[c] else 250) * crossings(p, q)
-        total += .3 * (max(tops[i] + height[i] for i in tops) - min(tops.values()))
+        total += 0.3 * (max(tops[i] + height[i] for i in tops) - min(tops.values()))
         return total
 
     def options(c):
-        l = cols[c]
-        rows = [list(r) for r in itertools.permutations(l)] if len(l) < 4 else [sorted(l, key=feeds)]
-        first, then = ([k for k in l if ids[k]["nm"].startswith(s)] for s in ("Sheets", ("Geometry", "Merge")))
-        if first and then:   # as in every example: sheets above parts
-            rows = [r for r in rows if r.index(first[0]) < min(r.index(k) for k in then)] or [l]
-        gaps = range(GAP, 200, 4) if len(l) > 1 and all(ids[i]["k"] in FREE for i in l) else [GAP]
+        members = cols[c]
+        rows = [list(r) for r in itertools.permutations(members)] if len(members) < 4 else [sorted(members, key=feeds)]
+        first, then = ([k for k in members if ids[k]["nm"].startswith(s)] for s in ("Sheets", ("Geometry", "Merge")))
+        if first and then:  # as in every example: sheets above parts
+            rows = [r for r in rows if r.index(first[0]) < min(r.index(k) for k in then)] or [members]
+        gaps = range(GAP, 200, 4) if len(members) > 1 and all(ids[i]["k"] in FREE for i in members) else [GAP]
         return [(r, g) for r in rows for g in gaps]
 
-    def search(order):   # column by column, then twice more with all others in place
+    def search(order):  # column by column, then twice more with all others in place
         tops = {}
         for c in [*order] * 3:
             rest = {i: y for i, y in tops.items() if where[i] != c}
@@ -142,10 +145,14 @@ def align(nodes, wires):
             for r, g in options(c):
                 tall = sum(height[i] for i in r) + g * (len(r) - 1)
                 y0, y1 = min(rest.values()) - tall, max(rest[i] + height[i] for i in rest)
-                at = stack(r, g, 0)   # heights to try: steps, and those that make one of the wires level
-                tries = {*range(int(y0), int(y1), 16)} | {(rest[b] + tb) - (at[a] + ta) for a, ta, b, tb in ends if a in at and b in rest} | {(rest[a] + ta) - (at[b] + tb) for a, ta, b, tb in ends if b in at and a in rest}
+                at = stack(r, g, 0)  # heights to try: steps, and those that make one of the wires level
+                tries = (
+                    {*range(int(y0), int(y1), 16)}
+                    | {(rest[b] + tb) - (at[a] + ta) for a, ta, b, tb in ends if a in at and b in rest}
+                    | {(rest[a] + ta) - (at[b] + tb) for a, ta, b, tb in ends if b in at and a in rest}
+                )
                 for y in tries:
-                    v = cost(rest | stack(r, g, y)) + .2 * (g - GAP)
+                    v = cost(rest | stack(r, g, y)) + 0.2 * (g - GAP)
                     if best is None or v < best[0] - 1e-6:
                         best = (v, r, g, y)
             tops = rest | stack(*best[1:])
@@ -160,7 +167,9 @@ def align(nodes, wires):
 
 
 def move(n, dx, dy):
-    r = lambda v: round(v, 1)
+    def r(v):
+        return round(v, 1)
+
     n["b"] = [r(n["b"][0] + dx), r(n["b"][1] + dy), *n["b"][2:]]
     for p in [*n.get("in", []), *n.get("out", [])] if n["k"] == "comp" else []:
         p["y"] = r(p["y"] + dy)
@@ -179,7 +188,11 @@ def through(nodes, wires):
     for w in wires:
         a, b = ids[w[0]], ids[w[2]]
         line = list(path((a["b"][0] + a["b"][2], port(a, "out", w[1])), (b["b"][0], port(b, "in", w[3]))))
-        bad += [(w[0], w[2], n["nm"]) for i, n in ids.items() if i not in (w[0], w[2]) and any(n["b"][0] - 2 < x < n["b"][0] + n["b"][2] + 2 and n["b"][1] - 2 < y < n["b"][1] + n["b"][3] + 2 for x, y in line)]
+        bad += [
+            (w[0], w[2], n["nm"])
+            for i, n in ids.items()
+            if i not in (w[0], w[2]) and any(n["b"][0] - 2 < x < n["b"][0] + n["b"][2] + 2 and n["b"][1] - 2 < y < n["b"][1] + n["b"][3] + 2 for x, y in line)
+        ]
     return bad
 
 

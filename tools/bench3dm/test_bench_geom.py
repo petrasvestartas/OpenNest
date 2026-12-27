@@ -1,7 +1,11 @@
 """Plain-assert tests for bench_geom / rhino_sampling.   python -I tools/bench3dm/test_bench_geom.py"""
+
 import math
 import os
 import sys
+
+from shapely.geometry import LinearRing
+from shapely.geometry import Point
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bench_geom as bg  # noqa: E402
@@ -47,11 +51,11 @@ def test_offset_part_round():
     assert a <= exact + 1e-6 and exact - a < 2 * math.pi * d * sag, (a, exact)
     # every vertex sits ON the true offset (distance d from the rectangle), every chord within the budget
     rect = bg.solid(outer)
-    ring = bg.LinearRing(o)
+    ring = LinearRing(o)
     for i in range(len(o)):
         p, q = o[i], o[(i + 1) % len(o)]
         for t in (0.0, 0.25, 0.5, 0.75):
-            pt = bg.Point(p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))
+            pt = Point(p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))
             dist = rect.exterior.distance(pt)
             assert d - sag - 1e-9 <= dist <= d + 1e-9, (pt, dist)
     assert ring.is_valid
@@ -89,7 +93,7 @@ def test_round_rule():
     for i in range(len(o)):
         p, q = o[i], o[(i + 1) % len(o)]
         for t in (0.1, 0.3, 0.5, 0.7, 0.9):
-            pt = bg.Point(p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))
+            pt = Point(p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1]))
             worst = max(worst, 5.0 - poly.exterior.distance(pt))
     assert -1e-9 <= worst <= bg.round_sagitta_target(5.0), worst
     try:
@@ -100,7 +104,9 @@ def test_round_rule():
 
 
 def test_classification():
-    sq = lambda c, h: [(c - h, c - h), (c + h, c - h), (c + h, c + h), (c - h, c + h)]
+    def sq(c, h):
+        return [(c - h, c - h), (c + h, c - h), (c + h, c + h), (c - h, c + h)]
+
     rings = [sq(0, 50), sq(0, 30), sq(0, 10), sq(200, 20)]  # outer, hole, island, separate part
     par = bg.classify_rings(rings, "parity")
     got = {g["outer"]: sorted(g["holes"]) for g in par}
@@ -141,6 +147,7 @@ def test_rigid_match():
 def test_polyline_roundtrip():
     import rhino3dm as r3
     import rhino_sampling as rs
+
     pts = [(0, 0), (300, 0), (300, 100), (150, 180.5), (0, 100)]
     pc = r3.PolylineCurve([r3.Point3d(x, y, 0) for x, y in pts + [pts[0]]])
     ring, seeds, segs = rs.curve_to_ring(pc)
@@ -153,9 +160,7 @@ def test_polyline_roundtrip():
     assert len(cr) >= 30 and all(close(math.hypot(x, y), 100.0, 1e-6) for x, y in cr)
     grown = rs.role_allowance(bg.ensure_ccw(cr), cseg, cs, True)
     assert min(math.hypot(x, y) for x, y in grown) >= 100.0 * math.cos(math.pi / len(cr)) - 1e-9
-    assert bg.solid(grown).buffer(1e-6).contains(bg.solid([(100 * math.cos(t / 720 * 2 * math.pi),
-                                                             100 * math.sin(t / 720 * 2 * math.pi))
-                                                            for t in range(720)]))
+    assert bg.solid(grown).buffer(1e-6).contains(bg.solid([(100 * math.cos(t / 720 * 2 * math.pi), 100 * math.sin(t / 720 * 2 * math.pi)) for t in range(720)]))
     assert close(abs(rs.curve_area(circ)), math.pi * 1e4, 1e-6)
 
 

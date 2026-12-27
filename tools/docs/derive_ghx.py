@@ -9,6 +9,7 @@
 Component ids, inputs and defaults follow the C# source. The files are written by this script, not saved by
 Grasshopper: until somebody opens and solves them they stay marked as untested (file name + pages).
 """
+
 import base64
 import copy
 import glob
@@ -24,13 +25,13 @@ import ghx_version
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FILES = os.path.join(ROOT, "docs", "components", "files")
-LIB = "69663e7d-f412-4b90-ba83-520c906eaeec"      # opennest_2 assembly id
+LIB = "69663e7d-f412-4b90-ba83-520c906eaeec"  # opennest_2 assembly id
 CODES = {"gh_bool": 1, "gh_int32": 3, "gh_double": 6, "gh_guid": 9, "gh_string": 10}
 STORED = {int: ("number", "gh_int32"), float: ("number", "gh_double"), bool: ("boolean", "gh_bool"), str: ("string", "gh_string")}
 
 
 def guid(*key):
-    return str(uuid.uuid5(uuid.NAMESPACE_URL, "opennest-docs/" + "/".join(map(str, key))))   # stable between runs
+    return str(uuid.uuid5(uuid.NAMESPACE_URL, "opennest-docs/" + "/".join(map(str, key))))  # stable between runs
 
 
 def item(name, kind, value, **attrs):
@@ -41,8 +42,10 @@ def item(name, kind, value, **attrs):
 
 def rect(x, y, w, h):
     out = []
-    for name, kind, code, vals in (("Bounds", "gh_drawing_rectanglef", 35, (("X", x), ("Y", y), ("W", w), ("H", h))),
-                                   ("Pivot", "gh_drawing_pointf", 31, (("X", x + w / 2), ("Y", y + h / 2)))):
+    for name, kind, code, vals in (
+        ("Bounds", "gh_drawing_rectanglef", 35, (("X", x), ("Y", y), ("W", w), ("H", h))),
+        ("Pivot", "gh_drawing_pointf", 31, (("X", x + w / 2), ("Y", y + h / 2))),
+    ):
         e = ET.Element("item", {"name": name, "type_name": kind, "type_code": str(code)})
         for k, v in vals:
             ET.SubElement(e, k).text = f"{v:g}"
@@ -72,22 +75,31 @@ def component(key, type_guid, name, nick, description, x, y, inputs, outputs, ex
     params = []
     for i, (n, nn, d, access, default, source, optional) in enumerate(inputs):
         its = ([item("Access", "gh_int32", access)] if access else []) + [
-            item("Description", "gh_string", d), item("InstanceGuid", "gh_guid", guid(key, "in", i)),
-            item("Name", "gh_string", n), item("NickName", "gh_string", nn), item("Optional", "gh_bool", optional)]
+            item("Description", "gh_string", d),
+            item("InstanceGuid", "gh_guid", guid(key, "in", i)),
+            item("Name", "gh_string", n),
+            item("NickName", "gh_string", nn),
+            item("Optional", "gh_bool", optional),
+        ]
         if source:
             its.append(item("Source", "gh_guid", source, index="0"))
         its.append(item("SourceCount", "gh_int32", 1 if source else 0))
-        params.append(chunk("param_input", its, [rect(x + 2, y + 2 + row * i, wi, row)] +
-                            ([persistent(default)] if default is not None else []), index=i))
+        params.append(chunk("param_input", its, [rect(x + 2, y + 2 + row * i, wi, row)] + ([persistent(default)] if default is not None else []), index=i))
     for i, (n, d, access) in enumerate(outputs):
         its = ([item("Access", "gh_int32", access)] if access else []) + [
-            item("Description", "gh_string", d), item("InstanceGuid", "gh_guid", guid(key, "out", i)),
-            item("Name", "gh_string", n), item("NickName", "gh_string", n), item("Optional", "gh_bool", False),
-            item("SourceCount", "gh_int32", 0)]
+            item("Description", "gh_string", d),
+            item("InstanceGuid", "gh_guid", guid(key, "out", i)),
+            item("Name", "gh_string", n),
+            item("NickName", "gh_string", n),
+            item("Optional", "gh_bool", False),
+            item("SourceCount", "gh_int32", 0),
+        ]
         params.append(chunk("param_output", its, [rect(x + wi + 26, y + 2 + row * i, wo, row)], index=i))
-    body = chunk("Container", [item("Description", "gh_string", description), item("InstanceGuid", "gh_guid", guid(key)),
-                               item("Name", "gh_string", name), item("NickName", "gh_string", nick), *extra],
-                 [rect(x, y, wi + wo + 28, h)] + params)
+    body = chunk(
+        "Container",
+        [item("Description", "gh_string", description), item("InstanceGuid", "gh_guid", guid(key)), item("Name", "gh_string", name), item("NickName", "gh_string", nick), *extra],
+        [rect(x, y, wi + wo + 28, h)] + params,
+    )
     return chunk("Object", [item("GUID", "gh_guid", type_guid), item("Lib", "gh_guid", LIB), item("Name", "gh_string", name)], [body])
 
 
@@ -100,7 +112,7 @@ class Definition:
         self.list = self.objects.find("chunks")
         self.objects_parent = next(c for c in root.iter("chunks") if self.objects in list(c))
         top = root.find("chunks")
-        for c in [c for c in top if c.get("name") == "Thumbnail"]:      # shows the old canvas
+        for c in [c for c in top if c.get("name") == "Thumbnail"]:  # shows the old canvas
             top.remove(c)
         top.set("count", str(len(top)))
         self.props = next(c for c in root.iter("chunk") if c.get("name") == "DefinitionProperties")
@@ -140,22 +152,35 @@ class Definition:
 
 def nest_options():
     d = Definition("opennest2/opennest2.ghx")
-    opt = lambda name, default, text: (name, name, text, 0, default, None, True)
-    d.list.append(component(
-        "nest_options", "9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4", "NestOptions", "NestOptions",
-        "Builds the option strings for a nesting solver. Wire the output into the solver component's Options input.", 230, 430,
-        [opt("Solver", -1, "-1 = Auto (follow the wired solver); 0 = OpenNest2; 1 = OpenNestCollision; 2 = OpenNestConstructive."),
-         opt("Rotations", 8, "Orientations each part may try (360/n). Range 1-3600. Default 4."),
-         opt("Packing", 1, "0=Box, 1=Gravity, 2=Squeeze, 3=Bottom Left. Default 1."),
-         opt("Seed", 30, "Random seed (same seed = same result). Default 30."),
-         opt("Mutation", 10, "GA mutation rate. Range 0-100. Default 10."),
-         opt("Population", 10, "GA population size. Default 10."),
-         opt("All Rotations", 1, "0=Off, 1=On. Default 1."),
-         opt("Element Holes", 1, "0=Off, 1=Fill. Default 1."),
-         opt("Batch", 0, "0=Off, 1=On. Default 1."),
-         opt("Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name + text size.")],
-        [("Options", "Option strings (\"key value\" per line) for the selected solver.", 1)],
-        extra=[item("nest_options_solver", "gh_int32", 0)]))
+
+    def opt(name, default, text):
+        return (name, name, text, 0, default, None, True)
+
+    d.list.append(
+        component(
+            "nest_options",
+            "9c4e1b27-6a8f-4d3b-8e52-71a0d2c5b9f4",
+            "NestOptions",
+            "NestOptions",
+            "Builds the option strings for a nesting solver. Wire the output into the solver component's Options input.",
+            230,
+            430,
+            [
+                opt("Solver", -1, "-1 = Auto (follow the wired solver); 0 = OpenNest2; 1 = OpenNestCollision; 2 = OpenNestConstructive."),
+                opt("Rotations", 8, "Orientations each part may try (360/n). Range 1-3600. Default 4."),
+                opt("Packing", 1, "0=Box, 1=Gravity, 2=Squeeze, 3=Bottom Left. Default 1."),
+                opt("Seed", 30, "Random seed (same seed = same result). Default 30."),
+                opt("Mutation", 10, "GA mutation rate. Range 0-100. Default 10."),
+                opt("Population", 10, "GA population size. Default 10."),
+                opt("All Rotations", 1, "0=Off, 1=On. Default 1."),
+                opt("Element Holes", 1, "0=Off, 1=Fill. Default 1."),
+                opt("Batch", 0, "0=Off, 1=On. Default 1."),
+                opt("Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name + text size."),
+            ],
+            [("Options", 'Option strings ("key value" per line) for the selected solver.', 1)],
+            extra=[item("nest_options_solver", "gh_int32", 0)],
+        )
+    )
     target = d.param(d.find("OpenNest2"), "param_input", "Options").find("items")
     count = next(i for i in target if i.get("name") == "SourceCount")
     target.insert(list(target).index(count), item("Source", "gh_guid", guid("nest_options", "out", 0), index="0"))
@@ -171,17 +196,19 @@ def set_curve(curve_item, points):
     old = zlib.decompress(base64.b64decode(stream.text), -15)
     at = old.index(b"\xfa\x7f\x02\x00")
     pts = [*points, points[0]]
-    length = lambda a, b: ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+
+    def length(a, b):
+        return ((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2) ** 0.5
+
     t = [0.0]
     for a, b in zip(pts, pts[1:]):
         t.append(t[-1] + length(a, b))
     n = len(pts)
-    body = b"\x10" + struct.pack("<i", n) + b"".join(struct.pack("<3d", x, y, 0) for x, y in pts) + \
-        struct.pack(f"<i{n}di", n, *t, 3)
+    body = b"\x10" + struct.pack("<i", n) + b"".join(struct.pack("<3d", x, y, 0) for x, y in pts) + struct.pack(f"<i{n}di", n, *t, 3)
     body += struct.pack("<I", zlib.crc32(body))
-    inner = old[at + 12:at + 44] + b"\xfc\xff\x02\x00" + struct.pack("<q", len(body)) + body + b"\xff\x7f\x02\x80" + bytes(8)
+    inner = old[at + 12 : at + 44] + b"\xfc\xff\x02\x00" + struct.pack("<q", len(body)) + body + b"\xff\x7f\x02\x80" + bytes(8)
     data = b"\xfa\x7f\x02\x00" + struct.pack("<q", len(inner)) + inner
-    new = old[:at - 5] + struct.pack("<i", len(data)) + old[at - 1:at] + data + b"\x0b"
+    new = old[: at - 5] + struct.pack("<i", len(data)) + old[at - 1 : at] + data + b"\x0b"
     squeeze = zlib.compressobj(9, zlib.DEFLATED, -15)
     raw = squeeze.compress(new) + squeeze.flush()
     stream.text = base64.b64encode(raw).decode()
@@ -191,7 +218,7 @@ def set_curve(curve_item, points):
 def read_curve(curve_item):
     """The closed polyline of a persistent Curve item, without the repeated point (set_curve backwards)."""
     raw = zlib.decompress(base64.b64decode(next(i for i in curve_item.iter("item") if i.get("name") == "ON_Data").find("stream").text), -15)
-    at = raw.index(b"\xfa\x7f\x02\x00") + 12 + 32 + 12      # object header, class id, data chunk header
+    at = raw.index(b"\xfa\x7f\x02\x00") + 12 + 32 + 12  # object header, class id, data chunk header
     n = struct.unpack_from("<i", raw, at + 1)[0]
     pts = [struct.unpack_from("<3d", raw, at + 5 + 24 * k)[:2] for k in range(n)]
     return pts[:-1] if pts[0] == pts[-1] else pts
@@ -203,10 +230,12 @@ def source_texts(type_guid):
         text = open(path, encoding="utf-8-sig").read()
         if f'ComponentGuid => new Guid("{type_guid}")'.lower() not in text.lower():
             continue
-        text = re.sub(r'"\s*\+\s*"', "", text)          # "a" + "b"
+        text = re.sub(r'"\s*\+\s*"', "", text)  # "a" + "b"
         call = r'pManager\.Add\w+Parameter\(\s*("[^"]*"|KeepOrder)\s*,\s*(?:"[^"]*"|KeepOrder)\s*,\s*"((?:[^"\\]|\\.)*)"'
-        return tuple({"Keep Order" if n == "KeepOrder" else n.strip('"'): d.replace("\\n", "\n").replace('\\"', '"')
-                      for n, d in re.findall(call, side)} for side in text.split("void RegisterOutputParams"))
+        return tuple(
+            {"Keep Order" if n == "KeepOrder" else n.strip('"'): d.replace("\\n", "\n").replace('\\"', '"') for n, d in re.findall(call, side)}
+            for side in text.split("void RegisterOutputParams")
+        )
     return {}, {}
 
 
@@ -278,8 +307,7 @@ class Canvas:
 
     def connect(self, src, dst, name, output=None, nth=0):
         """Wire an output (None: a slider, toggle, panel or curve parameter) to the input with this name."""
-        out = self.value(next(c for c in self.ports(src, "param_output") if self.value(c, "Name") == output), "InstanceGuid") \
-            if output else self.ident(src)
+        out = self.value(next(c for c in self.ports(src, "param_output") if self.value(c, "Name") == output), "InstanceGuid") if output else self.ident(src)
         self.wire([c for c in self.ports(dst, "param_input") if self.value(c, "Name") == name][nth], out)
 
     def store(self, obj, name, value):
@@ -390,7 +418,7 @@ class Canvas:
         root = self.d.tree.getroot()
         next(i for i in root.iter("item") if i.get("name") == "DocumentID").text = guid(self.key, "document")
         definition = self.d.objects_parent
-        for c in [c for c in definition if c.get("name") in ("ValueTable", "GHALibraries")]:   # notes and names of other plug-ins
+        for c in [c for c in definition if c.get("name") in ("ValueTable", "GHALibraries")]:  # notes and names of other plug-ins
             if c.get("name") == "ValueTable" or not self.libraries(c):
                 definition.remove(c)
         definition.set("count", str(len(definition)))
@@ -404,11 +432,21 @@ def rect_points(w, h, x=0, y=0):
 # ---- cut_lines.ghx -------------------------------------------------------------------------------
 CUT_LINES = "9f26532c-7e2b-4ac3-aeba-b9715f810ca3"
 DISC = [(60 + 60 * math.cos(math.pi * k / 30), 60 + 60 * math.sin(math.pi * k / 30)) for k in range(60)]
-CUT_PARTS = (("Mixed parts", 4, [[[(0, 0), (300, 0), (300, 100), (100, 100), (100, 260), (0, 260)]], [rect_points(200, 160)],
-                                 [[(0, 0), (200, 0), (100, 170)]], [rect_points(260, 220), rect_points(160, 120, 50, 50)],
-                                 [rect_points(80, 60)], [DISC]]),
-             ("Parts with long straight edges", 6, [[rect_points(300, 200)], [rect_points(200, 100)],
-                                                    [[(0, 0), (240, 0), (0, 160)]], [[(0, 0), (300, 0), (240, 120), (60, 120)]]]))
+CUT_PARTS = (
+    (
+        "Mixed parts",
+        4,
+        [
+            [[(0, 0), (300, 0), (300, 100), (100, 100), (100, 260), (0, 260)]],
+            [rect_points(200, 160)],
+            [[(0, 0), (200, 0), (100, 170)]],
+            [rect_points(260, 220), rect_points(160, 120, 50, 50)],
+            [rect_points(80, 60)],
+            [DISC],
+        ],
+    ),
+    ("Parts with long straight edges", 6, [[rect_points(300, 200)], [rect_points(200, 100)], [[(0, 0), (240, 0), (0, 160)]], [[(0, 0), (300, 0), (240, 120), (60, 120)]]]),
+)
 
 
 def cut_lines():
@@ -424,7 +462,7 @@ def cut_lines():
         c.store(sheets, "Gap", 100.0)
         c.store(sheets, "Copies", 3.0)
         c.store(sheets, "Offset", 0.0)
-        for part in parts:                                  # drawn in a row below the sheets
+        for part in parts:  # drawn in a row below the sheets
             rings += [[(u + x, v - 400 - 400 * n) for u, v in ring] for ring in part]
             x += max(u for u, _ in part[0]) + 60
         outlines = c.curves(f"parts{n}", curve, rings, 30, y + 150, title)
@@ -432,27 +470,49 @@ def cut_lines():
         geometry = c.add(two.find("Geometry"), f"geometry{n}", 340, y + 130)
         c.connect(outlines, geometry, "Outlines")
         c.connect(many, geometry, "Copies")
-        c.store(geometry, "Offset", 0.0)                    # zero distance: the parts touch
+        c.store(geometry, "Offset", 0.0)  # zero distance: the parts touch
         solver = c.add(d.find("OpenNest2"), f"solver{n}", 620, y - 10, "OpenNest2")
         c.option(solver, num_of_rotations=4, seed=30, all_rotations=1, element_holes=1, batch=1)
         c.connect(sheets, solver, "Sheets", "Sheets")
         c.connect(geometry, solver, "Geometry", "Geometry")
         run = c.toggle(f"run{n}", toggle, False, 440, y + 310, "Run")
         c.connect(run, solver, "Run")
-        port = lambda name: c.value(next(p for p in c.ports(solver, "param_output") if c.value(p, "Name") == name), "InstanceGuid")
-        cut = component(f"cut{n}", CUT_LINES, "Cut Lines", "CutLines", "Turns nested parts that touch into cutting lines.", 900, y,
-                        [("Borders", "Borders", into["Borders"], 2, None, port("Borders"), False),
-                         ("Tolerance", "Tolerance", into["Tolerance"], 0, 0.0, None, False),
-                         ("Sheets", "Sheets", into["Sheets"], 2, None, port("Sheets"), True)],
-                        [(name, out[name], access) for name, access in (("Lines", 2), ("Length", 0), ("Saved", 0), ("Starts", 0), ("Shared", 1))])
+
+        def port(name):
+            return c.value(next(p for p in c.ports(solver, "param_output") if c.value(p, "Name") == name), "InstanceGuid")
+
+        cut = component(
+            f"cut{n}",
+            CUT_LINES,
+            "Cut Lines",
+            "CutLines",
+            "Turns nested parts that touch into cutting lines.",
+            900,
+            y,
+            [
+                ("Borders", "Borders", into["Borders"], 2, None, port("Borders"), False),
+                ("Tolerance", "Tolerance", into["Tolerance"], 0, 0.0, None, False),
+                ("Sheets", "Sheets", into["Sheets"], 2, None, port("Sheets"), True),
+            ],
+            [(name, out[name], access) for name, access in (("Lines", 2), ("Length", 0), ("Saved", 0), ("Starts", 0), ("Shared", 1))],
+        )
         c.keep.append(cut)
         saved = c.panel(f"saved{n}", panel, "", 1130, y + 10, 260, 70, "Saved")
         c.wire(c.body(saved), guid(f"cut{n}", "out", 2))
         c.group(group, f"{n + 1}. {title}, Offset 0", [sheet, sheets, outlines, many, geometry, solver, run, cut, saved])
-    c.panel("note", panel, "Geometry has Offset 0, so the parts touch.\n"
-            "Cut Lines cuts every line that two parts share only once (orange in Rhino),\n"
-            "and leaves out what lies on the edge of the sheet.\n"
-            "Set Run to True.", 620, 0, 520, 105, "Read me")
+    c.panel(
+        "note",
+        panel,
+        "Geometry has Offset 0, so the parts touch.\n"
+        "Cut Lines cuts every line that two parts share only once (orange in Rhino),\n"
+        "and leaves out what lies on the edge of the sheet.\n"
+        "Set Run to True.",
+        620,
+        0,
+        520,
+        105,
+        "Read me",
+    )
     c.save("cut_lines/cut_lines.ghx")
 
 

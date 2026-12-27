@@ -7,6 +7,7 @@ The C side is read from the headers; sizes, offsets and error codes come from a 
 compiler. The C# side is what the .NET runtime makes of the declarations (Program.cs here). A function that has no
 business in C# goes into NOT_IN_CSHARP with the reason. nesting_test.py and examples_test.py run what is declared.
 """
+
 import argparse
 import json
 import os
@@ -104,8 +105,9 @@ def measure(header, folder):
     source, text = folder / "layout.cpp", "\n".join(lines)
     if not source.exists() or source.read_text(encoding="utf-8") != text:
         source.write_text(text, encoding="utf-8")
-    (folder / "CMakeLists.txt").write_text("cmake_minimum_required(VERSION 3.16)\nproject(layout CXX)\n"
-                                           "set(CMAKE_CXX_STANDARD 17)\nadd_executable(layout layout.cpp)\n", encoding="utf-8")
+    (folder / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 3.16)\nproject(layout CXX)\nset(CMAKE_CXX_STANDARD 17)\nadd_executable(layout layout.cpp)\n", encoding="utf-8"
+    )
     output(["cmake", "-S", folder, "-B", folder / "build", *(["-A", "x64"] if os.name == "nt" else [])])
     output(["cmake", "--build", folder / "build", "--config", "Release"])
     exe = "layout.exe" if os.name == "nt" else "layout"
@@ -152,8 +154,11 @@ class Comparison:
         managed, (result, arguments) = self.managed["types"][cs], self.header.callbacks[c]
         if not managed["cdecl"]:
             self.fault(f"{c}: {cs} is not cdecl")
-        if managed["returns"] != VALUES[result] or len(managed["parameters"]) != len(arguments) or not all(
-                self.matches(t, p, c) for (t, _), p in zip(arguments, managed["parameters"])):
+        if (
+            managed["returns"] != VALUES[result]
+            or len(managed["parameters"]) != len(arguments)
+            or not all(self.matches(t, p, c) for (t, _), p in zip(arguments, managed["parameters"]))
+        ):
             self.fault(f"{c}: {cs} has another signature")
         self.pairs[c] = cs
         return True
@@ -167,7 +172,7 @@ class Comparison:
         sized = fields[0][1].lower().replace("_", "") == "structsize"
         if len(managed["fields"]) != len(fields) and (self.whole or not sized or len(managed["fields"]) > len(fields)):
             names = [f["name"] for f in managed["fields"]]
-            more = [f for _, f in fields[len(names):]] or names[len(fields):]
+            more = [f for _, f in fields[len(names) :]] or names[len(fields) :]
             self.fault(f"{c}: {len(fields)} fields in C, {len(names)} in {cs} ({', '.join(more)})")
         elif len(managed["fields"]) == len(fields) and managed["size"] != self.sizes[c]:
             self.fault(f"{c}: {self.sizes[c]} bytes in C, {managed['size']} in {cs}")
@@ -229,13 +234,25 @@ def write_table(file, header, sizes, comparison, declared):
     lines = ["# C API and its C# declarations", "", "| C function | library | C# | reachable | C arguments | C# arguments |", "|---|---|---|---|---|---|"]
     for name, (library, result, arguments) in header.functions.items():
         found = declared.get(name)
-        lines.append(f"| `{name}` | {library} | " + (", ".join(sorted({f['where'] for f in found})) if found else "**" + NOT_IN_CSHARP.get(name, "missing") + "**")
-                     + f" | {'yes' if found and any(f['reachable'] for f in found) else 'no'} | {result} ({', '.join(k for k, _ in arguments)}) | "
-                     + "<br>".join(f"{f['returns']} ({', '.join(('out ' + p['type'][4:]) if p['only_out'] else p['type'] for p in f['parameters'])})" for f in found or []) + " |")
+        lines.append(
+            f"| `{name}` | {library} | "
+            + (", ".join(sorted({f["where"] for f in found})) if found else "**" + NOT_IN_CSHARP.get(name, "missing") + "**")
+            + f" | {'yes' if found and any(f['reachable'] for f in found) else 'no'} | {result} ({', '.join(k for k, _ in arguments)}) | "
+            + "<br>".join(f"{f['returns']} ({', '.join(('out ' + p['type'][4:]) if p['only_out'] else p['type'] for p in f['parameters'])})" for f in found or [])
+            + " |"
+        )
     for name, fields in header.structs.items():
         cs = comparison.pairs.get(name)
         managed = comparison.managed["types"][cs] if cs else {"size": "-", "fields": []}
-        lines += ["", f"## {name} / {cs or 'missing'}", "", f"{sizes[name]} bytes in C, {managed['size']} in C#", "", "| byte C | type | field | byte C# | type | field |", "|---|---|---|---|---|---|"]
+        lines += [
+            "",
+            f"## {name} / {cs or 'missing'}",
+            "",
+            f"{sizes[name]} bytes in C, {managed['size']} in C#",
+            "",
+            "| byte C | type | field | byte C# | type | field |",
+            "|---|---|---|---|---|---|",
+        ]
         for i, (kind, field) in enumerate(fields):
             m = managed["fields"][i] if i < len(managed["fields"]) else {"offset": "", "type": "**missing**", "name": ""}
             lines.append(f"| {sizes[name + '.' + field]} | {kind} | {field} | {m['offset']} | {m['type']} | {m['name']} |")

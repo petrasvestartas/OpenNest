@@ -6,6 +6,7 @@ Solids are built from known outlines, turned and moved at random, in mm and in m
 to come back with its outline, thickness and copies, and the move has to put the solid flat onto its outline. Then
 solids that are no plates, slanted edges, odd input, and time.
 """
+
 import ctypes as C
 import math
 import random
@@ -14,7 +15,9 @@ import time
 
 import numpy as np
 from shapely import affinity
-from shapely.geometry import Point, Polygon, box
+from shapely.geometry import Point
+from shapely.geometry import Polygon
+from shapely.geometry import box
 from shapely.geometry.polygon import orient
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -47,11 +50,21 @@ def dbls(v):
 # A face: (planar, loops, points, normals). A solid: a list of faces.
 def run(solids, tolerance=0.01, equal=0.1, turn=False, at=(0, 0), gap=10, kinds=None):
     faces = [f for s in solids for f in s]
-    loops = [l for f in faces for l in f[1]]
-    a = [ints([len(s) for s in solids]), ints([f[0] for f in faces]), ints([len(f[1]) for f in faces]), ints([len(l) for l in loops]),
-         dbls(loops), ints([len(f[2]) for f in faces]), dbls([f[2] for f in faces]), dbls([f[3] for f in faces])]
+    loops = [curve for f in faces for curve in f[1]]
+    a = [
+        ints([len(s) for s in solids]),
+        ints([f[0] for f in faces]),
+        ints([len(f[1]) for f in faces]),
+        ints([len(curve) for curve in loops]),
+        dbls(loops),
+        ints([len(f[2]) for f in faces]),
+        dbls([f[2] for f in faces]),
+        dbls([f[3] for f in faces]),
+    ]
     a = [np.append(v, v.dtype.type(0)) for v in a]
-    h = lib.on_plates_create(len(solids), *[v.ctypes.data for v in a], None if kinds is None else ints(kinds).ctypes.data_as(C.c_void_p), tolerance, equal, int(turn), at[0], at[1], gap)
+    h = lib.on_plates_create(
+        len(solids), *[v.ctypes.data for v in a], None if kinds is None else ints(kinds).ctypes.data_as(C.c_void_p), tolerance, equal, int(turn), at[0], at[1], gap
+    )
     if not h:
         return None
     n4 = ints([0] * 4)
@@ -68,7 +81,7 @@ def run(solids, tolerance=0.01, equal=0.1, turn=False, at=(0, 0), gap=10, kinds=
     for c in counts:
         own = []
         for _ in range(c):
-            own.append(xy[p:p + sizes[r]])
+            own.append(xy[p : p + sizes[r]])
             src.append((face[r], loop[r]))
             p += sizes[r]
             r += 1
@@ -93,7 +106,7 @@ def anywhere(rng, reach, scale=1.0, mirror=False):
 def moved(solid, how):
     r, t = how
     n = r / abs(np.linalg.det(r)) ** (1 / 3)
-    return [(f[0], [l @ r.T + t for l in f[1]], f[2] @ r.T + t, f[3] @ n.T) for f in solid]
+    return [(f[0], [curve @ r.T + t for curve in f[1]], f[2] @ r.T + t, f[3] @ n.T) for f in solid]
 
 
 # Loops of a polygon as (points, smooth): smooth ones get one curved face as their wall.
@@ -124,10 +137,12 @@ def plate(polygon, t, rng=None, inset_top=0.0):
         for k in range(len(rings[0])):
             s = rng.randrange(len(rings[0][k]))
             rings[0][k], rings[1][k] = np.roll(rings[0][k], s, 0), np.roll(rings[1][k], s, 0) if inset_top else np.roll(rings[0][k], s, 0)
-    lift = lambda r, z: np.column_stack([r, np.full(len(r), z)])
+
+    def lift(r, z):
+        return np.column_stack([r, np.full(len(r), z)])
+
     up = np.array([[0, 0, 1.0]])
-    faces = [(1, [lift(r, 0.0) for r in rings[1]], lift(rings[1][0][:1], 0.0), up),
-             (1, [lift(r, -t) for r in rings[0]], lift(rings[0][0][:1], -t), -up)]
+    faces = [(1, [lift(r, 0.0) for r in rings[1]], lift(rings[1][0][:1], 0.0), up), (1, [lift(r, -t) for r in rings[0]], lift(rings[0][0][:1], -t), -up)]
     for low, high, curved in zip(*rings, is_smooth):
         a, b = lift(low, -t), lift(high, 0.0)
         a2, b2 = np.roll(a, -1, 0), np.roll(b, -1, 0)
@@ -136,11 +151,11 @@ def plate(polygon, t, rng=None, inset_top=0.0):
         if curved:
             faces.append((0, [np.vstack([a, a[:1], b[:1], b[::-1]])], (a + a2 + b + b2)[::7] / 4, n[::7]))
         else:
-            faces += [(1, [np.array([a[i], a2[i], b2[i], b[i]])], a[i:i + 1], n[i:i + 1]) for i in range(len(a))]
+            faces += [(1, [np.array([a[i], a2[i], b2[i], b[i]])], a[i : i + 1], n[i : i + 1]) for i in range(len(a))]
     if rng:
         main, walls = faces[:2], faces[2:]
         rng.shuffle(walls)
-        faces = walls[:len(walls) // 2] + main + walls[len(walls) // 2:]
+        faces = walls[: len(walls) // 2] + main + walls[len(walls) // 2 :]
     return faces
 
 
@@ -163,21 +178,27 @@ SHAPES = {
     "disc with 3 holes": Polygon(ring(0, 0, 120, 160), [ring(70 * math.cos(a), 70 * math.sin(a), 12) for a in (0.1, 0.1 + 2 * math.pi / 3, 0.1 + 4 * math.pi / 3)]),
     "ellipse": ellipse(200, 90),
     "square, hole beside": Polygon(box(0, 0, 200, 200).exterior, [ring(60, 100, 20)]),
-    "finger joints": Polygon([(0, 0)] + [p for i in range(8) for p in ((20 * i, 0 if i % 2 else 18), (20 * i + 20, 0 if i % 2 else 18))] + [(160, 0), (160, 120), (0, 120)]).buffer(0),
+    "finger joints": Polygon(
+        [(0, 0)] + [p for i in range(8) for p in ((20 * i, 0 if i % 2 else 18), (20 * i + 20, 0 if i % 2 else 18))] + [(160, 0), (160, 120), (0, 120)]
+    ).buffer(0),
     "strip": box(0, 0, 900, 19),
-    "smooth": Polygon([((150 + 30 * math.cos(3 * a) + 12 * math.sin(2 * a)) * math.cos(a), (150 + 30 * math.cos(3 * a) + 12 * math.sin(2 * a)) * math.sin(a))
-                       for a in (2 * math.pi * i / 360 for i in range(360))]),
+    "smooth": Polygon(
+        [
+            ((150 + 30 * math.cos(3 * a) + 12 * math.sin(2 * a)) * math.cos(a), (150 + 30 * math.cos(3 * a) + 12 * math.sin(2 * a)) * math.sin(a))
+            for a in (2 * math.pi * i / 360 for i in range(360))
+        ]
+    ),
 }
 
 
 def on_its_outline(name, solid, k, r, polygon, scale, slack, straight=True):
     m = r["move"][k]
     check(name, abs(np.linalg.det(m[:3, :3]) - 1) < 1e-9 and np.allclose(m[:3, :3] @ m[:3, :3].T, np.eye(3), atol=1e-9), "the move bends or mirrors")
-    pts = np.vstack([l for f in solid for l in f[1]]) @ m[:3, :3].T + m[:3, 3]
+    pts = np.vstack([curve for f in solid for curve in f[1]]) @ m[:3, :3].T + m[:3, 3]
     t = r["thickness"][k]
     check(name, abs(pts[:, 2].min()) < slack and abs(pts[:, 2].max() - t) < slack, f"not on z 0: {pts[:, 2].min()} {pts[:, 2].max()} t {t}")
     outline = r["polygons"][r["part"][k]]
-    on = [p[:2] for p in pts[::max(1, len(pts) // 90)]]
+    on = [p[:2] for p in pts[:: max(1, len(pts) // 90)]]
     outside = max(outline.distance(Point(p)) for p in on)
     check(name, outside <= slack, f"{outside / scale} outside its outline")
     if straight:
@@ -196,7 +217,8 @@ def known_solids(rng):
                     for _ in range(2 if QUICK else 4):
                         # turned over in space: still the same solid
                         solids.append(moved(plate(polygon, t, rng), anywhere(rng, reach, scale)))
-                        want.append((t, name)); what.append(polygon)
+                        want.append((t, name))
+                        what.append(polygon)
             order = list(range(len(solids)))
             rng.shuffle(order)
             solids, want, what = [solids[i] for i in order], [want[i] for i in order], [what[i] for i in order]
@@ -274,7 +296,7 @@ def across(section, width):
     for i in range(len(p)):
         j = (i + 1) % len(p)
         d = p[j] - p[i]
-        faces.append((1, [np.array([a[i], a[j], b[j], b[i]])], a[i:i + 1], np.array([[d[1], 0, -d[0]]]) / np.hypot(*d)))
+        faces.append((1, [np.array([a[i], a[j], b[j], b[i]])], a[i : i + 1], np.array([[d[1], 0, -d[0]]]) / np.hypot(*d)))
     return faces
 
 

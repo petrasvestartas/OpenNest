@@ -6,15 +6,18 @@ Every label is checked against the same rules: inside the material, a quarter of
 holes, readable from the left or from the right, never higher than wanted, and no place found by trial has room for a
 much larger one. Then moved and mirrored parts, markings, labels beside small parts, odd input, and time.
 """
+
 import ctypes as C
 import math
 import random
 import sys
 
-from shapely import affinity
-from shapely.geometry import LineString, Point, Polygon, box
-
 from fair_time import Clock
+from shapely import affinity
+from shapely.geometry import LineString
+from shapely.geometry import Point
+from shapely.geometry import Polygon
+from shapely.geometry import box
 
 ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
 QUICK = "--quick" in sys.argv
@@ -66,15 +69,13 @@ def arrays(parts, markings=()):
 def place(parts, texts, height=0.0, least=0.0, markings=()):
     counts, sizes, xy, kinds = arrays(parts, markings)
     out, heights = (Label * max(1, len(parts)))(), (C.c_double * 2)()
-    n = lib.on_place_labels(len(parts), counts, sizes, xy, kinds, dbls([v for t in texts for v in t]), C.c_double(height),
-                            C.c_double(least), out, heights)
-    return n, list(out)[:len(parts)], tuple(heights)
+    n = lib.on_place_labels(len(parts), counts, sizes, xy, kinds, dbls([v for t in texts for v in t]), C.c_double(height), C.c_double(least), out, heights)
+    return n, list(out)[: len(parts)], tuple(heights)
 
 
 def frame(label, text, margin=0.0):
     w, h = (text[0] / 2 + margin) * label.height, (text[1] / 2 + margin) * label.height
-    return Polygon([(label.x + a * w * label.dx - b * h * label.dy, label.y + a * w * label.dy + b * h * label.dx)
-                    for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
+    return Polygon([(label.x + a * w * label.dx - b * h * label.dy, label.y + a * w * label.dy + b * h * label.dx) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
 
 
 def bend(inner, outer, start, end, n=60):
@@ -102,7 +103,9 @@ SHAPES = {
     "upright bar": box(0, 0, 15, 800),
     "leaning bar": affinity.rotate(box(0, 0, 400, 12), 37),
     "falling bar": affinity.rotate(box(0, 0, 400, 12), -62),
-    "comb": Polygon([(0, 0), (100, 0), (100, 60), (90, 60), (90, 10), (70, 10), (70, 60), (60, 60), (60, 10), (40, 10), (40, 60), (30, 60), (30, 10), (10, 10), (10, 60), (0, 60)]),
+    "comb": Polygon(
+        [(0, 0), (100, 0), (100, 60), (90, 60), (90, 10), (70, 10), (70, 60), (60, 60), (60, 10), (40, 10), (40, 60), (30, 60), (30, 10), (10, 10), (10, 60), (0, 60)]
+    ),
     "star": Polygon([((100 if i % 2 == 0 else 25) * math.cos(i * math.pi / 7), (100 if i % 2 == 0 else 25) * math.sin(i * math.pi / 7)) for i in range(14)]),
     "U": Polygon([(0, 0), (100, 0), (100, 100), (85, 100), (85, 15), (15, 15), (15, 100), (0, 100)]),
     "needle": Polygon([(0, 0), (500, 1), (500, 2)]),
@@ -159,6 +162,7 @@ def main():
     # Direction and place
     def one(shape, height, text=TEXTS["12.3"], least=0.0):
         return place([SHAPES[shape]], [text], height, least)[1][0]
+
     a = one("plate", 10)
     check((a.x, a.y, a.dx, a.dy, a.height, a.state) == (100, 50, 1, 0, 10, INSIDE), "plate: in the middle, level, as high as wanted")
     a = one("long bar", 8)
@@ -171,8 +175,10 @@ def main():
     a = one("thin ring", 20)
     check(a.state == NO_ROOM and 0 < a.height < 5, "too small: no label, and the size that would fit")
     n, labels, heights = place([box(0, 0, 100, 100), box(0, 0, 10, 10), box(0, 0, 200, 50)], [(1, 1)] * 3)
-    check(math.isclose(heights[0], 12) and math.isclose(heights[1], 3) and n == 3 and math.isclose(labels[1].height, 10 / 1.5),
-          "height without a value: from the middle part size, the smallest a quarter of it")
+    check(
+        math.isclose(heights[0], 12) and math.isclose(heights[1], 3) and n == 3 and math.isclose(labels[1].height, 10 / 1.5),
+        "height without a value: from the middle part size, the smallest a quarter of it",
+    )
 
     # The same input gives the same labels, whatever the winding, a repeated first point and the place in the plane.
     parts, texts = list(SHAPES.values()), [TEXTS["12.3"]] * len(SHAPES)
@@ -210,27 +216,31 @@ def main():
     # Beside
     small = [box(0, 0, 4, 4), box(5, 0, 9, 4), box(-60, -60, -20, 60), box(12, -30, 14, 30)]
     n, labels, _ = place(small, [(1, 1)] * 4, 10, 8)
-    own = [i for i, l in enumerate(labels) if l.state == NO_ROOM]
+    own = [i for i, entry in enumerate(labels) if entry.state == NO_ROOM]
     asked = (Label * len(own))(*[Label(height=8) for _ in own])
     counts, sizes, xy, _ = arrays(small)
     n = lib.on_labels_beside(len(small), counts, sizes, xy, len(own), ints(own), dbls([1.0, 1.0] * len(own)), asked)
-    frames = [frame(l, (1, 1)) for l in asked if l.state == BESIDE]
-    check(own == [0, 1, 3] and n == len(frames) == 3 and all(l.dx == 1 for l in asked)
-          and all(f.disjoint(p) for f in frames for p in small) and all(f.disjoint(g) for f in frames for g in frames if f is not g)
-          and all(f.distance(small[i]) < 25 for f, i in zip(frames, own)), "beside small parts: near, on no part and no other label")
+    frames = [frame(entry, (1, 1)) for entry in asked if entry.state == BESIDE]
+    check(
+        own == [0, 1, 3]
+        and n == len(frames) == 3
+        and all(entry.dx == 1 for entry in asked)
+        and all(f.disjoint(p) for f in frames for p in small)
+        and all(f.disjoint(g) for f in frames for g in frames if f is not g)
+        and all(f.distance(small[i]) < 25 for f, i in zip(frames, own)),
+        "beside small parts: near, on no part and no other label",
+    )
     full = [box(10 * i, 10 * j, 10 * i + 9.9, 10 * j + 9.9) for i in range(9) for j in range(9)]
     counts, sizes, xy, _ = arrays(full)
     asked = (Label * 1)(Label(height=8))
-    check(lib.on_labels_beside(81, counts, sizes, xy, 1, ints([40]), dbls([1.0, 1.0]), asked) == 0 and asked[0].state == NO_ROOM,
-          "beside: nothing when every place is taken")
+    check(lib.on_labels_beside(81, counts, sizes, xy, 1, ints([40]), dbls([1.0, 1.0]), asked) == 0 and asked[0].state == NO_ROOM, "beside: nothing when every place is taken")
 
     # Odd input
     none = lib.on_place_labels(0, None, None, None, None, None, C.c_double(0), C.c_double(0), None, None)
     flat = place([Polygon([(0, 0), (1, 0), (2, 0)]), Polygon([(0, 0), (0, 0), (0, 0)]), box(0, 0, 1, 1)], [(1, 1), (1, 1), (0, 1)], 1)
     nan = place([box(0, 0, 1, 1)], [(1, 1)], math.nan)[0]
     hole = place([Polygon([(0, 0), (1, 0), (math.inf, 1)])], [(1, 1)], 1)[0]
-    check(none == 0 and flat[0] == 0 and all(l.state == NO_ROOM for l in flat[1]) and nan < -1e9 and hole < -1e9,
-          "no parts, flat parts, no text, bad numbers")
+    check(none == 0 and flat[0] == 0 and all(entry.state == NO_ROOM for entry in flat[1]) and nan < -1e9 and hole < -1e9, "no parts, flat parts, no text, bad numbers")
 
     # Time
     many = [affinity.rotate(SHAPES[k], 17 * i, origin=(0, 0)) for i in range(4 if QUICK else 20) for k in SHAPES]

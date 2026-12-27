@@ -7,10 +7,16 @@ Outputs belong under tools/bench3dm/out (git-ignored): they show customer geomet
   python multisheet_viz.py --instance I.json --placements P.json --out out/x/layout.svg
   python multisheet_viz.py --instance I.json --placements A.json --after B.json --trace t.json --out out/x/cmp.html
 """
-import argparse, json, math, html
+
+import argparse
+import html
+import json
+import math
 from pathlib import Path
-from shapely.geometry import Polygon, box
+
 from shapely import affinity
+from shapely.geometry import Polygon
+from shapely.geometry import box
 from shapely.ops import unary_union
 
 PAL = ["#8ecae6", "#ffb703", "#90be6d", "#f4a261", "#cdb4db", "#a8dadc", "#e9c46a", "#b5e48c", "#ffafcc", "#bde0fe"]
@@ -57,16 +63,25 @@ def analyse(instance, placements):
         free = sheet.difference(used)
         ero = free.buffer(-25.0)
         comps = sorted((g.area for g in getattr(ero, "geoms", [ero]) if not g.is_empty), reverse=True)
-        out["sheets"].append({"sid": sid, "items": items, "coll": coll, "oob": oob,
-                              "util": sum(g.area for _, g, _ in items) / (W * H),
-                              "free_comp_max": (comps[0] / (W * H)) if comps else 0.0, "free_comps": len(comps),
-                              "xmax": used.bounds[2] if not used.is_empty else 0.0})
+        out["sheets"].append(
+            {
+                "sid": sid,
+                "items": items,
+                "coll": coll,
+                "oob": oob,
+                "util": sum(g.area for _, g, _ in items) / (W * H),
+                "free_comp_max": (comps[0] / (W * H)) if comps else 0.0,
+                "free_comps": len(comps),
+                "xmax": used.bounds[2] if not used.is_empty else 0.0,
+            }
+        )
     return out
 
 
 def path(g, ox, oy, H):
     def ring(c):
         return "M" + " L".join(f"{x + ox:.1f},{oy + H - y:.1f}" for x, y in c) + "Z"
+
     geoms = getattr(g, "geoms", [g])
     d = ""
     for q in geoms:
@@ -85,20 +100,25 @@ def svg(instance, placements, title=""):
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-40 -160 {W + tray_w + 120:.0f} {total_h + 200:.0f}" font-family="sans-serif">']
     npl = sum(len(s["items"]) for s in a["sheets"])
     ncoll = sum(len(s["coll"]) for s in a["sheets"])
-    o.append(f'<text x="0" y="-60" font-size="90">{html.escape(title)}  placed {npl}/{len(a["polys"])}  sheets {len(a["sheets"])}  '
-             f'collisions {ncoll}  unplaced {a["unplaced"]}</text>')
+    o.append(
+        f'<text x="0" y="-60" font-size="90">{html.escape(title)}  placed {npl}/{len(a["polys"])}  sheets {len(a["sheets"])}  collisions {ncoll}  unplaced {a["unplaced"]}</text>'
+    )
     for k, s in enumerate(a["sheets"]):
         oy = k * (H + gap) + 110
         o.append(f'<rect x="0" y="{oy}" width="{W}" height="{H}" fill="#fafafa" stroke="#222" stroke-width="6"/>')
-        o.append(f'<text x="0" y="{oy - 20}" font-size="80">sheet {s["sid"]}: util {100 * s["util"]:.1f}%  parts {len(s["items"])}  '
-                 f'x_max {s["xmax"]:.0f}  largest free comp (25mm erosion) {100 * s["free_comp_max"]:.2f}% of {s["free_comps"]}</text>')
+        o.append(
+            f'<text x="0" y="{oy - 20}" font-size="80">sheet {s["sid"]}: util {100 * s["util"]:.1f}%  parts {len(s["items"])}  '
+            f"x_max {s['xmax']:.0f}  largest free comp (25mm erosion) {100 * s['free_comp_max']:.2f}% of {s['free_comps']}</text>"
+        )
         for pid, g, ang in s["items"]:
             o.append(f'<path d="{path(g, 0, oy, H)}" fill="{PAL[pid % len(PAL)]}" fill-opacity="0.75" stroke="#333" stroke-width="3" fill-rule="evenodd"/>')
         for pid, g, ang in s["items"]:
             c = g.representative_point()
             fs = max(34, min(90, math.sqrt(g.area) / 6))
-            o.append(f'<text x="{c.x:.0f}" y="{oy + H - c.y:.0f}" font-size="{fs:.0f}" text-anchor="middle">{pid}'
-                     f'<tspan font-size="{fs * 0.55:.0f}" fill="#555"> {math.degrees(ang) % 360:.0f}°</tspan></text>')
+            o.append(
+                f'<text x="{c.x:.0f}" y="{oy + H - c.y:.0f}" font-size="{fs:.0f}" text-anchor="middle">{pid}'
+                f'<tspan font-size="{fs * 0.55:.0f}" fill="#555"> {math.degrees(ang) % 360:.0f}°</tspan></text>'
+            )
         for i, j, x in s["coll"]:
             o.append(f'<path d="{path(x, 0, oy, H)}" fill="#e00" stroke="#900" stroke-width="5"><title>{i} x {j}: {x.area:.0f} mm2</title></path>')
         if not s["oob"].is_empty:
@@ -125,21 +145,30 @@ def trace_svg(trace):
     xs = [float(p.get("t", i)) for i, p in enumerate(trace)]
     ys = [math.log10(max(float(p.get("loss", 0.0)), 1e-3)) for p in trace]
     x0, x1, y0, y1 = min(xs), max(xs) or 1.0, min(ys), max(ys)
-    sx = lambda x: 60 + 820 * (x - x0) / max(x1 - x0, 1e-9)
-    sy = lambda y: 260 - 220 * (y - y0) / max(y1 - y0, 1e-9)
+
+    def sx(x):
+        return 60 + 820 * (x - x0) / max(x1 - x0, 1e-9)
+
+    def sy(y):
+        return 260 - 220 * (y - y0) / max(y1 - y0, 1e-9)
+
     pts = " ".join(f"{sx(x):.1f},{sy(y):.1f}" for x, y in zip(xs, ys))
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" style="max-width:900px;font-family:sans-serif">'
-            f'<rect width="900" height="300" fill="#fff" stroke="#aaa"/><polyline points="{pts}" fill="none" stroke="#06c" stroke-width="1.5"/>'
-            f'<text x="60" y="290" font-size="12">{x0:.0f} .. {x1:.0f} (x)   log10(loss) {y0:.2f} .. {y1:.2f}</text></svg>')
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" style="max-width:900px;font-family:sans-serif">'
+        f'<rect width="900" height="300" fill="#fff" stroke="#aaa"/><polyline points="{pts}" fill="none" stroke="#06c" stroke-width="1.5"/>'
+        f'<text x="60" y="290" font-size="12">{x0:.0f} .. {x1:.0f} (x)   log10(loss) {y0:.2f} .. {y1:.2f}</text></svg>'
+    )
 
 
 def png(instance, placements, out, title=""):
     """Raster twin of svg() (matplotlib) for quick inspection."""
     import matplotlib
+
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    from matplotlib.path import Path as MP
     from matplotlib.patches import PathPatch
+    from matplotlib.path import Path as MP
+
     a = analyse(instance, placements)
     W, H = a["W"], a["H"]
     n = max(len(a["sheets"]), 1)
@@ -160,17 +189,23 @@ def png(instance, placements, out, title=""):
         ax.add_patch(plt.Rectangle((0, 0), W, H, fill=False, ec="k", lw=1.5))
         for pid, g, ang in s["items"]:
             p = patch(g, fc=PAL[pid % len(PAL)], ec="#333", lw=0.6, alpha=0.8)
-            if p: ax.add_patch(p)
+            if p:
+                ax.add_patch(p)
             c = g.representative_point()
             ax.text(c.x, c.y, f"{pid}", ha="center", va="center", fontsize=9)
         for i, j, x in s["coll"]:
             p = patch(x, fc="#e00", ec="#900", lw=1.0)
-            if p: ax.add_patch(p)
+            if p:
+                ax.add_patch(p)
         if not s["oob"].is_empty:
             p = patch(s["oob"], fc="#c0f", ec="#609")
-            if p: ax.add_patch(p)
+            if p:
+                ax.add_patch(p)
         # squeeze resume states stand in columns wider than the sheet: show the overhang, do not clip it
-        ax.set_xlim(-30, max(W, s["xmax"]) + 30); ax.set_ylim(-30, H + 30); ax.set_aspect("equal"); ax.axis("off")
+        ax.set_xlim(-30, max(W, s["xmax"]) + 30)
+        ax.set_ylim(-30, H + 30)
+        ax.set_aspect("equal")
+        ax.axis("off")
         ax.set_title(f"sheet {s['sid']}: util {100 * s['util']:.1f}%  parts {len(s['items'])}  collisions {len(s['coll'])}", fontsize=11, loc="left")
     npl = sum(len(s["items"]) for s in a["sheets"])
     fig.suptitle(f"{title}  placed {npl}/{len(a['polys'])}  unplaced {a['unplaced']}", fontsize=13)
@@ -205,8 +240,7 @@ def main():
             body += ["<h3>convergence</h3>", trace_svg(json.loads(Path(a.trace).read_text()))]
         out.write_text("\n".join(body) + "</body></html>")
     for s in an["sheets"]:
-        print(f"sheet {s['sid']}: util {s['util']:.4f} parts {len(s['items'])} coll {len(s['coll'])} xmax {s['xmax']:.0f} "
-              f"freecomp {s['free_comp_max']:.4f}/{s['free_comps']}")
+        print(f"sheet {s['sid']}: util {s['util']:.4f} parts {len(s['items'])} coll {len(s['coll'])} xmax {s['xmax']:.0f} freecomp {s['free_comp_max']:.4f}/{s['free_comps']}")
     print("unplaced", an["unplaced"])
 
 

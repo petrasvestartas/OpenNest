@@ -2,6 +2,7 @@
 
 Nothing is drawn by hand: the players on the pages are built from what stands in the example files.
 """
+
 import base64
 import re
 import struct
@@ -43,10 +44,10 @@ def decode(b64):
     d = zlib.decompress(base64.b64decode(re.sub(r"\s", "", b64)), -15)
     for k in re.finditer(rb"\x0f(.{4})(.{4})\x02", d, re.S):
         n = struct.unpack("<i", k.group(2))[0]
-        if d[k.start() - 5:k.start()] != b"\x09" + k.group(1) or d[k.end() + n:k.end() + n + 1] != b"\x0b":
+        if d[k.start() - 5 : k.start()] != b"\x09" + k.group(1) or d[k.end() + n : k.end() + n + 1] != b"\x0b":
             continue
-        _, archive, opennurbs = struct.unpack("<iii", d[k.start() - 17:k.start() - 5])
-        raw = base64.b64encode(d[k.end():k.end() + n]).decode()
+        _, archive, opennurbs = struct.unpack("<iii", d[k.start() - 17 : k.start() - 5])
+        raw = base64.b64encode(d[k.end() : k.end() + n]).decode()
         g = rhino3dm.CommonObject.Decode({"version": 10000, "archive3dm": archive, "opennurbs": opennurbs, "data": raw})
         if g is not None:
             return g
@@ -88,11 +89,28 @@ class Node:
         self.options = {i.get("name")[4:]: "".join(i.itertext()).strip() for i in c.findall("items/item") if i.get("name", "").startswith("opt_")}
         self.expanded = item(c, "options_expanded") == "true"
         s = chunks(c, "Slider")
-        self.slider = {k: float(item(s[0], k)) for k in ("Min", "Max", "Value")} | {"Interval": int(item(s[0], "Interval", 0)), "Digits": int(item(s[0], "Digits", 0))} if s else None
+        self.slider = (
+            {k: float(item(s[0], k)) for k in ("Min", "Max", "Value")} | {"Interval": int(item(s[0], "Interval", 0)), "Digits": int(item(s[0], "Digits", 0))} if s else None
+        )
         self.text = item(c, "UserText")
         self.toggle = item(c, "ToggleValue")
-        self.kind = ("group" if self.name == "Group" else "note" if self.name in NOTES else "slider" if s else "panel" if self.name == "Panel"
-                     else "toggle" if self.name == "Boolean Toggle" else "button" if self.name == "Button" else "comp" if self.ins or self.outs else "param")
+        self.kind = (
+            "group"
+            if self.name == "Group"
+            else "note"
+            if self.name in NOTES
+            else "slider"
+            if s
+            else "panel"
+            if self.name == "Panel"
+            else "toggle"
+            if self.name == "Boolean Toggle"
+            else "button"
+            if self.name == "Button"
+            else "comp"
+            if self.ins or self.outs
+            else "param"
+        )
 
     def data(self, port=None):
         return persistent(self.c if port is None else self.ins[port])

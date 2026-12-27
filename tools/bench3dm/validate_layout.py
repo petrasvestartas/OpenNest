@@ -19,6 +19,7 @@ Tolerances are RELATIVE: an overlap / out-of-sheet area counts when it exceeds t
 area, and an excursion when it exceeds tol_frac x the sheet span; the engine's own contract excuses contact up
 to 1e-3 of a part's size, so 1e-4 is stricter than the engine.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -42,8 +43,7 @@ def validate(doc: dict, tol_frac: float = 1e-4) -> dict:
     for s in doc["sheets"]:
         outer = _poly(s["outer"])
         usable = _poly(s["outer"], s.get("holes", []))
-        sheets.append({"outline": outer, "usable": usable, "usable_area": usable.area,
-                       "span": (outer.bounds[2] - outer.bounds[0]) + (outer.bounds[3] - outer.bounds[1])})
+        sheets.append({"outline": outer, "usable": usable, "usable_area": usable.area, "span": (outer.bounds[2] - outer.bounds[0]) + (outer.bounds[3] - outer.bounds[1])})
     clearance = float(doc.get("clearance", 0.0) or 0.0)
     placed, unplaced = [], []
     for p in doc["parts"]:
@@ -62,8 +62,7 @@ def validate(doc: dict, tol_frac: float = 1e-4) -> dict:
         S = sheets[q["sheet"]]
         out_area = q["solid"].difference(S["usable"]).area
         if out_area > tol_frac * max(q["mat"].area, 1e-30):
-            viol.append(f"part {q['id']} sheet {q['sheet']}: {out_area:.6g} outside the usable sheet region "
-                        f"({100 * out_area / q['solid'].area:.3f}% of the part)")
+            viol.append(f"part {q['id']} sheet {q['sheet']}: {out_area:.6g} outside the usable sheet region ({100 * out_area / q['solid'].area:.3f}% of the part)")
     # pairwise overlap / clearance per sheet
     n_pairs = 0
     for s, qs in per_sheet.items():
@@ -95,12 +94,19 @@ def validate(doc: dict, tol_frac: float = 1e-4) -> dict:
             b = [min(b[0], bb[0]), min(b[1], bb[1]), max(b[2], bb[2]), max(b[3], bb[3])]
         rem = (b[2] - xs0[0]) * (b[3] - xs0[1]) / ((xs0[2] - xs0[0]) * (xs0[3] - xs0[1]))
     used_area = sum(sheets[s]["usable_area"] for s in used)
-    return {"valid": not viol, "violations": viol, "sheets_used": len(used), "used_sheet_ids": used,
-            "util_per_sheet": [round(100 * util[s], 2) for s in used], "unplaced": len(unplaced),
-            "least_filled_util": round(100 * util[least], 2) if least is not None else None,
-            "remnant_bbox_frac": rem, "used_usable_area": used_area,
-            "overall_util": round(100 * sum(sum(q["mat"].area for q in per_sheet[s]) for s in used) / used_area, 2) if used else 0.0,
-            "overlap_pairs": n_pairs}
+    return {
+        "valid": not viol,
+        "violations": viol,
+        "sheets_used": len(used),
+        "used_sheet_ids": used,
+        "util_per_sheet": [round(100 * util[s], 2) for s in used],
+        "unplaced": len(unplaced),
+        "least_filled_util": round(100 * util[least], 2) if least is not None else None,
+        "remnant_bbox_frac": rem,
+        "used_usable_area": used_area,
+        "overall_util": round(100 * sum(sum(q["mat"].area for q in per_sheet[s]) for s in used) / used_area, 2) if used else 0.0,
+        "overlap_pairs": n_pairs,
+    }
 
 
 def main(argv=None) -> int:
@@ -115,8 +121,7 @@ def main(argv=None) -> int:
         print(f"bad input: {e}", file=sys.stderr)
         return 2
     r = validate(doc, a.tol_frac)
-    print(f"VALID={r['valid']} sheets={r['sheets_used']} unplaced={r['unplaced']} util={r['util_per_sheet']} "
-          f"least={r['least_filled_util']} remnant_bbox={r['remnant_bbox_frac']}")
+    print(f"VALID={r['valid']} sheets={r['sheets_used']} unplaced={r['unplaced']} util={r['util_per_sheet']} least={r['least_filled_util']} remnant_bbox={r['remnant_bbox_frac']}")
     for v in r["violations"][:20]:
         print("  VIOLATION:", v)
     if a.json_out:

@@ -8,6 +8,7 @@ Layouts are real solver output on made-up parts; every one is checked with shape
 sheet, clearance kept) before it is written. The colours are in docs/stylesheets/extra.css (.f-...): black parts
 on light sheets, --md-accent-fg-color for the one group a figure is about.
 """
+
 import argparse
 import ctypes as C
 import html
@@ -26,25 +27,39 @@ LIBS = {}
 
 # ---- engines -------------------------------------------------------------------------------------
 class NpParams(C.Structure):
-    _fields_ = [("num_rotations", C.c_int), ("spacing", C.c_double), ("simplify_tolerance", C.c_double), ("seed", C.c_int),
-                ("time_budget_secs", C.c_double), ("iter_budget", C.c_longlong), ("iter_mode", C.c_int), ("max_sheets", C.c_int),
-                ("n_starts", C.c_int), ("part_holes_mode", C.c_int), ("pole_max", C.c_int), ("final_compact", C.c_int),
-                ("fit_mode", C.c_int), ("n_threads", C.c_int)]
+    _fields_ = [
+        ("num_rotations", C.c_int),
+        ("spacing", C.c_double),
+        ("simplify_tolerance", C.c_double),
+        ("seed", C.c_int),
+        ("time_budget_secs", C.c_double),
+        ("iter_budget", C.c_longlong),
+        ("iter_mode", C.c_int),
+        ("max_sheets", C.c_int),
+        ("n_starts", C.c_int),
+        ("part_holes_mode", C.c_int),
+        ("pole_max", C.c_int),
+        ("final_compact", C.c_int),
+        ("fit_mode", C.c_int),
+        ("n_threads", C.c_int),
+    ]
 
 
 class NfpParams(C.Structure):
-    _fields_ = [(n, C.c_int) for n in ("placementType", "rotations", "mutationRate", "populationSize", "seed")] + \
-               [(n, C.c_double) for n in ("curveTolerance", "clipperScale", "spacing", "sheetSpacing", "rotationLimit")] + \
-               [(n, C.c_int) for n in ("useHoles", "exploreConcave", "clipByHull", "clipByRects", "simplify", "mode",
-                                       "generations", "numSeeds", "useParallel")] + [("timeBudgetSecs", C.c_double)] + \
-               [(n, C.c_int) for n in ("maxSheets", "edgeSamples", "compactionPasses", "tryAllRotations", "exactNfp",
-                                       "stagnationGens", "exactVoids", "smartRotations")] + [("rotationTiltDeg", C.c_double)]
+    _fields_ = (
+        [(n, C.c_int) for n in ("placementType", "rotations", "mutationRate", "populationSize", "seed")]
+        + [(n, C.c_double) for n in ("curveTolerance", "clipperScale", "spacing", "sheetSpacing", "rotationLimit")]
+        + [(n, C.c_int) for n in ("useHoles", "exploreConcave", "clipByHull", "clipByRects", "simplify", "mode", "generations", "numSeeds", "useParallel")]
+        + [("timeBudgetSecs", C.c_double)]
+        + [(n, C.c_int) for n in ("maxSheets", "edgeSamples", "compactionPasses", "tryAllRotations", "exactNfp", "stagnationGens", "exactVoids", "smartRotations")]
+        + [("rotationTiltDeg", C.c_double)]
+    )
 
 
 class NcParams(C.Structure):
-    _fields_ = [(n, C.c_int) for n in ("struct_size", "max_sheets", "beam_width", "branch_parts", "position_limit",
-                                       "restarts", "workers", "seed", "rotations", "flags")] + \
-               [(n, C.c_double) for n in ("time_limit", "scan_step", "scale")]
+    _fields_ = [(n, C.c_int) for n in ("struct_size", "max_sheets", "beam_width", "branch_parts", "position_limit", "restarts", "workers", "seed", "rotations", "flags")] + [
+        (n, C.c_double) for n in ("time_limit", "scan_step", "scale")
+    ]
 
 
 class NcPlacement(C.Structure):
@@ -52,13 +67,26 @@ class NcPlacement(C.Structure):
 
 
 class NsParams(C.Structure):
-    _fields_ = [("voxel_resolution", C.c_int), ("num_orientations", C.c_int), ("height_penalty", C.c_double),
-                ("sort_by_volume", C.c_int), ("threads", C.c_int), ("clearance", C.c_double)]
+    _fields_ = [
+        ("voxel_resolution", C.c_int),
+        ("num_orientations", C.c_int),
+        ("height_penalty", C.c_double),
+        ("sort_by_volume", C.c_int),
+        ("threads", C.c_int),
+        ("clearance", C.c_double),
+    ]
 
 
-def ints(v): return (C.c_int * max(1, len(v)))(*v)
-def dbls(v): return (C.c_double * max(1, len(v)))(*v)
-def flat(rings): return [c for r in rings for p in r for c in p]
+def ints(v):
+    return (C.c_int * max(1, len(v)))(*v)
+
+
+def dbls(v):
+    return (C.c_double * max(1, len(v)))(*v)
+
+
+def flat(rings):
+    return [c for r in rings for p in r for c in p]
 
 
 def lib(name):
@@ -79,7 +107,8 @@ class Part:
         self.drawn = drawn
 
 
-def rect(w, h, x=0, y=0): return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
+def rect(w, h, x=0, y=0):
+    return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
 
 
 def grow(ring, d):
@@ -100,7 +129,8 @@ def rounded(ring, d):
     return [(out[2 * i], out[2 * i + 1]) for i in range(n)]
 
 
-def expand(parts): return [p for p in parts for _ in range(p.copies)]
+def expand(parts):
+    return [p for p in parts for _ in range(p.copies)]
 
 
 def placed(items, sid, xf, sheets):
@@ -130,8 +160,7 @@ def check(layout, w, h, gap=0.0, margin=0.0, keepouts=(), tol=0.6):
 
 def physics(parts, w, h, sheets, offset=0.0, margin=0.0, **opts):
     items = expand(parts)
-    np = NpParams(num_rotations=360, seed=1, iter_mode=1, iter_budget=1500, max_sheets=sheets, n_starts=1,
-                  part_holes_mode=1, pole_max=48, final_compact=1, n_threads=2)
+    np = NpParams(num_rotations=360, seed=1, iter_mode=1, iter_budget=1500, max_sheets=sheets, n_starts=1, part_holes_mode=1, pole_max=48, final_compact=1, n_threads=2)
     for k, v in opts.items():
         setattr(np, k, v)
     n = len(items)
@@ -140,31 +169,80 @@ def physics(parts, w, h, sheets, offset=0.0, margin=0.0, **opts):
     sheet = rect(w - 2 * margin, h - 2 * margin)
     tx, ty, an, sid, used = (C.c_double * n)(), (C.c_double * n)(), (C.c_double * n)(), (C.c_int * n)(), C.c_int()
     rc = lib("nest_physics").np_nest(
-        n, ints([len(r) for r in outer]), dbls(flat(outer)), ints([p.rotations for p in items]),
-        sheets, ints([4] * sheets), dbls(flat([sheet] * sheets)), ints([0] * sheets), None, None,
-        ints([len(x) for x in holes]), ints([len(r) for x in holes for r in x]), dbls(flat([r for x in holes for r in x])),
-        C.byref(np), tx, ty, an, sid, C.byref(used))
+        n,
+        ints([len(r) for r in outer]),
+        dbls(flat(outer)),
+        ints([p.rotations for p in items]),
+        sheets,
+        ints([4] * sheets),
+        dbls(flat([sheet] * sheets)),
+        ints([0] * sheets),
+        None,
+        None,
+        ints([len(x) for x in holes]),
+        ints([len(r) for x in holes for r in x]),
+        dbls(flat([r for x in holes for r in x])),
+        C.byref(np),
+        tx,
+        ty,
+        an,
+        sid,
+        C.byref(used),
+    )
     assert rc == 0
     xf = [(tx[i] + margin, ty[i] + margin, math.degrees(an[i]), 0) for i in range(n)]
     return check(placed(items, sid, xf, sheets), w, h, 2 * offset, margin), used.value, n
 
 
 def nfp(parts, w, h, sheets, inputOrder=0, **opts):
-    p = NfpParams(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=30, curveTolerance=0.3,
-                  clipperScale=1e7, rotationLimit=360, useHoles=1, mode=1, generations=15, numSeeds=4, useParallel=1,
-                  tryAllRotations=1)
+    p = NfpParams(
+        placementType=1,
+        rotations=4,
+        mutationRate=10,
+        populationSize=10,
+        seed=30,
+        curveTolerance=0.3,
+        clipperScale=1e7,
+        rotationLimit=360,
+        useHoles=1,
+        mode=1,
+        generations=15,
+        numSeeds=4,
+        useParallel=1,
+        tryAllRotations=1,
+    )
     for k, v in opts.items():
         setattr(p, k, v)
     items, n = expand(parts), sum(q.copies for q in parts)
     tx, ty, an, sid, idx = (C.c_double * n)(), (C.c_double * n)(), (C.c_double * n)(), (C.c_int * n)(), (C.c_int * n)()
     used, fit = C.c_int(), C.c_double()
     hs = [r for q in parts for r in q.holes]
-    order = (C.c_int * 2)(8, inputOrder)          # NfpOptions: structSize, inputOrder
+    order = (C.c_int * 2)(8, inputOrder)  # NfpOptions: structSize, inputOrder
     rc = lib("nfp_nest").nfp_nest_ex(
-        len(parts), ints([len(q.outer) for q in parts]), dbls(flat([q.outer for q in parts])), ints([q.copies for q in parts]),
-        ints([q.rotations for q in parts]), ints([len(q.holes) for q in parts]), ints([len(r) for r in hs]), dbls(flat(hs)),
-        sheets, ints([4] * sheets), dbls(flat([rect(w, h)] * sheets)), ints([0] * sheets), None, None,
-        C.byref(p), order, tx, ty, an, sid, idx, C.byref(used), C.byref(fit))
+        len(parts),
+        ints([len(q.outer) for q in parts]),
+        dbls(flat([q.outer for q in parts])),
+        ints([q.copies for q in parts]),
+        ints([q.rotations for q in parts]),
+        ints([len(q.holes) for q in parts]),
+        ints([len(r) for r in hs]),
+        dbls(flat(hs)),
+        sheets,
+        ints([4] * sheets),
+        dbls(flat([rect(w, h)] * sheets)),
+        ints([0] * sheets),
+        None,
+        None,
+        C.byref(p),
+        order,
+        tx,
+        ty,
+        an,
+        sid,
+        idx,
+        C.byref(used),
+        C.byref(fit),
+    )
     assert rc >= 0
     return check(placed(items, sid, [(tx[i], ty[i], an[i], 0) for i in range(n)], sheets), w, h), used.value, n
 
@@ -179,7 +257,7 @@ def path(g, sx, sy, k):
 
 def sheets_svg(layout, w, h, count, title, note="", accent=lambda p, i: p.group, keepouts=(), margin=0.0, per_row=2, unit=None, grain=None):
     """One panel: a caption and `count` sheets, per_row in a row."""
-    k = (unit or 340 / (per_row * w + (per_row - 1) * w * 0.05))
+    k = unit or 340 / (per_row * w + (per_row - 1) * w * 0.05)
     gap = w * k * 0.05
     rows = math.ceil(count / per_row)
     W, H = per_row * w * k + (per_row - 1) * gap + 2, rows * (h * k + gap) - gap + 2
@@ -188,14 +266,13 @@ def sheets_svg(layout, w, h, count, title, note="", accent=lambda p, i: p.group,
         x, y = 1 + (s % per_row) * (w * k + gap), 1 + (s // per_row) * (h * k + gap) + h * k
         out.append(f'<rect class="f-sheet" x="{x:.1f}" y="{y - h * k:.1f}" width="{w * k:.1f}" height="{h * k:.1f}"/>')
         if margin:
-            out.append(f'<rect class="f-margin" x="{x + margin * k:.1f}" y="{y - (h - margin) * k:.1f}" '
-                       f'width="{(w - 2 * margin) * k:.1f}" height="{(h - 2 * margin) * k:.1f}"/>')
+            out.append(f'<rect class="f-margin" x="{x + margin * k:.1f}" y="{y - (h - margin) * k:.1f}" width="{(w - 2 * margin) * k:.1f}" height="{(h - 2 * margin) * k:.1f}"/>')
         for r in keepouts:
             out.append(f'<path class="f-keepout" d="{path(Polygon(r), x, y, k)}"/>')
         for i, (t, p, g) in enumerate(layout):
             if t == s:
                 out.append(f'<path class="{"f-part f-accent" if accent(p, i) else "f-part"}" d="{path(g, x, y, k)}"/>')
-                if grain and grain(p) is not None:      # a line along the direction the part was drawn in
+                if grain and grain(p) is not None:  # a line along the direction the part was drawn in
                     c, a = g.representative_point(), grain(p)(g)
                     dx, dy = 14 * math.cos(a), 14 * math.sin(a)
                     px, py = x + c.x * k, y - c.y * k
@@ -208,31 +285,31 @@ def sheets_svg(layout, w, h, count, title, note="", accent=lambda p, i: p.group,
 def write(name, panels, caption, wide=False, three=False):
     os.makedirs(OUT, exist_ok=True)
     cls = "fig fig-wide" if wide else "fig fig-three" if three else "fig"
-    text = f'<figure class="{cls}">\n<div class="fig-panels">\n' + "\n".join(panels) + \
-           f'\n</div>\n<figcaption>{caption}</figcaption>\n</figure>\n'
+    text = f'<figure class="{cls}">\n<div class="fig-panels">\n' + "\n".join(panels) + f"\n</div>\n<figcaption>{caption}</figcaption>\n</figure>\n"
     with open(os.path.join(OUT, name + ".html"), "w", encoding="utf-8", newline="\n") as f:
         f.write(text)
     print(f"{name:28s}{len(text) // 1024:4d} KB")
 
 
 # ---- made-up parts -------------------------------------------------------------------------------
-def mixed():      # the parts of code example 09
-    return [Part(rect(420, 300), 3, [rect(300, 180, 60, 60)], 4),
-            Part([(0, 0), (360, 0), (360, 110), (110, 110), (110, 320), (0, 320)], 5),
-            Part(rect(500, 90), 6, (), 2), Part([(0, 0), (240, 0), (0, 200)], 8), Part(rect(110, 70), 12, group=1)]
+def mixed():  # the parts of code example 09
+    return [
+        Part(rect(420, 300), 3, [rect(300, 180, 60, 60)], 4),
+        Part([(0, 0), (360, 0), (360, 110), (110, 110), (110, 320), (0, 320)], 5),
+        Part(rect(500, 90), 6, (), 2),
+        Part([(0, 0), (240, 0), (0, 200)], 8),
+        Part(rect(110, 70), 12, group=1),
+    ]
 
 
 def fig_fit():
-    names = {1: ("One sheet (max fill)", 1), 0: ("All parts (fewest sheets)", 0), 2: ("All parts (global bin pack)", 0),
-             3: ("All parts (group & fill)", 0)}
+    names = {1: ("One sheet (max fill)", 1), 0: ("All parts (fewest sheets)", 0), 2: ("All parts (global bin pack)", 0), 3: ("All parts (group & fill)", 0)}
     panels = []
     for mode, (name, _) in names.items():
         layout, used, n = physics(mixed(), 1000, 700, 5, fit_mode=mode)
         used = max(s for s, _, _ in layout) + 1
-        panels.append(sheets_svg(layout, 1000, 700, used, name, f"{len(layout)} of {n} parts, {used} sheet{'s' * (used > 1)}",
-                                 accent=lambda p, i: False))
-    write("fit_modes", panels, "The four <strong>Fit</strong> choices of OpenNestCollision on the same 34 made-up parts "
-          "(code example 09). Real solver output.")
+        panels.append(sheets_svg(layout, 1000, 700, used, name, f"{len(layout)} of {n} parts, {used} sheet{'s' * (used > 1)}", accent=lambda p, i: False))
+    write("fit_modes", panels, "The four <strong>Fit</strong> choices of OpenNestCollision on the same 34 made-up parts (code example 09). Real solver output.")
 
 
 def fig_batch():
@@ -242,10 +319,14 @@ def fig_batch():
     one, _, na = nfp(a, 600, 420, 1)
     two, _, nb = nfp(b, 600, 420, 1)
     assert len(off) == n and len(one) == na and len(two) == nb
-    write("batch", [sheets_svg(off, 600, 420, used, "Batch off", "one nest, fewest sheets"),
-                    sheets_svg(one + [(1, p, g) for _, p, g in two], 600, 420, 2, "Batch on", "one nest per branch")],
-          "Two data-tree branches, black and pink. <strong>Off</strong> mixes them; <strong>On</strong> keeps each branch on "
-          "its own sheet. Real OpenNest2 solver output.")
+    write(
+        "batch",
+        [
+            sheets_svg(off, 600, 420, used, "Batch off", "one nest, fewest sheets"),
+            sheets_svg(one + [(1, p, g) for _, p, g in two], 600, 420, 2, "Batch on", "one nest per branch"),
+        ],
+        "Two data-tree branches, black and pink. <strong>Off</strong> mixes them; <strong>On</strong> keeps each branch on its own sheet. Real OpenNest2 solver output.",
+    )
 
 
 def fig_clearance():
@@ -254,9 +335,14 @@ def fig_clearance():
     b, _, _ = physics(parts, 600, 420, 1, fit_mode=0, offset=5, margin=15)
     assert len(a) == n and len(b) == n
     gap = min(g.distance(o) for i, (_, _, g) in enumerate(b) for _, _, o in b[:i])
-    write("clearance", [sheets_svg(a, 600, 420, 1, "Offset 0", "parts touch", per_row=1),
-                        sheets_svg(b, 600, 420, 1, "Geometry Offset 5, Sheets Offset 15", f"smallest gap {gap:.1f}", per_row=1, margin=15)],
-          "Two parts with <strong>Offset</strong> 5 end up at least 10 apart. The dashed line is the 15 margin. Real solver output.")
+    write(
+        "clearance",
+        [
+            sheets_svg(a, 600, 420, 1, "Offset 0", "parts touch", per_row=1),
+            sheets_svg(b, 600, 420, 1, "Geometry Offset 5, Sheets Offset 15", f"smallest gap {gap:.1f}", per_row=1, margin=15),
+        ],
+        "Two parts with <strong>Offset</strong> 5 end up at least 10 apart. The dashed line is the 15 margin. Real solver output.",
+    )
 
 
 def fig_holes():
@@ -271,6 +357,7 @@ def fig_holes():
 def saved_curves(rel):
     """{nickname: [closed polyline]} of the curve parameters in an example file."""
     import derive_ghx as ex
+
     d, out = ex.Definition(rel), {}
     for o in d.list:
         if d.value(o, "Name") == "Curve":
@@ -285,12 +372,26 @@ def as_component(parts, w, h, sheets, offset, margin, **opts):
     grown = []
     for p in parts:
         rings = [rounded(p.outer, offset), p.outer, *(rounded(r, -offset) for r in p.holes)]
-        x0, y0 = rings[0][0]                        # the plug-in passes every part relative to its first point
+        x0, y0 = rings[0][0]  # the plug-in passes every part relative to its first point
         outer, drawn, *holes = [[(x - x0, y - y0) for x, y in r] for r in rings]
         grown.append(Part(outer, p.copies, holes, p.rotations, p.group, drawn))
         grown[-1].source = p
-    layout, used, n = nfp(grown, w - 2 * margin, h - 2 * margin, sheets, curveTolerance=1.0, clipperScale=1e5, clipByRects=1,
-                          exploreConcave=1, numSeeds=0, edgeSamples=-1, exactNfp=1, stagnationGens=30, smartRotations=1, **opts)
+    layout, used, n = nfp(
+        grown,
+        w - 2 * margin,
+        h - 2 * margin,
+        sheets,
+        curveTolerance=1.0,
+        clipperScale=1e5,
+        clipByRects=1,
+        exploreConcave=1,
+        numSeeds=0,
+        edgeSamples=-1,
+        exactNfp=1,
+        stagnationGens=30,
+        smartRotations=1,
+        **opts,
+    )
     real = []
     for s, g, shape in layout:
         a, p = angle_of(g, shape), g.source
@@ -314,21 +415,40 @@ def fig_rotation_per_part():
     groups = [("Fixed parts", 1, [8]), ("Limited parts", 4, [14, 2, 1]), ("Free parts", 0, [1])]
     panels = []
     for on, title in ((0, "Rotations empty in all groups"), (1, "Rotations 1, 4 and empty")):
-        parts = [Part(r, copies[i % len(copies)], rotations=limit * on, group=k)
-                 for k, (name, limit, copies) in enumerate(groups) for i, r in enumerate(c[name])]
+        parts = [Part(r, copies[i % len(copies)], rotations=limit * on, group=k) for k, (name, limit, copies) in enumerate(groups) for i, r in enumerate(c[name])]
         layout, _, n = as_component(parts, 2500, 1250, 1, 8, 10, rotations=12, seed=2, generations=5)
         turned = [sorted({round(angle_of(p, g), 2) % 360 for _, p, g in layout if p.group == k}) for k in range(3)]
         print("  limits", bool(on), f"{len(layout)} of {n}", turned)
         assert len(layout) == n
         if on:
             assert turned[0] == [0] and all(a % 90 == 0 for a in turned[1]) and any(a % 90 for a in turned[2])
-        note = "plates at 0, corner pieces at " + ", ".join(f"{a:g}" for a in turned[1]) + " degrees" if on else \
-            f"plates at {len(turned[0])} and corner pieces at {len(turned[1])} different angles"
-        panels.append(sheets_svg(layout, 2500, 1250, 1, title, note, per_row=1, accent=lambda p, i: p.group == 2, unit=0.2,
-                                 grain=lambda p: None if p.group == 2 else lambda g: math.radians(angle_of(p, g))))
-    write("rotation_per_part", panels, "The 37 parts of the example file on one sheet, nested with OpenNest2, <strong>Rotations</strong> 12. "
-          "Black: rectangular plates (limit 1) and corner pieces (limit 4). Pink: the free group. The line in each black part shows the "
-          "direction it was drawn in. Real solver output.", wide=True)
+        note = (
+            "plates at 0, corner pieces at " + ", ".join(f"{a:g}" for a in turned[1]) + " degrees"
+            if on
+            else f"plates at {len(turned[0])} and corner pieces at {len(turned[1])} different angles"
+        )
+        panels.append(
+            sheets_svg(
+                layout,
+                2500,
+                1250,
+                1,
+                title,
+                note,
+                per_row=1,
+                accent=lambda p, i: p.group == 2,
+                unit=0.2,
+                grain=lambda p: None if p.group == 2 else lambda g: math.radians(angle_of(p, g)),
+            )
+        )
+    write(
+        "rotation_per_part",
+        panels,
+        "The 37 parts of the example file on one sheet, nested with OpenNest2, <strong>Rotations</strong> 12. "
+        "Black: rectangular plates (limit 1) and corner pieces (limit 4). Pink: the free group. The line in each black part shows the "
+        "direction it was drawn in. Real solver output.",
+        wide=True,
+    )
 
 
 def simplified(ring, amount):
@@ -350,9 +470,20 @@ def hull(ring):
 def fig_outline_detail():
     """One notched part: drawn, simplified and convex hull, and what each choice does to the nest."""
     w, h = 430, 390
-    corner = lambda cx, cy, r, a: [(cx + r * math.cos(math.radians(a + t)), cy + r * math.sin(math.radians(a + t))) for t in range(0, 91, 9)]
-    bracket = corner(40, 40, 40, 180) + corner(160, 40, 40, 270) + [(200, 50)] + corner(85, 75, 25, 180)[::-1] + \
-        corner(85, 105, 25, 90)[::-1] + [(200, 130)] + corner(160, 140, 40, 0) + corner(40, 140, 40, 90)
+
+    def corner(cx, cy, r, a):
+        return [(cx + r * math.cos(math.radians(a + t)), cy + r * math.sin(math.radians(a + t))) for t in range(0, 91, 9)]
+
+    bracket = (
+        corner(40, 40, 40, 180)
+        + corner(160, 40, 40, 270)
+        + [(200, 50)]
+        + corner(85, 75, 25, 180)[::-1]
+        + corner(85, 105, 25, 90)[::-1]
+        + [(200, 130)]
+        + corner(160, 140, 40, 0)
+        + corner(40, 140, 40, 90)
+    )
     slug = corner(30, 30, 30, 180) + corner(100, 30, 30, 270) + corner(100, 40, 30, 0) + corner(30, 40, 30, 90)
     choices = [("As drawn", lambda r: r), ("Simplified by 2", lambda r: simplified(r, 2.0)), ("Hull", hull)]
     panels = []
@@ -363,51 +494,109 @@ def fig_outline_detail():
     for name, use in choices:
         parts = [Part(use(bracket), 4, drawn=bracket), Part(use(slug), 4, drawn=slug)]
         t = time.perf_counter()
-        layout, _, n = nfp(parts, w, h, 1, rotations=4, curveTolerance=0.72, clipperScale=1e5, clipByRects=1, exploreConcave=1,
-                           generations=10, numSeeds=0, edgeSamples=-1, exactNfp=1, stagnationGens=30, smartRotations=1)
+        layout, _, n = nfp(
+            parts,
+            w,
+            h,
+            1,
+            rotations=4,
+            curveTolerance=0.72,
+            clipperScale=1e5,
+            clipByRects=1,
+            exploreConcave=1,
+            generations=10,
+            numSeeds=0,
+            edgeSamples=-1,
+            exactNfp=1,
+            stagnationGens=30,
+            smartRotations=1,
+        )
         print(f"  {name}: {len(layout)} of {n}, {time.perf_counter() - t:.2f} s", flush=True)
         panels.append(sheets_svg(layout, w, h, 1, name, f"{len(layout)} of {n} parts", per_row=1))
-    write("outline_detail", panels, "Top: the outline the solver works with (pink) over the real part (black). Bottom: the same eight "
-          "made-up parts nested by OpenNest2 with each outline. The simplified outline still has the notch, so the small parts go "
-          "in; the hull has closed it. Real solver output.", three=True)
+    write(
+        "outline_detail",
+        panels,
+        "Top: the outline the solver works with (pink) over the real part (black). Bottom: the same eight "
+        "made-up parts nested by OpenNest2 with each outline. The simplified outline still has the notch, so the small parts go "
+        "in; the hull has closed it. Real solver output.",
+        three=True,
+    )
 
 
 def outline_svg(real, used, title, note):
     x0, y0, x1, y1 = Polygon(used).union(Polygon(real)).bounds
     k = 340 / (x1 - x0 + 8)
-    at = lambda r: path(Polygon(r), (4 - x0) * k, (y1 + 4) * k, k)
+
+    def at(r):
+        return path(Polygon(r), (4 - x0) * k, (y1 + 4) * k, k)
+
     dots = "".join(f'<circle class="f-dot" cx="{(x + 4 - x0) * k:.1f}" cy="{(y1 + 4 - y) * k:.1f}" r="2.6"/>' for x, y in used)
-    return f'<div class="fig-panel"><p><strong>{html.escape(title)}</strong> <span>{html.escape(note)}</span></p>' \
-           f'<svg viewBox="0 0 340 {(y1 - y0 + 8) * k:.0f}" role="img" aria-label="{html.escape(title)}, {html.escape(note)}">' \
-           f'<rect class="f-ground" width="340" height="{(y1 - y0 + 8) * k:.0f}"/><path class="f-part" d="{at(real)}"/><path class="f-outline" d="{at(used)}"/>{dots}</svg></div>'
+    return (
+        f'<div class="fig-panel"><p><strong>{html.escape(title)}</strong> <span>{html.escape(note)}</span></p>'
+        f'<svg viewBox="0 0 340 {(y1 - y0 + 8) * k:.0f}" role="img" aria-label="{html.escape(title)}, {html.escape(note)}">'
+        f'<rect class="f-ground" width="340" height="{(y1 - y0 + 8) * k:.0f}"/><path class="f-part" d="{at(real)}"/><path class="f-outline" d="{at(used)}"/>{dots}</svg></div>'
+    )
 
 
 def fig_constructive():
-    parts = [Part(rect(420, 300), 3, [rect(300, 180, 60, 60)]),
-             Part([(0, 0), (360, 0), (360, 110), (110, 110), (110, 320), (0, 320)], 5),
-             Part([(0, 0), (240, 0), (0, 200)], 8, group=1), Part(rect(110, 70), 12)]
+    parts = [
+        Part(rect(420, 300), 3, [rect(300, 180, 60, 60)]),
+        Part([(0, 0), (360, 0), (360, 110), (110, 110), (110, 320), (0, 320)], 5),
+        Part([(0, 0), (240, 0), (0, 200)], 8, group=1),
+        Part(rect(110, 70), 12),
+    ]
     keep = rect(80, 80)
     rings, owner, hole = [], [], []
     for i, p in enumerate(parts):
         for j, r in enumerate([p.outer] + p.holes):
-            rings.append(r); owner.append(i); hole.append(int(j > 0))
-    rings.append(keep); owner.append(-1); hole.append(0)
+            rings.append(r)
+            owner.append(i)
+            hole.append(int(j > 0))
+    rings.append(keep)
+    owner.append(-1)
+    hole.append(0)
     starts = [sum(len(r) for r in rings[:i]) for i in range(len(rings))]
     q = NcParams(C.sizeof(NcParams), 4, 8, 4, 32, 4, 2, 100, 8, 0, 10, 1000 / 30, 100000)
     n = sum(p.copies for p in parts)
     out = (NcPlacement * n)()
     fn = lib("nest_constructive").nc_solve
-    fn.argtypes = [C.c_void_p, C.c_int] + [C.c_void_p] * 4 + [C.c_int, C.c_void_p, C.c_void_p, C.c_int, C.c_void_p, C.c_void_p,
-                   C.c_void_p, C.c_int, C.c_double, C.c_double, C.c_void_p, C.c_void_p, C.c_int, C.c_void_p]
-    rc = fn(dbls(flat(rings)), sum(map(len, rings)), ints(starts), ints([len(r) for r in rings]), ints(owner), ints(hole), len(rings),
-            ints([p.copies for p in parts]), ints([0, 0, 1, 0]), len(parts), dbls([0, math.pi / 2, math.pi, 1.5 * math.pi]),
-            ints([0] * 4), ints([4] * 4), 4, 1000, 700, C.byref(q), out, n, None)
+    fn.argtypes = (
+        [C.c_void_p, C.c_int]
+        + [C.c_void_p] * 4
+        + [C.c_int, C.c_void_p, C.c_void_p, C.c_int, C.c_void_p, C.c_void_p, C.c_void_p, C.c_int, C.c_double, C.c_double, C.c_void_p, C.c_void_p, C.c_int, C.c_void_p]
+    )
+    rc = fn(
+        dbls(flat(rings)),
+        sum(map(len, rings)),
+        ints(starts),
+        ints([len(r) for r in rings]),
+        ints(owner),
+        ints(hole),
+        len(rings),
+        ints([p.copies for p in parts]),
+        ints([0, 0, 1, 0]),
+        len(parts),
+        dbls([0, math.pi / 2, math.pi, 1.5 * math.pi]),
+        ints([0] * 4),
+        ints([4] * 4),
+        4,
+        1000,
+        700,
+        C.byref(q),
+        out,
+        n,
+        None,
+    )
     assert rc in (0, 1)
     layout = placed([parts[o.part] for o in out], [o.sheet for o in out], [(o.tx, o.ty, math.degrees(o.angle), o.mirrored) for o in out], 4)
     check(layout, 1000, 700, keepouts=[keep])
     used = max(s for s, _, _ in layout) + 1
-    write("constructive", [sheets_svg(layout, 1000, 700, used, f"{len(layout)} of {n} parts, {used} sheets", "only 0, 90, 180 and 270 degrees", keepouts=[keep], accent=lambda p, i: False)],
-          "Code example 10: a keep-out in the sheet corner; the triangles may be mirrored. Real solver output on made-up parts.", wide=True)
+    write(
+        "constructive",
+        [sheets_svg(layout, 1000, 700, used, f"{len(layout)} of {n} parts, {used} sheets", "only 0, 90, 180 and 270 degrees", keepouts=[keep], accent=lambda p, i: False)],
+        "Code example 10: a keep-out in the sheet corner; the triangles may be mirrored. Real solver output on made-up parts.",
+        wide=True,
+    )
 
 
 def fig_nest3d():
@@ -416,9 +605,10 @@ def fig_nest3d():
     for xy, h, _ in shapes:
         m = len(xy)
         xyz += [c for z in (0, h) for x, y in xy for c in (x, y, z)]
-        t = [i for a in range(1, m - 1) for i in (0, a + 1, a, m, m + a, m + a + 1)] + \
-            [i for a in range(m) for i in (a, (a + 1) % m, m + (a + 1) % m, a, m + (a + 1) % m, m + a)]
-        vc.append(2 * m); tc.append(len(t) // 3); tris += t
+        t = [i for a in range(1, m - 1) for i in (0, a + 1, a, m, m + a, m + a + 1)] + [i for a in range(m) for i in (a, (a + 1) % m, m + (a + 1) % m, a, m + (a + 1) % m, m + a)]
+        vc.append(2 * m)
+        tc.append(len(t) // 3)
+        tris += t
         faces.append([list(range(m))[::-1], list(range(m, 2 * m))] + [[a, (a + 1) % m, m + (a + 1) % m, m + a] for a in range(m)])
     n = sum(s[2] for s in shapes)
     q = NsParams(40, 24, 0.0, 1, 2, 2.0)
@@ -426,8 +616,7 @@ def fig_nest3d():
     box, idx, used, gpu = (C.c_int * n)(), (C.c_int * n)(), C.c_int(), C.c_int()
     fn = lib("nest_spectral").nest_spectral
     fn.argtypes = [C.c_int] + [C.c_void_p] * 5 + [C.c_double] * 3 + [C.c_void_p] * 9
-    got = fn(3, ints(vc), dbls(xyz), ints(tc), ints(tris), ints([s[2] for s in shapes]), 100, 100, 100, C.byref(q),
-             tx, ty, tz, rot, box, idx, C.byref(used), C.byref(gpu))
+    got = fn(3, ints(vc), dbls(xyz), ints(tc), ints(tris), ints([s[2] for s in shapes]), 100, 100, 100, C.byref(q), tx, ty, tz, rot, box, idx, C.byref(used), C.byref(gpu))
     base = [0]
     for v in vc:
         base.append(base[-1] + v)
@@ -435,16 +624,19 @@ def fig_nest3d():
     for i in range(n):
         if box[i] < 0:
             continue
-        pi, R, T = idx[i], rot[9 * i:9 * i + 9], (tx[i], ty[i], tz[i])
+        pi, R, T = idx[i], rot[9 * i : 9 * i + 9], (tx[i], ty[i], tz[i])
         P = []
         for v in range(vc[pi]):
-            x, y, z = xyz[3 * (base[pi] + v):3 * (base[pi] + v) + 3]
+            x, y, z = xyz[3 * (base[pi] + v) : 3 * (base[pi] + v) + 3]
             P.append(tuple(R[3 * r] * x + R[3 * r + 1] * y + R[3 * r + 2] * z + T[r] for r in range(3)))
             assert all(-0.01 <= c <= 100.01 for c in P[-1]), "outside the box"
         solids.append((pi, P))
     # view from +x, -y, +z; depth-buffer per pixel is overkill, so split nothing and sort faces by distance
     c, s = math.cos(math.radians(30)), math.sin(math.radians(30))
-    proj = lambda p: ((p[0] + p[1]) * c, -p[2] + (p[0] - p[1]) * s)
+
+    def proj(p):
+        return ((p[0] + p[1]) * c, -p[2] + (p[0] - p[1]) * s)
+
     view = (0.612, -0.612, 0.5)
     quads = []
     for pi, P in solids:
@@ -459,26 +651,46 @@ def fig_nest3d():
     xs = [proj(p) for p in [(x, y, z) for x in (0, 100) for y in (0, 100) for z in (0, 100)]]
     x0, y0 = min(p[0] for p in xs) - 2, min(p[1] for p in xs) - 2
     W, H = max(p[0] for p in xs) - x0 + 2, max(p[1] for p in xs) - y0 + 2
-    line = lambda pts, cls: f'<path class="{cls}" d="M' + "L".join("%.1f %.1f" % proj(p) for p in pts) + '"/>'
-    svg = [f'<svg viewBox="{x0:.1f} {y0:.1f} {W:.1f} {H:.1f}" role="img" aria-label="3D nesting result">',
-           f'<rect class="f-ground" x="{x0:.1f}" y="{y0:.1f}" width="{W:.1f}" height="{H:.1f}"/>']
+
+    def line(pts, cls):
+        return f'<path class="{cls}" d="M' + "L".join("%.1f %.1f" % proj(p) for p in pts) + '"/>'
+
+    svg = [
+        f'<svg viewBox="{x0:.1f} {y0:.1f} {W:.1f} {H:.1f}" role="img" aria-label="3D nesting result">',
+        f'<rect class="f-ground" x="{x0:.1f}" y="{y0:.1f}" width="{W:.1f}" height="{H:.1f}"/>',
+    ]
     svg += [line(e, "f-box") for e in ([(100, 100, 0), (0, 100, 0), (0, 0, 0)], [(0, 100, 0), (0, 100, 100)])]
     for v, pi, nrm in order:
         side = "f-top" if nrm[2] > 0 else ("f-left" if abs(nrm[1]) > abs(nrm[0]) else "f-right")
         d = "M" + "L".join("%.1f %.1f" % proj(p) for p in v) + "Z"
         svg.append(f'<path class="f-face {side}{" f-accent" if pi == 2 else ""}" d="{d}"/>')
-    svg += [line(e, "f-box") for e in ([(0, 0, 100), (100, 0, 100), (100, 100, 100), (0, 100, 100), (0, 0, 100)],
-                                       [(0, 0, 0), (100, 0, 0), (100, 100, 0)], [(0, 0, 0), (0, 0, 100)], [(100, 0, 0), (100, 0, 100)], [(100, 100, 0), (100, 100, 100)])]
+    svg += [
+        line(e, "f-box")
+        for e in (
+            [(0, 0, 100), (100, 0, 100), (100, 100, 100), (0, 100, 100), (0, 0, 100)],
+            [(0, 0, 0), (100, 0, 0), (100, 100, 0)],
+            [(0, 0, 0), (0, 0, 100)],
+            [(100, 0, 0), (100, 0, 100)],
+            [(100, 100, 0), (100, 100, 100)],
+        )
+    ]
     svg.append("</svg>")
-    write("nest_3d", [f'<div class="fig-panel fig-3d"><p><strong>{got} of {n} meshes</strong> <span>100 x 100 x 100 box, clearance 2</span></p>{"".join(svg)}</div>'],
-          "Code example 11: L blocks, wedges and cubes (pink) packed by the 3D engine. Real solver output on made-up parts.", wide=True)
+    write(
+        "nest_3d",
+        [f'<div class="fig-panel fig-3d"><p><strong>{got} of {n} meshes</strong> <span>100 x 100 x 100 box, clearance 2</span></p>{"".join(svg)}</div>'],
+        "Code example 11: L blocks, wedges and cubes (pink) packed by the 3D engine. Real solver output on made-up parts.",
+        wide=True,
+    )
 
 
 def painter(quads, view, proj):
     """Back-to-front order of flat faces: a face goes after every overlapping face it lies in front of."""
     polys = [Polygon([proj(p) for p in q[0]]).buffer(-0.05) for q in quads]
     plane = [(q[2], sum(a * b for a, b in zip(q[2], q[0][0]))) for q in quads]
-    side = lambda q, pl: [sum(a * b for a, b in zip(pl[0], p)) - pl[1] for p in q[0]]
+
+    def side(q, pl):
+        return [sum(a * b for a, b in zip(pl[0], p)) - pl[1] for p in q[0]]
+
     n, after = len(quads), [set() for _ in quads]
     for i in range(n):
         for j in range(i):
@@ -493,12 +705,21 @@ def painter(quads, view, proj):
     while len(out) < n:
         ready = [i for i in range(n) if i not in done and after[i] <= done] or [min((i for i in range(n) if i not in done), key=lambda i: len(after[i] - done))]
         for i in ready:
-            out.append(quads[i]); done.add(i)
+            out.append(quads[i])
+            done.add(i)
     return out
 
 
-FIGS = {"fit": fig_fit, "batch": fig_batch, "clearance": fig_clearance, "holes": fig_holes, "rotation_per_part": fig_rotation_per_part, "outline_detail": fig_outline_detail,
-        "constructive": fig_constructive, "nest3d": fig_nest3d}
+FIGS = {
+    "fit": fig_fit,
+    "batch": fig_batch,
+    "clearance": fig_clearance,
+    "holes": fig_holes,
+    "rotation_per_part": fig_rotation_per_part,
+    "outline_detail": fig_outline_detail,
+    "constructive": fig_constructive,
+    "nest3d": fig_nest3d,
+}
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()

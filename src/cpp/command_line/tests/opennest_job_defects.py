@@ -7,6 +7,7 @@ Each case is a small synthetic job solved for several seeds. A case fails when a
 parts are left out than the case allows, or the engine's own verdict disagrees with the check.
 Exit code: number of failing cases. Needs shapely.
 """
+
 import argparse
 import contextlib
 import io
@@ -27,14 +28,21 @@ def rect(w, h, x=0.0, y=0.0):
 
 
 def job(parts, sheet, count=1, spacing=2.0, margin=2.0, units="mm"):
-    return {"schema": "opennest.job/1", "units": units, "spacing": spacing, "margin": margin,
-            "parts": [{"id": f"p{i}", "rotations": 1, **p} for i, p in enumerate(parts)],
-            "sheets": [{"id": "s", "count": count, "outer": sheet}]}
+    return {
+        "schema": "opennest.job/1",
+        "units": units,
+        "spacing": spacing,
+        "margin": margin,
+        "parts": [{"id": f"p{i}", "rotations": 1, **p} for i, p in enumerate(parts)],
+        "sheets": [{"id": "s", "count": count, "outer": sheet}],
+    }
 
 
 def star(n, r_in, r_out, phase):
-    return [[r_out + (r_out if k % 2 == 0 else r_in) * math.cos(phase + math.pi * k / n),
-             r_out + (r_out if k % 2 == 0 else r_in) * math.sin(phase + math.pi * k / n)] for k in range(2 * n)]
+    return [
+        [r_out + (r_out if k % 2 == 0 else r_in) * math.cos(phase + math.pi * k / n), r_out + (r_out if k % 2 == 0 else r_in) * math.sin(phase + math.pi * k / n)]
+        for k in range(2 * n)
+    ]
 
 
 def metre_job():
@@ -46,70 +54,173 @@ def metre_job():
 
 # name: (what the defect was, job, seeds, parts that may be left out, tolerance of the check in job units)
 CASES = {
-    "cavity_rotation": ("filling a part's hole turned a part whose rotation is fixed",
-                        job([{"outer": rect(60, 130), "holes": [rect(30, 100, 15, 15)]}, {"outer": rect(90, 20)}],
-                            rect(200, 140)), (1, 2, 3), 0, 1e-3),
-    "gap_rotation": ("moving a part to an earlier sheet turned a part whose rotation is fixed",
-                     job([{"outer": rect(60, 90)}, {"outer": rect(90, 20)}], rect(100, 100), 2), (1, 2, 3), 0, 1e-3),
-    "limited_rotation": ("the same for parts with 2 and 4 permitted rotations",
-                         job([{"outer": rect(60, 90), "rotations": 2}, {"outer": rect(70, 20), "rotations": 2, "qty": 3},
-                              {"outer": rect(40, 25), "rotations": 4, "qty": 4}], rect(100, 100), 3), (1, 2, 3), 0, 1e-3),
-    "metre_grid": ("offsets were rounded to 1e-4 units: in metres the clearance was lost and the layout called clean",
-                   metre_job(), (1, 2, 3), 0, 1e-6),
-    "fixed_too_tall": ("a part that fits the sheet only in a rotation it may not use failed the whole job",
-                       job([{"outer": rect(20, 120)}, {"outer": rect(30, 30)}], rect(200, 100)), (1,), 1, 1e-3),
-    "corner_demotion": ("with margin < spacing / 2 a part in a sheet corner was thrown off the sheet",
-                        job([{"outer": rect(40, 40), "qty": 4}], rect(100, 100), 3, margin=0.0), (1, 2, 3, 4, 5, 6), 0, 1e-3),
-    "hole_corner": ("with margin < spacing / 2 parts came closer than the margin to the corners of a sheet hole",
-                    {**job([{"outer": rect(46, 46), "qty": 30}, {"outer": [[0, 0], [40, 0], [0, 40]], "qty": 12, "rotations": 4}],
-                           rect(300, 300), 1, spacing=10.0, margin=1.0),
-                     "sheets": [{"id": "s", "count": 1, "outer": rect(300, 300), "holes": [rect(100, 100, 100, 100)]}]},
-                    (1, 2, 3, 4, 5, 6), 42, 1e-3),
-    "notch_corner": ("the same at the inner corner of an L-shaped sheet",
-                     job([{"outer": rect(46, 46), "qty": 30}, {"outer": [[0, 0], [40, 0], [0, 40]], "qty": 12, "rotations": 4}],
-                         [[0, 0], [300, 0], [300, 150], [150, 150], [150, 300], [0, 300]], 1, spacing=10.0, margin=1.0),
-                     (1, 2, 3, 4, 5, 6), 42, 1e-3),
-    "hole_neck": ("with margin < spacing / 2 a hole with a narrow middle: that is closed when the hole shrinks, and must not be lost",
-                  {**job([{"outer": rect(60, 40), "qty": 24}, {"outer": rect(30, 30), "qty": 10}], rect(300, 300), 1, spacing=20.0, margin=0.0),
-                   "sheets": [{"id": "s", "count": 1, "outer": rect(300, 300), "holes": [[[80, 130], [100, 130], [100, 148], [200, 148], [200, 130], [220, 130],
-                                                                                           [220, 170], [200, 170], [200, 152], [100, 152], [100, 170], [80, 170]]]}]},
-                  (1, 2, 3, 4, 5, 6), 34, 1e-3),
-    "space_left": ("a part that fits beside the placed ones was left out",
-                   job([{"outer": rect(60, 90)}, {"outer": rect(50, 90)}, {"outer": rect(30, 90)}], rect(100, 100)),
-                   (1, 2, 3, 4, 5, 6), 1, 1e-3),
-    "small_sheets_first": ("sheets too small for any part, before and between the large ones, were counted as used",
-                           {**job([{"outer": rect(60, 40), "qty": 14}, {"outer": [[0, 0], [50, 0], [0, 50]], "qty": 8, "rotations": 4}],
-                                  rect(200, 150)),
-                            "sheets": [{"id": "left-over", "count": 2, "outer": rect(30, 30)}, {"id": "full", "count": 1, "outer": rect(200, 150)},
-                                       {"id": "strip", "count": 1, "outer": rect(400, 20)}, {"id": "full 2", "count": 2, "outer": rect(200, 150)}]},
-                           (1, 2, 3), 0, 1e-3),
+    "cavity_rotation": (
+        "filling a part's hole turned a part whose rotation is fixed",
+        job([{"outer": rect(60, 130), "holes": [rect(30, 100, 15, 15)]}, {"outer": rect(90, 20)}], rect(200, 140)),
+        (1, 2, 3),
+        0,
+        1e-3,
+    ),
+    "gap_rotation": (
+        "moving a part to an earlier sheet turned a part whose rotation is fixed",
+        job([{"outer": rect(60, 90)}, {"outer": rect(90, 20)}], rect(100, 100), 2),
+        (1, 2, 3),
+        0,
+        1e-3,
+    ),
+    "limited_rotation": (
+        "the same for parts with 2 and 4 permitted rotations",
+        job([{"outer": rect(60, 90), "rotations": 2}, {"outer": rect(70, 20), "rotations": 2, "qty": 3}, {"outer": rect(40, 25), "rotations": 4, "qty": 4}], rect(100, 100), 3),
+        (1, 2, 3),
+        0,
+        1e-3,
+    ),
+    "metre_grid": ("offsets were rounded to 1e-4 units: in metres the clearance was lost and the layout called clean", metre_job(), (1, 2, 3), 0, 1e-6),
+    "fixed_too_tall": (
+        "a part that fits the sheet only in a rotation it may not use failed the whole job",
+        job([{"outer": rect(20, 120)}, {"outer": rect(30, 30)}], rect(200, 100)),
+        (1,),
+        1,
+        1e-3,
+    ),
+    "corner_demotion": (
+        "with margin < spacing / 2 a part in a sheet corner was thrown off the sheet",
+        job([{"outer": rect(40, 40), "qty": 4}], rect(100, 100), 3, margin=0.0),
+        (1, 2, 3, 4, 5, 6),
+        0,
+        1e-3,
+    ),
+    "hole_corner": (
+        "with margin < spacing / 2 parts came closer than the margin to the corners of a sheet hole",
+        {
+            **job([{"outer": rect(46, 46), "qty": 30}, {"outer": [[0, 0], [40, 0], [0, 40]], "qty": 12, "rotations": 4}], rect(300, 300), 1, spacing=10.0, margin=1.0),
+            "sheets": [{"id": "s", "count": 1, "outer": rect(300, 300), "holes": [rect(100, 100, 100, 100)]}],
+        },
+        (1, 2, 3, 4, 5, 6),
+        42,
+        1e-3,
+    ),
+    "notch_corner": (
+        "the same at the inner corner of an L-shaped sheet",
+        job(
+            [{"outer": rect(46, 46), "qty": 30}, {"outer": [[0, 0], [40, 0], [0, 40]], "qty": 12, "rotations": 4}],
+            [[0, 0], [300, 0], [300, 150], [150, 150], [150, 300], [0, 300]],
+            1,
+            spacing=10.0,
+            margin=1.0,
+        ),
+        (1, 2, 3, 4, 5, 6),
+        42,
+        1e-3,
+    ),
+    "hole_neck": (
+        "with margin < spacing / 2 a hole with a narrow middle: that is closed when the hole shrinks, and must not be lost",
+        {
+            **job([{"outer": rect(60, 40), "qty": 24}, {"outer": rect(30, 30), "qty": 10}], rect(300, 300), 1, spacing=20.0, margin=0.0),
+            "sheets": [
+                {
+                    "id": "s",
+                    "count": 1,
+                    "outer": rect(300, 300),
+                    "holes": [[[80, 130], [100, 130], [100, 148], [200, 148], [200, 130], [220, 130], [220, 170], [200, 170], [200, 152], [100, 152], [100, 170], [80, 170]]],
+                }
+            ],
+        },
+        (1, 2, 3, 4, 5, 6),
+        34,
+        1e-3,
+    ),
+    "space_left": (
+        "a part that fits beside the placed ones was left out",
+        job([{"outer": rect(60, 90)}, {"outer": rect(50, 90)}, {"outer": rect(30, 90)}], rect(100, 100)),
+        (1, 2, 3, 4, 5, 6),
+        1,
+        1e-3,
+    ),
+    "small_sheets_first": (
+        "sheets too small for any part, before and between the large ones, were counted as used",
+        {
+            **job([{"outer": rect(60, 40), "qty": 14}, {"outer": [[0, 0], [50, 0], [0, 50]], "qty": 8, "rotations": 4}], rect(200, 150)),
+            "sheets": [
+                {"id": "left-over", "count": 2, "outer": rect(30, 30)},
+                {"id": "full", "count": 1, "outer": rect(200, 150)},
+                {"id": "strip", "count": 1, "outer": rect(400, 20)},
+                {"id": "full 2", "count": 2, "outer": rect(200, 150)},
+            ],
+        },
+        (1, 2, 3),
+        0,
+        1e-3,
+    ),
     # Parts that fill their sheet exactly (on_nest_exact_fit after the collision solver).
-    "exact_row": ("four parts that fill the sheet as a row were not all placed",
-                  job([{"outer": rect(300, 200), "qty": 4, "rotations": 0}], rect(1200, 200), 1, 0.0, 0.0), (1, 2, 3), 0, 1e-3),
-    "exact_shifted": ("the same as a grid, parts and sheet drawn away from the origin",
-                      job([{"outer": rect(300, 200, 77, 913), "qty": 4, "rotations": 4}], rect(600, 400, 5000, -300), 1, 0.0, 0.0),
-                      (1, 2, 3), 0, 1e-3),
-    "exact_turned": ("the same where every part must be turned by a quarter",
-                     job([{"outer": rect(300, 200), "qty": 6, "rotations": 4}], rect(200, 1800), 1, 0.0, 0.0), (1, 2, 3), 0, 1e-3),
-    "exact_metres": ("the same in metres",
-                     job([{"outer": rect(0.3, 0.2), "qty": 4, "rotations": 0}], rect(1.2, 0.2), 1, 0.0, 0.0, "m"), (1, 2, 3), 0, 1e-6),
-    "exact_spacing": ("the same with spacing and margin: 290 x 190 at 10 apart and 5 from the edge fill 1200 x 200",
-                      job([{"outer": rect(290, 190), "qty": 4, "rotations": 0}], rect(1200, 200), 1, 10.0, 5.0), (1, 2, 3), 0, 1e-3),
-    "exact_two_sheets": ("the same on two different sheets, the second drawn elsewhere",
-                         {**job([{"outer": rect(300, 200), "qty": 8, "rotations": 4}], rect(600, 400), 1, 0.0, 0.0),
-                          "sheets": [{"id": "grid", "count": 1, "outer": rect(600, 400)}, {"id": "row", "count": 1, "outer": rect(1200, 200, 3000, 50)}]},
-                         (1, 2, 3), 0, 1e-3),
-    "one_rotation": ("num_rotations 1 turned parts without a limit of their own",
-                     {**job([{"outer": rect(300, 200), "qty": 6, "rotations": 0}], rect(200, 1800), 1, 0.0, 0.0), "params": {"num_rotations": 1}},
-                     (1, 2, 3), 6, 1e-3),
-    "sheet_too_small": ("one sheet too small for the margin failed the whole job; now it is left out and the others keep their numbers",
-                        {**job([{"outer": rect(100, 60), "qty": 5}], rect(200, 150), margin=20.0),
-                         "sheets": [{"id": "small", "count": 2, "outer": rect(30, 30)}, {"id": "a", "outer": rect(200, 150)},
-                                    {"id": "small too", "outer": rect(300, 37)}, {"id": "b", "count": 4, "outer": rect(200, 150)}]},
-                        (1, 2), 0, 1e-3),
-    "one_rotation_fits": ("num_rotations 1: parts that fit as drawn are placed as drawn",
-                          {**job([{"outer": rect(300, 200), "qty": 4, "rotations": 0}], rect(1300, 450), 1, 0.0, 0.0), "params": {"num_rotations": 1}},
-                          (1, 2, 3), 0, 1e-3),
+    "exact_row": (
+        "four parts that fill the sheet as a row were not all placed",
+        job([{"outer": rect(300, 200), "qty": 4, "rotations": 0}], rect(1200, 200), 1, 0.0, 0.0),
+        (1, 2, 3),
+        0,
+        1e-3,
+    ),
+    "exact_shifted": (
+        "the same as a grid, parts and sheet drawn away from the origin",
+        job([{"outer": rect(300, 200, 77, 913), "qty": 4, "rotations": 4}], rect(600, 400, 5000, -300), 1, 0.0, 0.0),
+        (1, 2, 3),
+        0,
+        1e-3,
+    ),
+    "exact_turned": (
+        "the same where every part must be turned by a quarter",
+        job([{"outer": rect(300, 200), "qty": 6, "rotations": 4}], rect(200, 1800), 1, 0.0, 0.0),
+        (1, 2, 3),
+        0,
+        1e-3,
+    ),
+    "exact_metres": ("the same in metres", job([{"outer": rect(0.3, 0.2), "qty": 4, "rotations": 0}], rect(1.2, 0.2), 1, 0.0, 0.0, "m"), (1, 2, 3), 0, 1e-6),
+    "exact_spacing": (
+        "the same with spacing and margin: 290 x 190 at 10 apart and 5 from the edge fill 1200 x 200",
+        job([{"outer": rect(290, 190), "qty": 4, "rotations": 0}], rect(1200, 200), 1, 10.0, 5.0),
+        (1, 2, 3),
+        0,
+        1e-3,
+    ),
+    "exact_two_sheets": (
+        "the same on two different sheets, the second drawn elsewhere",
+        {
+            **job([{"outer": rect(300, 200), "qty": 8, "rotations": 4}], rect(600, 400), 1, 0.0, 0.0),
+            "sheets": [{"id": "grid", "count": 1, "outer": rect(600, 400)}, {"id": "row", "count": 1, "outer": rect(1200, 200, 3000, 50)}],
+        },
+        (1, 2, 3),
+        0,
+        1e-3,
+    ),
+    "one_rotation": (
+        "num_rotations 1 turned parts without a limit of their own",
+        {**job([{"outer": rect(300, 200), "qty": 6, "rotations": 0}], rect(200, 1800), 1, 0.0, 0.0), "params": {"num_rotations": 1}},
+        (1, 2, 3),
+        6,
+        1e-3,
+    ),
+    "sheet_too_small": (
+        "one sheet too small for the margin failed the whole job; now it is left out and the others keep their numbers",
+        {
+            **job([{"outer": rect(100, 60), "qty": 5}], rect(200, 150), margin=20.0),
+            "sheets": [
+                {"id": "small", "count": 2, "outer": rect(30, 30)},
+                {"id": "a", "outer": rect(200, 150)},
+                {"id": "small too", "outer": rect(300, 37)},
+                {"id": "b", "count": 4, "outer": rect(200, 150)},
+            ],
+        },
+        (1, 2),
+        0,
+        1e-3,
+    ),
+    "one_rotation_fits": (
+        "num_rotations 1: parts that fit as drawn are placed as drawn",
+        {**job([{"outer": rect(300, 200), "qty": 4, "rotations": 0}], rect(1300, 450), 1, 0.0, 0.0), "params": {"num_rotations": 1}},
+        (1, 2, 3),
+        0,
+        1e-3,
+    ),
 }
 
 
@@ -137,7 +248,7 @@ def check(name, binary, folder):
             continue
         placed = [p for p in res["placements"] if p["sheet"] >= 0]
         for p in placed:
-            n = rotations[p["part"]] or (1 if j.get("params", {}).get("num_rotations") == 1 else 0)   # 1 = parts are not turned
+            n = rotations[p["part"]] or (1 if j.get("params", {}).get("num_rotations") == 1 else 0)  # 1 = parts are not turned
             if n > 0:
                 k = p["angle"] / (2 * math.pi / n)
                 if abs(k - round(k)) * (2 * math.pi / n) > 1e-4:

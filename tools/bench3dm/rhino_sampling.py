@@ -20,19 +20,23 @@ parameter is proportional to arc length) and table-based (chord lengths) for any
 scan probes each ring chord's own stretch of curve at a fixed 48 probes/chord instead of the adaptive
 bisection (equivalent within the 1.05 pad, and re-measured after the offset like the plugin does).
 """
+
 from __future__ import annotations
 
 import math
+import os
 import sys
-from dataclasses import dataclass, field
-from typing import List, Optional, Sequence
+from dataclasses import dataclass
+from dataclasses import field
+from typing import List
+from typing import Optional
+from typing import Sequence
 
 import numpy as np
 import rhino3dm as r3
 import shapely
 from shapely.geometry import Polygon
 
-import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bench_geom as bg  # noqa: E402
 
@@ -65,27 +69,26 @@ class CurveRec:
 
 @dataclass
 class PartGroup:
-    outer: list                      # local frame, CCW, no closing duplicate
-    holes: list                      # local frame, CW
-    guids: list                      # [outer guid, hole guids...]
+    outer: list  # local frame, CCW, no closing duplicate
+    holes: list  # local frame, CW
+    guids: list  # [outer guid, hole guids...]
     layer: str
     names: list
-    local_origin: tuple              # world position of the local origin (first outer vertex)
+    local_origin: tuple  # world position of the local origin (first outer vertex)
     outer_world: list = field(default_factory=list)
     holes_world: list = field(default_factory=list)
-    curves: list = field(default_factory=list)   # rhino curves, same order as guids
+    curves: list = field(default_factory=list)  # rhino curves, same order as guids
     allowance: list = field(default_factory=list)  # applied allowance per ring (outer first)
 
 
 # ----------------------------------------------------------------------------------------------
 # reading
 # ----------------------------------------------------------------------------------------------
-def read_closed_curves(path: str, layer_exclude: Sequence[str] = (), z_tol: float = 0.01,
-                       layer_include: Optional[Sequence[str]] = None, log=print) -> List[CurveRec]:
+def read_closed_curves(path: str, layer_exclude: Sequence[str] = (), z_tol: float = 0.01, layer_include: Optional[Sequence[str]] = None, log=print) -> List[CurveRec]:
     model = r3.File3dm.Read(path)
     if model is None:
         raise RuntimeError("cannot read " + path)
-    layers = {l.Index: l.Name for l in model.Layers}
+    layers = {model_layer.Index: model_layer.Name for model_layer in model.Layers}
     excl = {s.lower() for s in layer_exclude}
     incl = {s.lower() for s in layer_include} if layer_include else None
     out = []
@@ -103,15 +106,17 @@ def read_closed_curves(path: str, layer_exclude: Sequence[str] = (), z_tol: floa
             continue
         bb = g.GetBoundingBox()
         if max(abs(bb.Min.Z), abs(bb.Max.Z)) > z_tol:
-            log(f"WARNING: curve {o.Attributes.Id} has |z| up to {max(abs(bb.Min.Z), abs(bb.Max.Z)):.4f}"
-                f" > {z_tol}; it is projected to z=0 (only x,y are used)")
-        out.append(CurveRec(str(o.Attributes.Id), o.Attributes.Name or "", lname, g,
-                            (bb.Min.X, bb.Min.Y, bb.Max.X, bb.Max.Y), o.Attributes.LayerIndex))
+            log(f"WARNING: curve {o.Attributes.Id} has |z| up to {max(abs(bb.Min.Z), abs(bb.Max.Z)):.4f} > {z_tol}; it is projected to z=0 (only x,y are used)")
+        out.append(CurveRec(str(o.Attributes.Id), o.Attributes.Name or "", lname, g, (bb.Min.X, bb.Min.Y, bb.Max.X, bb.Max.Y), o.Attributes.LayerIndex))
     if n_open:
         log(f"WARNING: skipped {n_open} open curve(s) in {os.path.basename(path)}")
-    read_closed_curves.last_stats = {"non_curves": n_skip, "open": n_open, "closed": len(out),
-                                     "model_abs_tol": model.Settings.ModelAbsoluteTolerance,
-                                     "units": str(model.Settings.ModelUnitSystem)}
+    read_closed_curves.last_stats = {
+        "non_curves": n_skip,
+        "open": n_open,
+        "closed": len(out),
+        "model_abs_tol": model.Settings.ModelAbsoluteTolerance,
+        "units": str(model.Settings.ModelUnitSystem),
+    }
     return out
 
 
@@ -289,7 +294,7 @@ def _sample_bbox(c):
 def _ring_diagonal(segs, curve=None):
     """Bounding-box diagonal of the WHOLE closed curve (nest_geo.bbox_diagonal(curve))."""
     los, his = [], []
-    for s in (segs or [curve]):
+    for s in segs or [curve]:
         if s is None:
             continue
         lo, hi = _sample_bbox(s)
@@ -400,8 +405,7 @@ def rdp_closed(ring, eps, locked=None):
     return res if len(res) >= 3 else allidx
 
 
-def curve_to_ring(curve, mtol: float = 0.001, coarse: bool = False, segments=None, sagitta_abs=None,
-                  legacy: bool = False, ring_diag_ref: Optional[float] = None):
+def curve_to_ring(curve, mtol: float = 0.001, coarse: bool = False, segments=None, sagitta_abs=None, legacy: bool = False, ring_diag_ref: Optional[float] = None):
     """Returns (ring, seeds, segments). ring has no closing duplicate and the curve's own winding.
     seeds = [(segment_index, [t0, t1, ..., t_end]), ...] - the chord partition of every CURVED segment
     (segment_index -1 = the whole curve, fallback path).
@@ -414,7 +418,7 @@ def curve_to_ring(curve, mtol: float = 0.001, coarse: bool = False, segments=Non
     frac = SAG_COARSE if coarse else SAG_FINE
     cap_abs = chord_cap(curve, segs, coarse, sagitta_abs, legacy, ring_diag_ref)
     pts, seeds = [], []
-    locked = set()   # curve samples + the vertex ending a curved segment: never dropped by the RDP pass
+    locked = set()  # curve samples + the vertex ending a curved segment: never dropped by the RDP pass
     nn = [s for s in segs if s is not None]
     prev_curved = bool(nn) and not _is_linear(nn[-1], mtol * 10)
     for i, s in enumerate(segs):
@@ -529,18 +533,24 @@ def role_allowance(ring, segments, seeds, circumscribe: bool, curve=None, info: 
 # ----------------------------------------------------------------------------------------------
 # grouping
 # ----------------------------------------------------------------------------------------------
-def curves_to_groups(recs: Sequence[CurveRec], mtol: float = 0.001, with_allowance: bool = True,
-                     coarse: bool = False, classification: str = "identify_groups", stats: Optional[dict] = None,
-                     local_frame: bool = True, sagitta_abs: Optional[float] = None,
-                     legacy: bool = False) -> List[PartGroup]:
+def curves_to_groups(
+    recs: Sequence[CurveRec],
+    mtol: float = 0.001,
+    with_allowance: bool = True,
+    coarse: bool = False,
+    classification: str = "identify_groups",
+    stats: Optional[dict] = None,
+    local_frame: bool = True,
+    sagitta_abs: Optional[float] = None,
+    legacy: bool = False,
+) -> List[PartGroup]:
     rings, seeds, segs = [], [], []
     # chord-cap reference: the largest ring of the whole batch (nest_geo.identify_groups / geo_to_nest_geo)
     diag_ref = batch_diagonal([r.curve for r in recs])
     if stats is not None:
         stats["ring_diag_ref"] = diag_ref
     for rec in recs:
-        rg, sd, sg = curve_to_ring(rec.curve, mtol, coarse, sagitta_abs=sagitta_abs, legacy=legacy,
-                                   ring_diag_ref=diag_ref)
+        rg, sd, sg = curve_to_ring(rec.curve, mtol, coarse, sagitta_abs=sagitta_abs, legacy=legacy, ring_diag_ref=diag_ref)
         rings.append(rg)
         seeds.append(sd)
         segs.append(sg)
@@ -577,10 +587,20 @@ def curves_to_groups(recs: Sequence[CurveRec], mtol: float = 0.001, with_allowan
         o = world[0][0] if local_frame else (0.0, 0.0)
         local = [bg.translate(w, -o[0], -o[1]) for w in world]
         rec0 = recs[g["outer"]]
-        out.append(PartGroup(outer=local[0], holes=local[1:], guids=[recs[i].guid for i in idx],
-                             layer=rec0.layer, names=[recs[i].name for i in idx], local_origin=(o[0], o[1]),
-                             outer_world=world[0], holes_world=world[1:], curves=[recs[i].curve for i in idx],
-                             allowance=allow))
+        out.append(
+            PartGroup(
+                outer=local[0],
+                holes=local[1:],
+                guids=[recs[i].guid for i in idx],
+                layer=rec0.layer,
+                names=[recs[i].name for i in idx],
+                local_origin=(o[0], o[1]),
+                outer_world=world[0],
+                holes_world=world[1:],
+                curves=[recs[i].curve for i in idx],
+                allowance=allow,
+            )
+        )
     return out
 
 

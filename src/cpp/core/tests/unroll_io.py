@@ -6,6 +6,7 @@ A face is a dictionary as in the JSON files:
     {"degree": [0, 0], "loops": [[[x, y, z], ...], ...]}    a planar face
 A file holds {"faces": [...], "joints": [[face, loop, first, count, face, loop, first, count], ...]}.
 """
+
 import ctypes as C
 import json
 
@@ -13,13 +14,22 @@ import numpy as np
 
 
 class Settings(C.Structure):
-    _fields_ = [("struct_size", C.c_int), ("separate", C.c_int), ("rulings", C.c_int), ("reserved", C.c_int),
-                ("tolerance", C.c_double), ("join_tolerance", C.c_double), ("curvature_limit", C.c_double), ("gap", C.c_double)]
+    _fields_ = [
+        ("struct_size", C.c_int),
+        ("separate", C.c_int),
+        ("rulings", C.c_int),
+        ("reserved", C.c_int),
+        ("tolerance", C.c_double),
+        ("join_tolerance", C.c_double),
+        ("curvature_limit", C.c_double),
+        ("gap", C.c_double),
+    ]
 
 
 class Face(C.Structure):
-    _fields_ = [("state", C.c_int), ("part", C.c_int)] + [(name, C.c_double) for name in
-                ("size", "area", "total_curvature", "ruling_bend", "closure", "length_error", "area_error")]
+    _fields_ = [("state", C.c_int), ("part", C.c_int)] + [
+        (name, C.c_double) for name in ("size", "area", "total_curvature", "ruling_bend", "closure", "length_error", "area_error")
+    ]
 
 
 def load(path):
@@ -50,19 +60,33 @@ def _doubles(values):
 def create_raw(lib, faces, joints=(), carried=(), settings="default", struct_size=None, **options):
     """The handle of on_unroll_create, None when the core refuses the input."""
     curved = [f for f in faces if f["degree"][0] != 0]
-    loops = [l for f in faces for l in f["loops"]]
-    points = [np.column_stack([np.asarray(l, float), np.zeros(len(l))])[:, :3] for l in loops]
-    arrays = [_ints([f["degree"] for f in faces]), _ints([f.get("count", [0, 0]) for f in faces]),
-              _doubles([k for f in curved for k in (f["knots_u"], f["knots_v"])]), _doubles([f["points"] for f in curved]),
-              _ints([len(f["loops"]) for f in faces]), _ints([len(l) for l in loops]), _doubles(points)]
+    loops = [loop for f in faces for loop in f["loops"]]
+    points = [np.column_stack([np.asarray(loop, float), np.zeros(len(loop))])[:, :3] for loop in loops]
+    arrays = [
+        _ints([f["degree"] for f in faces]),
+        _ints([f.get("count", [0, 0]) for f in faces]),
+        _doubles([k for f in curved for k in (f["knots_u"], f["knots_v"])]),
+        _doubles([f["points"] for f in curved]),
+        _ints([len(f["loops"]) for f in faces]),
+        _ints([len(loop) for loop in loops]),
+        _doubles(points),
+    ]
     joint_array, carried_faces = _ints(list(joints)), _ints([c[0] for c in carried])
     carried_sizes, carried_points = _ints([len(c[1]) for c in carried]), _doubles([c[1] for c in carried])
     record = Settings(struct_size=C.sizeof(Settings) if struct_size is None else struct_size, gap=-1.0)
     for key, value in options.items():
         setattr(record, key, value)
-    return lib.on_unroll_create(len(faces), *[a.ctypes.data for a in arrays], len(joints), joint_array.ctypes.data, len(carried),
-                                carried_faces.ctypes.data, carried_sizes.ctypes.data, carried_points.ctypes.data,
-                                C.byref(record) if settings is not None else None)
+    return lib.on_unroll_create(
+        len(faces),
+        *[a.ctypes.data for a in arrays],
+        len(joints),
+        joint_array.ctypes.data,
+        len(carried),
+        carried_faces.ctypes.data,
+        carried_sizes.ctypes.data,
+        carried_points.ctypes.data,
+        C.byref(record) if settings is not None else None,
+    )
 
 
 def unroll(lib, faces, joints=(), carried=(), **options):
@@ -92,14 +116,18 @@ def unroll(lib, faces, joints=(), carried=(), **options):
     for p in range(n_parts):
         part = {"lines": []}
         for _ in range(line_counts[p]):
-            part["lines"].append({"kind": int(kinds[line]), "face": int(line_faces[line]), "points": xy[at:at + sizes[line]].tolist()})
+            part["lines"].append({"kind": int(kinds[line]), "face": int(line_faces[line]), "points": xy[at : at + sizes[line]].tolist()})
             at += sizes[line]
             line += 1
         parts.append(part)
 
     def items(sizes, xy):
-        ends = np.cumsum(sizes[:len(carried)])
-        return [[tuple(p) for p in xy[end - size:end]] for size, end in zip(sizes, ends)]
+        ends = np.cumsum(sizes[: len(carried)])
+        return [[tuple(p) for p in xy[end - size : end]] for size, end in zip(sizes, ends)]
 
-    return {"parts": parts, "faces": [{name: getattr(records[k], name) for name, _ in Face._fields_} for k in range(n_faces)], "carried": items(carried_sizes, carried_xy),
-            "carried_all": items(all_sizes, all_xy)}
+    return {
+        "parts": parts,
+        "faces": [{name: getattr(records[k], name) for name, _ in Face._fields_} for k in range(n_faces)],
+        "carried": items(carried_sizes, carried_xy),
+        "carried_all": items(all_sizes, all_xy),
+    }

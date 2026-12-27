@@ -3,12 +3,13 @@
 A document is a tree of chunks; a chunk has a name, an index, items (name, index, type, value) and chunks. What is not changed is
 written back byte for byte.
 """
+
 import struct
 import uuid
 import zipfile
 
 SIZE = {0x1: 1, 0x2: 1, 0x4: 4, 0x10: 1, 0x20: 2, 0x40: 8, 0x80: 16, 0x100: 4, 0x200: 4, 0x400: 8, 0x500: 4, 0x800: 16}
-TEXT = 0x4000   # a negative type is a list
+TEXT = 0x4000  # a negative type is a list
 
 
 class Chunk:
@@ -47,12 +48,12 @@ def parse(data):
             if c < 128:
                 break
         p += n
-        return data[p - n:p].decode()
+        return data[p - n : p].decode()
 
     def raw(n):
         nonlocal p
         p += n
-        return data[p - n:p]
+        return data[p - n : p]
 
     def chunk():
         nonlocal p
@@ -142,7 +143,7 @@ def floats(value):
 
 
 def ids(value):
-    return [str(uuid.UUID(bytes_le=value[k:k + 16])) for k in range(0, len(value), 16)]
+    return [str(uuid.UUID(bytes_le=value[k : k + 16])) for k in range(0, len(value), 16)]
 
 
 def objects(root):

@@ -1,4 +1,5 @@
 """The nesting job of the core library, called the way the Grasshopper component calls it (src/cpp/core/on_core_capi.h)."""
+
 import ctypes as C
 import math
 import os
@@ -7,8 +8,25 @@ _lib = None
 
 
 class Settings(C.Structure):
-    _fields_ = [(n, C.c_int) for n in ("struct_size", "rotations", "placement", "seed", "mutation", "population", "generations", "attempts", "all_rotations", "exact_nfp", "use_holes",
-                                       "simplify", "input_order", "tidy")] + [(n, C.c_double) for n in ("spacing", "curve_tolerance", "rotation_limit")]
+    _fields_ = [
+        (n, C.c_int)
+        for n in (
+            "struct_size",
+            "rotations",
+            "placement",
+            "seed",
+            "mutation",
+            "population",
+            "generations",
+            "attempts",
+            "all_rotations",
+            "exact_nfp",
+            "use_holes",
+            "simplify",
+            "input_order",
+            "tidy",
+        )
+    ] + [(n, C.c_double) for n in ("spacing", "curve_tolerance", "rotation_limit")]
 
 
 class Placement(C.Structure):
@@ -47,11 +65,14 @@ def nest(folder, parts, sheets, rotations=4, seed=30, generations=10, input_orde
         out = [offset(folder, r, d, inner ^ (k > 0)) for k, r in enumerate(shape)]
         closed = [[*r, r[0]] for r in out]
         return len(closed), (C.c_int * len(closed))(*map(len, closed)), (C.c_double * (3 * sum(map(len, closed))))(*[v for r in closed for x, y in r for v in (x, y, 0)])
+
     for s in sheets:
         f.on_nest_add_sheet(job, 0, *rings(s, shrink, True))
     for i, p in enumerate(parts):
         f.on_nest_add_group(job, 0, *rings(p, grow, False), 1, limit, i)
-    s = Settings(C.sizeof(Settings), rotations, placement, seed, 10, 10, generations, 1, 1, 1, 1, 0, int(input_order), 0 if input_order else 3, 0.0, 1.0, 360.0)   # tidy and curve tolerance like the component
+    s = Settings(
+        C.sizeof(Settings), rotations, placement, seed, 10, 10, generations, 1, 1, 1, 1, 0, int(input_order), 0 if input_order else 3, 0.0, 1.0, 360.0
+    )  # tidy and curve tolerance like the component
     assert f.on_nest_solve_nfp(job, C.byref(s)) == 1, f.on_nest_error(job)
     group, sheet, at, used = (C.c_int * 1000)(), (C.c_int * 1000)(), (Placement * 1000)(), (C.c_int * 200)()
     n = f.on_nest_result(job, 1000, group, sheet, at)

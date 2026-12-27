@@ -1,14 +1,22 @@
 """OpenNest3D by the C interface of nest_spectral, with the same values as the component, and a check on the meshes."""
+
 import ctypes
 import os
 
 import numpy as np
 
-D, I = ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_int)
+Doubles, Ints = ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_int)
 
 
 class Params(ctypes.Structure):
-    _fields_ = [("resolution", ctypes.c_int), ("orientations", ctypes.c_int), ("height", ctypes.c_double), ("by_volume", ctypes.c_int), ("threads", ctypes.c_int), ("clearance", ctypes.c_double)]
+    _fields_ = [
+        ("resolution", ctypes.c_int),
+        ("orientations", ctypes.c_int),
+        ("height", ctypes.c_double),
+        ("by_volume", ctypes.c_int),
+        ("threads", ctypes.c_int),
+        ("clearance", ctypes.c_double),
+    ]
 
 
 def triangles(mesh):
@@ -22,16 +30,37 @@ def solve(folder, meshes, copies, corner, size, resolution, orientations, height
     lib = ctypes.CDLL(os.path.join(folder, "nest_spectral.so"))
     parts = [triangles(m) for m in meshes]
     n = sum(copies)
-    ints = lambda a: np.ascontiguousarray(a, np.int32).ctypes.data_as(I)
-    dbl = lambda a: a.ctypes.data_as(D)
+
+    def ints(a):
+        return np.ascontiguousarray(a, np.int32).ctypes.data_as(Ints)
+
+    def dbl(a):
+        return a.ctypes.data_as(Doubles)
+
     xyz, tris = np.ascontiguousarray(np.concatenate([p[0] for p in parts])), np.concatenate([p[1] for p in parts])
     x, y, z, rot = (np.zeros(k * n) for k in (1, 1, 1, 9))
     box, part, used, gpu = np.zeros(n, np.int32), np.zeros(n, np.int32), np.zeros(1, np.int32), np.zeros(1, np.int32)
     a, b, c = (np.array(v, np.int32) for v in ([len(p[0]) for p in parts], [len(p[1]) for p in parts], copies))
-    code = lib.nest_spectral(len(parts), ints(a), dbl(xyz), ints(b), ints(tris), ints(c), *map(ctypes.c_double, size), ctypes.byref(Params(resolution, orientations, height, 1, 2, clearance)),
-                             dbl(x), dbl(y), dbl(z), dbl(rot), ints(box), ints(part), ints(used), ints(gpu))
+    code = lib.nest_spectral(
+        len(parts),
+        ints(a),
+        dbl(xyz),
+        ints(b),
+        ints(tris),
+        ints(c),
+        *map(ctypes.c_double, size),
+        ctypes.byref(Params(resolution, orientations, height, 1, 2, clearance)),
+        dbl(x),
+        dbl(y),
+        dbl(z),
+        dbl(rot),
+        ints(box),
+        ints(part),
+        ints(used),
+        ints(gpu),
+    )
     assert code >= 0, code
-    return [(int(part[i]), rot[9 * i:9 * i + 9].reshape(3, 3), np.array([x[i], y[i], z[i]]) + corner) for i in range(n) if box[i] == 0]
+    return [(int(part[i]), rot[9 * i : 9 * i + 9].reshape(3, 3), np.array([x[i], y[i], z[i]]) + corner) for i in range(n) if box[i] == 0]
 
 
 def surface(v, t, step):
@@ -65,7 +94,9 @@ def within(p, v, t):
     """Which points lie inside the closed mesh (solid angle)."""
     a, b, c = (v[t[:, k]][None] - p[:, None] for k in range(3))
     la, lb, lc = (np.linalg.norm(q, axis=2) for q in (a, b, c))
-    w = 2 * np.arctan2(np.einsum("ijk,ijk->ij", a, np.cross(b, c)), la * lb * lc + np.einsum("ijk,ijk->ij", a, b) * lc + np.einsum("ijk,ijk->ij", b, c) * la + np.einsum("ijk,ijk->ij", c, a) * lb)
+    w = 2 * np.arctan2(
+        np.einsum("ijk,ijk->ij", a, np.cross(b, c)), la * lb * lc + np.einsum("ijk,ijk->ij", a, b) * lc + np.einsum("ijk,ijk->ij", b, c) * la + np.einsum("ijk,ijk->ij", c, a) * lb
+    )
     return np.abs(w.sum(1)) > 2 * np.pi
 
 
@@ -77,10 +108,10 @@ def measure(placed, corner, size, step=3.0):
         for w, u, q in solid[:i]:
             if np.maximum(v.min(0) - w.max(0), w.min(0) - v.max(0)).max() > max(gap, 0):
                 continue
-            for a, m, f in ((p, w, u), (q, v, t)):   # a point inside the other part counts only when it is not on its surface
+            for a, m, f in ((p, w, u), (q, v, t)):  # a point inside the other part counts only when it is not on its surface
                 a = a[np.all((a >= m.min(0)) & (a <= m.max(0)), axis=1)]
                 deep = a[within(a, m, f)] if len(a) else a
-                if len(deep) and max(distance(d[None], m, f) for d in deep[::max(1, len(deep) // 40)]) > 0.01:
+                if len(deep) and max(distance(d[None], m, f) for d in deep[:: max(1, len(deep) // 40)]) > 0.01:
                     return -1.0
             gap = min(gap, distance(p, w, u), distance(q, v, t))
     return gap

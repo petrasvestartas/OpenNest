@@ -4,6 +4,7 @@
 OpenNest release -> compas_nest on PyPI -> opennest-mcp on PyPI -> MCP registry and the store plugins. Publishes nothing. Needs git
 with all tags. A step may take two days, then it is an error. Exit code 1 and one line for every step that is behind.
 """
+
 import json
 import os
 import re
@@ -11,7 +12,9 @@ import subprocess
 import sys
 import tomllib
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
+from datetime import timedelta
+from datetime import timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OWNER = "petrasvestartas"
@@ -63,16 +66,25 @@ server, server_date = pypi("opennest-mcp")
 # 1 the engines of the newest OpenNest release are in the newest compas_nest
 engine = json.loads(get(f"https://api.github.com/repos/{OWNER}/compas_nest/contents/external/nest?ref=v{solvers}"))["sha"]
 files = changed(engine, release, *ENGINES)
-report(not files, f"compas_nest {solvers} has the engines of OpenNest {release}" if not files else
-       f"compas_nest {solvers} has older engines than OpenNest {release}: {len(files)} files, such as {files[0]}",
-       released, "In compas_nest: move external/nest to the release, test, tag")
+report(
+    not files,
+    f"compas_nest {solvers} has the engines of OpenNest {release}"
+    if not files
+    else f"compas_nest {solvers} has older engines than OpenNest {release}: {len(files)} files, such as {files[0]}",
+    released,
+    "In compas_nest: move external/nest to the release, test, tag",
+)
 
 # 2 the released server accepts the newest compas_nest
 wanted = [r for r in json.loads(get(f"https://pypi.org/pypi/opennest-mcp/{server}/json"))["info"]["requires_dist"] if re.match(r"compas[_-]nest\b", r)][0]
 low, high = re.search(r">=([\d.]+)", wanted), re.search(r"<([\d.]+)", wanted)
 fits = (not low or number(solvers) >= number(low[1])) and (not high or number(solvers) < number(high[1]))
-report(fits, f"opennest-mcp {server} {'accepts' if fits else 'refuses'} compas_nest {solvers} ({wanted})", solvers_date,
-       "Raise the range in src/api/mcp/pyproject.toml, test, release the server")
+report(
+    fits,
+    f"opennest-mcp {server} {'accepts' if fits else 'refuses'} compas_nest {solvers} ({wanted})",
+    solvers_date,
+    "Raise the range in src/api/mcp/pyproject.toml, test, release the server",
+)
 
 # 3 the registry names the newest server
 found = json.loads(get(f"https://registry.modelcontextprotocol.io/v0/servers?search=io.github.{OWNER}/opennest-mcp&version=latest"))["servers"]

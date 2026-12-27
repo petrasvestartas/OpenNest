@@ -12,6 +12,7 @@ list (reference layouts do), which then wins for result.3dm.
 
 Public API: evaluate_files(instance_path, placements_path, out_dir, write_3dm=False, write_svg=True) -> dict
 """
+
 from __future__ import annotations
 
 import argparse
@@ -22,15 +23,16 @@ import sys
 
 import numpy as np
 import shapely
-from shapely.geometry import Polygon, box
+from shapely.geometry import Polygon
+from shapely.geometry import box
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bench_geom as bg  # noqa: E402
 
-OVERLAP_AREA_TOL = 1.0      # mm^2
-CLEARANCE_SLACK = 0.05      # mm
-OOB_TOL = 1e-6              # mm
-SHEET_GAP = 200.0           # mm, side-by-side layout
+OVERLAP_AREA_TOL = 1.0  # mm^2
+CLEARANCE_SLACK = 0.05  # mm
+OOB_TOL = 1e-6  # mm
+SHEET_GAP = 200.0  # mm, side-by-side layout
 
 
 # ----------------------------------------------------------------------------------------------
@@ -124,12 +126,10 @@ def evaluate(inst: dict, plc: dict, rings: str = "true") -> dict:
         if sid < 0:
             unplaced.append({"part": key[0], "copy": key[1], "name": p["name"]})
             continue
-        A = affine(float(e["angle_rad"]), float(e["tx"]) + inset, float(e["ty"]) + inset,
-                   bool(e.get("mirrored", False)))
+        A = affine(float(e["angle_rad"]), float(e["tx"]) + inset, float(e["ty"]) + inset, bool(e.get("mirrored", False)))
         ro, rh, area = part_rings(p, key[1], rings)
         outer, holes, sol = _placed_solid(ro, rh, A)
-        items.append({"part": key[0], "copy": key[1], "name": p["name"], "sheet": sid, "A": A,
-                      "outer": outer, "holes": holes, "solid": sol, "area": area})
+        items.append({"part": key[0], "copy": key[1], "name": p["name"], "sheet": sid, "A": A, "outer": outer, "holes": holes, "solid": sol, "area": area})
     # copies never mentioned count as unplaced
     for p in inst["parts"]:
         for c in range(int(p["qty"])):
@@ -150,8 +150,7 @@ def evaluate(inst: dict, plc: dict, rings: str = "true") -> dict:
         if m < -OOB_TOL:
             prot = float(it["solid"].difference(rect).area)
             max_protrusion = max(max_protrusion, -m)
-            oob.append({"part": it["part"], "copy": it["copy"], "name": it["name"], "sheet": it["sheet"],
-                        "protrusion": -float(m), "area_outside": prot})
+            oob.append({"part": it["part"], "copy": it["copy"], "name": it["name"], "sheet": it["sheet"], "protrusion": -float(m), "area_outside": prot})
 
     # pairs
     overlap_pairs, overlap_area, clear_viol = 0, 0.0, 0
@@ -164,7 +163,7 @@ def evaluate(inst: dict, plc: dict, rings: str = "true") -> dict:
             for bi in range(ai + 1, len(its)):
                 A_, B_ = items[its[ai]], items[its[bi]]
                 hole_rel = None
-                for (X, Y, xi) in ((A_, B_, its[ai]), (B_, A_, its[bi])):
+                for X, Y, xi in ((A_, B_, its[ai]), (B_, A_, its[bi])):
                     if not X["solid"].bounds or not Y["holes"]:
                         continue
                     for h in Y["holes"]:
@@ -177,8 +176,14 @@ def evaluate(inst: dict, plc: dict, rings: str = "true") -> dict:
                         break
                 ia = A_["solid"].intersection(B_["solid"]).area if A_["solid"].intersects(B_["solid"]) else 0.0
                 d = float(A_["solid"].distance(B_["solid"]))
-                rec = {"a": [A_["part"], A_["copy"], A_["name"]], "b": [B_["part"], B_["copy"], B_["name"]],
-                       "sheet": sid, "distance": d, "overlap_area": float(ia), "hole_pair": hole_rel is not None}
+                rec = {
+                    "a": [A_["part"], A_["copy"], A_["name"]],
+                    "b": [B_["part"], B_["copy"], B_["name"]],
+                    "sheet": sid,
+                    "distance": d,
+                    "overlap_area": float(ia),
+                    "hole_pair": hole_rel is not None,
+                }
                 pairs.append(rec)
                 if ia > OVERLAP_AREA_TOL:
                     overlap_pairs += 1
@@ -196,10 +201,19 @@ def evaluate(inst: dict, plc: dict, rings: str = "true") -> dict:
         area = sum(it["area"] for it in its)
         used_w = max(float(np.asarray(it["outer"])[:, 0].max()) for it in its)
         used_h = max(float(np.asarray(it["outer"])[:, 1].max()) for it in its)
-        per_sheet.append({"sheet": sid, "parts": len(its), "names": [f"{it['name']}#{it['copy']}" for it in its],
-                          "area": area, "util": 100.0 * area / (W * H), "used_width": used_w,
-                          "used_height": used_h, "bbox_area": used_w * used_h,
-                          "bbox_frac": used_w * used_h / (W * H)})
+        per_sheet.append(
+            {
+                "sheet": sid,
+                "parts": len(its),
+                "names": [f"{it['name']}#{it['copy']}" for it in its],
+                "area": area,
+                "util": 100.0 * area / (W * H),
+                "used_width": used_w,
+                "used_height": used_h,
+                "bbox_area": used_w * used_h,
+                "bbox_frac": used_w * used_h / (W * H),
+            }
+        )
     n_sheets = len(sheets)
     tot_area = sum(ps["area"] for ps in per_sheet)
     widths = [ps["used_width"] for ps in per_sheet]
@@ -210,29 +224,43 @@ def evaluate(inst: dict, plc: dict, rings: str = "true") -> dict:
     remnant_bbox = (rem_sheet["used_width"], rem_sheet["used_height"]) if rem_sheet else (0.0, 0.0)
     worst = sorted(pairs, key=lambda r: (-r["overlap_area"], r["distance"]))[:5]
     res = {
-        "engine": plc.get("engine"), "config": plc.get("config"), "seed": plc.get("seed"),
+        "engine": plc.get("engine"),
+        "config": plc.get("config"),
+        "seed": plc.get("seed"),
         "n_sheets": n_sheets,
         "util_per_sheet": [round(ps["util"], 4) for ps in per_sheet],
         "total_util": (100.0 * tot_area / (n_sheets * W * H)) if n_sheets else 0.0,
-        "remnant_used_width": remnant, "total_used_width": total_w,
+        "remnant_used_width": remnant,
+        "total_used_width": total_w,
         "remnant_sheet": (rem_sheet["sheet"] if rem_sheet else None),
         "remnant_bbox": [remnant_bbox[0], remnant_bbox[1]],
         "remnant_bbox_frac": (remnant_bbox[0] * remnant_bbox[1] / (W * H)),
         "bbox_frac_per_sheet": [round(ps["bbox_frac"], 4) for ps in per_sheet],
-        "overlap_pairs": overlap_pairs, "overlap_area": overlap_area,
+        "overlap_pairs": overlap_pairs,
+        "overlap_area": overlap_area,
         "min_pair_distance": (min_pair if min_pair < math.inf else None),
         "min_in_hole_distance": (min_hole if min_hole < math.inf else None),
         "clearance": clearance,
         "clearance_violations": clear_viol,
-        "oob_parts": len(oob), "oob": oob, "max_protrusion": max_protrusion,
+        "oob_parts": len(oob),
+        "oob": oob,
+        "max_protrusion": max_protrusion,
         "min_margin": (min_margin if min_margin < math.inf else None),
         "parts_in_holes": len(in_hole),
         "parts_in_holes_list": [f"{items[i]['name']}#{items[i]['copy']}" for i in sorted(in_hole)],
-        "placed": len(items), "total": total, "unplaced": len(unplaced), "unplaced_list": unplaced,
+        "placed": len(items),
+        "total": total,
+        "unplaced": len(unplaced),
+        "unplaced_list": unplaced,
         "score": (n_sheets, remnant, total_w),
-        "per_sheet": per_sheet, "worst_pairs": worst,
-        "sheet_w": W, "sheet_h": H, "inset": inset, "rings": rings,
-        "wall_s": plc.get("wall_s"), "cancelled": plc.get("cancelled"),
+        "per_sheet": per_sheet,
+        "worst_pairs": worst,
+        "sheet_w": W,
+        "sheet_h": H,
+        "inset": inset,
+        "rings": rings,
+        "wall_s": plc.get("wall_s"),
+        "cancelled": plc.get("cancelled"),
     }
     swo = plc.get("sheet_world_origins")
     res["_sheet_origins"] = [tuple(map(float, o)) for o in swo] if swo else None
@@ -263,7 +291,7 @@ def write_svg(path, inst, res):
         x0, y0, x1, y1 = bg.ring_bbox(parts[u["part"]]["outer"])
         unpl_h += (y1 - y0) + 50
     totH = max(H, unpl_h) + 0.20 * H
-    s = max(1800.0 / totW, 900.0 / W)   # at least 900 px per sheet
+    s = max(1800.0 / totW, 900.0 / W)  # at least 900 px per sheet
     PX, PY = totW * s, totH * s
     top = 0.18 * H
 
@@ -277,28 +305,32 @@ def write_svg(path, inst, res):
             bad.add((pr["b"][0], pr["b"][1]))
     oobk = {(o["part"], o["copy"]) for o in res["oob"]}
 
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{PX:.0f}" height="{PY:.0f}" viewBox="0 0 {PX:.1f} {PY:.1f}">',
-           '<rect width="100%" height="100%" fill="white"/>']
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{PX:.0f}" height="{PY:.0f}" viewBox="0 0 {PX:.1f} {PY:.1f}">', '<rect width="100%" height="100%" fill="white"/>']
     fs = max(10.0, 0.035 * H * s)
-    title = (f'{res.get("engine") or ""} {res.get("config") or ""}  sheets {res["n_sheets"]}  util '
-             f'{res["total_util"]:.2f}%  placed {res["placed"]}/{res["total"]}  overlaps {res["overlap_pairs"]}  '
-             f'clearance viol {res["clearance_violations"]}  oob {res["oob_parts"]}')
+    title = (
+        f"{res.get('engine') or ''} {res.get('config') or ''}  sheets {res['n_sheets']}  util "
+        f"{res['total_util']:.2f}%  placed {res['placed']}/{res['total']}  overlaps {res['overlap_pairs']}  "
+        f"clearance viol {res['clearance_violations']}  oob {res['oob_parts']}"
+    )
     out.append(f'<text x="4" y="{fs:.1f}" font-size="{fs:.1f}" font-family="sans-serif">{title}</text>')
     for sid in sheets:
         ox = slot[sid] * (W + gap)
         x0, y0 = T(0, H, ox)
-        out.append(f'<rect x="{x0:.2f}" y="{y0:.2f}" width="{W * s:.2f}" height="{H * s:.2f}" fill="#f4f4f4" '
-                   f'stroke="#000" stroke-width="1"/>')
+        out.append(f'<rect x="{x0:.2f}" y="{y0:.2f}" width="{W * s:.2f}" height="{H * s:.2f}" fill="#f4f4f4" stroke="#000" stroke-width="1"/>')
         ps = next(p for p in res["per_sheet"] if p["sheet"] == sid)
         lx, ly = T(0, H, ox)
-        out.append(f'<text x="{lx:.1f}" y="{ly - 4:.1f}" font-size="{fs * 0.8:.1f}" font-family="sans-serif">'
-                   f'sheet {sid}: {ps["parts"]} parts, {ps["util"]:.2f}%, used {ps["used_width"]:.0f} x '
-                   f'{ps["used_height"]:.0f} ({100 * ps["bbox_frac"]:.1f}% bbox)</text>')
+        out.append(
+            f'<text x="{lx:.1f}" y="{ly - 4:.1f}" font-size="{fs * 0.8:.1f}" font-family="sans-serif">'
+            f"sheet {sid}: {ps['parts']} parts, {ps['util']:.2f}%, used {ps['used_width']:.0f} x "
+            f"{ps['used_height']:.0f} ({100 * ps['bbox_frac']:.1f}% bbox)</text>"
+        )
         # used bounding box (dashed): everything outside it is the reusable offcut
         bx0, by0 = T(0, ps["used_height"], ox)
-        out.append(f'<rect x="{bx0:.2f}" y="{by0:.2f}" width="{ps["used_width"] * s:.2f}" '
-                   f'height="{ps["used_height"] * s:.2f}" fill="none" stroke="#c00" stroke-width="1" '
-                   f'stroke-dasharray="6,4"/>')
+        out.append(
+            f'<rect x="{bx0:.2f}" y="{by0:.2f}" width="{ps["used_width"] * s:.2f}" '
+            f'height="{ps["used_height"] * s:.2f}" fill="none" stroke="#c00" stroke-width="1" '
+            f'stroke-dasharray="6,4"/>'
+        )
     for it in items:
         ox = slot[it["sheet"]] * (W + gap)
         d = []
@@ -308,18 +340,15 @@ def write_svg(path, inst, res):
         k = (it["part"], it["copy"])
         stroke = "#d00000" if k in bad else ("#ff7f00" if k in oobk else "#333")
         sw = 2.0 if stroke != "#333" else 0.6
-        out.append(f'<path d="{" ".join(d)}" fill="hsl({hue:.0f},55%,70%)" fill-rule="evenodd" '
-                   f'stroke="{stroke}" stroke-width="{sw}"/>')
+        out.append(f'<path d="{" ".join(d)}" fill="hsl({hue:.0f},55%,70%)" fill-rule="evenodd" stroke="{stroke}" stroke-width="{sw}"/>')
         c = it["solid"].representative_point()
         cx, cy = T(c.x, c.y, ox)
-        out.append(f'<text x="{cx:.1f}" y="{cy:.1f}" font-size="{fs * 0.45:.1f}" text-anchor="middle" '
-                   f'font-family="monospace">{it["part"]}</text>')
+        out.append(f'<text x="{cx:.1f}" y="{cy:.1f}" font-size="{fs * 0.45:.1f}" text-anchor="middle" font-family="monospace">{it["part"]}</text>')
     if unpl:
         ox = len(sheets) * (W + gap)
         yc = max(H, unpl_h)
         lx, ly = T(0, yc, ox)
-        out.append(f'<text x="{lx:.1f}" y="{ly - 4:.1f}" font-size="{fs * 0.8:.1f}" font-family="sans-serif">'
-                   f'unplaced ({len(unpl)})</text>')
+        out.append(f'<text x="{lx:.1f}" y="{ly - 4:.1f}" font-size="{fs * 0.8:.1f}" font-family="sans-serif">unplaced ({len(unpl)})</text>')
         for u in unpl:
             p = parts[u["part"]]
             x0, y0, x1, y1 = bg.ring_bbox(p["outer"])
@@ -336,6 +365,7 @@ def write_svg(path, inst, res):
 
 def _rh_xform(A):
     import rhino3dm as r3
+
     t = r3.Transform(1.0)
     t.M00, t.M01, t.M03 = float(A[0, 0]), float(A[0, 1]), float(A[0, 2])
     t.M10, t.M11, t.M13 = float(A[1, 0]), float(A[1, 1]), float(A[1, 2])
@@ -344,17 +374,18 @@ def _rh_xform(A):
 
 def write_3dm(path, inst, res):
     import rhino3dm as r3
+
     src = r3.File3dm.Read(inst["source"]["parts_3dm"])
     by_guid = {str(o.Attributes.Id): o.Geometry for o in src.Objects}
     model = r3.File3dm()
     model.Settings.ModelUnitSystem = r3.UnitSystem.Millimeters
     model.Settings.ModelAbsoluteTolerance = float(inst["source"].get("model_abs_tol") or 0.001)
-    W, H, inset = res["sheet_w"], res["sheet_h"], res["inset"]
+    W, H, _inset = res["sheet_w"], res["sheet_h"], res["inset"]
     items = res["_items"]
     nmax = max([it["sheet"] for it in items] + [0]) + 1
     origins = res.get("_sheet_origins") or sheet_world_origins(inst, nmax)
     if len(origins) < nmax:
-        origins = list(origins) + sheet_world_origins(inst, nmax)[len(origins):]
+        origins = list(origins) + sheet_world_origins(inst, nmax)[len(origins) :]
     parts = {p["id"]: p for p in inst["parts"]}
     layer_sheet, layer_parts = {}, {}
     missing = 0
@@ -362,8 +393,7 @@ def write_3dm(path, inst, res):
         layer_sheet[sid] = model.Layers.AddLayer(f"Sheet_{sid + 1:02d}", (0, 0, 0, 255))
         layer_parts[sid] = model.Layers.AddLayer(f"Parts_{sid + 1:02d}", (40, 90, 200, 255))
         ox, oy = origins[sid]
-        pts = [r3.Point3d(ox, oy, 0), r3.Point3d(ox + W, oy, 0), r3.Point3d(ox + W, oy + H, 0),
-               r3.Point3d(ox, oy + H, 0), r3.Point3d(ox, oy, 0)]
+        pts = [r3.Point3d(ox, oy, 0), r3.Point3d(ox + W, oy, 0), r3.Point3d(ox + W, oy + H, 0), r3.Point3d(ox, oy + H, 0), r3.Point3d(ox, oy, 0)]
         at = r3.ObjectAttributes()
         at.LayerIndex = layer_sheet[sid]
         at.Name = f"sheet {sid}"
@@ -407,8 +437,7 @@ def _json_clean(res):
     return {k: v for k, v in res.items() if not k.startswith("_")}
 
 
-def evaluate_files(instance_path, placements_path, out_dir, write_3dm=False, write_svg=True,
-                   rings: str = "true") -> dict:
+def evaluate_files(instance_path, placements_path, out_dir, write_3dm=False, write_svg=True, rings: str = "true") -> dict:
     with open(instance_path, encoding="utf-8") as f:
         inst = json.load(f)
     with open(placements_path, encoding="utf-8") as f:
@@ -428,7 +457,9 @@ def evaluate_files(instance_path, placements_path, out_dir, write_3dm=False, wri
 
 
 def summary(m: dict) -> str:
-    f = lambda v, nd=3: "-" if v is None else (f"{v:.{nd}f}" if isinstance(v, float) else str(v))
+    def f(v, nd=3):
+        return "-" if v is None else (f"{v:.{nd}f}" if isinstance(v, float) else str(v))
+
     lines = [
         f"geometry measured   : {m.get('rings')} rings",
         f"sheets used         : {m['n_sheets']}",
@@ -440,17 +471,18 @@ def summary(m: dict) -> str:
         f"min in-hole distance: {f(m['min_in_hole_distance'])}",
         f"min margin          : {f(m['min_margin'])}  (oob parts {m['oob_parts']}, max protrusion {m['max_protrusion']:.3f})",
         f"parts in holes      : {m['parts_in_holes']} {m['parts_in_holes_list']}",
-        f"used widths         : {', '.join(f'{p['used_width']:.1f}' for p in m['per_sheet'])}",
-        f"used bbox (w x h)   : {', '.join(f'{p['used_width']:.0f}x{p['used_height']:.0f}' for p in m['per_sheet'])}",
+        f"used widths         : {', '.join(f'{p["used_width"]:.1f}' for p in m['per_sheet'])}",
+        f"used bbox (w x h)   : {', '.join(f'{p["used_width"]:.0f}x{p["used_height"]:.0f}' for p in m['per_sheet'])}",
         f"remnant sheet bbox  : {m['remnant_bbox'][0]:.0f} x {m['remnant_bbox'][1]:.0f} = {100 * m['remnant_bbox_frac']:.1f}% of sheet {m['remnant_sheet']}",
         f"score               : ({m['score'][0]}, {m['score'][1]:.3f}, {m['score'][2]:.3f})",
     ]
     for o in m["oob"]:
-        lines.append(f"  OOB {o['name']}#{o['copy']} sheet {o['sheet']}: protrudes {o['protrusion']:.3f} mm "
-                     f"({o['area_outside']:.2f} mm^2 outside)")
+        lines.append(f"  OOB {o['name']}#{o['copy']} sheet {o['sheet']}: protrudes {o['protrusion']:.3f} mm ({o['area_outside']:.2f} mm^2 outside)")
     for w in m["worst_pairs"]:
-        lines.append(f"  pair {w['a'][2]}#{w['a'][1]} - {w['b'][2]}#{w['b'][1]} sheet {w['sheet']}: "
-                     f"d={w['distance']:.3f} overlap={w['overlap_area']:.3f}{' (hole pair)' if w['hole_pair'] else ''}")
+        lines.append(
+            f"  pair {w['a'][2]}#{w['a'][1]} - {w['b'][2]}#{w['b'][1]} sheet {w['sheet']}: "
+            f"d={w['distance']:.3f} overlap={w['overlap_area']:.3f}{' (hole pair)' if w['hole_pair'] else ''}"
+        )
     return "\n".join(lines)
 
 
@@ -460,6 +492,7 @@ def summary(m: dict) -> str:
 def identity_roundtrip(instance_path, out_dir, write_3dm=True):
     import rhino3dm as r3
     import rhino_sampling as rs
+
     with open(instance_path, encoding="utf-8") as f:
         inst = json.load(f)
     # virtual sheet: covers every copy's original world position; inset 0
@@ -474,8 +507,7 @@ def identity_roundtrip(instance_path, out_dir, write_3dm=True):
                 ys += [bb.Min.Y, bb.Max.Y]
     ox, oy = math.floor(min(xs)) - 100.0, math.floor(min(ys)) - 100.0
     vinst = json.loads(json.dumps(inst))
-    vinst["sheet"].update({"w": max(xs) - ox + 100.0, "h": max(ys) - oy + 100.0, "count": 1,
-                           "world_origin": [ox, oy], "pitch_y": None})
+    vinst["sheet"].update({"w": max(xs) - ox + 100.0, "h": max(ys) - oy + 100.0, "count": 1, "world_origin": [ox, oy], "pitch_y": None})
     vinst["solve_sheet"] = {"w": vinst["sheet"]["w"], "h": vinst["sheet"]["h"], "inset": 0.0}
     insts = []
     for p in inst["parts"]:
@@ -486,11 +518,20 @@ def identity_roundtrip(instance_path, out_dir, write_3dm=True):
             if mir:
                 e["mirrored"] = True
             insts.append(e)
-    plc = {"schema": "opennest.bench3dm.placements/1", "instance": os.path.abspath(instance_path),
-           "engine": "identity", "config": "identity", "seed": 0, "dll": {"path": None, "sha256": None},
-           "wall_s": 0.0, "cancelled": False, "engine_report": {},
-           "frame": "p_world = sheet_world_origin[sid] + (inset,inset) + R(angle_rad)*p_local + (tx,ty)",
-           "n_sheets": 1, "instances": insts}
+    plc = {
+        "schema": "opennest.bench3dm.placements/1",
+        "instance": os.path.abspath(instance_path),
+        "engine": "identity",
+        "config": "identity",
+        "seed": 0,
+        "dll": {"path": None, "sha256": None},
+        "wall_s": 0.0,
+        "cancelled": False,
+        "engine_report": {},
+        "frame": "p_world = sheet_world_origin[sid] + (inset,inset) + R(angle_rad)*p_local + (tx,ty)",
+        "n_sheets": 1,
+        "instances": insts,
+    }
     os.makedirs(out_dir, exist_ok=True)
     vpath = os.path.join(out_dir, "instance_identity.json")
     ppath = os.path.join(out_dir, "placements.json")
@@ -544,13 +585,13 @@ def identity_roundtrip(instance_path, out_dir, write_3dm=True):
                 if v > dev_in:
                     dev_in, worst = v, (p["name"], it["copy"], k, g)
             dev_ring = max(dev_ring, float(lr.hausdorff_distance(shapely.LineString(np.vstack([P, P[:1]])))))
-    print(f"\nround trip: result.3dm has {len(curves)} part curves, source has {n_src}; "
-          f"{'same count' if len(curves) == n_src and len(seen) == n_src else 'COUNT MISMATCH'}")
-    print(f"round trip: max bbox delta {max_bb:.3e} mm, max |area| delta {max_area:.3e} mm^2 "
-          f"({'OK' if max_bb <= 1e-6 and max_area <= 1e-6 else 'EXCEEDS 1e-6'})")
-    print(f"discretisation: max curve->ring distance on the SAFE side (allowance + sagitta) {dev_in:.4f} mm"
-          f" at {worst}; on the WRONG side (escape after allowance) {dev_out:.2e} mm at {worst_out};"
-          f" max ring<->curve Hausdorff {dev_ring:.4f} mm")
+    print(f"\nround trip: result.3dm has {len(curves)} part curves, source has {n_src}; {'same count' if len(curves) == n_src and len(seen) == n_src else 'COUNT MISMATCH'}")
+    print(f"round trip: max bbox delta {max_bb:.3e} mm, max |area| delta {max_area:.3e} mm^2 ({'OK' if max_bb <= 1e-6 and max_area <= 1e-6 else 'EXCEEDS 1e-6'})")
+    print(
+        f"discretisation: max curve->ring distance on the SAFE side (allowance + sagitta) {dev_in:.4f} mm"
+        f" at {worst}; on the WRONG side (escape after allowance) {dev_out:.2e} mm at {worst_out};"
+        f" max ring<->curve Hausdorff {dev_ring:.4f} mm"
+    )
     return m
 
 
@@ -570,8 +611,7 @@ def main(argv=None):
     ap.add_argument("--3dm", dest="w3dm", action="store_true")
     ap.add_argument("--no-svg", action="store_true")
     ap.add_argument("--identity", action="store_true")
-    ap.add_argument("--rings", choices=["true", "nesting"], default="true",
-                    help="geometry measured: near-exact curve rings (default) or the nesting rings")
+    ap.add_argument("--rings", choices=["true", "nesting"], default="true", help="geometry measured: near-exact curve rings (default) or the nesting rings")
     a = ap.parse_args(argv)
     if a.identity:
         identity_roundtrip(a.instance, a.out, write_3dm=a.w3dm)

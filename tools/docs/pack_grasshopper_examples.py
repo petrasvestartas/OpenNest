@@ -4,6 +4,7 @@
 Writes docs/components/files/opennestexamplesgh1.zip (Grasshopper 1) and opennestexamplesgh2.zip (Grasshopper 2)
 from the single files beside them, after giving all .ghx the same Grasshopper version (ghx_version.py). The same files always give the same zips. No packages needed.
 """
+
 import os
 import zipfile
 
@@ -17,15 +18,19 @@ DATE = (2026, 12, 26, 0, 0, 0)
 # None = there is no such file, "=" = same name as in Grasshopper 1. Only the key examples: at most 20 files in a zip.
 EXAMPLES = [
     ("01_first_nest", "opennest2/small_opennest2", "=", None, "Start here: sheet, parts, OpenNest2."),
-    ("02_opennest_collision", "opennest_collision/opennestcollision", "opennest_collision/opennest_collision", None,
-     "48 curved strips on one sheet. Takes a few minutes, ESC stops."),
+    (
+        "02_opennest_collision",
+        "opennest_collision/opennestcollision",
+        "opennest_collision/opennest_collision",
+        None,
+        "48 curved strips on one sheet. Takes a few minutes, ESC stops.",
+    ),
     ("03_opennest_constructive", "opennest_constructive/small_opennestconstructive", "=", None, "Part by part, within a time limit."),
     ("04_nest_options", "nest_options/small_nest_options", "=", None, "Solver settings from the canvas."),
     ("05_sheets_from_surfaces", "sheets_surfaces/small_sheet_surface", "=", None, "Surfaces as sheets, holes stay free."),
     ("06_parts_from_surfaces", "geometry_srf/small_geometry_surface", "=", None, "Flat surfaces as parts."),
     ("07_prepare", "prepare/prepare", "=", None, "Solids and a drawing with small faults become parts."),
-    ("08_parts_from_rhino_objects", "geometry_rhino/small_geometry_rhino", "=", "geometry_rhino/rhino_objects",
-     "Open the Rhino model of the same name first."),
+    ("08_parts_from_rhino_objects", "geometry_rhino/small_geometry_rhino", "=", "geometry_rhino/rhino_objects", "Open the Rhino model of the same name first."),
     ("09_rotations_per_group", "geometry_srf/rotation_per_part", "geometry_srf/small_rotation_per_part", None, "Fixed, quarter turns or free."),
     ("10_order_of_parts", "fixed_order/fixed_order", "=", None, "Input Order Off, Loose or Strict, in the options of OpenNest2."),
     ("11_offcuts", "offcuts/offcuts", "=", None, "The rest of job 1 is used first in job 2."),

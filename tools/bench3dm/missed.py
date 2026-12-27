@@ -16,6 +16,7 @@ repository, built once with g++). The numbers per layout:
                 further away than wanted, by more than a hundredth of the middle part size
 A layout after the moves is checked by tools/validation/layout_validator.py like every other one.
 """
+
 import argparse
 import ctypes as C
 import hashlib
@@ -33,8 +34,8 @@ sys.path[:0] = [str(HERE), str(ROOT / "tools" / "validation")]
 import bench  # noqa: E402
 import bench_jobs  # noqa: E402
 
-TOL = 1e-6                      # of the sheet size, as in bench.py
-ANGLES = 240                    # most angles of a freely turning part
+TOL = 1e-6  # of the sheet size, as in bench.py
+ANGLES = 240  # most angles of a freely turning part
 
 
 def library():
@@ -119,8 +120,7 @@ class Layout:
         steps = p.get("rotations") or 0
         first = [] if angle is None or (steps and not only) else [angle]
         far = 1e9 * self.size
-        n = LIB.mf_fit(space, 1 + len(p.get("holes") or []), sizes, xy, -1 if only else steps, len(first), dbls(first), ANGLES,
-                       dbls(box or [-far, -far, far, far]), goal, out)
+        n = LIB.mf_fit(space, 1 + len(p.get("holes") or []), sizes, xy, -1 if only else steps, len(first), dbls(first), ANGLES, dbls(box or [-far, -far, far, far]), goal, out)
         return tuple(out) if n else None
 
     def place(self, r, sheet, found):
@@ -142,8 +142,19 @@ class Layout:
                 if key not in known:
                     known[key] = self.fit(self.space(sheet), r["part"], r["angle"] if r["sheet"] >= 0 else None)
                 if known[key]:
-                    out.append({"part": r["part"], "copy": r["copy"], "from": r["sheet"], "to": sheet, "area": self.area[r["part"]],
-                                "angle": round(math.degrees(known[key][0]) % 360, 3), "tx": known[key][1], "ty": known[key][2], "play": known[key][3]})
+                    out.append(
+                        {
+                            "part": r["part"],
+                            "copy": r["copy"],
+                            "from": r["sheet"],
+                            "to": sheet,
+                            "area": self.area[r["part"]],
+                            "angle": round(math.degrees(known[key][0]) % 360, 3),
+                            "tx": known[key][1],
+                            "ty": known[key][2],
+                            "play": known[key][3],
+                        }
+                    )
                     break
         return out
 
@@ -174,7 +185,7 @@ class Layout:
             if sum(room[s] for s in others) < sum(self.area[r["part"]] for r in self.at if r["sheet"] >= 0):
                 continue
             before = [dict(r) for r in self.at]
-            for r in sorted(self.on(sheet), key=lambda r: -self.area[r["part"]]):       # the first that finds no place ends it
+            for r in sorted(self.on(sheet), key=lambda r: -self.area[r["part"]]):  # the first that finds no place ends it
                 for s in others if time.process_time() < end else []:
                     found = self.fit(self.space(s), r["part"], r["angle"])
                     if found:
@@ -196,7 +207,10 @@ class Layout:
         used = self.used()
         if not used:
             return 0
-        box = lambda rs: [f(v) for f, k in ((min, 0), (min, 1), (max, 0), (max, 1)) for v in [[q[k] for r in rs for q in moved(self.parts[r["part"]], r)[0]]]]
+
+        def box(rs):
+            return [f(v) for f, k in ((min, 0), (min, 1), (max, 0), (max, 1)) for v in [[q[k] for r in rs for q in moved(self.parts[r["part"]], r)[0]]]]
+
         rest = {}
         for s in used:
             b, (xs, ys) = box(self.on(s)), zip(*self.sheets[s]["outer"])
@@ -224,6 +238,7 @@ class Layout:
     def gaps(self):
         """Smallest distances, and copies with room on all sides."""
         import shapely
+
         between, edge, loose, spare = math.inf, math.inf, 0, []
         spacing, margin = self.job.get("spacing", 0), self.job.get("margin", 0)
         middle = math.sqrt(statistics.median(self.area.values()))
@@ -253,14 +268,20 @@ def examine(job, placements, save=None):
         row["moved"] += x.move_to_earlier({-1}, lambda s: x.used() + [k for k in range(len(x.sheets)) if k not in x.used()])
     row["emptied"] = x.empty_sheets()
     more = len(row["fits"])
-    while more:                                            # a sheet that gave parts away has room for parts of later ones
+    while more:  # a sheet that gave parts away has room for parts of later ones
         more = x.move_to_earlier(set(x.used()[1:]), lambda s: [k for k in x.used() if k < s])
         row["moved"] += more
     middle = x.measure()
     row["shortened"] = x.shorten()
     after = x.measure()
-    row.update(valid=[before["valid"], after["valid"]], sheets=[before["sheets"], after["sheets"]], placed=[before["placed"], after["placed"]], parts=before["parts"],
-               filled=[before["filled"], middle["filled"], after["filled"]], seconds=round(time.process_time() - start, 1))
+    row.update(
+        valid=[before["valid"], after["valid"]],
+        sheets=[before["sheets"], after["sheets"]],
+        placed=[before["placed"], after["placed"]],
+        parts=before["parts"],
+        filled=[before["filled"], middle["filled"], after["filled"]],
+        seconds=round(time.process_time() - start, 1),
+    )
     if not after["valid"]:
         row["violations"] = after["violations"]
     if save:
@@ -287,9 +308,12 @@ def main():
             with out.open("a") as f:
                 f.write(json.dumps(row) + "\n")
         g = row["gaps"]
-        print(f"{name.stem:42} fits {len(row['fits']):2} left out that fit {len(row['left_out'])}  sheets {row['sheets'][0]} -> {row['sheets'][1]}  "
-              f"filled {row['filled'][0]:.2f} -> {row['filled'][1]:.2f} -> {row['filled'][2]:.2f}  gap {g['gap'] if g['gap'] is None else round(g['gap'], 4)} "
-              f"edge {g['edge']:.4f} loose {g['loose']}  valid {row['valid'][1]}  {row['seconds']} s", flush=True)
+        print(
+            f"{name.stem:42} fits {len(row['fits']):2} left out that fit {len(row['left_out'])}  sheets {row['sheets'][0]} -> {row['sheets'][1]}  "
+            f"filled {row['filled'][0]:.2f} -> {row['filled'][1]:.2f} -> {row['filled'][2]:.2f}  gap {g['gap'] if g['gap'] is None else round(g['gap'], 4)} "
+            f"edge {g['edge']:.4f} loose {g['loose']}  valid {row['valid'][1]}  {row['seconds']} s",
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

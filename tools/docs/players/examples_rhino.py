@@ -1,15 +1,26 @@
 """Examples whose results come from Rhino (rhino.py): steps, sentences and values the reader can change."""
+
 import os
 
-import examples
 import geo
 import numpy as np
 import pack3d
 import rhino3dm
-from examples import control, example, moved
-from gen_players import DOCS, Example
+from gen_players import DOCS
+from gen_players import Example
+from rhino import Result
+from rhino import Scene
+from rhino import box
+from rhino import flat
+from rhino import nest
+from rhino import outlines
+from rhino import xy
 from shapely.geometry import box as area_of
-from rhino import Result, Scene, box, flat, nest, outlines, xy
+
+import examples
+from examples import control
+from examples import example
+from examples import moved
 
 
 def first(ex, name, key="x"):
@@ -30,15 +41,18 @@ def seen(ex, node, items):
 
 def picture(ex, node, fn, controls=(), uses=(), name=None):
     """A component without a solver: fn(values) -> draw list, or a layout."""
+
     def layout(v):
         d = fn(v)
         return d if isinstance(d, dict) else {"draw": d}
+
     ex.solve(node, list(controls), layout, uses=uses, name=name)
 
 
 def choose(ex, name, j, label, default, **more):
     """A value from rhino_jobs.py."""
     import rhino_jobs
+
     obj, port, values = rhino_jobs.JOBS[name][3][j]
     to = (obj, port) if port is not None else next((w[2], w[3]) for w in ex.wires if w[0] == obj)
     return control(f"v{j}", label, values, default, node=obj if port is None else None, inp=to, **more)
@@ -62,7 +76,17 @@ def model(path):
 def geometry():
     ex = Example("geometry", "geometry/small_geometry.ghx", "Geometry: parts and copies", whole="geometry/geometry.ghx")
     given(ex, first(ex, "geometry", "2-0"), 3)
-    nest(ex, "geometry", 2, [("Copies", 6), ("Offset", 0, {"help": "The gap between two parts is twice this value."})], run=5, sheets=0, uses=(3,), gap=lambda v: 2 * v["Offset"], edge=lambda v: v["Offset"])
+    nest(
+        ex,
+        "geometry",
+        2,
+        [("Copies", 6), ("Offset", 0, {"help": "The gap between two parts is twice this value."})],
+        run=5,
+        sheets=0,
+        uses=(3,),
+        gap=lambda v: 2 * v["Offset"],
+        edge=lambda v: v["Offset"],
+    )
     ex.step([3, 1], "**Geometry** turns outlines into parts. An outline inside another one is a hole.")
     ex.step([4], "**Copies**: how many of each.", main=1)
     ex.step([0], "**Sheets**, here with a stored outline.")
@@ -113,8 +137,20 @@ def rotation_per_part():
             step = 6.283185307179586 / limit
             assert all(min(p[3] % step, step - p[3] % step) < 1e-4 for p, k in zip(places, parts) if k == g), v
         return ""
-    nest(ex, "rotation_per_part", 5, [("Rotations, group 1", 1, {"help": "1 = as drawn, 2 = half turns"}), ("Rotations, group 2", 4, {"help": "4 = quarter turns"})], run=6, sheets=4, uses=(0, 1, 2),
-         gap=lambda v: 16, grow=lambda v: 10, edge=lambda v: 18, note=check)
+
+    nest(
+        ex,
+        "rotation_per_part",
+        5,
+        [("Rotations, group 1", 1, {"help": "1 = as drawn, 2 = half turns"}), ("Rotations, group 2", 4, {"help": "4 = quarter turns"})],
+        run=6,
+        sheets=4,
+        uses=(0, 1, 2),
+        gap=lambda v: 16,
+        grow=lambda v: 10,
+        edge=lambda v: 18,
+        note=check,
+    )
     ex.step([0], "Plates that must stay as drawn: **Rotations** 1.")
     ex.step([1], "Corner pieces: **Rotations** 4, quarter turns.")
     ex.step([2], "Strips: no limit.")
@@ -128,7 +164,17 @@ def rotation_per_part():
 def sheets():
     ex = Example("sheets", "sheets/small_sheets.ghx", "Sheets of any shape, with holes", whole="sheets/sheets.ghx")
     given(ex, first(ex, "sheets", "1"), 3)
-    nest(ex, "sheets", 2, [("Offset of Sheets", 10, {"help": "Distance to the edge and to the holes."})], run=5, sheets=0, grow=lambda v: v["Offset of Sheets"], gap=lambda v: 10, edge=lambda v: 5 + v["Offset of Sheets"])
+    nest(
+        ex,
+        "sheets",
+        2,
+        [("Offset of Sheets", 10, {"help": "Distance to the edge and to the holes."})],
+        run=5,
+        sheets=0,
+        grow=lambda v: v["Offset of Sheets"],
+        gap=lambda v: 10,
+        edge=lambda v: 5 + v["Offset of Sheets"],
+    )
     ex.step([3, 0], "**Sheets** takes any outline. A curve inside another one is a hole.")
     ex.step([4], "**Copies** is the total: 3 sheets.", main=0)
     ex.step([1, 2], "80 square parts.", main=1)
@@ -187,6 +233,7 @@ def cut_lines():
         text = r.all(4, 2)[0]
         assert f"({saved:.1f} %)" in text, (saved, text)
         return layout | more | {"info": f"{saved:.1f} % less to cut", "msg": layout["msg"] | {4: r.node(4)["msg"]}, "panels": {5: text}}
+
     nest(ex, "cut_lines", 2, [("Copies", 6, {"help": "How many of each part."})], run=3, sheets=0, uses=(1,), extend=lines)
     ex.step([0, 1, 2], "**Offset** of Geometry is 0: the parts touch.")
     ex.step([4], "**Cut Lines** takes **Borders**. **Sheets** gives one branch per sheet.")
@@ -203,7 +250,19 @@ def label():
     def names(r, places, layout):
         lines = [[(p[0], p[1]) for p in c["c"]] for c in r.all(5)]
         return layout | {"draw": [{"r": lines, "c": "pen"}], "msg": layout["msg"] | {5: r.node(5)["msg"]}}
-    nest(ex, "label", 2, [("Size", 0, {"names": ["Automatic", "30", "80"], "help": "Text height. A part with little room gets a smaller text."})], run=3, sheets=0, uses=(1,), gap=lambda v: 10, edge=lambda v: 5, extend=names)
+
+    nest(
+        ex,
+        "label",
+        2,
+        [("Size", 0, {"names": ["Automatic", "30", "80"], "help": "Text height. A part with little room gets a smaller text."})],
+        run=3,
+        sheets=0,
+        uses=(1,),
+        gap=lambda v: 10,
+        edge=lambda v: 5,
+        extend=names,
+    )
     ex.step([0, 1, 2], "A solver, here with nine parts, two of each.")
     ex.step([5], "**Label** takes the same **Geometry** and the **Transforms** of the solver.")
     ex.step([4], "**Names**: one per part. Without names, the parts get numbers.", main=5)
@@ -219,6 +278,7 @@ def nest_report():
     def report(r, places, layout):
         free = [[(p[0], p[1]) for p in c["c"]] for c in r.all(4, 3)]
         return layout | {"draw": [{"r": free, "c": "accent"}], "msg": layout["msg"] | {4: r.node(4)["msg"]}, "panels": {5: r.all(4)[0]}}
+
     nest(ex, "nest_report", 2, [("Copies", 4, {"help": "How many of each part."})], run=3, sheets=0, uses=(1,), gap=lambda v: 10, edge=lambda v: 5, extend=report)
     ex.step([0, 1, 2], "A solver with five parts.")
     ex.step([4], "**Nest Report** takes **Geometry**, and **Transforms** and **Sheets** of the solver.")
@@ -239,7 +299,7 @@ def nest_options():
     return ex
 
 
-def dome(ex, node, r, source, eye=(-1, -1.6, .9), scale=1.0):
+def dome(ex, node, r, source, eye=(-1, -1.6, 0.9), scale=1.0):
     """Polygons in space, seen from the side: the far ones first."""
     s = Scene(eye, scale)
     things = [{"faces": [{"flat": True, "n": normal(o["c"]), "loops": [o["c"]]}], "edges": [o["c"]], "solid": False} for o in r.all(source)]
@@ -249,7 +309,7 @@ def dome(ex, node, r, source, eye=(-1, -1.6, .9), scale=1.0):
 
 def normal(p):
     n = [sum((a[(k + 1) % 3] - b[(k + 1) % 3]) * (a[(k + 2) % 3] + b[(k + 2) % 3]) for a, b in zip(p, p[1:])) for k in range(3)]
-    m = sum(v * v for v in n) ** .5 or 1
+    m = sum(v * v for v in n) ** 0.5 or 1
     return [v / m for v in n]
 
 
@@ -290,7 +350,17 @@ def opennest_constructive():
     r = first(ex, "opennest_constructive", "1")
     given(ex, r, 3)
     given(ex, r, 4)
-    nest(ex, "opennest_constructive", 2, [("Offset", 5, {"help": "The gap between two parts is twice this value."})], run=5, sheets=0, uses=(4,), gap=lambda v: 2 * v["Offset"], edge=lambda v: v["Offset"])
+    nest(
+        ex,
+        "opennest_constructive",
+        2,
+        [("Offset", 5, {"help": "The gap between two parts is twice this value."})],
+        run=5,
+        sheets=0,
+        uses=(4,),
+        gap=lambda v: 2 * v["Offset"],
+        edge=lambda v: v["Offset"],
+    )
     ex.step([3, 0], "**Sheets** takes the outline.")
     ex.step([4, 1], "**Geometry** takes 47 parts.")
     ex.step([2], "**OpenNestConstructive** places one after another, the large ones first.")
@@ -305,7 +375,7 @@ def opennest3d():
     r = first(ex, "opennest3d", key(cs, {"v0": 2, "v1": 24}))
     s = Scene((-1, -1.5, 1))
     seen(ex, 0, s.solids(r.all(0)))
-    out = next(k for k, _ in enumerate(ex.nodes[5].outs) if any(isinstance(o, dict) and "mesh" in o for o in r.all(5, k)))
+    next(k for k, _ in enumerate(ex.nodes[5].outs) if any(isinstance(o, dict) and "mesh" in o for o in r.all(5, k)))
 
     def fn(v):
         r = first(ex, "opennest3d", key(cs, v))
@@ -320,6 +390,7 @@ def opennest3d():
         assert pack3d.measure(solid, low, size) >= value[7][0] - 1e-6, "OpenNest3D: parts too close"
         placed = [{"mesh": {"v": p.tolist(), "f": parts[k]["f"]}} for (p, _), (k, _, _) in zip(solid, layout)]
         return {"draw": [s.lines(frame), *s.solids(placed)], "info": f"{len(placed)} parts"}
+
     picture(ex, 5, fn, cs, uses=(0,))
     ex.solves[-1]["run"] = 3
     ex.step([0], "Four meshes.")
@@ -353,8 +424,14 @@ def rhino_objects():
     ex.show(0, plates)
     if lines:
         ex.show(0, [[q] for q in lines])
-    texts = [(g.PlainText, g.GetBoundingBox(True)) for _, g, _ in model("rhino_objects/rhino_objects.3dm") if isinstance(g, rhino3dm.TextEntity)] if hasattr(rhino3dm, "TextEntity") else []
-    draw = [closed(p) for p in plates] + [{"c": "white", "r": [q]} for q in lines] + [{"t": t, "at": (b.Center.X, b.Min.Y), "size": b.Max.Y - b.Min.Y, "c": "tw"} for t, b in texts]
+    texts = (
+        [(g.PlainText, g.GetBoundingBox(True)) for _, g, _ in model("rhino_objects/rhino_objects.3dm") if isinstance(g, rhino3dm.TextEntity)]
+        if hasattr(rhino3dm, "TextEntity")
+        else []
+    )
+    draw = (
+        [closed(p) for p in plates] + [{"c": "white", "r": [q]} for q in lines] + [{"t": t, "at": (b.Center.X, b.Min.Y), "size": b.Max.Y - b.Min.Y, "c": "tw"} for t, b in texts]
+    )
     picture(ex, 1, lambda v: {"draw": draw, "info": f"{len(plates)} plates"}, uses=(0,))
     ex.panels = {n: "\n".join(map(str, r.all(n))) for n in (2, 3)}
     ex.step([0], "Objects picked in Rhino.")
@@ -381,7 +458,15 @@ def transform_object():
     def fn(v):
         r = first(ex, "transform_object", key(cs, v))
         dz = r.all(1, 1)[0]["t"][11]
-        return {"draw": [s.lines(plate(0)), {"c": "accent", "r": [[s([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, hi[2]]), s([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, hi[2] + dz])]]}, *[closed(q, "fill") for _, q in s.faces(plate(dz))]], "info": f"moved up by {dz:g}"}
+        return {
+            "draw": [
+                s.lines(plate(0)),
+                {"c": "accent", "r": [[s([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, hi[2]]), s([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, hi[2] + dz])]]},
+                *[closed(q, "fill") for _, q in s.faces(plate(dz))],
+            ],
+            "info": f"moved up by {dz:g}",
+        }
+
     seen(ex, 5, [closed(q, "fill") for _, q in s.faces(plate(0))])
     picture(ex, 0, fn, cs, uses=(5,))
     ex.solves[-1]["run"] = 4
@@ -396,7 +481,7 @@ def transform_object():
 def unroll():
     ex = Example("unroll", "unroll/curved_unroll.ghx", "Unroll", whole="unroll/unroll.ghx")
     r = first(ex, "unroll")
-    seen(ex, 0, Scene((-1, -1.6, .9)).solids(r.all(0)))
+    seen(ex, 0, Scene((-1, -1.6, 0.9)).solids(r.all(0)))
     ex.panels = {2: "\n".join(r.all(1, 7))}
     picture(ex, 1, lambda v: {"draw": [closed(p) for o in r.all(1) for p in outline_of(o)], "info": f"{len(r.all(1))} flat parts"}, uses=(0,))
     ex.step([0], "Three curved timber shells.")
@@ -408,6 +493,7 @@ def unroll():
 def outline_of(o):
     """An unrolled thing as one flat surface: only its boundary, no joints inside."""
     from shapely.ops import unary_union
+
     faces = [geo.Polygon(f[0], f[1:]) for f in faces_of(o)]
     touch = 1e-4 * max(f.length for f in faces)
     whole = unary_union([f.buffer(touch, join_style="mitre") for f in faces]).buffer(-touch, join_style="mitre")
@@ -431,7 +517,7 @@ def project_to_plane():
     row = [flat(o) for o in r.all(2)]
     width = max(x for p in row for x, _ in p[0])
     lo, hi = zip(*(box(o) for o in r.all(0)))
-    s = Scene((-1, -1.6, .9), .42 * width / (max(h[0] for h in hi) - min(q[0] for q in lo)))
+    s = Scene((-1, -1.6, 0.9), 0.42 * width / (max(h[0] for h in hi) - min(q[0] for q in lo)))
     s.at = (0, 0)
     middle = [s(q)[0] for o in r.all(0) for q in o["c"]]
     middle = width / 2 - (min(middle) + max(middle)) / 2
@@ -467,7 +553,7 @@ def region_slits():
     def fn(v):
         r = first(ex, "region_slits", key(cs, v))
         flat_ones, off = [], 420
-        for o in r.all(0):   # the two plates beside the picture, laid flat
+        for o in r.all(0):  # the two plates beside the picture, laid flat
             c = o["faces"][0]["loops"][0]
             keep = [0, 1] if max(p[2] for p in c) - min(p[2] for p in c) < 1 else [2, 1]
             q = [(p[keep[0]], p[keep[1]]) for p in c[:-1]]
@@ -476,6 +562,7 @@ def region_slits():
             off += max(a for a, _ in q) - x + 40
         cut = halves([o["faces"][0]["loops"][0] for o in r.all(0)], s)
         return {"draw": cut + flat_ones, "info": "In place, and flat"}
+
     r = first(ex, "region_slits", key(cs, {"v0": 10, "v1": 5}))
     s.at = (-max(s(p)[0] for o in r.all(0) for p in o["edges"][0]) + 340, -min(s(p)[1] for o in r.all(0) for e in o["edges"] for p in e))
     ex.inputs.append({"n": 1, "s": [ex.shape([[s(p) for p in o["c"][:-1]]]) for o in r.all(1)], "role": "line"})
@@ -487,12 +574,16 @@ def region_slits():
 
 def halves(loops, s):
     """Two crossing plates seen from the left, front and above: each is cut at the other, and the far pieces come first."""
-    flat_one, upright = loops   # z = constant, x = constant
+    flat_one, upright = loops  # z = constant, x = constant
     x, z, big = upright[0][0], flat_one[0][2], 1e6
     a, b = geo.Polygon([(q[0], q[1]) for q in flat_one[:-1]]), geo.Polygon([(q[1], q[2]) for q in upright[:-1]])
     out = []
-    for plate, area, c, place in ((b, area_of(-big, -big, big, z), "fill", lambda u, v: (x, u, v)), (a, area_of(x, -big, big, big), "fill3", lambda u, v: (u, v, z)),
-                                  (b, area_of(-big, z, big, big), "fill", lambda u, v: (x, u, v)), (a, area_of(-big, -big, x, big), "fill3", lambda u, v: (u, v, z))):
+    for plate, area, c, place in (
+        (b, area_of(-big, -big, big, z), "fill", lambda u, v: (x, u, v)),
+        (a, area_of(x, -big, big, big), "fill3", lambda u, v: (u, v, z)),
+        (b, area_of(-big, z, big, big), "fill", lambda u, v: (x, u, v)),
+        (a, area_of(-big, -big, x, big), "fill3", lambda u, v: (u, v, z)),
+    ):
         piece = plate.intersection(area)
         out += [closed([[s(place(u, v)) for u, v in r] for r in geo.rings(g)], c) for g in getattr(piece, "geoms", [piece]) if g.area > 1]
     return out
@@ -504,7 +595,13 @@ def text():
     cs = [choose(ex, "text", 0, "Size", 1)]
     r = first(ex, "text", "1")
     ex.inputs.append({"n": 2, "s": [ex.shape([q]) for o in r.all(2) for q in outlines(o, [o["plane"][0][:2], (o["plane"][0][0] + 10, o["plane"][0][1])])], "role": "line"})
-    picture(ex, 0, lambda v: {"draw": [{"c": "ink", "r": [[(p[0], p[1]) for p in o["c"]] for o in first(ex, "text", key(cs, v)).all(0)]}], "info": "100 numbers as curves"}, cs, uses=(2,))
+    picture(
+        ex,
+        0,
+        lambda v: {"draw": [{"c": "ink", "r": [[(p[0], p[1]) for p in o["c"]] for o in first(ex, "text", key(cs, v)).all(0)]}], "info": "100 numbers as curves"},
+        cs,
+        uses=(2,),
+    )
     ex.step([2], "100 planes, one per number.")
     ex.step([3, 0], "**Text** writes a number at each, as curves to cut or engrave.", main=0)
     ex.step([1], "**Size** is the height of the letters.", main=0)
@@ -544,7 +641,7 @@ def pack_objects():
 def principal_component_analysis():
     ex = Example("principal_component_analysis", "pca/principal_component_analysis.ghx", "Principal Component Analysis")
     cs = [choose(ex, "principal_component_analysis", 0, "Points", 50)]
-    s = Scene((-1, -1.4, .7))
+    s = Scene((-1, -1.4, 0.7))
     r = first(ex, "principal_component_analysis", "0")
     seen(ex, 0, [{"c": "line", "r": [q]} for q in s.lines(r.all(0)[0])["r"]])
 
@@ -552,7 +649,8 @@ def principal_component_analysis():
         r = first(ex, "principal_component_analysis", key(cs, v))
         size = max(b - a for a, b in zip(*box(r.all(0)[0])))
         o, x, y = r.all(3)[0]["plane"]
-        return {"draw": [{"c": "ink", "o": (*s(p["p"]), size * .004)} for p in r.all(1)] + [s.lines(r.all(3, 1)[0], "accent")], "info": f"{len(r.all(1))} points, smallest box"}
+        return {"draw": [{"c": "ink", "o": (*s(p["p"]), size * 0.004)} for p in r.all(1)] + [s.lines(r.all(3, 1)[0], "accent")], "info": f"{len(r.all(1))} points, smallest box"}
+
     picture(ex, 3, fn, cs, uses=(0,))
     ex.step([0], "A surface in space.")
     ex.step([2, 1], "Points on it.", main=1)
@@ -571,7 +669,18 @@ def bounding_box_edges():
     size = 7
 
     def words(v):
-        return {"draw": [{"t": f"{r.all(0, 2 + k)[0]:.2f}", "at": (sum(p[0] for p in e) / 2 + (-12 if e[0][0] + e[1][0] < sum(p[0] for q in edges for p in q) / 2 else 12), sum(p[1] for p in e) / 2 - 11), "size": size, "c": "ta"} for k, e in enumerate(edges)]}
+        return {
+            "draw": [
+                {
+                    "t": f"{r.all(0, 2 + k)[0]:.2f}",
+                    "at": (sum(p[0] for p in e) / 2 + (-12 if e[0][0] + e[1][0] < sum(p[0] for q in edges for p in q) / 2 else 12), sum(p[1] for p in e) / 2 - 11),
+                    "size": size,
+                    "c": "ta",
+                }
+                for k, e in enumerate(edges)
+            ]
+        }
+
     ex.solve(2, [], words)
     ex.step([1], "Any object.")
     ex.step([0], "Its box and the two edges at the base. **P** turns the box.")
@@ -607,6 +716,7 @@ def box_packing_2d():
         hi = [max(x for p in inside for x, _ in p[0]), max(y for p in inside for _, y in p[0])]
         on = [p for p in parts if all(lo[0] - 1 <= x <= hi[0] + 1 and lo[1] - 1 <= y <= hi[1] + 1 for x, y in p[0])]
         return {"draw": [closed(p, "paper") for p in inside] + [closed(p) for p in on], "info": f"{len(on)} of {len(parts)} parts in {len(inside)} containers", "box": [lo, hi]}
+
     picture(ex, 0, fn, uses=(1, 3))
     ex.step([3], "100 parts.")
     ex.step([1, 2], "Three containers. Each part counts as its bounding box.")
@@ -624,6 +734,7 @@ def simplify():
     def fn(v):
         r = first(ex, "simplify", key(cs, v))
         return {"draw": [{"c": "accent", "r": [[(p[0], p[1]) for p in r.all(0)[0]["c"]]]}], "info": f"{len(xy(r.all(1)[0]))} → {r.all(0, 1)[0]} vertices"}
+
     picture(ex, 0, fn, cs)
     ex.extra["keep"] = 1
     ex.step([1], "An outline with many vertices.")

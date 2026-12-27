@@ -3,6 +3,7 @@ Off, Loose and Strict. The layouts come from the engine, with the settings of Op
 
     python tools/docs/gen_order_picture.py NFP_LIB
 """
+
 import ctypes as C
 import math
 import sys
@@ -14,7 +15,7 @@ from strict_order_test import solve  # noqa: E402
 
 W, H = 1000, 570
 SIZES = [(560, 130), (340, 260), (480, 300), (560, 400), (300, 240), (100, 90), (420, 170), (480, 300), (230, 160)]
-GAP, SPLIT = 46, 150    # between the sheets and between the three columns
+GAP, SPLIT = 46, 150  # between the sheets and between the three columns
 HEAD = 90
 
 
@@ -40,8 +41,10 @@ def main():
 
     rows = max(max(r["sheet"]) for _, r in layouts) + 1
     width, height = 3 * W + 2 * SPLIT, HEAD + rows * (H + GAP) - GAP
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 0 {width + 8} {height + 4}" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">',
-           "<title>The same nine parts with Input Order Off, Loose and Strict</title>"]
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 0 {width + 8} {height + 4}" font-family="Arial, Helvetica, sans-serif" text-anchor="middle">',
+        "<title>The same nine parts with Input Order Off, Loose and Strict</title>",
+    ]
     for k, (name, r) in enumerate(layouts):
         left = k * (W + SPLIT)
         out.append(f'<text x="{left + W / 2:g}" y="56" font-size="58" fill="#777">{name}</text>')

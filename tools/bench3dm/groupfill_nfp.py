@@ -20,6 +20,7 @@ Usage:
       [--test-gens 1 --test-pop 1] [--fill-gens 3 --fill-pop 10] [--rotations 4]
       [--curve-tol 0.05] [--cap-test 120] [--cap-fill 900]
 """
+
 import argparse
 import itertools
 import json
@@ -33,8 +34,8 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import engines as eng  # noqa: E402
-from shapely.geometry import Polygon  # noqa: E402
 from shapely import affinity  # noqa: E402
+from shapely.geometry import Polygon  # noqa: E402
 
 ENGINE = getattr(eng, "ENGINE_NFP", "nfp_nest")
 
@@ -52,8 +53,17 @@ class Packer:
         self.cfg = dict(self.cfg)
         self.cfg["sheets"] = 1
         self.base = dict(self.cfg["params"])
-        self.base.update({"exactNfp": 0, "curveTolerance": float(curve_tol), "rotations": int(rotations),
-                          "tryAllRotations": 1, "maxSheets": 1, "smartRotations": 1, "rotationTiltDeg": float(tilt)})
+        self.base.update(
+            {
+                "exactNfp": 0,
+                "curveTolerance": float(curve_tol),
+                "rotations": int(rotations),
+                "tryAllRotations": 1,
+                "maxSheets": 1,
+                "smartRotations": 1,
+                "rotationTiltDeg": float(tilt),
+            }
+        )
         self.dll = eng.find_dll(ENGINE, dll_override)
         self.lib = eng.load_engine(ENGINE, self.dll["path"])
         self.parts = {int(p["id"]): p for p in instance["parts"]}
@@ -113,8 +123,7 @@ class PackerNp(Packer):
         self.cfg = dict(eng.resolve_config(cfg_name))
         self.cfg["sheets"] = 1
         self.base = dict(self.cfg["params"])
-        self.base.update({"num_rotations": int(rotations), "fit_mode": 1, "max_sheets": 1, "iter_mode": 1,
-                          "simplify_tolerance": float(curve_tol)})
+        self.base.update({"num_rotations": int(rotations), "fit_mode": 1, "max_sheets": 1, "iter_mode": 1, "simplify_tolerance": float(curve_tol)})
         self.dll = eng.find_dll(ENGINE, dll_override)
         self.lib = eng.load_engine(ENGINE, self.dll["path"])
         self.parts = {int(p["id"]): p for p in instance["parts"]}
@@ -226,15 +235,17 @@ def group_tests(pk, big, args, cache_path):
             n_tested += 1
             if r["feasible"]:
                 feasible[tuple(sorted(g))] = r
-        log(f"size {size}: tested {n_tested}, feasible so far {sum(1 for k in feasible if len(k) == size)}; "
-            f"calls {pk.calls} wall {pk.wall:.0f}s")
+        log(f"size {size}: tested {n_tested}, feasible so far {sum(1 for k in feasible if len(k) == size)}; calls {pk.calls} wall {pk.wall:.0f}s")
         cache_path.write_text(json.dumps(cache))
     cache_path.write_text(json.dumps(cache))
     return feasible
 
 
 def partition(pk, big, feasible, k, exclude=()):
-    from scipy.optimize import milp, LinearConstraint, Bounds
+    from scipy.optimize import Bounds
+    from scipy.optimize import LinearConstraint
+    from scipy.optimize import milp
+
     groups = list(feasible.keys())
     n = len(groups)
     if n == 0:
@@ -248,8 +259,8 @@ def partition(pk, big, feasible, k, exclude=()):
     for j, g in enumerate(groups):
         for p in g:
             A[idx[p], j] = 1.0
-    lo[:len(big)] = 1.0
-    hi[:len(big)] = 1.0
+    lo[: len(big)] = 1.0
+    hi[: len(big)] = 1.0
     A[len(big), :] = 1.0
     lo[len(big)] = k
     hi[len(big)] = k
@@ -264,7 +275,6 @@ def partition(pk, big, feasible, k, exclude=()):
         return None
     chosen = [j for j in range(n) if res.x[j] > 0.5]
     return chosen, groups
-
 
 
 def long_dim(pk, i):
@@ -288,8 +298,7 @@ def assign_long(pk, groups, pool, args):
                 out[g].append(i)
                 free[g] -= pk.solve_area[i]
                 break
-    log(f"  joint long fillers (>= {thr:.0f} mm): {len(longs)} -> " +
-        "; ".join(f"{g}:{out[g]}" for g in groups if out[g]))
+    log(f"  joint long fillers (>= {thr:.0f} mm): {len(longs)} -> " + "; ".join(f"{g}:{out[g]}" for g in groups if out[g]))
     return out
 
 
@@ -337,8 +346,7 @@ def fill_knap(pk, g, pool, args, seed, extra=()):
     best = (base_area, base)
     if sel:
         for s in range(args.fill_seeds):
-            placed, res = pk.pack(list(base) + sel, args.fill_gens, args.fill_pop, seed + s, args.cap_fill,
-                                  mandatory=set(base))
+            placed, res = pk.pack(list(base) + sel, args.fill_gens, args.fill_pop, seed + s, args.cap_fill, mandatory=set(base))
             if not all(i in placed for i in base):
                 log(f"  warn: knap pack of {g} lost {[i for i in base if i not in placed]} (seed {seed + s})")
                 continue
@@ -346,8 +354,10 @@ def fill_knap(pk, g, pool, args, seed, extra=()):
             if area > best[0]:
                 best = (area, placed)
     placed = dict(best[1])
-    log(f"    knap: step A {len(base) - len(g)} long ({100 * base_area / pk.SA:.1f}%), offered {len(sel)} fillers "
-        f"({100 * acc / pk.SA:.1f}% incl.) -> kept {len(placed) - len(base)} more ({100 * best[0] / pk.SA:.1f}%)")
+    log(
+        f"    knap: step A {len(base) - len(g)} long ({100 * base_area / pk.SA:.1f}%), offered {len(sel)} fillers "
+        f"({100 * acc / pk.SA:.1f}% incl.) -> kept {len(placed) - len(base)} more ({100 * best[0] / pk.SA:.1f}%)"
+    )
     if args.fill_insert:
         fixed = [pk.placed_ring(i, *placed[i]) for i in placed]
         free = pk.SA - best[0]
@@ -362,6 +372,7 @@ def fill_knap(pk, g, pool, args, seed, extra=()):
                 free -= pk.solve_area[i]
         log(f"    insert stage: +{len(placed) - n0} fillers -> {100 * sum(pk.solve_area[i] for i in placed) / pk.SA:.1f}%")
     return placed
+
 
 def fill_two_stage(pk, g, pool, args, seed, extra=()):
     """Stage 1: pack the big group alone (all must land). Stage 2: freeze those plates as sheet holes and
@@ -413,8 +424,7 @@ def fill_two_stage(pk, g, pool, args, seed, extra=()):
             continue  # this subset cannot beat what the whole-pool pack already placed
         placed, res = pk.pack(sel, args.fill_gens, args.fill_pop, seed, args.cap_fill, fixed=fixed)
         area = sum(pk.solve_area[i] for i in placed)
-        log(f"    fillers target {'all' if T is None else f'{T:.2f}'}: offered {len(sel)} ({100 * acc / pk.SA:.1f}% of sheet) -> placed {len(placed)} "
-            f"({100 * area / pk.SA:.1f}%)")
+        log(f"    fillers target {'all' if T is None else f'{T:.2f}'}: offered {len(sel)} ({100 * acc / pk.SA:.1f}% of sheet) -> placed {len(placed)} ({100 * area / pk.SA:.1f}%)")
         if area > best[0]:
             best = (area, placed)
         if len(placed) == len(sel):
@@ -438,10 +448,8 @@ def fill_balanced(pk, groups, pool, args, seed):
             log(f"  warn: group {g} not packable alone")
             placed, res = pk.pack(list(g), args.fill_gens, args.fill_pop, seed, args.cap_fill)
         pool = [i for i in pool if i not in placed]
-        sheets.append({"group": list(g), "placed": dict(placed),
-                       "fixed": [pk.placed_ring(i, *placed[i]) for i in placed]})
-        log(f"  plates sheet {len(sheets)}: group {g} -> {len(placed)}/{len(g)} placed, "
-            f"free {100 * (pk.SA - sum(pk.solve_area[i] for i in placed)) / pk.SA:.1f}%")
+        sheets.append({"group": list(g), "placed": dict(placed), "fixed": [pk.placed_ring(i, *placed[i]) for i in placed]})
+        log(f"  plates sheet {len(sheets)}: group {g} -> {len(placed)}/{len(g)} placed, free {100 * (pk.SA - sum(pk.solve_area[i] for i in placed)) / pk.SA:.1f}%")
 
     def free(sh):
         return pk.SA - sum(pk.solve_area[i] for i in sh["placed"])
@@ -461,9 +469,12 @@ def fill_balanced(pk, groups, pool, args, seed):
                 break
         if not done:
             rest.append(i)
-        log(f"    insert {i} (area {100 * pk.solve_area[i] / pk.SA:.1f}%): "
+        log(
+            f"    insert {i} (area {100 * pk.solve_area[i] / pk.SA:.1f}%): "
             + ("sheet " + str(1 + sheets.index(sh)) if done else "no sheet")
-            + "; free " + "/".join(f"{100 * free(x) / pk.SA:.0f}" for x in sheets))
+            + "; free "
+            + "/".join(f"{100 * free(x) / pk.SA:.0f}" for x in sheets)
+        )
     for sh in sorted(sheets, key=free, reverse=True):
         if not rest:
             break
@@ -476,8 +487,7 @@ def fill_balanced(pk, groups, pool, args, seed):
     for si, sh in enumerate(sheets):
         sh.pop("fixed", None)
         nf = len([i for i in sh["placed"] if i not in sh["group"]])
-        log(f"  sheet {si + 1}: group {tuple(sh['group'])} + {nf} fillers, util(solve) "
-            f"{100 * sum(pk.solve_area[i] for i in sh['placed']) / pk.SA:.1f}%")
+        log(f"  sheet {si + 1}: group {tuple(sh['group'])} + {nf} fillers, util(solve) {100 * sum(pk.solve_area[i] for i in sh['placed']) / pk.SA:.1f}%")
     return sheets, rest
 
 
@@ -495,8 +505,7 @@ def fill_phase(pk, groups_chosen, fillers, args, seed):
         if args.two_stage:
             # long parts assigned to this group, plus long parts an earlier group had to drop (carry forward:
             # a long part that misses its joint pack can never be inserted into a frozen layout later)
-            carried = [i for i in pool if i in long_all and i not in longs[g]
-                       and any(i in longs[h] for h in done_groups)]
+            carried = [i for i in pool if i in long_all and i not in longs[g] and any(i in longs[h] for h in done_groups)]
             if args.fill_knap:
                 placed = fill_knap(pk, g, pool, args, seed, extra=[i for i in longs[g] if i in pool] + carried)
             else:
@@ -510,8 +519,10 @@ def fill_phase(pk, groups_chosen, fillers, args, seed):
             placed = best[1]
             sheets.append({"group": list(g), "placed": placed})
             pool = [i for i in pool if i not in placed]
-            log(f"  sheet {len(sheets)}: group {g} + {len(placed) - len([i for i in g if i in placed])} fillers, "
-                f"util(solve) {100 * sum(pk.solve_area[i] for i in placed) / pk.SA:.1f}%, pool left {len(pool)}")
+            log(
+                f"  sheet {len(sheets)}: group {g} + {len(placed) - len([i for i in g if i in placed])} fillers, "
+                f"util(solve) {100 * sum(pk.solve_area[i] for i in placed) / pk.SA:.1f}%, pool left {len(pool)}"
+            )
             continue
         g_area = sum(pk.solve_area[i] for i in g)
         if args.fill_target > 0:
@@ -534,8 +545,7 @@ def fill_phase(pk, groups_chosen, fillers, args, seed):
             for s in range(args.fill_seeds):
                 placed, res = pk.pack(ids, args.fill_gens, args.fill_pop, seed + s, args.cap_fill)
                 if not all(i in placed for i in g):
-                    log(f"  warn: group {g} not fully placed (target {T}, seed {seed + s}, offered {len(sel)} fillers) "
-                        f"missing {[i for i in g if i not in placed]}")
+                    log(f"  warn: group {g} not fully placed (target {T}, seed {seed + s}, offered {len(sel)} fillers) missing {[i for i in g if i not in placed]}")
                     continue
                 score = sum(pk.solve_area[i] for i in placed)
                 if best is None or score > best[0]:
@@ -548,8 +558,7 @@ def fill_phase(pk, groups_chosen, fillers, args, seed):
         placed = best[1]
         sheets.append({"group": list(g), "placed": placed})
         pool = [i for i in pool if i not in placed]
-        log(f"  sheet {len(sheets)}: group {g} + {len(placed) - len(g)} fillers, util(solve) "
-            f"{100 * sum(pk.solve_area[i] for i in placed) / pk.SA:.1f}%, pool left {len(pool)}")
+        log(f"  sheet {len(sheets)}: group {g} + {len(placed) - len(g)} fillers, util(solve) {100 * sum(pk.solve_area[i] for i in placed) / pk.SA:.1f}%, pool left {len(pool)}")
     return sheets, pool
 
 
@@ -560,8 +569,7 @@ def repack_leftovers(pk, sheets, pool, args, seed):
             break
         if args.repack_knap:
             cur = list(sh["placed"])
-            placed, res = pk.pack(cur + pool, args.fill_gens, args.fill_pop, seed + 7 * (si + 1), args.cap_fill,
-                                  mandatory=set(cur))
+            placed, res = pk.pack(cur + pool, args.fill_gens, args.fill_pop, seed + 7 * (si + 1), args.cap_fill, mandatory=set(cur))
             if all(i in placed for i in cur) and len(placed) > len(cur):
                 gained = [i for i in placed if i not in cur]
                 sh["placed"] = placed
@@ -574,8 +582,7 @@ def repack_leftovers(pk, sheets, pool, args, seed):
             plates = [i for i in sh["group"] if i in sh["placed"]]
             fixed = [pk.placed_ring(i, *sh["placed"][i]) for i in plates]
             old_fill = [i for i in sh["placed"] if i not in sh["group"]]
-            placed, res = pk.pack(old_fill + pool, args.fill_gens, args.fill_pop, seed + 7 * (si + 1), args.cap_fill,
-                                  fixed=fixed)
+            placed, res = pk.pack(old_fill + pool, args.fill_gens, args.fill_pop, seed + 7 * (si + 1), args.cap_fill, fixed=fixed)
             if sum(pk.solve_area[i] for i in placed) > sum(pk.solve_area[i] for i in old_fill):
                 gained = [i for i in placed if i not in old_fill]
                 lost = [i for i in old_fill if i not in placed]
@@ -594,14 +601,14 @@ def repack_leftovers(pk, sheets, pool, args, seed):
     return sheets, pool
 
 
-
 def hole_fill(pk, sheets, pool, args, extra_sheets=None):
     """Part-in-hole post pass: for each leftover (largest
     first) try every plate hole on every sheet (largest first) whose bbox can contain the part; sample rotations and a
     position grid and accept the first placement whose solve ring lies inside the hole's solve ring (both already
     carry clearance/2, so containment = clearance respected). One part per hole."""
-    from shapely.geometry import Polygon
     from shapely import affinity
+    from shapely.geometry import Polygon
+
     used = set()
     holes = []  # (area, sheet index, poly)
     for si, sh in enumerate(sheets):
@@ -655,11 +662,13 @@ def hole_fill(pk, sheets, pool, args, extra_sheets=None):
     log(f"  hole fill: {len(placed_any)} parts seated in holes, pool left {len(pool)}")
     return sheets, pool
 
+
 def used_bbox(pk, placed):
     xs, ys = [], []
     for pid, (tx, ty, ang) in placed.items():
         r = np.asarray(pk.placed_ring(pid, tx, ty, ang))
-        xs.append(r[:, 0].max()); ys.append(r[:, 1].max())
+        xs.append(r[:, 0].max())
+        ys.append(r[:, 1].max())
     return (max(xs) if xs else 0.0), (max(ys) if ys else 0.0)
 
 
@@ -672,8 +681,7 @@ def compact_remnant(pk, placed, args, seed):
         return placed
     w0, h0 = used_bbox(pk, placed)
     best = (w0 * h0, placed, w0, h0)
-    hmin = max(min(pk.solve_poly[i].bounds[2] - pk.solve_poly[i].bounds[0],
-                   pk.solve_poly[i].bounds[3] - pk.solve_poly[i].bounds[1]) for i in ids)
+    hmin = max(min(pk.solve_poly[i].bounds[2] - pk.solve_poly[i].bounds[0], pk.solve_poly[i].bounds[3] - pk.solve_poly[i].bounds[1]) for i in ids)
     area = sum(pk.solve_area[i] for i in ids)
     # a strip of height h needs width >= the widest part's smaller dimension and area >= the parts' area
     w_lb = hmin
@@ -689,8 +697,7 @@ def compact_remnant(pk, placed, args, seed):
         w, hh = used_bbox(pk, cand)
         if w * hh < best[0]:
             best = (w * hh, cand, w, hh)
-    log(f"  remnant: bbox {w0:.0f}x{h0:.0f} ({100 * w0 * h0 / pk.SA:.1f}% of sheet) -> "
-        f"{best[2]:.0f}x{best[3]:.0f} ({100 * best[0] / pk.SA:.1f}%), {tried} strip packs")
+    log(f"  remnant: bbox {w0:.0f}x{h0:.0f} ({100 * w0 * h0 / pk.SA:.1f}% of sheet) -> {best[2]:.0f}x{best[3]:.0f} ({100 * best[0] / pk.SA:.1f}%), {tried} strip packs")
     return best[1]
 
 
@@ -721,12 +728,20 @@ def write_placements(pk, sheets, pool, out_dir, instance_path, args, extra_sheet
         if pid not in placed_ids:
             instances.append({"part": int(pid), "copy": 0, "sheet": -1, "tx": 0.0, "ty": 0.0, "angle_rad": 0.0})
     n_sheets = len(sheets) + len(extra_sheets)
-    doc = {"schema": eng.PLACEMENTS_SCHEMA, "instance": str(Path(instance_path).resolve()),
-           "engine": ENGINE, "config": "groupfill_nfp", "seed": int(args.seed),
-           "dll": {"path": pk.dll["path"], "sha256": pk.dll["sha256"]},
-           "wall_s": round(pk.wall, 1), "cancelled": False,
-           "engine_report": {"calls": pk.calls, "driver": "groupfill_nfp"},
-           "frame": eng.FRAME, "n_sheets": n_sheets, "instances": instances}
+    doc = {
+        "schema": eng.PLACEMENTS_SCHEMA,
+        "instance": str(Path(instance_path).resolve()),
+        "engine": ENGINE,
+        "config": "groupfill_nfp",
+        "seed": int(args.seed),
+        "dll": {"path": pk.dll["path"], "sha256": pk.dll["sha256"]},
+        "wall_s": round(pk.wall, 1),
+        "cancelled": False,
+        "engine_report": {"calls": pk.calls, "driver": "groupfill_nfp"},
+        "frame": eng.FRAME,
+        "n_sheets": n_sheets,
+        "instances": instances,
+    }
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
     p = out / "placements.json"
@@ -758,56 +773,75 @@ def main():
     ap.add_argument("--cap-test", type=float, default=120)
     ap.add_argument("--cap-fill", type=float, default=900)
     ap.add_argument("--partitions", type=int, default=3, help="alternative partitions to try")
-    ap.add_argument("--fill-target", type=float, default=0.0,
-                    help="if > 0: offer fillers (largest first) only up to this fraction of the sheet area per pack, "
-                         "retrying with --fill-step smaller targets up to --fill-tries times (knapsack-style fill)")
+    ap.add_argument(
+        "--fill-target",
+        type=float,
+        default=0.0,
+        help="if > 0: offer fillers (largest first) only up to this fraction of the sheet area per pack, "
+        "retrying with --fill-step smaller targets up to --fill-tries times (knapsack-style fill)",
+    )
     ap.add_argument("--fill-step", type=float, default=0.03)
-    ap.add_argument("--fill-insert", action="store_true",
-                    help="two-stage fill: insert fillers one by one (largest first, frozen once placed), then one "
-                         "whole-pool pack for the rest")
+    ap.add_argument(
+        "--fill-insert", action="store_true", help="two-stage fill: insert fillers one by one (largest first, frozen once placed), then one whole-pool pack for the rest"
+    )
     ap.add_argument("--insert-gens", type=int, default=600, help="rounds per single-part insertion pack")
     ap.add_argument("--insert-cap", type=float, default=60.0, help="wall cap (s) per single-part insertion pack")
-    ap.add_argument("--joint-long-frac", type=float, default=0.0,
-                    help="two-stage fill: fillers whose longest dimension >= this fraction of max(W,H) are packed "
-                         "JOINTLY with the plates in stage 1 (assigned to groups worst-fit), since they cannot be "
-                         "inserted into a plates-only layout afterwards; 0 = off")
-    ap.add_argument("--joint-free-cap", type=float, default=0.6,
-                    help="a long filler is assigned to a group only if its area <= this fraction of the group's free area")
-    ap.add_argument("--fill-knap", action="store_true",
-                    help="whole-sheet knapsack fill (engine E1 np_nest_prio): plates mandatory + fillers by area to "
-                         "--fill-target in ONE pack; the engine drops the smallest normal parts until the sheet fits")
+    ap.add_argument(
+        "--joint-long-frac",
+        type=float,
+        default=0.0,
+        help="two-stage fill: fillers whose longest dimension >= this fraction of max(W,H) are packed "
+        "JOINTLY with the plates in stage 1 (assigned to groups worst-fit), since they cannot be "
+        "inserted into a plates-only layout afterwards; 0 = off",
+    )
+    ap.add_argument("--joint-free-cap", type=float, default=0.6, help="a long filler is assigned to a group only if its area <= this fraction of the group's free area")
+    ap.add_argument(
+        "--fill-knap",
+        action="store_true",
+        help="whole-sheet knapsack fill (engine E1 np_nest_prio): plates mandatory + fillers by area to "
+        "--fill-target in ONE pack; the engine drops the smallest normal parts until the sheet fits",
+    )
     ap.add_argument("--knap-max", type=int, default=24, help="max fillers offered per knapsack pack")
-    ap.add_argument("--repack-knap", action="store_true",
-                    help="leftover repack with E1: every part on the sheet mandatory, leftovers offered as normal")
-    ap.add_argument("--hole-fill", action="store_true",
-                    help="seat leftover parts in plate holes (geometric containment test in solve space) before "
-                         "opening an extra sheet")
+    ap.add_argument("--repack-knap", action="store_true", help="leftover repack with E1: every part on the sheet mandatory, leftovers offered as normal")
+    ap.add_argument("--hole-fill", action="store_true", help="seat leftover parts in plate holes (geometric containment test in solve space) before opening an extra sheet")
     ap.add_argument("--hole-angle-step", type=float, default=10.0)
-    ap.add_argument("--remnant-compact", action="store_true",
-                    help="re-pack the least-filled sheet into the smallest bounding rectangle (strip-height sweep) "
-                         "so the rest of that sheet is a usable rectangular offcut")
-    ap.add_argument("--remnant-heights", type=lambda v: [float(x) for x in v.split(",")],
-                    default=[1.0, 0.875, 0.75, 0.625, 0.5, 0.4375, 0.375, 0.3125, 0.25, 0.1875, 0.125],
-                    help="strip heights to try for --remnant-compact, as fractions of the sheet height")
-    ap.add_argument("--fill-balanced", action="store_true",
-                    help="two-stage fill with all sheets open: plates first on every sheet, then fillers inserted "
-                         "largest-first into the sheet with the most free area (implies --two-stage)")
-    ap.add_argument("--balanced-free-cap", type=float, default=0.98,
-                    help="skip a sheet for a filler whose area exceeds this fraction of the sheet's free area")
-    ap.add_argument("--shard", default=None, help="i/n: test only every n-th untested group of size --max-group "
-                    "(sub-groups must already be cached); merge the shard caches afterwards")
+    ap.add_argument(
+        "--remnant-compact",
+        action="store_true",
+        help="re-pack the least-filled sheet into the smallest bounding rectangle (strip-height sweep) so the rest of that sheet is a usable rectangular offcut",
+    )
+    ap.add_argument(
+        "--remnant-heights",
+        type=lambda v: [float(x) for x in v.split(",")],
+        default=[1.0, 0.875, 0.75, 0.625, 0.5, 0.4375, 0.375, 0.3125, 0.25, 0.1875, 0.125],
+        help="strip heights to try for --remnant-compact, as fractions of the sheet height",
+    )
+    ap.add_argument(
+        "--fill-balanced",
+        action="store_true",
+        help="two-stage fill with all sheets open: plates first on every sheet, then fillers inserted largest-first into the sheet with the most free area (implies --two-stage)",
+    )
+    ap.add_argument("--balanced-free-cap", type=float, default=0.98, help="skip a sheet for a filler whose area exceeds this fraction of the sheet's free area")
+    ap.add_argument(
+        "--shard", default=None, help="i/n: test only every n-th untested group of size --max-group (sub-groups must already be cached); merge the shard caches afterwards"
+    )
     ap.add_argument("--cache", default=None, help="group cache path (default <out>/group_cache.json)")
     ap.add_argument("--tests-only", action="store_true", help="stop after the group feasibility tests")
-    ap.add_argument("--two-stage", action="store_true",
-                    help="np engine: pack the big group alone, then freeze it as sheet holes and pack fillers "
-                         "into the free space (targets are fractions of the FREE area)")
+    ap.add_argument(
+        "--two-stage",
+        action="store_true",
+        help="np engine: pack the big group alone, then freeze it as sheet holes and pack fillers into the free space (targets are fractions of the FREE area)",
+    )
     ap.add_argument("--fill-tries", type=int, default=6)
     ap.add_argument("--force-groups", default=None, help="skip phases A/B: groups as '1,2;3,4,5;...' part ids")
-    ap.add_argument("--engine", default="nfp", choices=["nfp", "np"],
-                    help="single-sheet packer: nfp = nfp_nest.dll (GA+NFP), np = nest_physics.dll fit_mode 1 (GLS); "
-                         "with np, --test-gens/--fill-gens are relaxation rounds and --test-pop/--fill-pop multi-starts")
-    ap.add_argument("--env", action="append", default=[], help="KEY=VALUE set in the process environment before "
-                    "loading the engine (e.g. NP_SMART_ROT=1), repeatable")
+    ap.add_argument(
+        "--engine",
+        default="nfp",
+        choices=["nfp", "np"],
+        help="single-sheet packer: nfp = nfp_nest.dll (GA+NFP), np = nest_physics.dll fit_mode 1 (GLS); "
+        "with np, --test-gens/--fill-gens are relaxation rounds and --test-pop/--fill-pop multi-starts",
+    )
+    ap.add_argument("--env", action="append", default=[], help="KEY=VALUE set in the process environment before loading the engine (e.g. NP_SMART_ROT=1), repeatable")
     args = ap.parse_args()
     if args.fill_balanced or args.fill_knap:
         args.two_stage = True
@@ -816,6 +850,7 @@ def main():
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     import os
+
     for kv in args.env:
         k_, _, v_ = kv.partition("=")
         os.environ[k_] = v_
@@ -829,13 +864,15 @@ def main():
         pk = Packer(instance, args.config, args.dll, args.rotations, args.curve_tol, args.tilt)
     SA = pk.SA
     ids_by_area = sorted(pk.parts, key=lambda i: -pk.solve_area[i])
-    big = [i for i in ids_by_area if pk.solve_area[i] >= args.big_frac * SA][:args.big_max]
+    big = [i for i in ids_by_area if pk.solve_area[i] >= args.big_frac * SA][: args.big_max]
     fillers = [i for i in ids_by_area if i not in big]
     total = sum(pk.solve_area.values())
     k_lb = max(1, math.ceil(total / SA))
     k = args.k or k_lb
-    log(f"parts {len(pk.parts)}: big {len(big)} ({100 * sum(pk.solve_area[i] for i in big) / total:.1f}% of material), "
-        f"fillers {len(fillers)}; total {total / SA:.3f} sheets (solve space); k_lb {k_lb}; target k {k}")
+    log(
+        f"parts {len(pk.parts)}: big {len(big)} ({100 * sum(pk.solve_area[i] for i in big) / total:.1f}% of material), "
+        f"fillers {len(fillers)}; total {total / SA:.3f} sheets (solve space); k_lb {k_lb}; target k {k}"
+    )
     log(f"engine {pk.dll['path']} sha {pk.dll['sha256'][:12]}; rotations {args.rotations} curveTol {args.curve_tol}")
 
     t0 = time.time()
@@ -862,8 +899,11 @@ def main():
         ppath = write_placements(pk, sheets, pool, out, args.instance, args, extra)
         log(f"forced: {len(sheets) + len(extra)} sheets, leftovers {len(pool)}; wrote {ppath}")
         from evaluate import evaluate_files
+
         m = evaluate_files(args.instance, ppath, str(out), write_3dm=False, write_svg=True)
-        log(f"evaluate: sheets {m['n_sheets']} util {[round(u, 1) for u in m['util_per_sheet']]} overlaps {m['overlap_pairs']} viol {m['clearance_violations']} placed {m['placed']}/{m['total']}")
+        log(
+            f"evaluate: sheets {m['n_sheets']} util {[round(u, 1) for u in m['util_per_sheet']]} overlaps {m['overlap_pairs']} viol {m['clearance_violations']} placed {m['placed']}/{m['total']}"
+        )
         return
     feasible = group_tests(pk, big, args, Path(args.cache) if args.cache else out / "group_cache.json")
     if args.tests_only:
@@ -891,8 +931,7 @@ def main():
         exclude.append(chosen)
         gs = [groups[j] for j in chosen]
         free = [SA - sum(pk.solve_area[i] for i in g) for g in gs]
-        log(f"partition {attempt + 1} (k={k}): " + "; ".join(
-            f"{g} w={feasible[g]['w']:.0f} free={100 * f / SA:.0f}%" for g, f in zip(gs, free)))
+        log(f"partition {attempt + 1} (k={k}): " + "; ".join(f"{g} w={feasible[g]['w']:.0f} free={100 * f / SA:.0f}%" for g, f in zip(gs, free)))
         log(f"  free area {sum(free) / SA:.2f} sheets vs fillers {filler_area / SA:.2f} sheets")
         sheets, pool = fill_phase(pk, gs, fillers, args, args.seed + 100 * attempt)
         if pool:
@@ -923,9 +962,12 @@ def main():
     log(f"wrote {ppath}: {n_sheets} sheets")
     try:
         from evaluate import evaluate_files
+
         m = evaluate_files(args.instance, ppath, str(out), write_3dm=False, write_svg=True)
-        log(f"evaluate: sheets {m['n_sheets']} util {[round(u, 1) for u in m['util_per_sheet']]} "
-            f"overlaps {m['overlap_pairs']} viol {m['clearance_violations']} placed {m['placed']}/{m['total']}")
+        log(
+            f"evaluate: sheets {m['n_sheets']} util {[round(u, 1) for u in m['util_per_sheet']]} "
+            f"overlaps {m['overlap_pairs']} viol {m['clearance_violations']} placed {m['placed']}/{m['total']}"
+        )
     except Exception as e:  # noqa: BLE001
         log(f"evaluate failed: {e}")
 

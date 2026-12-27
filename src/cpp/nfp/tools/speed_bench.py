@@ -17,6 +17,7 @@ Jobs: public strip instances (../sparrow/data/input), generated validation cases
 built here to cover what those do not: many copies, many sheets, parts that do not fit, rectangles.
 Counters come from the library's NFP_PROFILE lines when it prints them (stderr of this process).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -55,11 +56,11 @@ def _case(name):
 # name -> (builder, parameter overrides). Sizes are chosen so one run takes seconds, not minutes.
 JOBS = {
     # one long sheet
-    "fu": (lambda: _strip("fu"), {}),                          # 12 convex parts
-    "jakobs1": (lambda: _strip("jakobs1"), {}),                # 25 concave parts, few points
-    "shirts": (lambda: _strip("shirts"), {}),                  # 99 parts, 8 shapes: many copies
-    "trousers": (lambda: _strip("trousers"), {}),              # 64 parts, 17 shapes
-    "swim": (lambda: _strip("swim"), {"generations": 3}),      # 48 parts, curves with many points
+    "fu": (lambda: _strip("fu"), {}),  # 12 convex parts
+    "jakobs1": (lambda: _strip("jakobs1"), {}),  # 25 concave parts, few points
+    "shirts": (lambda: _strip("shirts"), {}),  # 99 parts, 8 shapes: many copies
+    "trousers": (lambda: _strip("trousers"), {}),  # 64 parts, 17 shapes
+    "swim": (lambda: _strip("swim"), {"generations": 3}),  # 48 parts, curves with many points
     # several sheets: the strip cut into sheets that hold about a third of the parts each
     "jakobs1_sheets": (lambda: _strip("jakobs1", sheets=6, length_factor=0.45), {}),
     "shirts_sheets": (lambda: _strip("shirts", sheets=8, length_factor=0.3), {}),
@@ -71,7 +72,7 @@ JOBS = {
     "identical": (lambda: _case("identical"), {}),
     "multi_sheet": (lambda: _case("multi_sheet"), {}),
     "multi_sheet_large": (lambda: _case("multi_sheet_large"), {}),
-    "over_capacity": (lambda: _case("over_capacity"), {}),     # rectangles: the fast path
+    "over_capacity": (lambda: _case("over_capacity"), {}),  # rectangles: the fast path
     # the engine's own compaction (off in the Grasshopper call, on by default in the engine)
     "jakobs1_compact": (lambda: _strip("jakobs1"), {"compactionPasses": 4}),
     "shirts_compact": (lambda: _strip("shirts"), {"compactionPasses": 4, "generations": 3}),
@@ -83,9 +84,11 @@ JOBS = {
     "trousers_inputorder": (lambda: _strip("trousers"), {"inputOrder": 1}),
     "swim_simplified": (lambda: _strip("swim"), {"simplifiedSearch": 1, "generations": 3}),
 }
-DEFAULT = ("fu,jakobs1,shirts,trousers,swim,jakobs1_sheets,shirts_sheets,shirts_full,concave,holes,identical,"
-           "multi_sheet,multi_sheet_large,over_capacity,jakobs1_compact,jakobs1_squeeze,trousers_extended,"
-           "trousers_inputorder,swim_simplified")
+DEFAULT = (
+    "fu,jakobs1,shirts,trousers,swim,jakobs1_sheets,shirts_sheets,shirts_full,concave,holes,identical,"
+    "multi_sheet,multi_sheet_large,over_capacity,jakobs1_compact,jakobs1_squeeze,trousers_extended,"
+    "trousers_inputorder,swim_simplified"
+)
 
 
 def fingerprint(res):
@@ -154,18 +157,38 @@ def main():
         if a.against:
             same = "same" if prints["base"] == prints[new] and len(prints[new]) == 1 else "DIFFERENT " + "/".join(sorted(prints["base"])) + " vs " + "/".join(sorted(prints[new]))
             ratios.append(min(cpus[new]) / min(cpus["base"]))
-            print(row + f" {min(cpus['base']):9.3f} {statistics.median(cpus['base']):8.3f} {min(cpus[new]):9.3f} "
-                        f"{statistics.median(cpus[new]):8.3f} {ratios[-1]:8.2f}  {same}", flush=True)
+            print(
+                row + f" {min(cpus['base']):9.3f} {statistics.median(cpus['base']):8.3f} {min(cpus[new]):9.3f} {statistics.median(cpus[new]):8.3f} {ratios[-1]:8.2f}  {same}",
+                flush=True,
+            )
         else:
             peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
-            print(row + f" {min(cpus[new]):9.3f} {statistics.median(cpus[new]):8.3f} {max(cpus[new]):8.3f} "
-                        f"{statistics.median(walls[new]):8.3f} {peak:7.0f}  {'/'.join(sorted(prints[new]))}", flush=True)
+            print(
+                row + f" {min(cpus[new]):9.3f} {statistics.median(cpus[new]):8.3f} {max(cpus[new]):8.3f} "
+                f"{statistics.median(walls[new]):8.3f} {peak:7.0f}  {'/'.join(sorted(prints[new]))}",
+                flush=True,
+            )
         if a.json:
             with open(a.json, "a") as f:
                 for label, _ in libs:
-                    f.write(json.dumps({"label": label, "job": name, "parts": n, "points": pts, "sheets": len(sheets), "placed": placed,
-                                        "cpu": cpus[label], "wall": walls[label], "layout": sorted(prints[label]), "threads": a.threads,
-                                        "params": params}) + "\n")
+                    f.write(
+                        json.dumps(
+                            {
+                                "label": label,
+                                "job": name,
+                                "parts": n,
+                                "points": pts,
+                                "sheets": len(sheets),
+                                "placed": placed,
+                                "cpu": cpus[label],
+                                "wall": walls[label],
+                                "layout": sorted(prints[label]),
+                                "threads": a.threads,
+                                "params": params,
+                            }
+                        )
+                        + "\n"
+                    )
     if ratios:
         print(f"geometric mean of new/base: {math.exp(sum(math.log(r) for r in ratios) / len(ratios)):.3f}")
 

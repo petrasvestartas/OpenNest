@@ -22,7 +22,18 @@ The check uses shapely on the ORIGINAL outlines and the returned transforms: par
 its holes, no overlap, the distance kept, rotation limits kept. Nothing is taken from the solver's own report.
 Distances are applied as every interface does it: the parts are offset by half the distance before the call.
 """
-import argparse, ctypes, json, math, os, random, resource, statistics as st, subprocess, sys, time
+
+import argparse
+import ctypes
+import json
+import math
+import os
+import random
+import resource
+import statistics as st
+import subprocess
+import sys
+import time
 from collections import defaultdict
 from pathlib import Path
 
@@ -30,13 +41,24 @@ from pathlib import Path
 def write_jobs(OUT, SP):
     OUT.mkdir(parents=True, exist_ok=True)
 
-    def rect(w, h, x=0.0, y=0.0): return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
-    def scale(ring, s): return [[x * s, y * s] for x, y in ring]
-    def ngon(r, n, ph=0.0): return [[r * math.cos(ph + 2 * math.pi * k / n), r * math.sin(ph + 2 * math.pi * k / n)] for k in range(n)]
-    def lshape(a, b, t): return [[0, 0], [a, 0], [a, t], [t, t], [t, b], [0, b]]
-    def tshape(a, b, t): return [[0, 0], [a, 0], [a, t], [(a + t) / 2, t], [(a + t) / 2, b], [(a - t) / 2, b], [(a - t) / 2, t], [0, t]]
+    def rect(w, h, x=0.0, y=0.0):
+        return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
+
+    def scale(ring, s):
+        return [[x * s, y * s] for x, y in ring]
+
+    def ngon(r, n, ph=0.0):
+        return [[r * math.cos(ph + 2 * math.pi * k / n), r * math.sin(ph + 2 * math.pi * k / n)] for k in range(n)]
+
+    def lshape(a, b, t):
+        return [[0, 0], [a, 0], [a, t], [t, t], [t, b], [0, b]]
+
+    def tshape(a, b, t):
+        return [[0, 0], [a, 0], [a, t], [(a + t) / 2, t], [(a + t) / 2, b], [(a - t) / 2, b], [(a - t) / 2, t], [0, t]]
+
     def arc_strip(r, w, deg, n=14):
-        a = math.radians(deg); o = [[(r + w) * math.cos(a * k / n), (r + w) * math.sin(a * k / n)] for k in range(n + 1)]
+        a = math.radians(deg)
+        o = [[(r + w) * math.cos(a * k / n), (r + w) * math.sin(a * k / n)] for k in range(n + 1)]
         i = [[r * math.cos(a * k / n), r * math.sin(a * k / n)] for k in range(n, -1, -1)]
         return o + i
 
@@ -45,21 +67,28 @@ def write_jobs(OUT, SP):
         job.update(kw)
         (OUT / f"{name}.json").write_text(json.dumps(job))
 
-    def P(outer, rot=0, holes=None): return dict(outer=outer, rot=rot, holes=holes or [])
-    def S(outer, holes=None): return dict(outer=outer, holes=holes or [])
+    def P(outer, rot=0, holes=None):
+        return dict(outer=outer, rot=rot, holes=holes or [])
+
+    def S(outer, holes=None):
+        return dict(outer=outer, holes=holes or [])
 
     def sparrow(inst):
-        d = json.loads((SP / f"{inst}.json").read_text()); parts = []
+        d = json.loads((SP / f"{inst}.json").read_text())
+        parts = []
         for it in d["items"]:
             pts = it["shape"]["data"]
-            if pts[0] == pts[-1]: pts = pts[:-1]
+            if pts[0] == pts[-1]:
+                pts = pts[:-1]
             rot = (it.get("orientation") or {}).get("rotation") or {"mode": "continuous"}
             n = {"continuous": 0, "fixed": 1, "none": 1}.get(rot["mode"])
-            if n is None: n = len(rot["angles"])
+            if n is None:
+                n = len(rot["angles"])
             parts += [P(pts, n) for _ in range(it["demand"])]
         return parts, d["strip_height"]
 
-    def area(r): return abs(sum(r[i][0] * r[(i + 1) % len(r)][1] - r[(i + 1) % len(r)][0] * r[i][1] for i in range(len(r)))) / 2
+    def area(r):
+        return abs(sum(r[i][0] * r[(i + 1) % len(r)][1] - r[(i + 1) % len(r)][0] * r[i][1] for i in range(len(r)))) / 2
 
     # 1. public strip packing, as tools/bench3dm/bench.py builds it: one wide sheet, fit mode 1
     for inst in ["fu", "jakobs1", "albano", "dagli", "mao", "marques", "trousers", "swim", "shirts"]:
@@ -77,21 +106,31 @@ def write_jobs(OUT, SP):
         save(f"stripfree_{inst}", parts, [S(rect(w, h))], fit_mode=1, group="strip", strip=True)
     # the same public parts on real sheets (fewest sheets): sheet = strip height x 0.45 of the strip-area length
     for inst, frac in [("shirts", 0.45), ("trousers", 0.40), ("dagli", 0.45)]:
-        parts, h = sparrow(inst); a = sum(area(p["outer"]) for p in parts)
+        parts, h = sparrow(inst)
+        a = sum(area(p["outer"]) for p in parts)
         nrot = max(p["rot"] for p in parts) or 32
         save(f"sheets_{inst}", parts, [S(rect(frac * a / h * 1.2, h)) for _ in range(5)], num_rotations=nrot, group="sheets")
 
     rnd = random.Random(20261223)
+
     def mixed(n, s=1.0):
         out = []
         for k in range(n):
-            t = k % 6; a = rnd.uniform(60, 220) * s; b = rnd.uniform(40, 160) * s
-            if t == 0: out.append(P(rect(a, b)))
-            elif t == 1: out.append(P(lshape(a, b, min(a, b) * 0.35)))
-            elif t == 2: out.append(P(tshape(a, b, min(a, b) * 0.3)))
-            elif t == 3: out.append(P(ngon(a / 2, rnd.choice([3, 5, 6, 8]))))
-            elif t == 4: out.append(P(arc_strip(a, b * 0.25, rnd.uniform(60, 150))))
-            else: out.append(P([[0, 0], [a, 0], [a * 0.8, b], [a * 0.2, b * 0.7]]))
+            t = k % 6
+            a = rnd.uniform(60, 220) * s
+            b = rnd.uniform(40, 160) * s
+            if t == 0:
+                out.append(P(rect(a, b)))
+            elif t == 1:
+                out.append(P(lshape(a, b, min(a, b) * 0.35)))
+            elif t == 2:
+                out.append(P(tshape(a, b, min(a, b) * 0.3)))
+            elif t == 3:
+                out.append(P(ngon(a / 2, rnd.choice([3, 5, 6, 8]))))
+            elif t == 4:
+                out.append(P(arc_strip(a, b * 0.25, rnd.uniform(60, 150))))
+            else:
+                out.append(P([[0, 0], [a, 0], [a * 0.8, b], [a * 0.2, b * 0.7]]))
         return out
 
     m24 = mixed(24)
@@ -145,49 +184,103 @@ def write_jobs(OUT, SP):
 
 
 def run_one(lib_path, job_path, seed, rounds, out):
-    from shapely.geometry import Polygon, Point
     from shapely import affinity
+    from shapely.geometry import Point
+    from shapely.geometry import Polygon
     from shapely.strtree import STRtree
 
-    job = json.loads(Path(job_path).read_text()); ver = Path(lib_path).stem
-    old_sig = ver.startswith("bc2ea14")          # June: np_nest has no part_rotations argument, NpParams has no n_threads
+    job = json.loads(Path(job_path).read_text())
+    ver = Path(lib_path).stem
+    old_sig = ver.startswith("bc2ea14")  # June: np_nest has no part_rotations argument, NpParams has no n_threads
     rounds = max(1, int(rounds * job.get("rounds_scale", 1.0)))
 
     class NpParams(ctypes.Structure):
-        _fields_ = [("num_rotations", ctypes.c_int), ("spacing", ctypes.c_double), ("simplify_tolerance", ctypes.c_double),
-                    ("seed", ctypes.c_int), ("time_budget_secs", ctypes.c_double), ("iter_budget", ctypes.c_longlong),
-                    ("iter_mode", ctypes.c_int), ("max_sheets", ctypes.c_int), ("n_starts", ctypes.c_int),
-                    ("part_holes_mode", ctypes.c_int), ("pole_max", ctypes.c_int), ("final_compact", ctypes.c_int),
-                    ("fit_mode", ctypes.c_int), ("n_threads", ctypes.c_int)]
+        _fields_ = [
+            ("num_rotations", ctypes.c_int),
+            ("spacing", ctypes.c_double),
+            ("simplify_tolerance", ctypes.c_double),
+            ("seed", ctypes.c_int),
+            ("time_budget_secs", ctypes.c_double),
+            ("iter_budget", ctypes.c_longlong),
+            ("iter_mode", ctypes.c_int),
+            ("max_sheets", ctypes.c_int),
+            ("n_starts", ctypes.c_int),
+            ("part_holes_mode", ctypes.c_int),
+            ("pole_max", ctypes.c_int),
+            ("final_compact", ctypes.c_int),
+            ("fit_mode", ctypes.c_int),
+            ("n_threads", ctypes.c_int),
+        ]
 
     d = job["spacing"]
+
     def solve_poly(p):
         q = Polygon(p["outer"], p["holes"])
-        if d > 0: q = q.buffer(d / 2, quad_segs=6)       # round joins: the exact clearance region
+        if d > 0:
+            q = q.buffer(d / 2, quad_segs=6)  # round joins: the exact clearance region
         return q
+
     orig = [Polygon(p["outer"], p["holes"]) for p in job["parts"]]
     solve = [solve_poly(p) for p in job["parts"]]
-    ring = lambda r: [list(c) for c in list(r.coords)[:-1]]
-    n = len(orig); ns_in = len(job["sheets"])
-    ints = lambda v: (ctypes.c_int * max(1, len(v)))(*v)
-    dbls = lambda v: (ctypes.c_double * max(1, len(v)))(*v)
-    flat = lambda rings: [c for r in rings for q in r for c in q]
+
+    def ring(r):
+        return [list(c) for c in list(r.coords)[:-1]]
+
+    n = len(orig)
+    ns_in = len(job["sheets"])
+
+    def ints(v):
+        return (ctypes.c_int * max(1, len(v)))(*v)
+
+    def dbls(v):
+        return (ctypes.c_double * max(1, len(v)))(*v)
+
+    def flat(rings):
+        return [c for r in rings for q in r for c in q]
+
     outers = [ring(q.exterior) for q in solve]
     pholes = [[ring(h) for h in q.interiors] for q in solve]
-    souter = [s["outer"] for s in job["sheets"]]; sholes = [s["holes"] for s in job["sheets"]]
+    souter = [s["outer"] for s in job["sheets"]]
+    sholes = [s["holes"] for s in job["sheets"]]
     rots = [p["rot"] for p in job["parts"]]
-    pr = NpParams(num_rotations=job["num_rotations"], seed=seed, iter_budget=rounds, iter_mode=1, max_sheets=ns_in, n_starts=1,
-                  part_holes_mode=job["part_holes_mode"], pole_max=0, final_compact=1, fit_mode=job["fit_mode"], n_threads=0)
-    tx, ty, ang = (dbls([0.0] * n) for _ in range(3)); sid, nsh = ints([-1] * n), ints([0])
-    lib = ctypes.CDLL(lib_path); lib.np_progress.restype = ctypes.c_longlong
+    pr = NpParams(
+        num_rotations=job["num_rotations"],
+        seed=seed,
+        iter_budget=rounds,
+        iter_mode=1,
+        max_sheets=ns_in,
+        n_starts=1,
+        part_holes_mode=job["part_holes_mode"],
+        pole_max=0,
+        final_compact=1,
+        fit_mode=job["fit_mode"],
+        n_threads=0,
+    )
+    tx, ty, ang = (dbls([0.0] * n) for _ in range(3))
+    sid, nsh = ints([-1] * n), ints([0])
+    lib = ctypes.CDLL(lib_path)
+    lib.np_progress.restype = ctypes.c_longlong
     any_ph = any(pholes)
     args = [n, ints([len(o) for o in outers]), dbls(flat(outers))]
-    if not old_sig: args.append(ints(rots))
-    args += [ns_in, ints([len(o) for o in souter]), dbls(flat(souter)), ints([len(h) for h in sholes]),
-             ints([len(r) for h in sholes for r in h]) if any(sholes) else None, dbls([c for h in sholes for r in h for q in r for c in q]) if any(sholes) else None,
-             ints([len(h) for h in pholes]), ints([len(r) for h in pholes for r in h]) if any_ph else None,
-             dbls([c for h in pholes for r in h for q in r for c in q]) if any_ph else None,
-             ctypes.byref(pr), tx, ty, ang, sid, nsh]
+    if not old_sig:
+        args.append(ints(rots))
+    args += [
+        ns_in,
+        ints([len(o) for o in souter]),
+        dbls(flat(souter)),
+        ints([len(h) for h in sholes]),
+        ints([len(r) for h in sholes for r in h]) if any(sholes) else None,
+        dbls([c for h in sholes for r in h for q in r for c in q]) if any(sholes) else None,
+        ints([len(h) for h in pholes]),
+        ints([len(r) for h in pholes for r in h]) if any_ph else None,
+        dbls([c for h in pholes for r in h for q in r for c in q]) if any_ph else None,
+        ctypes.byref(pr),
+        tx,
+        ty,
+        ang,
+        sid,
+        nsh,
+    ]
     t0, c0 = time.perf_counter(), resource.getrusage(resource.RUSAGE_SELF)
     rc = lib.np_nest(*args)
     wall, c1 = time.perf_counter() - t0, resource.getrusage(resource.RUSAGE_SELF)
@@ -197,93 +290,157 @@ def run_one(lib_path, job_path, seed, rounds, out):
     # ---- independent check on the ORIGINAL outlines ----
     sheets = []
     for s in job["sheets"]:
-        q = Polygon(s["outer"], s["holes"]); x0, y0 = q.bounds[0], q.bounds[1]
+        q = Polygon(s["outer"], s["holes"])
+        x0, y0 = q.bounds[0], q.bounds[1]
         sheets.append(affinity.translate(q, -x0, -y0))
     diag = math.hypot(sheets[0].bounds[2], sheets[0].bounds[3])
-    placed = {}; bad_sid = 0
+    placed = {}
+    bad_sid = 0
     for i in range(n):
-        if sid[i] < 0: continue
-        if sid[i] >= ns_in: bad_sid += 1; continue
+        if sid[i] < 0:
+            continue
+        if sid[i] >= ns_in:
+            bad_sid += 1
+            continue
         q = affinity.translate(affinity.rotate(orig[i], ang[i], origin=(0, 0), use_radians=True), tx[i], ty[i])
         placed.setdefault(sid[i], []).append((i, q))
-    max_out = 0.0; max_ov = 0.0; min_gap = float("inf"); rot_bad = 0
+    max_out = 0.0
+    max_ov = 0.0
+    min_gap = float("inf")
+    rot_bad = 0
     for k, lst in placed.items():
-        polys = [q for _, q in lst]; tree = STRtree(polys)
+        polys = [q for _, q in lst]
+        tree = STRtree(polys)
         for a, (i, q) in enumerate(lst):
             diff = q.difference(sheets[k])
             if not diff.is_empty:
                 geoms = getattr(diff, "geoms", [diff])
                 for g in geoms:
-                    if g.geom_type != "Polygon": continue
+                    if g.geom_type != "Polygon":
+                        continue
                     max_out = max(max_out, max(sheets[k].distance(Point(c)) for c in g.exterior.coords))
             for b in tree.query(q.buffer(d + 1e-9) if d > 0 else q):
-                if b <= a: continue
+                if b <= a:
+                    continue
                 ov = q.intersection(polys[b]).area / min(q.area, polys[b].area)
                 max_ov = max(max_ov, ov)
-                if d > 0: min_gap = min(min_gap, q.distance(polys[b]))
+                if d > 0:
+                    min_gap = min(min_gap, q.distance(polys[b]))
             if rots[i] > 0 and not old_sig:
-                step = 2 * math.pi / rots[i]; r = ang[i] % step
-                if min(r, step - r) > 1e-6: rot_bad += 1
+                step = 2 * math.pi / rots[i]
+                r = ang[i] % step
+                if min(r, step - r) > 1e-6:
+                    rot_bad += 1
             if old_sig and job["num_rotations"] in (1, 2, 4) and max(rots) > 0:
-                step = 2 * math.pi / job["num_rotations"]; r = ang[i] % step
-                if min(r, step - r) > 1e-6: rot_bad += 1
+                step = 2 * math.pi / job["num_rotations"]
+                r = ang[i] % step
+                if min(r, step - r) > 1e-6:
+                    rot_bad += 1
     nplaced = sum(len(v) for v in placed.values())
     used = sorted(placed)
     W = sheets[0].bounds[2]
     last_x = max((q.bounds[2] for _, q in placed[used[-1]]), default=0.0) if used else 0.0
-    width = last_x if job.get("strip") else (len(used) - 1) * W + last_x     # strip: used width; sheets: full sheets + extent on the last
+    width = last_x if job.get("strip") else (len(used) - 1) * W + last_x  # strip: used width; sheets: full sheets + extent on the last
     gap_def = max(0.0, d - min_gap) if d > 0 and min_gap < float("inf") else 0.0
-    valid = (max_ov <= 1e-4 and max_out <= 1e-4 * diag and gap_def <= 0.02 * d + 1e-4 * diag and rot_bad == 0 and bad_sid == 0)
-    row = dict(ver=ver, job=job["name"], group=job["group"], seed=seed, rounds=rounds, done_rounds=done_rounds, n=n, placed=nplaced,
-               sheets=len(used), width=round(width / (job.get("unit") or 1.0), 3), cpu=round(cpu, 3), wall=round(wall, 2), rc=rc,
-               max_ov=float(f"{max_ov:.3g}"), max_out_rel=float(f"{max_out / diag:.3g}"), gap_def=float(f"{gap_def:.3g}"), rot_bad=rot_bad,
-               bad_sid=bad_sid, valid=bool(valid), workers_env=os.environ.get("NP_WORKERS", ""), ncpu=len(os.sched_getaffinity(0)),
-               layout=[(sid[i], tx[i], ty[i], ang[i]) for i in range(n)] if os.environ.get("KEEP_LAYOUT") else None)
-    with open(out, "a") as f: f.write(json.dumps(row) + "\n")
+    valid = max_ov <= 1e-4 and max_out <= 1e-4 * diag and gap_def <= 0.02 * d + 1e-4 * diag and rot_bad == 0 and bad_sid == 0
+    row = dict(
+        ver=ver,
+        job=job["name"],
+        group=job["group"],
+        seed=seed,
+        rounds=rounds,
+        done_rounds=done_rounds,
+        n=n,
+        placed=nplaced,
+        sheets=len(used),
+        width=round(width / (job.get("unit") or 1.0), 3),
+        cpu=round(cpu, 3),
+        wall=round(wall, 2),
+        rc=rc,
+        max_ov=float(f"{max_ov:.3g}"),
+        max_out_rel=float(f"{max_out / diag:.3g}"),
+        gap_def=float(f"{gap_def:.3g}"),
+        rot_bad=rot_bad,
+        bad_sid=bad_sid,
+        valid=bool(valid),
+        workers_env=os.environ.get("NP_WORKERS", ""),
+        ncpu=len(os.sched_getaffinity(0)),
+        layout=[(sid[i], tx[i], ty[i], ang[i]) for i in range(n)] if os.environ.get("KEEP_LAYOUT") else None,
+    )
+    with open(out, "a") as f:
+        f.write(json.dumps(row) + "\n")
     print({k: v for k, v in row.items() if k != "layout"})
 
 
 def report(files):
-    rows = [json.loads(l) for f in files for l in open(f)]
-    vers = []; jobs = []
+    rows = [json.loads(record) for f in files for record in open(f)]
+    vers = []
+    jobs = []
     for r in rows:
-        if r["ver"] not in vers: vers.append(r["ver"])
-        if r["job"] not in jobs: jobs.append(r["job"])
+        if r["ver"] not in vers:
+            vers.append(r["ver"])
+        if r["job"] not in jobs:
+            jobs.append(r["job"])
     by = defaultdict(list)
-    for r in rows: by[(r["job"], r["ver"])].append(r)
+    for r in rows:
+        by[(r["job"], r["ver"])].append(r)
+
     def cell(rs):
         ok = [r for r in rs if "failed" not in r]
-        if not ok: return None
+        if not ok:
+            return None
         n = ok[0]["n"]
-        return dict(unpl=st.mean(n - r["placed"] for r in ok), sheets=st.mean(r["sheets"] for r in ok), width=st.mean(r["width"] for r in ok),
-                    cpu=st.mean(r["cpu"] for r in ok), invalid=sum(not r["valid"] for r in ok), fail=len(rs) - len(ok), k=len(ok),
-                    rounds=st.mean(r["done_rounds"] for r in ok), wsd=st.pstdev([r["width"] for r in ok]) if len(ok) > 1 else 0.0)
-    short = lambda v: v.replace("_0_0", "").replace("_", ".")
+        return dict(
+            unpl=st.mean(n - r["placed"] for r in ok),
+            sheets=st.mean(r["sheets"] for r in ok),
+            width=st.mean(r["width"] for r in ok),
+            cpu=st.mean(r["cpu"] for r in ok),
+            invalid=sum(not r["valid"] for r in ok),
+            fail=len(rs) - len(ok),
+            k=len(ok),
+            rounds=st.mean(r["done_rounds"] for r in ok),
+            wsd=st.pstdev([r["width"] for r in ok]) if len(ok) > 1 else 0.0,
+        )
+
+    def short(v):
+        return v.replace("_0_0", "").replace("_", ".")
+
     print("job".ljust(22) + "".join(short(v).rjust(27) for v in vers))
     print(" " * 22 + "".join("unpl sheets width cpu inv".rjust(27) for v in vers))
     tot = defaultdict(lambda: [0.0, 0])
     flags = []
     for j in jobs:
-        line = j.ljust(22); cells = {v: cell(by[(j, v)]) for v in vers}
+        line = j.ljust(22)
+        cells = {v: cell(by[(j, v)]) for v in vers}
         for v in vers:
             c = cells[v]
-            if not c: line += "-".rjust(27); continue
+            if not c:
+                line += "-".rjust(27)
+                continue
             line += f"{c['unpl']:.1f} {c['sheets']:.2f} {c['width']:8.1f} {c['cpu']:6.1f} {c['invalid']}{'F' + str(c['fail']) if c['fail'] else ''}".rjust(27)
-            tot[v][0] += c["cpu"]; tot[v][1] += 1
+            tot[v][0] += c["cpu"]
+            tot[v][1] += 1
         print(line)
         last = cells[vers[-1]]
         if last:
             for v in vers[:-1]:
                 c = cells[v]
-                if not c or c["invalid"] or c["fail"]: continue
+                if not c or c["invalid"] or c["fail"]:
+                    continue
                 why = []
-                if last["invalid"] > c["invalid"]: why.append(f"invalid {last['invalid']} vs {c['invalid']}")
-                if last["unpl"] > c["unpl"] + 1e-9: why.append(f"unplaced {last['unpl']:.2f} vs {c['unpl']:.2f}")
+                if last["invalid"] > c["invalid"]:
+                    why.append(f"invalid {last['invalid']} vs {c['invalid']}")
+                if last["unpl"] > c["unpl"] + 1e-9:
+                    why.append(f"unplaced {last['unpl']:.2f} vs {c['unpl']:.2f}")
                 elif last["unpl"] == c["unpl"]:
-                    if last["sheets"] > c["sheets"] + 1e-9: why.append(f"sheets {last['sheets']:.2f} vs {c['sheets']:.2f}")
-                    elif last["sheets"] == c["sheets"] and last["width"] > c["width"] * 1.01 + 1e-9: why.append(f"width {last['width']:.1f} vs {c['width']:.1f} (+{100 * (last['width'] / c['width'] - 1):.1f} %, sd {c['wsd']:.1f}/{last['wsd']:.1f})")
-                if last["cpu"] > 1.3 * c["cpu"] + 0.3: why.append(f"cpu {last['cpu']:.1f} vs {c['cpu']:.1f}")
-                if why: flags.append(f"{j}: {short(vers[-1])} worse than {short(v)}: " + "; ".join(why))
+                    if last["sheets"] > c["sheets"] + 1e-9:
+                        why.append(f"sheets {last['sheets']:.2f} vs {c['sheets']:.2f}")
+                    elif last["sheets"] == c["sheets"] and last["width"] > c["width"] * 1.01 + 1e-9:
+                        why.append(f"width {last['width']:.1f} vs {c['width']:.1f} (+{100 * (last['width'] / c['width'] - 1):.1f} %, sd {c['wsd']:.1f}/{last['wsd']:.1f})")
+                if last["cpu"] > 1.3 * c["cpu"] + 0.3:
+                    why.append(f"cpu {last['cpu']:.1f} vs {c['cpu']:.1f}")
+                if why:
+                    flags.append(f"{j}: {short(vers[-1])} worse than {short(v)}: " + "; ".join(why))
     print("\nsum of mean CPU s:", {short(v): round(t[0], 1) for v, t in tot.items()}, "jobs", {short(v): t[1] for v, t in tot.items()})
     print("\n".join(flags))
 
@@ -291,28 +448,50 @@ def report(files):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    a = sub.add_parser("jobs"); a.add_argument("out"); a.add_argument("--sparrow", required=True)
-    a = sub.add_parser("run"); a.add_argument("lib"); a.add_argument("job"); a.add_argument("seed", type=int)
-    a.add_argument("rounds", type=int); a.add_argument("out")
-    a = sub.add_parser("matrix"); a.add_argument("out"); a.add_argument("--libs", nargs="+", required=True)
-    a.add_argument("--jobs", required=True); a.add_argument("--only", default=""); a.add_argument("--seeds", nargs="+", type=int, default=[1, 2, 3])
-    a.add_argument("--rounds", type=int, default=4000); a.add_argument("--timeout", type=float, default=900)
+    a = sub.add_parser("jobs")
+    a.add_argument("out")
+    a.add_argument("--sparrow", required=True)
+    a = sub.add_parser("run")
+    a.add_argument("lib")
+    a.add_argument("job")
+    a.add_argument("seed", type=int)
+    a.add_argument("rounds", type=int)
+    a.add_argument("out")
+    a = sub.add_parser("matrix")
+    a.add_argument("out")
+    a.add_argument("--libs", nargs="+", required=True)
+    a.add_argument("--jobs", required=True)
+    a.add_argument("--only", default="")
+    a.add_argument("--seeds", nargs="+", type=int, default=[1, 2, 3])
+    a.add_argument("--rounds", type=int, default=4000)
+    a.add_argument("--timeout", type=float, default=900)
     a.add_argument("--preload", help="library that fixes hardware_concurrency, for builds without NP_WORKERS")
-    a = sub.add_parser("report"); a.add_argument("files", nargs="+")
+    a = sub.add_parser("report")
+    a.add_argument("files", nargs="+")
     a = ap.parse_args()
-    if a.cmd == "jobs": write_jobs(Path(a.out), Path(a.sparrow))
-    elif a.cmd == "run": run_one(a.lib, a.job, a.seed, a.rounds, a.out)
-    elif a.cmd == "report": report(a.files)
+    if a.cmd == "jobs":
+        write_jobs(Path(a.out), Path(a.sparrow))
+    elif a.cmd == "run":
+        run_one(a.lib, a.job, a.seed, a.rounds, a.out)
+    elif a.cmd == "report":
+        report(a.files)
     else:
         env = dict(os.environ, NP_WORKERS=os.environ.get("NP_WORKERS", "2"))
-        if a.preload: env["LD_PRELOAD"] = a.preload
+        if a.preload:
+            env["LD_PRELOAD"] = a.preload
         for job in sorted(Path(a.jobs).glob("*.json")):
-            if a.only and a.only not in job.stem: continue
+            if a.only and a.only not in job.stem:
+                continue
             for seed in a.seeds:
-                for lib in a.libs:          # builds interleaved, so drifting load hits all of them alike
+                for lib in a.libs:  # builds interleaved, so drifting load hits all of them alike
                     try:
-                        code = subprocess.run([sys.executable, "-I", __file__, "run", lib, str(job), str(seed), str(a.rounds), a.out],
-                                              env=env, timeout=a.timeout, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+                        code = subprocess.run(
+                            [sys.executable, "-I", __file__, "run", lib, str(job), str(seed), str(a.rounds), a.out],
+                            env=env,
+                            timeout=a.timeout,
+                            stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL,
+                        ).returncode
                     except subprocess.TimeoutExpired:
                         code = -1
                     if code:

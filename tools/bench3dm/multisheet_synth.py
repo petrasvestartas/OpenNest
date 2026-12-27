@@ -14,17 +14,24 @@ strategies at exactly `sheets` sheets (solved = all parts, strictly valid), and 
 `sheets + 2` sheets (sheets it needed). Results: <out>/results.tsv and summary.txt (best / median / worst).
 Everything here is generated; it holds no customer geometry.
 """
-import argparse, json, os, random, statistics, sys, time
+
+import argparse
+import json
+import os
+import random
+import statistics
+import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import engines as E
-import multisheet as M
-from validate_strict import validate_strict
-from shapely import affinity
-from shapely.geometry import Polygon
-from shapely.geometry.polygon import orient
+import engines as E  # noqa: E402
+import multisheet as M  # noqa: E402
+from shapely import affinity  # noqa: E402
+from shapely.geometry import Polygon  # noqa: E402
+from shapely.geometry.polygon import orient  # noqa: E402
+from validate_strict import validate_strict  # noqa: E402
 
 
 def _ring(coords):
@@ -36,7 +43,7 @@ def _cells(rng, w, h, n):
     cells = [(0.0, 0.0, w, h)]
     while len(cells) < n:
         cells.sort(key=lambda c: (c[2] - c[0]) * (c[3] - c[1]))
-        x0, y0, x1, y1 = cells.pop()            # split the largest cell across its longer side
+        x0, y0, x1, y1 = cells.pop()  # split the largest cell across its longer side
         t = rng.uniform(0.3, 0.7)
         if x1 - x0 >= y1 - y0:
             xm = x0 + t * (x1 - x0)
@@ -82,16 +89,34 @@ def make_instance(seed, sheets, n_parts, fill, sheet_w=3000.0, sheet_h=1500.0, m
                 true = affinity.translate(true, -ox, -oy)
                 grown = orient(true.buffer(clearance / 2.0, join_style="mitre"), sign=1.0)
                 pid = len(parts)
-                parts.append({"id": pid, "name": f"S{pid:03d}", "guids": [], "layer": "synthetic", "qty": 1, "rotations": 0,
-                              "local_origin": [0.0, 0.0], "outer": _ring(true.exterior.coords), "holes": [],
-                              "area_net": true.area, "area_nesting": grown.area,
-                              "solve": {"outer": _ring(grown.exterior.coords), "holes": [], "dropped_holes": 0}})
+                parts.append(
+                    {
+                        "id": pid,
+                        "name": f"S{pid:03d}",
+                        "guids": [],
+                        "layer": "synthetic",
+                        "qty": 1,
+                        "rotations": 0,
+                        "local_origin": [0.0, 0.0],
+                        "outer": _ring(true.exterior.coords),
+                        "holes": [],
+                        "area_net": true.area,
+                        "area_nesting": grown.area,
+                        "solve": {"outer": _ring(grown.exterior.coords), "holes": [], "dropped_holes": 0},
+                    }
+                )
                 known.append({"part": pid, "copy": 0, "sheet": s, "tx": ox, "ty": oy, "angle_rad": 0.0})
-    inst = {"schema": E.INSTANCE_SCHEMA, "units": "mm",
-            "source": {"generator": f"multisheet_synth.py seed={seed} sheets={sheets} parts={n_parts} fill={fill}"},
-            "sampling": {}, "sheet": {"w": sheet_w, "h": sheet_h, "count": sheets + 2, "world_origin": [0.0, 0.0],
-                                      "pitch_y": sheet_h + 100.0},
-            "margin": margin, "clearance": clearance, "solve_sheet": {"w": sw, "h": sh, "inset": inset}, "parts": parts}
+    inst = {
+        "schema": E.INSTANCE_SCHEMA,
+        "units": "mm",
+        "source": {"generator": f"multisheet_synth.py seed={seed} sheets={sheets} parts={n_parts} fill={fill}"},
+        "sampling": {},
+        "sheet": {"w": sheet_w, "h": sheet_h, "count": sheets + 2, "world_origin": [0.0, 0.0], "pitch_y": sheet_h + 100.0},
+        "margin": margin,
+        "clearance": clearance,
+        "solve_sheet": {"w": sw, "h": sh, "inset": inset},
+        "parts": parts,
+    }
     util = sum(p["area_nesting"] for p in parts) / (sheets * sw * sh)
     return inst, known, util
 
@@ -99,19 +124,32 @@ def make_instance(seed, sheets, n_parts, fill, sheet_w=3000.0, sheet_h=1500.0, m
 def run_fit2(lib, instance, inst_path, sheets, seed, iters, dll):
     cfg = {"name": "np_fit2", "engine": E.ENGINE_NP, "sheets": sheets + 2}
     inputs = E.flatten_np(instance, cfg)
-    params = E.params_struct(E.ENGINE_NP, {
-        "num_rotations": 3600, "spacing": 0.0, "simplify_tolerance": 0.0, "seed": seed, "time_budget_secs": 0.0,
-        "iter_budget": iters, "iter_mode": 1, "max_sheets": sheets + 2, "n_starts": 1, "part_holes_mode": 0,
-        "pole_max": 48, "final_compact": 0, "fit_mode": 2})
+    params = E.params_struct(
+        E.ENGINE_NP,
+        {
+            "num_rotations": 3600,
+            "spacing": 0.0,
+            "simplify_tolerance": 0.0,
+            "seed": seed,
+            "time_budget_secs": 0.0,
+            "iter_budget": iters,
+            "iter_mode": 1,
+            "max_sheets": sheets + 2,
+            "n_starts": 1,
+            "part_holes_mode": 0,
+            "pole_max": 48,
+            "final_compact": 0,
+            "fit_mode": 2,
+        },
+    )
     res = E.solve_np(lib, inputs, params, 0.0)
     doc = E.to_placements(E.ENGINE_NP, str(inst_path), cfg, seed, dll, inputs, res, params)
     doc = M.placed_only(doc)
     m = validate_strict(instance, doc, max_sheets=sheets + 2)
-    return {"placed": m["placed"], "total": m["total"], "n_sheets": m["n_sheets"], "strict": M.strict_ok(m),
-            "wall_s": res["wall_s"]}
+    return {"placed": m["placed"], "total": m["total"], "n_sheets": m["n_sheets"], "strict": M.strict_ok(m), "wall_s": res["wall_s"]}
 
 
-METHODS = ("squeeze", "squeeze_kick", "insert", "fit2")   # squeeze_kick: NP_MS_SCHED=1
+METHODS = ("squeeze", "squeeze_kick", "insert", "fit2")  # squeeze_kick: NP_MS_SCHED=1
 
 
 def main(argv=None):
@@ -130,13 +168,13 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     skip = set(x for x in a.skip.split(",") if x)
     dll = {"path": str(Path(a.dll).resolve()), "sha256": E.sha256_file(a.dll)}
-    for name in ("NP_WORKERS", "NP_WARM_WORKERS", "NP_MS_THREADS"):   # one thread per run, all methods alike
+    for name in ("NP_WORKERS", "NP_WARM_WORKERS", "NP_MS_THREADS"):  # one thread per run, all methods alike
         os.environ.setdefault(name, "1")
     lib = E.load_np(dll["path"])
     tsv = out / "results.tsv"
     done = set()
-    if tsv.exists():                                    # resume: keep complete rows
-        rows = [l.rstrip("\n").split("\t") for l in tsv.read_text().splitlines()[1:]]
+    if tsv.exists():  # resume: keep complete rows
+        rows = [line.rstrip("\n").split("\t") for line in tsv.read_text().splitlines()[1:]]
         rows = [r for r in rows if len(r) == 10]
         done = {(r[0], r[2], r[3]) for r in rows}
         tsv.write_text("\t".join(HEAD) + "\n" + "".join("\t".join(r) + "\n" for r in rows))
@@ -150,8 +188,7 @@ def main(argv=None):
         ipath.write_text(json.dumps(inst))
         kdoc = {"schema": "opennest.bench3dm.placements/1", "instances": known}
         km = validate_strict(inst, kdoc, max_sheets=a.sheets)
-        print(f"[synth] instance {iseed}: {len(inst['parts'])} parts, known layout on {a.sheets} sheets strict-valid="
-              f"{M.strict_ok(km)}, mean utilisation {util:.3f}", flush=True)
+        print(f"[synth] instance {iseed}: {len(inst['parts'])} parts, known layout on {a.sheets} sheets strict-valid={M.strict_ok(km)}, mean utilisation {util:.3f}", flush=True)
         for seed in [int(x) for x in a.seeds.split(",")]:
             for method in METHODS:
                 if method in skip or (str(iseed), method, str(seed)) in done:
@@ -165,15 +202,32 @@ def main(argv=None):
                     os.environ["NP_MS_STRATEGY"] = "0" if method == "insert" else "1"
                     os.environ["NP_MS_SCHED"] = "1" if method == "squeeze_kick" else "0"
                     os.environ["NP_MS_VERBOSE"] = "0"
-                    rc = M.main(["--instance", str(ipath), "--sheets", str(a.sheets), "--iters", str(a.iters), "--seed", str(seed),
-                                 "--holes-mode", "0", "--out", str(rdir), "--no-viz", "--dll", a.dll])
+                    rc = M.main(
+                        [
+                            "--instance",
+                            str(ipath),
+                            "--sheets",
+                            str(a.sheets),
+                            "--iters",
+                            str(a.iters),
+                            "--seed",
+                            str(seed),
+                            "--holes-mode",
+                            "0",
+                            "--out",
+                            str(rdir),
+                            "--no-viz",
+                            "--dll",
+                            a.dll,
+                        ]
+                    )
                     placed = json.loads((rdir / "summary.json").read_text())["placed"]
                     row = [placed, a.sheets, int(rc == 0)]
                 wall = time.perf_counter() - t0
                 with tsv.open("a") as f:
                     f.write("\t".join(str(x) for x in [iseed, len(inst["parts"]), method, seed, a.iters, f"{util:.4f}"] + row + [f"{wall:.1f}"]) + "\n")
                 print(f"[synth] inst {iseed} {method} seed {seed}: placed {row[0]}/{len(inst['parts'])} sheets {row[1]} solved_on_k={row[2]} {wall:.1f}s", flush=True)
-    rows = [l.split("\t") for l in tsv.read_text().splitlines()[1:]]
+    rows = [line.split("\t") for line in tsv.read_text().splitlines()[1:]]
     lines = []
     for method in METHODS:
         rs = [r for r in rows if r[2] == method]
@@ -181,9 +235,11 @@ def main(argv=None):
             continue
         unplaced = sorted(int(r[1]) - int(r[6]) for r in rs)
         sheets = sorted(int(r[7]) for r in rs)
-        lines.append(f"{method}: runs {len(rs)}, solved on k sheets {sum(int(r[8]) for r in rs)}/{len(rs)}, unplaced best/median/worst "
-                     f"{unplaced[0]}/{statistics.median(unplaced)}/{unplaced[-1]}, sheets used best/median/worst "
-                     f"{sheets[0]}/{statistics.median(sheets)}/{sheets[-1]}, mean wall {statistics.mean(float(r[9]) for r in rs):.1f}s")
+        lines.append(
+            f"{method}: runs {len(rs)}, solved on k sheets {sum(int(r[8]) for r in rs)}/{len(rs)}, unplaced best/median/worst "
+            f"{unplaced[0]}/{statistics.median(unplaced)}/{unplaced[-1]}, sheets used best/median/worst "
+            f"{sheets[0]}/{statistics.median(sheets)}/{sheets[-1]}, mean wall {statistics.mean(float(r[9]) for r in rs):.1f}s"
+        )
     (out / "summary.txt").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
     return 0

@@ -9,7 +9,12 @@ it, so it protects the behaviour (no crash, the plate reported as not placed, al
 of a past fault; `np_geom_test` (threads) is the test that fails without the guard. Every run is its own
 process, so a crash is a failed test and not the end of the test run.
 """
-import json, os, subprocess, sys, tempfile
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -26,15 +31,24 @@ def blocked_plate_job():
     parts = [dict(outer=rect(400, 300), rot=0, holes=[])]
     parts += [dict(outer=rect(260, 200), rot=0, holes=[]) for _ in range(4)]
     parts += [dict(outer=rect(60 + 7 * i, 40 + 3 * i), rot=0, holes=[]) for i in range(10)]
-    return dict(name="fit3_blocked_plate", group="test", parts=parts, sheets=[dict(outer=rect(1000, 600), holes=[bar]) for _ in range(3)],
-                fit_mode=3, spacing=0.0, part_holes_mode=0, num_rotations=32)
+    return dict(
+        name="fit3_blocked_plate",
+        group="test",
+        parts=parts,
+        sheets=[dict(outer=rect(1000, 600), holes=[bar]) for _ in range(3)],
+        fit_mode=3,
+        spacing=0.0,
+        part_holes_mode=0,
+        num_rotations=32,
+    )
 
 
 def run(job, library, tmp, seed=1, rounds=600):
     path, out = Path(tmp) / (job["name"] + ".json"), Path(tmp) / (job["name"] + ".jsonl")
     path.write_text(json.dumps(job))
-    p = subprocess.run([sys.executable, "-I", str(HERE / "np_versions.py"), "run", library, str(path), str(seed), str(rounds), str(out)],
-                       capture_output=True, text=True, timeout=900)
+    p = subprocess.run(
+        [sys.executable, "-I", str(HERE / "np_versions.py"), "run", library, str(path), str(seed), str(rounds), str(out)], capture_output=True, text=True, timeout=900
+    )
     assert p.returncode == 0, f"{job['name']}: the solver ended the process (exit {p.returncode})\n{p.stderr[-600:]}"
     return json.loads(out.read_text().splitlines()[-1])
 
@@ -45,8 +59,8 @@ def test_blocked_plate():
     with tempfile.TemporaryDirectory() as tmp:
         for fit in (3, 0):
             row = run(dict(blocked_plate_job(), fit_mode=fit), library, tmp)
-            assert row["valid"], (fit, row)                      # what is placed is placed correctly
-            assert row["placed"] == row["n"] - 1, (fit, row)     # everything but the plate that fits nowhere
+            assert row["valid"], (fit, row)  # what is placed is placed correctly
+            assert row["placed"] == row["n"] - 1, (fit, row)  # everything but the plate that fits nowhere
 
 
 if __name__ == "__main__":

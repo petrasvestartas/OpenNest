@@ -12,6 +12,7 @@ parts of a job fill about 82.5 % of its sheets. Each large piece covers at least
 Used to judge "large parts first" of OpenNestConstructive (value 65536 of NcParams.flags) through
 constructive_suite.py. Everything here is generated.
 """
+
 import json
 import math
 import random
@@ -37,8 +38,9 @@ def cut(poly, rng, lo=0.25, hi=0.75):
         t = rng.uniform(lo, hi)
         a, b = poly[k], poly[(k + 1) % n]
         return (a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]))
+
     p, q = point(i), point(j)
-    return [p] + poly[i + 1:j + 1] + [q], [q] + poly[j + 1:] + poly[:i + 1] + [p]
+    return [p] + poly[i + 1 : j + 1] + [q], [q] + poly[j + 1 :] + poly[: i + 1] + [p]
 
 
 def shrink(poly, d):
@@ -83,7 +85,7 @@ def job(name, seed, sheets, large_per_sheet, cover=(0.92, 0.94)):
         while True:
             w, h = uw * cover[0], uh * cover[1]
             pieces = [[(0.0, 0.0), (w, 0.0), (w, h), (0.0, h)]]
-            k = rng.choice(large_per_sheet) + 1          # one of them becomes the small pieces
+            k = rng.choice(large_per_sheet) + 1  # one of them becomes the small pieces
             while len(pieces) < k:
                 pieces.sort(key=area)
                 a, b = cut(pieces.pop(), rng)
@@ -95,19 +97,22 @@ def job(name, seed, sheets, large_per_sheet, cover=(0.92, 0.94)):
                 a, b = cut(small.pop(), rng, 0.3, 0.7)
                 small += [a, b]
             done = [shrink(p, SPACING / 2 + 0.5) for p in pieces + small]
-            if (all(done) and all(area(p) >= 0.1 * W * H for p in done[:len(pieces)])
-                    and all(area(p) > 0.004 * W * H for p in done)):
+            if all(done) and all(area(p) >= 0.1 * W * H for p in done[: len(pieces)]) and all(area(p) > 0.004 * W * H for p in done):
                 break
         large += len(pieces)
         for p in done:
             angle = rng.choice([0, 1, 2, 3]) * math.pi / 2 if rng.random() < 0.5 else rng.uniform(0, 2 * math.pi)
             parts.append(drawn(p, angle))
     rng.shuffle(parts)
-    return {"schema": "opennest.job/1", "name": name, "units": "mm", "spacing": SPACING, "margin": MARGIN,
-            "parts": [{"id": f"{name}-{i}", "qty": 1, "rotations": 0, "outer": p, "holes": []}
-                      for i, p in enumerate(parts)],
-            "sheets": [{"id": "S0", "count": sheets,
-                        "outer": [[0.0, 0.0], [W, 0.0], [W, H], [0.0, H]], "holes": []}]}, large
+    return {
+        "schema": "opennest.job/1",
+        "name": name,
+        "units": "mm",
+        "spacing": SPACING,
+        "margin": MARGIN,
+        "parts": [{"id": f"{name}-{i}", "qty": 1, "rotations": 0, "outer": p, "holes": []} for i, p in enumerate(parts)],
+        "sheets": [{"id": "S0", "count": sheets, "outer": [[0.0, 0.0], [W, 0.0], [W, H], [0.0, H]], "holes": []}],
+    }, large
 
 
 def main():
@@ -117,8 +122,7 @@ def main():
         made, large = job(f"puzzle_{seed}", 7000 + seed, sheets, per)
         total = sum(area([tuple(q) for q in p["outer"]]) for p in made["parts"]) / (W * H)
         (out / f"puzzle_{seed}.json").write_text(json.dumps(made))
-        print(f"puzzle_{seed}: {sheets} sheets, {len(made['parts'])} parts, {large} large, "
-              f"area {total:.3f} sheets ({total / sheets:.3f} of the sheets)")
+        print(f"puzzle_{seed}: {sheets} sheets, {len(made['parts'])} parts, {large} large, area {total:.3f} sheets ({total / sheets:.3f} of the sheets)")
 
 
 if __name__ == "__main__":

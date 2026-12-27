@@ -2,6 +2,7 @@
 
 One function per example file. gen_players.py checks that the steps hold every component and every wire of the file.
 """
+
 import math
 
 import core
@@ -39,8 +40,18 @@ def moved(rings, dx, dy):
 
 def nfp(iterations=10, rotations=4, packing=1, seed=30, offset=0.0, sheet_offset=0.0, input_order=False, holes=True, threads=True):
     """OpenNest2 with the settings of the component. Offset grows every part, so two parts are twice as far apart."""
-    return opennest(generations=iterations, rotations=rotations, placement_type=packing, seed=seed, spacing=2 * offset, sheet_spacing=offset + sheet_offset, smart_rotations=True,
-                    input_order=input_order, use_holes=holes, use_parallel=threads)
+    return opennest(
+        generations=iterations,
+        rotations=rotations,
+        placement_type=packing,
+        seed=seed,
+        spacing=2 * offset,
+        sheet_spacing=offset + sheet_offset,
+        smart_rotations=True,
+        input_order=input_order,
+        use_holes=holes,
+        use_parallel=threads,
+    )
 
 
 def count(places, sheets=None, noun="parts"):
@@ -61,7 +72,7 @@ def used_sheets(places):
 def opennest2():
     ex = Example("opennest2", "opennest2/small_opennest2.ghx", "OpenNest2", whole="opennest2/opennest2.ghx")
     sheet = geo.nested(ex.curves(3))[0]
-    drawn = [tuple((round(x, 6), round(y, 6)) for x, y in r) for r in ex.curves(4)]   # equal parts lie on each other: one part and how many
+    drawn = [tuple((round(x, 6), round(y, 6)) for x, y in r) for r in ex.curves(4)]  # equal parts lie on each other: one part and how many
     parts = geo.nested([list(r) for r in dict.fromkeys(drawn)])
     copies = [drawn.count(tuple(p[0])) for p in parts]
     every = geo.nested([list(r) for r in drawn])
@@ -71,15 +82,30 @@ def opennest2():
     s = ex.show(3, [sheet])[0]
 
     def run(v):
-        places = core.nest(LIBS, every, [sheet], grow=v["offset"], placement=v["packing"])   # one part per curve, as the file gives them
+        places = core.nest(LIBS, every, [sheet], grow=v["offset"], placement=v["packing"])  # one part per curve, as the file gives them
         places = [(kind[p[0]], *p[1:]) for p in places]
         geo.check(parts, [sheet], places, 2 * v["offset"], v["offset"], f"opennest2 {v}")
         return {"sh": [(s, 0, 0)], "p": [(p[0], *p[1:]) for p in places], "info": count(places)}
-    ex.solve(2, [control("offset", "Offset of Geometry", [0, 5, 10], 0, inp=(1, 4), help="The gap between two parts is twice this value."),
-                 control("packing", "Packing", [0, 1, 2, 3], 1, names=["Box", "Gravity", "Squeeze", "Bottom Left"], help="Option of OpenNest2: how parts are pulled together.")],
-             run, run=5, sheets=0, uses=(4,))
-    ex.solves[-1]["live"] = {"solver": "OpenNest2", "parts": [[i, c, 4] for i, c in enumerate(copies)], "sheets": [(s, 0, 0)], "count": 1, "seconds": 15,
-                             "options": {"spacing": "$offset*2", "placement": "$packing", "generations": 10, "rotations": 4, "seed": 30}}
+
+    ex.solve(
+        2,
+        [
+            control("offset", "Offset of Geometry", [0, 5, 10], 0, inp=(1, 4), help="The gap between two parts is twice this value."),
+            control("packing", "Packing", [0, 1, 2, 3], 1, names=["Box", "Gravity", "Squeeze", "Bottom Left"], help="Option of OpenNest2: how parts are pulled together."),
+        ],
+        run,
+        run=5,
+        sheets=0,
+        uses=(4,),
+    )
+    ex.solves[-1]["live"] = {
+        "solver": "OpenNest2",
+        "parts": [[i, c, 4] for i, c in enumerate(copies)],
+        "sheets": [(s, 0, 0)],
+        "count": 1,
+        "seconds": 15,
+        "options": {"spacing": "$offset*2", "placement": "$packing", "generations": 10, "rotations": 4, "seed": 30},
+    }
     ex.step([3, 0], "**Sheets** takes the outline.")
     ex.step([4, 1], "**Geometry** takes the parts: 80 curves and one hole.")
     ex.step([2], "**OpenNest2** gets both.")
@@ -98,7 +124,7 @@ def nearest(sheets, at):
         while left:
             k, i = min(((k, i) for k in left if not inside[k] & left for i in range(len(rings[k]))), key=lambda t: math.dist(rings[t[0]][t[1]], at))
             left.remove(k)
-            out.append(rings[k][i:] + rings[k][:i + 1])
+            out.append(rings[k][i:] + rings[k][: i + 1])
             at = out[-1][-1]
     return out
 
@@ -119,4 +145,6 @@ def laser(places, parts, sheets, libs):
     # The solver measures the moves sheet by sheet, each from the lowest corner of its lines. The player adds the way to the next sheet.
     assert abs(sum(map(travel, by_sheet, homes)) - r.travel) < 1, (by_sheet, r.travel)
     assert abs(sum(math.dist(a, b) for q in once for a, b in zip(q, q[1:])) - r.length_after) < 1
-    return {"draw": [{"c": "accent", "r": [[a, b] for a, b in shared]}] if shared else [], "laser": {"sep": sep, "once": once, "home": [[homes[0]]]}}, 100 * (r.length_before - r.length_after) / r.length_before
+    return {"draw": [{"c": "accent", "r": [[a, b] for a, b in shared]}] if shared else [], "laser": {"sep": sep, "once": once, "home": [[homes[0]]]}}, 100 * (
+        r.length_before - r.length_after
+    ) / r.length_before

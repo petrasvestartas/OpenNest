@@ -7,6 +7,7 @@
 --synthetic: seeded shapes in millimetres: rect (rectangles), ell (L shapes), gear (curved outlines, 120 points),
 mix (all three). Nothing here reads customer geometry.
 """
+
 import argparse
 import json
 import math
@@ -46,17 +47,23 @@ def synthetic(kind, n, seed):
             pts = [(0, 0), (w, 0), (w, b), (a, b), (a, h), (0, h)]
         else:
             teeth, r0 = rng.randint(3, 7), 0.5 * h
-            pts = [((r0 * (1 + 0.25 * math.sin(teeth * t))) * math.cos(t) * w / h, (r0 * (1 + 0.25 * math.sin(teeth * t))) * math.sin(t))
-                   for t in (2 * math.pi * j / 120 for j in range(120))]
+            pts = [
+                ((r0 * (1 + 0.25 * math.sin(teeth * t))) * math.cos(t) * w / h, (r0 * (1 + 0.25 * math.sin(teeth * t))) * math.sin(t))
+                for t in (2 * math.pi * j / 120 for j in range(120))
+            ]
         parts.append((0, pts))
     return parts
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--sparrow"); ap.add_argument("--synthetic"); ap.add_argument("--out", required=True)
-    ap.add_argument("--free", action="store_true"); ap.add_argument("--copies", type=int, default=1)
-    ap.add_argument("--n", type=int, default=40); ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--sparrow")
+    ap.add_argument("--synthetic")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--free", action="store_true")
+    ap.add_argument("--copies", type=int, default=1)
+    ap.add_argument("--n", type=int, default=40)
+    ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--sheet", help="WxH; default one long strip")
     a = ap.parse_args()
     if a.sparrow:

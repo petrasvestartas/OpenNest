@@ -28,6 +28,7 @@ Row metrics: placed / required, sheets used, utilisation (validator: part area /
 (lower is better: the continuous version of "fewest sheets, then shortest remnant"), and for strips
 `strip_util` = part area / (strip height * used length).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -49,30 +50,77 @@ REPO = HERE.parents[3]
 MM = {"mm": 1.0, "m": 1000.0, "cm": 10.0}
 
 # ------------------------------------------------------------------------------------------------ C ABI
-LEGACY_FIELDS = [("placementType", ctypes.c_int), ("rotations", ctypes.c_int), ("mutationRate", ctypes.c_int),
-                 ("populationSize", ctypes.c_int), ("seed", ctypes.c_int), ("curveTolerance", ctypes.c_double),
-                 ("clipperScale", ctypes.c_double), ("spacing", ctypes.c_double), ("sheetSpacing", ctypes.c_double),
-                 ("rotationLimit", ctypes.c_double), ("useHoles", ctypes.c_int), ("exploreConcave", ctypes.c_int),
-                 ("clipByHull", ctypes.c_int), ("clipByRects", ctypes.c_int), ("simplify", ctypes.c_int),
-                 ("mode", ctypes.c_int), ("generations", ctypes.c_int), ("numSeeds", ctypes.c_int),
-                 ("useParallel", ctypes.c_int), ("timeBudgetSecs", ctypes.c_double), ("maxSheets", ctypes.c_int),
-                 ("edgeSamples", ctypes.c_int), ("compactionPasses", ctypes.c_int), ("tryAllRotations", ctypes.c_int),
-                 ("exactNfp", ctypes.c_int), ("stagnationGens", ctypes.c_int), ("exactVoids", ctypes.c_int),
-                 ("smartRotations", ctypes.c_int), ("rotationTiltDeg", ctypes.c_double)]
+LEGACY_FIELDS = [
+    ("placementType", ctypes.c_int),
+    ("rotations", ctypes.c_int),
+    ("mutationRate", ctypes.c_int),
+    ("populationSize", ctypes.c_int),
+    ("seed", ctypes.c_int),
+    ("curveTolerance", ctypes.c_double),
+    ("clipperScale", ctypes.c_double),
+    ("spacing", ctypes.c_double),
+    ("sheetSpacing", ctypes.c_double),
+    ("rotationLimit", ctypes.c_double),
+    ("useHoles", ctypes.c_int),
+    ("exploreConcave", ctypes.c_int),
+    ("clipByHull", ctypes.c_int),
+    ("clipByRects", ctypes.c_int),
+    ("simplify", ctypes.c_int),
+    ("mode", ctypes.c_int),
+    ("generations", ctypes.c_int),
+    ("numSeeds", ctypes.c_int),
+    ("useParallel", ctypes.c_int),
+    ("timeBudgetSecs", ctypes.c_double),
+    ("maxSheets", ctypes.c_int),
+    ("edgeSamples", ctypes.c_int),
+    ("compactionPasses", ctypes.c_int),
+    ("tryAllRotations", ctypes.c_int),
+    ("exactNfp", ctypes.c_int),
+    ("stagnationGens", ctypes.c_int),
+    ("exactVoids", ctypes.c_int),
+    ("smartRotations", ctypes.c_int),
+    ("rotationTiltDeg", ctypes.c_double),
+]
 
 
-class NfpParams(ctypes.Structure):          # the 152-byte block every released library reads
+class NfpParams(ctypes.Structure):  # the 152-byte block every released library reads
     _fields_ = LEGACY_FIELDS
 
 
 assert ctypes.sizeof(NfpParams) == 152
 
 # The call the Grasshopper C++ backend makes (rhino_example_cpp.cs; tools/bench3dm/configs.json "gh_nfp").
-GH_DEFAULTS = dict(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=1, curveTolerance=0.72,
-                   clipperScale=1e5, spacing=0.0, sheetSpacing=0.0, rotationLimit=360.0, useHoles=1, exploreConcave=0,
-                   clipByHull=0, clipByRects=1, simplify=0, mode=1, generations=10, numSeeds=0, useParallel=1,
-                   timeBudgetSecs=0.0, maxSheets=0, edgeSamples=-1, compactionPasses=0, tryAllRotations=1, exactNfp=1,
-                   stagnationGens=-1, exactVoids=0, smartRotations=1, rotationTiltDeg=0.0)
+GH_DEFAULTS = dict(
+    placementType=1,
+    rotations=4,
+    mutationRate=10,
+    populationSize=10,
+    seed=1,
+    curveTolerance=0.72,
+    clipperScale=1e5,
+    spacing=0.0,
+    sheetSpacing=0.0,
+    rotationLimit=360.0,
+    useHoles=1,
+    exploreConcave=0,
+    clipByHull=0,
+    clipByRects=1,
+    simplify=0,
+    mode=1,
+    generations=10,
+    numSeeds=0,
+    useParallel=1,
+    timeBudgetSecs=0.0,
+    maxSheets=0,
+    edgeSamples=-1,
+    compactionPasses=0,
+    tryAllRotations=1,
+    exactNfp=1,
+    stagnationGens=-1,
+    exactVoids=0,
+    smartRotations=1,
+    rotationTiltDeg=0.0,
+)
 
 
 def load_lib(path):
@@ -85,7 +133,7 @@ def load_lib(path):
 
 def _arr(values, ctype):
     a = (ctype * max(1, len(values)))()
-    a[:len(values)] = values
+    a[: len(values)] = values
     return a
 
 
@@ -132,11 +180,30 @@ def call_engine(lib, parts, sheets, params: dict, cap_s: float, env_options: dic
     timer.daemon = True
     timer.start()
     t0 = time.perf_counter()
-    rc = lib.nfp_nest(len(parts), _arr(pvc, ctypes.c_int), _arr(pxy, ctypes.c_double), _arr(pq, ctypes.c_int),
-                      _arr(prot, ctypes.c_int), _arr(phc, ctypes.c_int), _arr(phvc, ctypes.c_int),
-                      _arr(phxy, ctypes.c_double), len(sheets), _arr(svc, ctypes.c_int), _arr(sxy, ctypes.c_double),
-                      _arr(shc, ctypes.c_int), _arr(shvc, ctypes.c_int), _arr(shxy, ctypes.c_double), ctypes.byref(P),
-                      tx, ty, ang, sid, pidx, ctypes.byref(nsh), ctypes.byref(fit))
+    rc = lib.nfp_nest(
+        len(parts),
+        _arr(pvc, ctypes.c_int),
+        _arr(pxy, ctypes.c_double),
+        _arr(pq, ctypes.c_int),
+        _arr(prot, ctypes.c_int),
+        _arr(phc, ctypes.c_int),
+        _arr(phvc, ctypes.c_int),
+        _arr(phxy, ctypes.c_double),
+        len(sheets),
+        _arr(svc, ctypes.c_int),
+        _arr(sxy, ctypes.c_double),
+        _arr(shc, ctypes.c_int),
+        _arr(shvc, ctypes.c_int),
+        _arr(shxy, ctypes.c_double),
+        ctypes.byref(P),
+        tx,
+        ty,
+        ang,
+        sid,
+        pidx,
+        ctypes.byref(nsh),
+        ctypes.byref(fit),
+    )
     wall = time.perf_counter() - t0
     capped = not timer.is_alive()
     timer.cancel()
@@ -156,8 +223,7 @@ def _bbox_min(ring):
 
 
 def _area(ring):
-    return abs(sum(ring[i][0] * ring[(i + 1) % len(ring)][1] - ring[(i + 1) % len(ring)][0] * ring[i][1]
-                   for i in range(len(ring)))) / 2
+    return abs(sum(ring[i][0] * ring[(i + 1) % len(ring)][1] - ring[(i + 1) % len(ring)][0] * ring[i][1] for i in range(len(ring)))) / 2
 
 
 def _buffer(poly, d, round_joins=True, segs=6):
@@ -174,17 +240,18 @@ def _buffer(poly, d, round_joins=True, segs=6):
 def _rings(geom):
     """Largest polygon of a (multi)polygon as (outer, holes) float lists without the closing point."""
     from shapely.geometry import MultiPolygon
+
     if geom.is_empty:
         return None
     if isinstance(geom, MultiPolygon):
         geom = max(geom.geoms, key=lambda g: g.area)
-    return ([list(map(float, p)) for p in geom.exterior.coords[:-1]],
-            [[list(map(float, p)) for p in r.coords[:-1]] for r in geom.interiors])
+    return ([list(map(float, p)) for p in geom.exterior.coords[:-1]], [[list(map(float, p)) for p in r.coords[:-1]] for r in geom.interiors])
 
 
 def prepare_job(job: dict, allowance_mm: float):
     """opennest.job/1 -> engine parts / sheets (mm, local frames) and what is needed to map results back."""
     from shapely.geometry import Polygon
+
     u = MM[job.get("units", "mm")]
     spacing, margin = job.get("spacing", 0) * u, job.get("margin", 0) * u
     grow = spacing / 2 + allowance_mm
@@ -200,7 +267,7 @@ def prepare_job(job: dict, allowance_mm: float):
         if shell is None:
             raise SystemExit("part vanished in the clearance offset")
         kept = []
-        for h in holes:                                   # holes shrink; one that vanishes is dropped
+        for h in holes:  # holes shrink; one that vanishes is dropped
             r = _rings(_buffer(Polygon(h), -grow, rj))
             if r is not None and len(r[0]) >= 3:
                 kept.append(r[0])
@@ -232,8 +299,9 @@ def job_result(job, res, frames, origins, u):
         c, s = math.cos(a), math.sin(a)
         mx, my = frames[pi]
         ox, oy = origins[sheet]
-        placements.append({"part": job["parts"][pi].get("id", pi), "copy": copy, "sheet": sheet,
-                           "tx": (tx + ox - (c * mx - s * my)) / u, "ty": (ty + oy - (s * mx + c * my)) / u, "angle": a})
+        placements.append(
+            {"part": job["parts"][pi].get("id", pi), "copy": copy, "sheet": sheet, "tx": (tx + ox - (c * mx - s * my)) / u, "ty": (ty + oy - (s * mx + c * my)) / u, "angle": a}
+        )
     return {"schema": "opennest.result/1", "status": "ok", "placements": placements}
 
 
@@ -248,9 +316,17 @@ def prepare_instance(inst: dict, sheets_n: int):
 
 
 def instance_result(inst, res):
-    rows = [{"part": inst["parts"][pi]["id"], "copy": copy, "sheet": sheet, "tx": tx if sheet >= 0 else 0.0,
-             "ty": ty if sheet >= 0 else 0.0, "angle_rad": math.radians(deg) if sheet >= 0 else 0.0}
-            for pi, copy, sheet, tx, ty, deg in res["rows"]]
+    rows = [
+        {
+            "part": inst["parts"][pi]["id"],
+            "copy": copy,
+            "sheet": sheet,
+            "tx": tx if sheet >= 0 else 0.0,
+            "ty": ty if sheet >= 0 else 0.0,
+            "angle_rad": math.radians(deg) if sheet >= 0 else 0.0,
+        }
+        for pi, copy, sheet, tx, ty, deg in res["rows"]
+    ]
     return {"schema": "opennest.bench3dm.placements/1", "instances": rows}
 
 
@@ -274,8 +350,15 @@ def strip_job(path: Path, length_factor: float = 3.0):
         parts.append({"id": it["id"], "qty": int(it["demand"]), "rotations": n, "outer": ring, "holes": []})
         area += _area(ring) * int(it["demand"])
     length = round(length_factor * area / (h * k), 3)
-    return {"schema": "opennest.job/1", "name": d.get("name", path.stem), "units": "mm", "spacing": 0, "margin": 0,
-            "parts": parts, "sheets": [{"id": "strip", "count": 1, "outer": [[0, 0], [length, 0], [length, h * k], [0, h * k]], "holes": []}]}
+    return {
+        "schema": "opennest.job/1",
+        "name": d.get("name", path.stem),
+        "units": "mm",
+        "spacing": 0,
+        "margin": 0,
+        "parts": parts,
+        "sheets": [{"id": "strip", "count": 1, "outer": [[0, 0], [length, 0], [length, h * k], [0, h * k]], "holes": []}],
+    }
 
 
 # --------------------------------------------------------------------------------------------- metrics
@@ -343,8 +426,7 @@ def cmd_run(a):
         for name in a.strip.split(","):
             todo.append((name, "strip", strip_job(a.strip_dir / f"{name}.json"), True))
     if a.instance:
-        todo.append((a.instance.parent.name + (f"_{a.sheets}sh" if a.sheets else ""), "instance",
-                     json.loads(a.instance.read_text(encoding="utf-8")), True))
+        todo.append((a.instance.parent.name + (f"_{a.sheets}sh" if a.sheets else ""), "instance", json.loads(a.instance.read_text(encoding="utf-8")), True))
     failed = 0
     for case, kind, truth, must_fit in todo:
         if kind == "instance":
@@ -374,20 +456,43 @@ def cmd_run(a):
                 if kind == "strip" and v["complete"]:
                     hgt = max(p[1] for p in truth["sheets"][0]["outer"])
                     strip_util = sum(_area(p["outer"]) * p["qty"] for p in truth["parts"]) / (hgt * length)
-            row = {"label": a.label, "case": case, "kind": kind, "seed": seed, "failures": failures, "valid": v["valid"],
-                   "complete": v["complete"], "placed": v["placed"], "required": v["required"], "sheets": v["sheets_used"],
-                   "utilisation": v["utilisation"], "length": length, "equiv": equiv, "strip_util": strip_util,
-                   "seconds": round(res["wall"], 2), "gens": res["gens"], "capped": res["capped"], "fitness": res["fitness"],
-                   "min_gap": v["min_gap"], "shortfall": v["worst_shortfall"], "violations": v["violation_counts"], "params": params}
+            row = {
+                "label": a.label,
+                "case": case,
+                "kind": kind,
+                "seed": seed,
+                "failures": failures,
+                "valid": v["valid"],
+                "complete": v["complete"],
+                "placed": v["placed"],
+                "required": v["required"],
+                "sheets": v["sheets_used"],
+                "utilisation": v["utilisation"],
+                "length": length,
+                "equiv": equiv,
+                "strip_util": strip_util,
+                "seconds": round(res["wall"], 2),
+                "gens": res["gens"],
+                "capped": res["capped"],
+                "fitness": res["fitness"],
+                "min_gap": v["min_gap"],
+                "shortfall": v["worst_shortfall"],
+                "violations": v["violation_counts"],
+                "params": params,
+            }
             with open(rows_path, "a") as f:
                 f.write(json.dumps(row) + "\n")
             if a.keep_layouts:
                 (a.out / f"{a.label}_{case}_s{seed}.layout.json").write_text(
-                    json.dumps({"truth": truth if kind != "instance" else str(a.instance), "sheets": a.sheets, "layout": layout}))
+                    json.dumps({"truth": truth if kind != "instance" else str(a.instance), "sheets": a.sheets, "layout": layout})
+                )
             failed += bool(failures)
             score = f"strip {100 * strip_util:5.2f}%" if strip_util else f"equiv {equiv:.3f}" if equiv is not None else ""
-            print(f"{'FAIL' if failures else 'ok  '} {case:18s} seed {seed:<3d} {row['placed']}/{row['required']} sheets {row['sheets']} "
-                  f"util {100 * (row['utilisation'] or 0):5.1f}% {score} {res['wall']:6.1f}s gens {res['gens']} {' '.join(failures)}", flush=True)
+            print(
+                f"{'FAIL' if failures else 'ok  '} {case:18s} seed {seed:<3d} {row['placed']}/{row['required']} sheets {row['sheets']} "
+                f"util {100 * (row['utilisation'] or 0):5.1f}% {score} {res['wall']:6.1f}s gens {res['gens']} {' '.join(failures)}",
+                flush=True,
+            )
     print(f"{failed} failed run(s); rows in {rows_path}")
     return 1 if failed else 0
 
@@ -407,8 +512,7 @@ def cmd_table(a):
         groups.setdefault((r["case"], r["label"]), []).append(r)
         if r["label"] not in labels:
             labels.append(r["label"])
-    print("best / median / worst over the seeds; `score` is strip utilisation % (higher is better) for strips, "
-          "else `equiv` sheets (lower is better)\n")
+    print("best / median / worst over the seeds; `score` is strip utilisation % (higher is better) for strips, else `equiv` sheets (lower is better)\n")
     print("| case | build | runs | failed | placed | sheets | score | util % | time s |")
     print("|---|---|---|---|---|---|---|---|---|")
     summary = {}
@@ -417,11 +521,12 @@ def cmd_table(a):
         vals = [(100 * r["strip_util"] if r["strip_util"] else None) if strip else r["equiv"] for r in g]
         score = _spread(vals) if strip else _spread(vals, 3, min)
         ok = [x for x in vals if x is not None]
-        summary.setdefault(case, {})[label] = (statistics.median(ok) if ok else None, strip, sum(r["required"] - r["placed"] for r in g),
-                                               sum(bool(r["failures"]) for r in g))
-        print(f"| {case} | {label} | {len(g)} | {sum(bool(r['failures']) for r in g)} | {_spread([r['placed'] for r in g], 0)} of {g[0]['required']} "
-              f"| {_spread([r['sheets'] for r in g], 0, min)} | {score} | {_spread([100 * (r['utilisation'] or 0) for r in g], 1)} "
-              f"| {_spread([r['seconds'] for r in g], 1, min)} |")
+        summary.setdefault(case, {})[label] = (statistics.median(ok) if ok else None, strip, sum(r["required"] - r["placed"] for r in g), sum(bool(r["failures"]) for r in g))
+        print(
+            f"| {case} | {label} | {len(g)} | {sum(bool(r['failures']) for r in g)} | {_spread([r['placed'] for r in g], 0)} of {g[0]['required']} "
+            f"| {_spread([r['sheets'] for r in g], 0, min)} | {score} | {_spread([100 * (r['utilisation'] or 0) for r in g], 1)} "
+            f"| {_spread([r['seconds'] for r in g], 1, min)} |"
+        )
     if len(labels) > 1:
         print(f"\nmedian score change against `{labels[0]}` (positive = better):")
         for label in labels[1:]:
@@ -457,8 +562,9 @@ def cmd_svg(a):
         if a.crop:
             w = min(w, a.crop * h)
         wmax = max(wmax, w)
-        body.append('<path d="M' + " L".join(f"{min(x - ox, w):.2f},{y0 + h - (y - oy):.2f}" for x, y in sheets[sid])
-                    + f' Z" fill="#f4f4f4" stroke="#000" stroke-width="{h / 500}"/>')
+        body.append(
+            '<path d="M' + " L".join(f"{min(x - ox, w):.2f},{y0 + h - (y - oy):.2f}" for x, y in sheets[sid]) + f' Z" fill="#f4f4f4" stroke="#000" stroke-width="{h / 500}"/>'
+        )
         for n, r in enumerate(rows):
             if r["sheet"] != sid:
                 continue
@@ -487,8 +593,7 @@ def main():
     r.add_argument("--sheets", type=int, default=0)
     r.add_argument("--validation", type=Path, default=REPO.parent / "wt_validation" / "tools" / "validation")
     r.add_argument("--seeds", default="1,2,3,4,5")
-    r.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
-                   help="NfpParams field, or any other key: passed to the engine as the NFP_X_<KEY> research switch")
+    r.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="NfpParams field, or any other key: passed to the engine as the NFP_X_<KEY> research switch")
     r.add_argument("--allowance", type=float, default=0.02, help="mm added to every clearance offset (see module text)")
     r.add_argument("--tol-mm", type=float, default=1e-3)
     r.add_argument("--threads", type=int, default=1, help="NFP_THREADS for the engine (0 = leave unset)")

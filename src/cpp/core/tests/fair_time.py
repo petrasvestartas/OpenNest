@@ -1,4 +1,5 @@
 """Times for tests that must not fail because other programs keep the computer busy."""
+
 import time
 
 

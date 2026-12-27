@@ -5,6 +5,7 @@
 ROOT holds ver/<version>/ (build_versions.sh) and jobs/<job>.json (jobs.py). Fixed work is one construction and
 300 moves of the layout search (NC_LS_MOVES), no time limit, one worker.
 """
+
 import json
 import os
 import subprocess
@@ -35,11 +36,12 @@ def one(task):
     command = [sys.executable, "-I", str(HERE / "drive.py"), str(root / "ver" / version), str(root / "jobs" / (job + ".json")), "--seed", seed, *extra]
     command += ["--restarts", "1"] if mode == "work" else ["--seconds", mode]
     env = dict(os.environ, NC_LS_MOVES="300") if mode == "work" else dict(os.environ)
-    env.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")    # threads of the maths library would count as CPU time of the solve
+    env.update(OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")  # threads of the maths library would count as CPU time of the solve
     try:
         p = subprocess.run(command, capture_output=True, text=True, timeout=420, env=env)
-        line = p.stdout.strip().splitlines()[-1] if p.stdout.strip() else json.dumps(
-            {"version": version, "job": job, "seed": int(seed), "status": "crash", "note": p.stderr[-300:]})
+        line = (
+            p.stdout.strip().splitlines()[-1] if p.stdout.strip() else json.dumps({"version": version, "job": job, "seed": int(seed), "status": "crash", "note": p.stderr[-300:]})
+        )
     except subprocess.TimeoutExpired:
         line = json.dumps({"version": version, "job": job, "seed": int(seed), "status": "timeout"})
     with lock:

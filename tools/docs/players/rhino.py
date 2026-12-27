@@ -1,4 +1,5 @@
 """Results that Rhino itself calculated from the example files, written by dump.cs with the values of rhino_jobs.py."""
+
 import json
 import math
 import os
@@ -8,7 +9,7 @@ import rhino_jobs
 from shapely.geometry import Polygon
 from shapely.ops import unary_union
 
-DUMP = None   # folder with <name>_<combination>.json
+DUMP = None  # folder with <name>_<combination>.json
 
 
 class Result:
@@ -97,11 +98,33 @@ class Shapes:
         return i, x + dx - (c * dx - s * dy), y + dy - (s * dx + c * dy), a
 
 
-def nest(ex, name, node, knobs=(), run=None, sheets=None, uses=(), shift=(0, 0), gap=None, edge=None, msg=None, fixed=None, title=None, noun="parts", live=None, note=None, grow=None, stock=None, extend=None):
+def nest(
+    ex,
+    name,
+    node,
+    knobs=(),
+    run=None,
+    sheets=None,
+    uses=(),
+    shift=(0, 0),
+    gap=None,
+    edge=None,
+    msg=None,
+    fixed=None,
+    title=None,
+    noun="parts",
+    live=None,
+    note=None,
+    grow=None,
+    stock=None,
+    extend=None,
+):
     """One solver of a file. gap, edge: distances to check, grow: Offset of Sheets, functions of the values. fixed: combination, if no
     value can be changed. The outputs Sheets and Borders are the outlines the solver sees: sheets without their margin, parts grown by
     their Offset. The real sheet is that one grown again, the real parts are in All Geometry."""
-    from examples import control, count
+    from examples import control
+    from examples import count
+
     jobs, solver, shapes, known = rhino_jobs.JOBS[name][3], ex.nodes[node].name, Shapes(ex, shift), {}
     controls = []
     for j, k in enumerate(knobs):
@@ -126,15 +149,15 @@ def nest(ex, name, node, knobs=(), run=None, sheets=None, uses=(), shift=(0, 0),
             for copies, objects, attributes in zip(part.values(), r.tree(node, 2), r.tree(node, 6) or [[]] * len(part), strict=True):
                 n = len(copies)
                 for c, border in enumerate(copies):
-                    mine = sorted(objects[c::n], key=is_line)   # marks may stand between the outline and its holes
-                    whole.append(mine[:len(border)])
-                    extra.append(mine[len(border):] + attributes[c::n])
+                    mine = sorted(objects[c::n], key=is_line)  # marks may stand between the outline and its holes
+                    whole.append(mine[: len(border)])
+                    extra.append(mine[len(border) :] + attributes[c::n])
             borders = whole
         else:
             extra = [[]] * len(borders)
             if len(borders) != len(moves):
                 raise ValueError(f"{ex.name}: {len(borders)} parts, {len(moves)} moves")
-        areas = geo.nested([xy(c) for c in r.all(node, 0) or r.all(stock, 1)])   # no part, no sheet: then the one of the Sheets component
+        areas = geo.nested([xy(c) for c in r.all(node, 0) or r.all(stock, 1)])  # no part, no sheet: then the one of the Sheets component
         if grow and grow(values):
             areas = [geo.rings(geo.shape(a).buffer(grow(values), join_style="mitre", mitre_limit=20)) for a in areas]
         parts, places, plain = [], [], []
@@ -158,9 +181,15 @@ def nest(ex, name, node, knobs=(), run=None, sheets=None, uses=(), shift=(0, 0),
                 first[i] = a[0][0]
             out.append((i, a[0][0][0] - first[i][0] + shift[0], a[0][0][1] - first[i][1] + shift[1]))
         n = len({p[4] for p in places if p[4] >= 0})
-        layout = {"sh": out, "p": places, "info": count(places, noun=noun) + (note(r, places, values) if note else ""), "msg": {node: msg(r, n)} if msg else {},
-                "panels": {w[2]: "\n".join(map(str, ids)) for w in ex.wires if w[0] == node and w[1] == 4 and ex.nodes[w[2]].kind == "panel"}}
+        layout = {
+            "sh": out,
+            "p": places,
+            "info": count(places, noun=noun) + (note(r, places, values) if note else ""),
+            "msg": {node: msg(r, n)} if msg else {},
+            "panels": {w[2]: "\n".join(map(str, ids)) for w in ex.wires if w[0] == node and w[1] == 4 and ex.nodes[w[2]].kind == "panel"},
+        }
         return extend(r, places, layout) if extend else layout
+
     first = {}
     ex.solve(node, [c for _, c in controls], fn, run=run, sheets=sheets, uses=uses, name=title)
     if live:
@@ -177,7 +206,7 @@ def outlines(o, border):
     if not isinstance(o, dict):
         return []
     if "p" in o:
-        s = max(math.dist(q, border[0]) for q in border) * .02
+        s = max(math.dist(q, border[0]) for q in border) * 0.02
         x, y = o["p"][:2]
         return [[(x - s, y), (x + s, y)], [(x, y - s), (x, y + s)]]
     if "c" in o:
@@ -203,7 +232,7 @@ class Scene:
     def tone(self, n):
         """Three greys: top, right and left faces of a solid."""
         side = sum(a * b for a, b in zip(n, self.right))
-        return "fill3" if n[2] > .6 else "fill2" if side > 0 else "fill"
+        return "fill3" if n[2] > 0.6 else "fill2" if side > 0 else "fill"
 
     def faces(self, o, both=False):
         """[(tone, rings)] of the faces that look at the viewer."""
@@ -215,10 +244,10 @@ class Scene:
                 n = cross(sub(b, a), sub(c, a))
                 m = math.hypot(*n) or 1
                 n = [q / m for q in n]
-                sides.setdefault((*(round(q, 2) + 0. for q in n), round(dot(n, a), 1)), []).append([v[i] for i in f])
+                sides.setdefault((*(round(q, 2) + 0.0 for q in n), round(dot(n, a), 1)), []).append([v[i] for i in f])
             # Round things: many small sides become one shape without lines.
             size = {k: sum(area3(q) for q in p) for k, p in sides.items()}
-            small = [k for k in sides if size[k] < .06 * sum(size.values())]
+            small = [k for k in sides if size[k] < 0.06 * sum(size.values())]
             if len(small) > 8:
                 whole = unary_union([Polygon([self(p) for p in q]).buffer(1e-3) for k in small for q in sides.pop(k)])
                 out += [(-1e9, "fill", geo.rings(g)) for g in getattr(whole, "geoms", [whole])]
@@ -226,13 +255,19 @@ class Scene:
                 if dot(key[:3], self.eye) > 1e-3 or both:
                     whole = unary_union([Polygon([self(p) for p in q]).buffer(1e-4) for q in polys])
                     for g in getattr(whole, "geoms", [whole]):
-                        out.append((depth := max(dot(self.eye, p) for q in polys for p in q), self.tone(key[:3]), geo.rings(g)))
+                        out.append((max(dot(self.eye, p) for q in polys for p in q), self.tone(key[:3]), geo.rings(g)))
             return [q[1:] for q in sorted(out, key=lambda q: q[0])]
         for f in o["faces"]:
             if f["flat"]:
                 n = f["n"] if dot(f["n"], self.eye) > 0 else [-q for q in f["n"]]
                 if (not o["solid"] or both or dot(f["n"], self.eye) > 1e-3) and abs(dot(n, self.eye)) > 1e-3:
-                    out.append((sum(dot(self.eye, p) for p in f["loops"][0]) / len(f["loops"][0]), self.tone(n), sorted(([self(p) for p in r[:-1]] for r in f["loops"]), key=lambda r: -Polygon(r).area)))
+                    out.append(
+                        (
+                            sum(dot(self.eye, p) for p in f["loops"][0]) / len(f["loops"][0]),
+                            self.tone(n),
+                            sorted(([self(p) for p in r[:-1]] for r in f["loops"]), key=lambda r: -Polygon(r).area),
+                        )
+                    )
             else:
                 for m in f["mesh"]:
                     out += [(0, *q) for q in self.faces(m, both=True)]
@@ -244,7 +279,11 @@ class Scene:
         before = {i: set() for i in range(len(things))}
         for i, a in enumerate(boxes):
             for j, b in enumerate(boxes):
-                if i != j and any((a[1][k] <= b[0][k] + 1e-3 and self.eye[k] > 0) or (a[0][k] >= b[1][k] - 1e-3 and self.eye[k] < 0) for k in range(3)) and not any((b[1][k] <= a[0][k] + 1e-3 and self.eye[k] > 0) or (b[0][k] >= a[1][k] - 1e-3 and self.eye[k] < 0) for k in range(3)):
+                if (
+                    i != j
+                    and any((a[1][k] <= b[0][k] + 1e-3 and self.eye[k] > 0) or (a[0][k] >= b[1][k] - 1e-3 and self.eye[k] < 0) for k in range(3))
+                    and not any((b[1][k] <= a[0][k] + 1e-3 and self.eye[k] > 0) or (b[0][k] >= a[1][k] - 1e-3 and self.eye[k] < 0) for k in range(3))
+                ):
                     before[j].add(i)
         out, done = [], set()
 
@@ -255,6 +294,7 @@ class Scene:
             for j in sorted(before[i]):
                 draw(j)
             out.extend({"c": c, "r": r, "z": True} for c, r in self.faces(things[i], both))
+
         for i in sorted(before, key=lambda i: dot(self.eye, [(p + q) / 2 for p, q in zip(*boxes[i])])):
             draw(i)
         return out

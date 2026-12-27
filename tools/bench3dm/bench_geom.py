@@ -6,14 +6,19 @@ function says otherwise.
 Conventions mirror src/api/dotnet/nest_rhino_lib (nest_geo.identify_groups, polygon_offset.offset_ring:
 round joins for the part clearance offset, mitre for the sheet inset / role allowance).
 """
+
 from __future__ import annotations
 
 import math
-from typing import Iterable, Optional, Sequence
+from typing import Iterable
+from typing import Optional
+from typing import Sequence
 
 import numpy as np
 import shapely
-from shapely.geometry import LinearRing, MultiPolygon, Point, Polygon
+from shapely.geometry import MultiPolygon
+from shapely.geometry import Point
+from shapely.geometry import Polygon
 from shapely.geometry.base import BaseGeometry
 
 Ring = list  # list[tuple[float, float]]
@@ -231,12 +236,11 @@ def round_quad_segs(d: float, sagitta: Optional[float] = None) -> int:
         return 1
     s = round_sagitta_target(d) if sagitta is None else sagitta
     y = min(s / ROUND_LAST_CHORD_FACTOR, 0.25 * d)  # same 0.25*d cap as Clipper's ArcTolerance
-    step = 2.0 * math.acos(1.0 - y / d)               # chord angle with sagitta y
+    step = 2.0 * math.acos(1.0 - y / d)  # chord angle with sagitta y
     return max(1, int(math.ceil((0.5 * math.pi) / step)))
 
 
-def offset_ring(ring: Ring, delta: float, join: str = "round", mitre_limit: float = 2.0,
-                sagitta: Optional[float] = None, quad_segs: Optional[int] = None) -> Optional[Ring]:
+def offset_ring(ring: Ring, delta: float, join: str = "round", mitre_limit: float = 2.0, sagitta: Optional[float] = None, quad_segs: Optional[int] = None) -> Optional[Ring]:
     """Offset the REGION bounded by ring by delta (>0 grows, <0 shrinks). Keeps the largest resulting
     loop's exterior, restores the input winding. None when consumed.
 
@@ -345,7 +349,10 @@ def shape_signature(outer: Ring, holes: Sequence[Ring] = ()) -> tuple:
     ao = abs(signed_area(outer))
     ha = sorted(abs(signed_area(h)) for h in holes)
     L, S = mrr_dims(Polygon(outer))
-    r = lambda v: round(v, 3)
+
+    def r(v):
+        return round(v, 3)
+
     return (r(ao - sum(ha)), r(perimeter(outer)), len(holes), tuple(r(a) for a in ha), r(L), r(S))
 
 
@@ -418,8 +425,9 @@ def _kabsch_candidates(src: Ring, ref: Ring, keep: int = 3):
     return out[:keep]
 
 
-def rigid_match(ring_src: Ring, ring_ref: Ring, tol: float = 0.05, src_holes: Sequence[Ring] = (),
-                ref_holes: Sequence[Ring] = (), max_rel_symdiff: float = 0.005, allow_mirror: bool = True):
+def rigid_match(
+    ring_src: Ring, ring_ref: Ring, tol: float = 0.05, src_holes: Sequence[Ring] = (), ref_holes: Sequence[Ring] = (), max_rel_symdiff: float = 0.005, allow_mirror: bool = True
+):
     """Find (angle_rad, tx, ty, mirrored) with place(src, angle, tx, ty, mirrored) ~= ref.
 
     Robust to start-index shifts and resampling: candidate angles come from principal axes (both
@@ -437,7 +445,7 @@ def rigid_match(ring_src: Ring, ring_ref: Ring, tol: float = 0.05, src_holes: Se
     ref_edges = _edge_angles(ring_ref)
     ref_mrr = mrr_angle(Polygon(ring_ref))
     results = []
-    for mirrored in ((False, True) if allow_mirror else (False,)):
+    for mirrored in (False, True) if allow_mirror else (False,):
         src = place(ring_src, 0, 0, 0, mirrored)
         sh = [place(h, 0, 0, 0, mirrored) for h in src_holes]
         (scx, scy), sang, _ = _moments(src)
@@ -504,8 +512,7 @@ def rigid_match(ring_src: Ring, ring_ref: Ring, tol: float = 0.05, src_holes: Se
     # unmirrored wins only when it is a genuine fit (Hausdorff within tol); otherwise the tighter fit wins
     nm = [u for u in scored_ok if not u[1][4] and u[0] <= tol]
     h, best = nm[0] if nm else scored_ok[0]
-    rigid_match.last_info = {"rel_symdiff": best[0] / area, "hausdorff": h, "within_tol": h <= tol,
-                             "accepted": True, "mirrored": best[4]}
+    rigid_match.last_info = {"rel_symdiff": best[0] / area, "hausdorff": h, "within_tol": h <= tol, "accepted": True, "mirrored": best[4]}
     ang = math.atan2(math.sin(best[1]), math.cos(best[1]))
     return (ang, best[2], best[3], best[4])
 

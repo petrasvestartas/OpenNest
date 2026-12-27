@@ -9,6 +9,7 @@ placements, np_last_quality reports 0 overlaps, an independent shapely check of 
 (no overlaps deeper than a hair, inside the solve sheet) which also pins the transform convention,
 and byte-identical `instances` across the two runs.
 """
+
 from __future__ import annotations
 
 import json
@@ -17,16 +18,17 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))   # -I drops the script dir from sys.path
+sys.path.insert(0, str(HERE))  # -I drops the script dir from sys.path
 
 import engines  # noqa: E402
 from shapely import affinity  # noqa: E402
-from shapely.geometry import Polygon, box  # noqa: E402
+from shapely.geometry import Polygon  # noqa: E402
+from shapely.geometry import box  # noqa: E402
 from shapely.geometry.polygon import orient  # noqa: E402
 
 OUT = HERE / "out" / "selftest"
 SHEET_W, SHEET_H, CLEARANCE, MARGIN = 400.0, 300.0, 4.0, 6.0
-INSET = MARGIN - CLEARANCE / 2.0          # solve sheet = sheet shrunk by margin, grown back by clearance/2
+INSET = MARGIN - CLEARANCE / 2.0  # solve sheet = sheet shrunk by margin, grown back by clearance/2
 CAP = 120.0
 FAILS: list[str] = []
 
@@ -50,25 +52,34 @@ def make_part(pid: int, w: float, h: float, qty: int, hole=None) -> dict:
     if hole:
         hw, hh = hole
         x0, y0 = (w - hw) / 2, (h - hh) / 2
-        holes = [[[x0, y0], [x0, y0 + hh], [x0 + hw, y0 + hh], [x0 + hw, y0]]]   # CW
+        holes = [[[x0, y0], [x0, y0 + hh], [x0 + hw, y0 + hh], [x0 + hw, y0]]]  # CW
     poly = Polygon(outer, holes)
     grown = orient(poly.buffer(CLEARANCE / 2.0, join_style="mitre"), sign=1.0)
     return {
-        "id": pid, "name": f"P{pid:03d}", "guids": [], "layer": "selftest", "qty": qty, "rotations": 0,
-        "local_origin": [0.0, 0.0], "outer": outer, "holes": holes, "area_net": poly.area,
-        "solve": {"outer": _ring_list(grown.exterior.coords),
-                  "holes": [_ring_list(r.coords) for r in grown.interiors], "dropped_holes": 0},
+        "id": pid,
+        "name": f"P{pid:03d}",
+        "guids": [],
+        "layer": "selftest",
+        "qty": qty,
+        "rotations": 0,
+        "local_origin": [0.0, 0.0],
+        "outer": outer,
+        "holes": holes,
+        "area_net": poly.area,
+        "solve": {"outer": _ring_list(grown.exterior.coords), "holes": [_ring_list(r.coords) for r in grown.interiors], "dropped_holes": 0},
     }
 
 
 def build_instance() -> Path:
-    specs = [(120, 80, 2, None), (100, 60, 2, None), (150, 40, 1, None), (80, 80, 1, None),
-             (60, 30, 2, None), (90, 50, 1, None), (140, 100, 1, (100, 60))]
+    specs = [(120, 80, 2, None), (100, 60, 2, None), (150, 40, 1, None), (80, 80, 1, None), (60, 30, 2, None), (90, 50, 1, None), (140, 100, 1, (100, 60))]
     inst = {
-        "schema": engines.INSTANCE_SCHEMA, "units": "mm",
-        "source": {"generator": "test_engines.py (synthetic)"}, "sampling": {},
+        "schema": engines.INSTANCE_SCHEMA,
+        "units": "mm",
+        "source": {"generator": "test_engines.py (synthetic)"},
+        "sampling": {},
         "sheet": {"w": SHEET_W, "h": SHEET_H, "count": 3, "world_origin": [0.0, 0.0], "pitch_y": SHEET_H + 50},
-        "margin": MARGIN, "clearance": CLEARANCE,
+        "margin": MARGIN,
+        "clearance": CLEARANCE,
         "solve_sheet": {"w": SHEET_W - 2 * INSET, "h": SHEET_H - 2 * INSET, "inset": INSET},
         "parts": [make_part(i, *s) for i, s in enumerate(specs)],
     }
@@ -79,12 +90,11 @@ def build_instance() -> Path:
 
 
 def run_cli(instance: Path, config: str, seed: int, out: Path, sets: list) -> tuple:
-    cmd = [sys.executable, "-I", str(HERE / "engines.py"), "--instance", str(instance), "--config", config,
-           "--seed", str(seed), "--cap", str(CAP), "--out", str(out)]
+    cmd = [sys.executable, "-I", str(HERE / "engines.py"), "--instance", str(instance), "--config", config, "--seed", str(seed), "--cap", str(CAP), "--out", str(out)]
     for s in sets:
         cmd += ["--set", s]
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=CAP + 60)
-    out.mkdir(parents=True, exist_ok=True)      # not made when the engine did not start
+    out.mkdir(parents=True, exist_ok=True)  # not made when the engine did not start
     (out / "engine_stdout.txt").write_text((p.stdout or "") + (p.stderr or ""), encoding="utf-8")
     doc = None
     pj = out / "placements.json"
@@ -147,15 +157,13 @@ def test_engine(inst_path: Path, inst: dict, config: str, seed: int, sets: list)
     a = json.dumps(docs[0]["instances"], sort_keys=True)
     b = json.dumps(docs[1]["instances"], sort_keys=True)
     check(a == b, "second identical run gives byte-identical instances (determinism)")
-    print(f"  wall {docs[0]['wall_s']}s / {docs[1]['wall_s']}s  n_sheets={doc['n_sheets']}  "
-          f"report={json.dumps(doc['engine_report'])}")
+    print(f"  wall {docs[0]['wall_s']}s / {docs[1]['wall_s']}s  n_sheets={doc['n_sheets']}  report={json.dumps(doc['engine_report'])}")
 
 
 def main() -> int:
     inst_path = build_instance()
     inst = json.loads(inst_path.read_text(encoding="utf-8"))
-    print(f"instance: {inst_path}  parts={len(inst['parts'])} "
-          f"instances={sum(p['qty'] for p in inst['parts'])}  solve_sheet={inst['solve_sheet']}")
+    print(f"instance: {inst_path}  parts={len(inst['parts'])} instances={sum(p['qty'] for p in inst['parts'])}  solve_sheet={inst['solve_sheet']}")
     check(not engines.check_struct_layout(), "struct sizes/offsets")
     test_engine(inst_path, inst, "gh_np", 100, ["iter_budget=600"])
     test_engine(inst_path, inst, "gh_nfp", 100, ["generations=3"])

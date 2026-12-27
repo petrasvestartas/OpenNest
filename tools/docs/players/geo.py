@@ -1,9 +1,11 @@
 """Plane geometry for the players: Rhino curves and surfaces to rings, parts with holes, solver runs, checks."""
+
 import math
 
 import rhino3dm
 from compas.geometry import Polyline
-from compas_nest import nest_geo, nest_sheets
+from compas_nest import nest_geo
+from compas_nest import nest_sheets
 from shapely import affinity
 from shapely.geometry import Polygon
 from shapely.strtree import STRtree
@@ -23,7 +25,7 @@ def points(curve):
     if isinstance(curve, rhino3dm.PolyCurve):
         out = []
         for k in range(curve.SegmentCount):
-            out += points(curve.SegmentCurve(k))[1 if k else 0:]
+            out += points(curve.SegmentCurve(k))[1 if k else 0 :]
         return out
     n = curve.ToNurbsCurve()
     if n.Degree == 1:
@@ -55,8 +57,10 @@ def loops(brep):
 def nested(rings):
     """Flat list of rings to parts [outline, hole, ...]: a ring inside another one is its hole. Order of the outlines is kept."""
     polys = [Polygon(r) for r in rings]
-    owner = [min((j for j, q in enumerate(polys) if j != i and q.area > p.area and q.buffer(1e-6).contains(p.representative_point())), key=lambda j: polys[j].area, default=None)
-             for i, p in enumerate(polys)]
+    owner = [
+        min((j for j, q in enumerate(polys) if j != i and q.area > p.area and q.buffer(1e-6).contains(p.representative_point())), key=lambda j: polys[j].area, default=None)
+        for i, p in enumerate(polys)
+    ]
     return [[r] + [rings[j] for j, o in enumerate(owner) if o == i] for i, r in enumerate(rings) if owner[i] is None]
 
 
@@ -71,6 +75,7 @@ def solve(solver, parts, sheets, copies=1, rotations=0):
 
     def per(v, i):
         return v[i % len(v)] if isinstance(v, (list, tuple)) else v
+
     for i, p in enumerate(parts):
         geo.add_part(line(p[0]), holes=[line(h) for h in p[1:]], copies=per(copies, i), rotations=per(rotations, i) or 0)
     for s in sheets:
@@ -100,7 +105,9 @@ def check(parts, sheets, places, gap=0.0, edge=0.0, name="", eps=2e-4):
     tol = eps * size
     on = [(p, placed(polys[p[0]], p)) for p in places if p[4] >= 0]
     for p, q in on:
-        assert areas[p[4]].buffer(tol, join_style="mitre").covers(q) and (not edge or areas[p[4]].boundary.distance(q) >= edge - 2 * tol), f"{name}: part {p[0]} leaves sheet {p[4]}"
+        assert areas[p[4]].buffer(tol, join_style="mitre").covers(q) and (not edge or areas[p[4]].boundary.distance(q) >= edge - 2 * tol), (
+            f"{name}: part {p[0]} leaves sheet {p[4]}"
+        )
     tree = STRtree([q for _, q in on])
     for i, (p, q) in enumerate(on):
         for j in tree.query(q.buffer(gap + tol)):

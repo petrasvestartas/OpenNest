@@ -6,6 +6,7 @@ Prints the CPU seconds of every job. With --base every job runs through both lib
 output (compared bit for bit) is a failure. A base from before the voxels covered the parts lets parts overlap: then only
 the jobs with boxes of whole voxels must be the same. Every layout is also checked: placed parts stay inside the container.
 """
+
 import argparse
 import ctypes as C
 import math
@@ -16,8 +17,14 @@ import time
 
 
 class Params(C.Structure):
-    _fields_ = [("voxel_resolution", C.c_int), ("num_orientations", C.c_int), ("height_penalty", C.c_double),
-                ("sort_by_volume", C.c_int), ("threads", C.c_int), ("clearance", C.c_double)]
+    _fields_ = [
+        ("voxel_resolution", C.c_int),
+        ("num_orientations", C.c_int),
+        ("height_penalty", C.c_double),
+        ("sort_by_volume", C.c_int),
+        ("threads", C.c_int),
+        ("clearance", C.c_double),
+    ]
 
 
 def prism(ring, height):
@@ -40,8 +47,11 @@ def ell(a, b, t, c):
 
 
 def torus(r, s, n=24, m=12):
-    v = [((r + s * math.cos(q)) * math.cos(p), (r + s * math.cos(q)) * math.sin(p), s * math.sin(q))
-         for p in (2 * math.pi * i / n for i in range(n)) for q in (2 * math.pi * j / m for j in range(m))]
+    v = [
+        ((r + s * math.cos(q)) * math.cos(p), (r + s * math.cos(q)) * math.sin(p), s * math.sin(q))
+        for p in (2 * math.pi * i / n for i in range(n))
+        for q in (2 * math.pi * j / m for j in range(m))
+    ]
     t = []
     for i in range(n):
         for j in range(m):
@@ -78,14 +88,31 @@ def jobs(quick):
 
 def solve(lib, parts, copies, container, res, turns, clearance, threads):
     n = len(parts) * copies
-    ints = lambda v: (C.c_int * max(1, len(v)))(*v)
-    dbls = lambda v: (C.c_double * max(1, len(v)))(*v)
+
+    def ints(v):
+        return (C.c_int * max(1, len(v)))(*v)
+
+    def dbls(v):
+        return (C.c_double * max(1, len(v)))(*v)
+
     out = [dbls([0.0] * n) for _ in range(3)] + [dbls([0.0] * 9 * n)]
     cid, idx, used, gpu = ints([0] * n), ints([0] * n), C.c_int(), C.c_int()
     par = Params(res, turns, 1e8, 1, threads, clearance)
-    args = [len(parts), ints([len(v) for v, _ in parts]), dbls([c for v, _ in parts for p in v for c in p]),
-            ints([len(t) for _, t in parts]), ints([i for _, t in parts for f in t for i in f]), ints([copies] * len(parts)),
-            *(C.c_double(c) for c in container), C.byref(par), *out, cid, idx, C.byref(used), C.byref(gpu)]
+    args = [
+        len(parts),
+        ints([len(v) for v, _ in parts]),
+        dbls([c for v, _ in parts for p in v for c in p]),
+        ints([len(t) for _, t in parts]),
+        ints([i for _, t in parts for f in t for i in f]),
+        ints([copies] * len(parts)),
+        *(C.c_double(c) for c in container),
+        C.byref(par),
+        *out,
+        cid,
+        idx,
+        C.byref(used),
+        C.byref(gpu),
+    ]
     t = time.process_time()
     placed = lib.nest_spectral(*args)
     seconds = time.process_time() - t
@@ -99,7 +126,7 @@ def outside(parts, container, res, result):
     for i, c in enumerate(cid):
         if c < 0:
             continue
-        r = rot[9 * i:9 * i + 9]
+        r = rot[9 * i : 9 * i + 9]
         for p in parts[idx[i]][0]:
             for d, move in enumerate((tx[i], ty[i], tz[i])):
                 q = sum(r[3 * d + k] * p[k] for k in range(3)) + move

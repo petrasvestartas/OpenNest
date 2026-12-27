@@ -9,6 +9,7 @@
 
 Publishes nothing. Needs git, and gh for the state of the GitHub checks.
 """
+
 import json
 import random
 import re
@@ -92,12 +93,10 @@ def preflight():
 def mcp_version(version, compas):
     low = tuple(int(n) for n in compas.split("."))
     edits = {
-        "src/api/mcp/pyproject.toml": [(r'(?m)^version = "[^"]+"', f'version = "{version}"', 1),
-                               (r'"compas_nest>=[^"]+"', f'"compas_nest>={compas},<{low[0]}.{low[1] + 1}"', 1)],
+        "src/api/mcp/pyproject.toml": [(r'(?m)^version = "[^"]+"', f'version = "{version}"', 1), (r'"compas_nest>=[^"]+"', f'"compas_nest>={compas},<{low[0]}.{low[1] + 1}"', 1)],
         "src/api/mcp/server.json": [(r'"version": "[^"]+"', f'"version": "{version}"', 2)],
         "src/api/mcp/desktop/manifest.json": [(r'(?m)^  "version": "[^"]+"', f'  "version": "{version}"', 1)],
-        "src/api/mcp/desktop/pyproject.toml": [(r'(?m)^version = "[^"]+"', f'version = "{version}"', 1),
-                                       (r'"opennest-mcp==[^"]+"', f'"opennest-mcp=={version}"', 1)],
+        "src/api/mcp/desktop/pyproject.toml": [(r'(?m)^version = "[^"]+"', f'version = "{version}"', 1), (r'"opennest-mcp==[^"]+"', f'"opennest-mcp=={version}"', 1)],
     }
     texts = {}
     for name, rules in edits.items():

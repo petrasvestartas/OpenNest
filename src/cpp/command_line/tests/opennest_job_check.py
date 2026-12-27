@@ -10,6 +10,7 @@ translate by (tx, ty), in the sheet's own coordinates) and verifies, per sheet c
     keep `spacing` to that hole's wall.
 Exit 0 when the layout passes, 1 otherwise. Prints the measured minima.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -37,9 +38,11 @@ def real_rings(rings):
             continue
         a = 0.0
         for i in range(len(r)):
-            x1, y1 = r[i - 1]; x2, y2 = r[i]
+            x1, y1 = r[i - 1]
+            x2, y2 = r[i]
             a += x1 * y2 - x2 * y1
-        w = max(x for x, _ in r) - min(x for x, _ in r); hgt = max(y for _, y in r) - min(y for _, y in r)
+        w = max(x for x, _ in r) - min(x for x, _ in r)
+        hgt = max(y for _, y in r) - min(y for _, y in r)
         if abs(a) / 2 > 1e-9 * (w * w + hgt * hgt) + 1e-12:
             out.append(r)
     return out
@@ -54,8 +57,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("job")
     ap.add_argument("result")
-    ap.add_argument("--tol", type=float, default=1e-3,
-                    help="absolute slack in model units (the solver works in float32; 0.002 is its own floor)")
+    ap.add_argument("--tol", type=float, default=1e-3, help="absolute slack in model units (the solver works in float32; 0.002 is its own floor)")
     a = ap.parse_args(argv)
     job = json.load(open(a.job, encoding="utf-8-sig"))
     res = json.load(open(a.result, encoding="utf-8-sig"))

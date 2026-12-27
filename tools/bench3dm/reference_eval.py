@@ -12,6 +12,7 @@ and rigid_match against that copy's raw source rings (re-read from source.parts_
 resolve sheets (Sheet-layer rectangles, else --sheet-grid, else --infer-sheets), write placements.json
 (engine "reference", tx/ty in the SOLVE frame) and run evaluate.evaluate_files on it.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -61,13 +62,11 @@ def source_copies(inst, log):
         for c in range(int(p["qty"])):
             guids = ev.copy_guids(p, c)
             sub = [byg[g] for g in guids if g in byg]
-            gs = rs.curves_to_groups(sub, inst["source"].get("model_abs_tol") or 0.001, with_allowance=False,
-                                     local_frame=False)
+            gs = rs.curves_to_groups(sub, inst["source"].get("model_abs_tol") or 0.001, with_allowance=False, local_frame=False)
             if len(gs) != 1:
                 log(f"WARNING: part {p['name']} copy {c}: source curves regroup into {len(gs)} groups")
             g = gs[0]
-            out.append({"part": p["id"], "copy": c, "name": p["name"], "group": g,
-                        "sig": bg.shape_signature(g.outer_world, g.holes_world), "L": ev.copy_to_local(p, c)})
+            out.append({"part": p["id"], "copy": c, "name": p["name"], "group": g, "sig": bg.shape_signature(g.outer_world, g.holes_world), "L": ev.copy_to_local(p, c)})
     return out
 
 
@@ -78,13 +77,11 @@ def match_groups(groups, srcs, log, tol=0.05):
         sig = bg.shape_signature(g.outer_world, g.holes_world)
         cands = [k for k, s in enumerate(srcs) if bg.signatures_equal(sig, s["sig"], 1e-3)]
         if not cands:  # looser fallback: area + hole count within 1 %
-            cands = [k for k, s in enumerate(srcs) if s["sig"][2] == sig[2]
-                     and abs(s["sig"][0] - sig[0]) <= 0.01 * max(sig[0], 1.0)]
+            cands = [k for k, s in enumerate(srcs) if s["sig"][2] == sig[2] and abs(s["sig"][0] - sig[0]) <= 0.01 * max(sig[0], 1.0)]
         best = None
         for k in sorted(cands, key=lambda k: (k in used, k)):
             s = srcs[k]["group"]
-            m = bg.rigid_match(s.outer_world, g.outer_world, tol=tol, src_holes=s.holes_world,
-                               ref_holes=g.holes_world)
+            m = bg.rigid_match(s.outer_world, g.outer_world, tol=tol, src_holes=s.holes_world, ref_holes=g.holes_world)
             if m is None:
                 continue
             info = dict(bg.rigid_match.last_info)
@@ -98,8 +95,7 @@ def match_groups(groups, srcs, log, tol=0.05):
             continue
         _, k, m, info = best
         if k in used:
-            log(f"WARNING: layout group {gi} re-uses {srcs[k]['name']} copy {srcs[k]['copy']} "
-                f"(more layout copies than instance copies)")
+            log(f"WARNING: layout group {gi} re-uses {srcs[k]['name']} copy {srcs[k]['copy']} (more layout copies than instance copies)")
             unmatched.append(gi)
             continue
         used.add(k)
@@ -146,28 +142,35 @@ def main(argv=None):
     n_read = len(recs)
     recs, dropped = dedupe_stacked(recs)
     log(f"layout          : {os.path.abspath(a.layout)}")
-    log(f"cut curves      : {n_read} closed on {a.cut_layers} ({st.get('open', 0)} open, "
-        f"{st.get('non_curves', 0)} non-curves skipped); {len(dropped)} stacked duplicates removed -> {len(recs)}")
+    log(
+        f"cut curves      : {n_read} closed on {a.cut_layers} ({st.get('open', 0)} open, "
+        f"{st.get('non_curves', 0)} non-curves skipped); {len(dropped)} stacked duplicates removed -> {len(recs)}"
+    )
     stats = {}
     # parity, not identify_groups: a layout has parts seated inside other parts' holes, which
     # identify_groups would swallow as extra holes of the host
-    groups = rs.curves_to_groups(recs, mtol, with_allowance=False, local_frame=False, stats=stats,
-                                 classification="parity")
-    log(f"layout parts    : {len(groups)} by parity classification ({stats['n_holes']} holes); identify_groups "
-        f"would differ on {len(stats['disagreements'])} rings (parts seated in holes)")
+    groups = rs.curves_to_groups(recs, mtol, with_allowance=False, local_frame=False, stats=stats, classification="parity")
+    log(
+        f"layout parts    : {len(groups)} by parity classification ({stats['n_holes']} holes); identify_groups "
+        f"would differ on {len(stats['disagreements'])} rings (parts seated in holes)"
+    )
     srcs = source_copies(inst, log)
     matches, unmatched, missing = match_groups(groups, srcs, log)
     n_mir = sum(1 for m in matches if m["mirrored"])
     haus = max((m["info"]["hausdorff"] for m in matches), default=0.0)
-    log(f"matched         : {len(matches)}/{len(groups)} layout parts to {len(srcs)} instance copies "
+    log(
+        f"matched         : {len(matches)}/{len(groups)} layout parts to {len(srcs)} instance copies "
         f"(max Hausdorff {haus:.4f} mm, {n_mir} placed MIRRORED); unmatched layout parts {len(unmatched)}; "
-        f"instance copies absent from the layout {len(missing)}")
+        f"instance copies absent from the layout {len(missing)}"
+    )
     for gi in unmatched:
         g = groups[gi]
         x0, y0, x1, y1 = bg.ring_bbox(g.outer_world)
-        log(f"  unmatched layout part {gi}: bbox {x1 - x0:.1f} x {y1 - y0:.1f} at ({x0:.1f},{y0:.1f}), "
+        log(
+            f"  unmatched layout part {gi}: bbox {x1 - x0:.1f} x {y1 - y0:.1f} at ({x0:.1f},{y0:.1f}), "
             f"net area {bg.shape_signature(g.outer_world, g.holes_world)[0]:.1f}, holes {len(g.holes_world)}, "
-            f"outer guid {g.guids[0]}")
+            f"outer guid {g.guids[0]}"
+        )
     for k in missing:
         log(f"  absent: {srcs[k]['name']} copy {srcs[k]['copy']}")
 
@@ -216,8 +219,10 @@ def main(argv=None):
         x, y, w, h = rects[s]
         gl = [groups[m["group"]] for m in matches if sheet_of[m["group"]] == s]
         P = np.vstack([np.asarray(g.outer_world) for g in gl])
-        log(f"  sheet {remap[s]} (rect {s}) origin ({x:.3f}, {y:.3f}): {len(gl)} parts, x [{P[:, 0].min() - x:.3f}, "
-            f"{P[:, 0].max() - x:.3f}], y [{P[:, 1].min() - y:.3f}, {P[:, 1].max() - y:.3f}]")
+        log(
+            f"  sheet {remap[s]} (rect {s}) origin ({x:.3f}, {y:.3f}): {len(gl)} parts, x [{P[:, 0].min() - x:.3f}, "
+            f"{P[:, 0].max() - x:.3f}], y [{P[:, 1].min() - y:.3f}, {P[:, 1].max() - y:.3f}]"
+        )
 
     instances = []
     for m in matches:
@@ -226,33 +231,45 @@ def main(argv=None):
         A = m["A"]
         ang, tx, ty, mir = ev.decompose(A)
         src = srcs[m["src"]]
-        e = {"part": src["part"], "copy": src["copy"], "sheet": remap[s], "tx": tx - x - inset,
-             "ty": ty - y - inset, "angle_rad": ang}
+        e = {"part": src["part"], "copy": src["copy"], "sheet": remap[s], "tx": tx - x - inset, "ty": ty - y - inset, "angle_rad": ang}
         if mir:
             e["mirrored"] = True
         instances.append(e)
     for k in missing:
-        instances.append({"part": srcs[k]["part"], "copy": srcs[k]["copy"], "sheet": -1, "tx": 0.0, "ty": 0.0,
-                          "angle_rad": 0.0})
+        instances.append({"part": srcs[k]["part"], "copy": srcs[k]["copy"], "sheet": -1, "tx": 0.0, "ty": 0.0, "angle_rad": 0.0})
     instances.sort(key=lambda e: (e["part"], e["copy"]))
-    plc = {"schema": "opennest.bench3dm.placements/1", "instance": os.path.abspath(a.instance),
-           "engine": "reference", "config": os.path.basename(a.layout), "seed": None,
-           "dll": {"path": None, "sha256": None}, "wall_s": None, "cancelled": False,
-           "engine_report": {"layout": os.path.abspath(a.layout), "stacked_duplicates_removed": len(dropped),
-                             "layout_parts": len(groups), "matched": len(matches),
-                             "unmatched_layout_parts": len(unmatched), "absent_copies": len(missing),
-                             "mirrored": n_mir, "max_hausdorff": haus, "sheets": source},
-           "frame": "p_world = sheet_world_origin[sid] + (inset,inset) + R(angle_rad)*p_local + (tx,ty)",
-           "n_sheets": len(used), "instances": instances,
-           "sheet_world_origins": [[rects[s][0], rects[s][1]] for s in used]}
+    plc = {
+        "schema": "opennest.bench3dm.placements/1",
+        "instance": os.path.abspath(a.instance),
+        "engine": "reference",
+        "config": os.path.basename(a.layout),
+        "seed": None,
+        "dll": {"path": None, "sha256": None},
+        "wall_s": None,
+        "cancelled": False,
+        "engine_report": {
+            "layout": os.path.abspath(a.layout),
+            "stacked_duplicates_removed": len(dropped),
+            "layout_parts": len(groups),
+            "matched": len(matches),
+            "unmatched_layout_parts": len(unmatched),
+            "absent_copies": len(missing),
+            "mirrored": n_mir,
+            "max_hausdorff": haus,
+            "sheets": source,
+        },
+        "frame": "p_world = sheet_world_origin[sid] + (inset,inset) + R(angle_rad)*p_local + (tx,ty)",
+        "n_sheets": len(used),
+        "instances": instances,
+        "sheet_world_origins": [[rects[s][0], rects[s][1]] for s in used],
+    }
     os.makedirs(a.out, exist_ok=True)
     pp = os.path.join(a.out, "placements.json")
     with open(pp, "w", encoding="utf-8", newline="\n") as f:
         json.dump(plc, f, indent=1)
     m = ev.evaluate_files(a.instance, pp, a.out, write_3dm=a.w3dm, write_svg=True, rings=a.rings)
     log(ev.summary(m))
-    log(f"written         : placements.json, metrics.json, result.svg{', result.3dm' if a.w3dm else ''} in "
-        f"{os.path.abspath(a.out)}")
+    log(f"written         : placements.json, metrics.json, result.svg{', result.3dm' if a.w3dm else ''} in {os.path.abspath(a.out)}")
 
 
 if __name__ == "__main__":

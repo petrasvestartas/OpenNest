@@ -8,6 +8,7 @@ the stack, inlined or called). --callers NAME prints instead the call chains tha
 contains NAME. --phases prints one table of the solver's phases: every sample goes to the first phase of PHASES
 with a function on its stack.
 """
+
 import argparse
 import collections
 import re
@@ -17,17 +18,19 @@ import subprocess
 def symbolize(binary, pcs):
     """pc -> list of (function, file:line), innermost inlined frame first."""
     pcs = sorted(pcs)
-    out = subprocess.run(["addr2line", "-f", "-i", "-C", "-a", "-e", binary] + [hex(p) for p in pcs],
-                         capture_output=True, text=True, check=True).stdout.splitlines()
+    out = subprocess.run(["addr2line", "-f", "-i", "-C", "-a", "-e", binary] + [hex(p) for p in pcs], capture_output=True, text=True, check=True).stdout.splitlines()
     table, cur, i = {}, None, 0
     while i < len(out):
         if out[i].startswith("0x"):
-            cur = int(out[i], 16); table[cur] = []; i += 1
+            cur = int(out[i], 16)
+            table[cur] = []
+            i += 1
         else:
             fn = re.sub(r"\(.*", "", out[i]).replace("nest_physics::", "").replace("nest::", "")
             loc = out[i + 1].split(" ")[0]
             loc = "/".join(loc.split("/")[-2:])
-            table[cur].append((fn, loc)); i += 2
+            table[cur].append((fn, loc))
+            i += 2
     return table
 
 
@@ -42,10 +45,16 @@ PHASES = [
     ("sampling and descent, other", ["search_placement", "refine_coord_desc", "UniformBBoxSampler"]),
     ("quadtree updates (register, remove)", ["register_obstacle", "deregister", "QuadtreeObstacle"]),
     ("pair-loss matrix (updates, weights, copies)", ["OverlapTracker"]),
-    ("layout snapshots and restores", ["Layout::save", "Layout::restore", "from_snapshot", "StripProblem::save", "StripProblem::restore", "CollisionEngine::restore", "ProgressListener"]),
+    (
+        "layout snapshots and restores",
+        ["Layout::save", "Layout::restore", "from_snapshot", "StripProblem::save", "StripProblem::restore", "CollisionEngine::restore", "ProgressListener"],
+    ),
     ("strip width changes", ["change_strip_width", "to_container", "swap_container"]),
     ("part preparation (poles, simplification)", ["build_part", "Part::make", "simplify", "generate_surrogate"]),
-    ("passes after the nest (compaction, gap fill, checks)", ["compact_left", "fill_sheet_gaps", "fill_cavities", "brute_overlap", "verify_layout", "contact_skin", "shrink_verified"]),
+    (
+        "passes after the nest (compaction, gap fill, checks)",
+        ["compact_left", "fill_sheet_gaps", "fill_cavities", "brute_overlap", "verify_layout", "contact_skin", "shrink_verified"],
+    ),
     ("separation loop, other", ["relax_parts", "relax_round", "Relaxer", "WorkerPool"]),
 ]
 
@@ -72,12 +81,13 @@ def short(fn):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("binary"); ap.add_argument("samples")
+    ap.add_argument("binary")
+    ap.add_argument("samples")
     ap.add_argument("--top", type=int, default=40)
     ap.add_argument("--callers")
     ap.add_argument("--phases", action="store_true")
     a = ap.parse_args()
-    stacks = [[int(x, 16) for x in l.split()] for l in open(a.samples) if l.strip()]
+    stacks = [[int(x, 16) for x in line.split()] for line in open(a.samples) if line.strip()]
     table = symbolize(a.binary, {pc for s in stacks for pc in s})
     n = len(stacks)
     if a.phases:
@@ -89,7 +99,7 @@ def main():
             names = [fn for pc in s for fn, _ in table.get(pc, [])]
             hit = [i for i, fn in enumerate(names) if a.callers in fn]
             if hit:
-                chains[" <- ".join(dict.fromkeys(short(fn) for fn in names[hit[0]:hit[0] + 7]))] += 1
+                chains[" <- ".join(dict.fromkeys(short(fn) for fn in names[hit[0] : hit[0] + 7]))] += 1
         print(f"== call chains of *{a.callers}*: {sum(chains.values())} of {n} samples ({100.0 * sum(chains.values()) / n:.2f} %)")
         for k, v in chains.most_common(a.top):
             print(f"{100.0 * v / n:6.2f} %  {k}")
@@ -103,8 +113,7 @@ def main():
         self_line[f"{frames[0][0]}  {frames[0][1]}"] += 1
         for fn in {f for f, _ in frames}:
             incl[fn] += 1
-    for title, c in (("self time per function (inlined code charged to itself)", self_fn),
-                     ("self time per source line", self_line), ("inclusive time per function", incl)):
+    for title, c in (("self time per function (inlined code charged to itself)", self_fn), ("self time per source line", self_line), ("inclusive time per function", incl)):
         print(f"\n== {title}: {n} samples")
         for k, v in c.most_common(a.top):
             print(f"{100.0 * v / n:6.2f} %  {k}")

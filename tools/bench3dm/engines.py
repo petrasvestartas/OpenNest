@@ -19,6 +19,7 @@ C ABIs mirrored here (keep in sync):
                                                  np_last_prio, np_cancel ...)
   src/cpp/nfp/capi/nfp_nest_capi.h     (NfpParams, nfp_nest, nfp_cancel ...)
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,7 +31,10 @@ import os
 import sys
 import threading
 import time
-from ctypes import POINTER, c_double, c_int, c_longlong
+from ctypes import POINTER
+from ctypes import c_double
+from ctypes import c_int
+from ctypes import c_longlong
 from pathlib import Path
 
 import numpy as np
@@ -61,9 +65,10 @@ EXIT_OK, EXIT_FAIL, EXIT_CANCELLED = 0, 1, 124
 # ----------------------------------------------------------------------------------------------------
 class NpParams(ctypes.Structure):
     """Mirror of `struct NpParams` (nest_physics_capi.h). Natural x64 alignment, sizeof 80."""
+
     _fields_ = [
         ("num_rotations", c_int),
-        ("spacing", c_double),             # IGNORED by the engine (host pre-offsets)
+        ("spacing", c_double),  # IGNORED by the engine (host pre-offsets)
         ("simplify_tolerance", c_double),
         ("seed", c_int),
         ("time_budget_secs", c_double),
@@ -74,13 +79,14 @@ class NpParams(ctypes.Structure):
         ("part_holes_mode", c_int),
         ("pole_max", c_int),
         ("final_compact", c_int),
-        ("fit_mode", c_int),               # 0 fewest sheets, 1 one sheet, 2 global bin pack, 3 group & fill
-        ("n_threads", c_int),              # fit_mode 3 portfolio threads (0 -> 4); former tail padding, sizeof stays 80
+        ("fit_mode", c_int),  # 0 fewest sheets, 1 one sheet, 2 global bin pack, 3 group & fill
+        ("n_threads", c_int),  # fit_mode 3 portfolio threads (0 -> 4); former tail padding, sizeof stays 80
     ]
 
 
 class NfpParams(ctypes.Structure):
     """Mirror of `struct NfpParams` (nfp_nest_capi.h). Natural x64 alignment, sizeof 152."""
+
     _fields_ = [
         ("placementType", c_int),
         ("rotations", c_int),
@@ -118,23 +124,57 @@ class NfpParams(ctypes.Structure):
 
 class NfpOptions(ctypes.Structure):
     """Mirror of `struct NfpOptions` (nfp_nest_capi.h)."""
+
     _fields_ = [("structSize", c_int), ("inputOrder", c_int)]
 
 
 # Expected x64 offsets, derived by hand from the C headers (natural alignment).
 NP_OFFSETS = {
-    "num_rotations": 0, "spacing": 8, "simplify_tolerance": 16, "seed": 24, "time_budget_secs": 32,
-    "iter_budget": 40, "iter_mode": 48, "max_sheets": 52, "n_starts": 56, "part_holes_mode": 60,
-    "pole_max": 64, "final_compact": 68, "fit_mode": 72, "n_threads": 76,
+    "num_rotations": 0,
+    "spacing": 8,
+    "simplify_tolerance": 16,
+    "seed": 24,
+    "time_budget_secs": 32,
+    "iter_budget": 40,
+    "iter_mode": 48,
+    "max_sheets": 52,
+    "n_starts": 56,
+    "part_holes_mode": 60,
+    "pole_max": 64,
+    "final_compact": 68,
+    "fit_mode": 72,
+    "n_threads": 76,
 }
 NFP_OFFSETS = {
-    "placementType": 0, "rotations": 4, "mutationRate": 8, "populationSize": 12, "seed": 16,
-    "curveTolerance": 24, "clipperScale": 32, "spacing": 40, "sheetSpacing": 48, "rotationLimit": 56,
-    "useHoles": 64, "exploreConcave": 68, "clipByHull": 72, "clipByRects": 76, "simplify": 80,
-    "mode": 84, "generations": 88, "numSeeds": 92, "useParallel": 96, "timeBudgetSecs": 104,
-    "maxSheets": 112, "edgeSamples": 116, "compactionPasses": 120, "tryAllRotations": 124,
-    "exactNfp": 128, "stagnationGens": 132, "exactVoids": 136,
-    "smartRotations": 140, "rotationTiltDeg": 144,
+    "placementType": 0,
+    "rotations": 4,
+    "mutationRate": 8,
+    "populationSize": 12,
+    "seed": 16,
+    "curveTolerance": 24,
+    "clipperScale": 32,
+    "spacing": 40,
+    "sheetSpacing": 48,
+    "rotationLimit": 56,
+    "useHoles": 64,
+    "exploreConcave": 68,
+    "clipByHull": 72,
+    "clipByRects": 76,
+    "simplify": 80,
+    "mode": 84,
+    "generations": 88,
+    "numSeeds": 92,
+    "useParallel": 96,
+    "timeBudgetSecs": 104,
+    "maxSheets": 112,
+    "edgeSamples": 116,
+    "compactionPasses": 120,
+    "tryAllRotations": 124,
+    "exactNfp": 128,
+    "stagnationGens": 132,
+    "exactVoids": 136,
+    "smartRotations": 140,
+    "rotationTiltDeg": 144,
 }
 assert ctypes.sizeof(NpParams) == 80, f"sizeof(NpParams) = {ctypes.sizeof(NpParams)} != 80"
 assert ctypes.sizeof(NfpParams) == 152, f"sizeof(NfpParams) = {ctypes.sizeof(NfpParams)} != 152"
@@ -212,9 +252,7 @@ def find_dll(kind: str, override=None) -> dict:
         if p.is_file():
             p = p.resolve()
             st = p.stat()
-            return {"path": str(p), "sha256": sha256_file(p),
-                    "mtime": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(st.st_mtime)),
-                    "source": src}
+            return {"path": str(p), "sha256": sha256_file(p), "mtime": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(st.st_mtime)), "source": src}
         if src == "override" or src.startswith("env:"):
             raise FileNotFoundError(f"{kind} DLL ({src}) not found: {p}")
     raise FileNotFoundError(f"{kind} DLL not found; tried: " + ", ".join(str(p) for _, p in cands))
@@ -224,7 +262,7 @@ _I = POINTER(c_int)
 _D = POINTER(c_double)
 
 NP_SYMBOLS = ["np_nest", "np_last_quality", "np_cancel", "np_cancel_reset", "np_progress"]
-NP_OPTIONAL_SYMBOLS = ["np_nest_prio", "np_last_prio"]     # E1 (part priorities); older DLLs lack them
+NP_OPTIONAL_SYMBOLS = ["np_nest_prio", "np_last_prio"]  # E1 (part priorities); older DLLs lack them
 NFP_SYMBOLS = ["nfp_nest", "nfp_cancel", "nfp_cancel_reset", "nfp_progress", "nfp_fitness"]
 
 
@@ -241,24 +279,53 @@ def _load(path: str) -> ctypes.CDLL:
 def load_np(dll_path: str) -> ctypes.CDLL:
     lib = _load(dll_path)
     lib.np_nest.argtypes = [
-        c_int, _I, _D, _I,                 # part_count, part_vertex_counts, part_xy, part_rotations
-        c_int, _I, _D, _I, _I, _D,          # sheet_count, outer vcounts, outer xy, hole counts, hole vcounts, hole xy
-        _I, _I, _D,                         # part_hole_counts, part_hole_vertex_counts, part_hole_xy
+        c_int,
+        _I,
+        _D,
+        _I,  # part_count, part_vertex_counts, part_xy, part_rotations
+        c_int,
+        _I,
+        _D,
+        _I,
+        _I,
+        _D,  # sheet_count, outer vcounts, outer xy, hole counts, hole vcounts, hole xy
+        _I,
+        _I,
+        _D,  # part_hole_counts, part_hole_vertex_counts, part_hole_xy
         POINTER(NpParams),
-        _D, _D, _D, _I, _I,                 # out_tx, out_ty, out_angle(rad), out_sheet_id, out_n_sheets
+        _D,
+        _D,
+        _D,
+        _I,
+        _I,  # out_tx, out_ty, out_angle(rad), out_sheet_id, out_n_sheets
     ]
     lib.np_nest.restype = c_int
-    if hasattr(lib, "np_nest_prio"):        # E1: np_nest + part_priority right after part_rotations
+    if hasattr(lib, "np_nest_prio"):  # E1: np_nest + part_priority right after part_rotations
         lib.np_nest_prio.argtypes = [
-            c_int, _I, _D, _I, _I,             # part_count, vcounts, xy, part_rotations, part_priority
-            c_int, _I, _D, _I, _I, _D,
-            _I, _I, _D,
+            c_int,
+            _I,
+            _D,
+            _I,
+            _I,  # part_count, vcounts, xy, part_rotations, part_priority
+            c_int,
+            _I,
+            _D,
+            _I,
+            _I,
+            _D,
+            _I,
+            _I,
+            _D,
             POINTER(NpParams),
-            _D, _D, _D, _I, _I,
+            _D,
+            _D,
+            _D,
+            _I,
+            _I,
         ]
         lib.np_nest_prio.restype = c_int
     if hasattr(lib, "np_last_prio"):
-        lib.np_last_prio.argtypes = [_I, _I, _D, _D, _I]   # mandatory, missing, placed/offered area, retries
+        lib.np_last_prio.argtypes = [_I, _I, _D, _D, _I]  # mandatory, missing, placed/offered area, retries
         lib.np_last_prio.restype = c_int
     lib.np_last_quality.argtypes = [_I, _I, _I, _I, _I]
     lib.np_last_quality.restype = c_int
@@ -274,14 +341,31 @@ def load_np(dll_path: str) -> ctypes.CDLL:
 def load_nfp(dll_path: str) -> ctypes.CDLL:
     lib = _load(dll_path)
     lib.nfp_nest.argtypes = [
-        c_int, _I, _D, _I, _I,              # part_count, vcounts, xy, quantities, rotations
-        _I, _I, _D,                         # part_hole_counts, part_hole_vertex_counts, part_hole_xy
-        c_int, _I, _D, _I, _I, _D,          # sheet_count, vcounts, xy, hole counts, hole vcounts, hole xy
+        c_int,
+        _I,
+        _D,
+        _I,
+        _I,  # part_count, vcounts, xy, quantities, rotations
+        _I,
+        _I,
+        _D,  # part_hole_counts, part_hole_vertex_counts, part_hole_xy
+        c_int,
+        _I,
+        _D,
+        _I,
+        _I,
+        _D,  # sheet_count, vcounts, xy, hole counts, hole vcounts, hole xy
         POINTER(NfpParams),
-        _D, _D, _D, _I, _I, _I, _D,         # tx, ty, angle(deg), sheet_id, part_index, n_sheets, fitness
+        _D,
+        _D,
+        _D,
+        _I,
+        _I,
+        _I,
+        _D,  # tx, ty, angle(deg), sheet_id, part_index, n_sheets, fitness
     ]
     lib.nfp_nest.restype = c_int
-    if hasattr(lib, "nfp_nest_ex"):         # missing from older libraries
+    if hasattr(lib, "nfp_nest_ex"):  # missing from older libraries
         a = lib.nfp_nest.argtypes
         lib.nfp_nest_ex.argtypes = a[:15] + [POINTER(NfpOptions)] + a[15:]
         lib.nfp_nest_ex.restype = c_int
@@ -357,7 +441,7 @@ def apply_overrides(cfg: dict, sets) -> dict:
 # ----------------------------------------------------------------------------------------------------
 def _ring(pts) -> np.ndarray:
     a = np.asarray(pts, dtype=np.float64).reshape(-1, 2)
-    if len(a) > 1 and np.array_equal(a[0], a[-1]):   # tolerate a closing duplicate
+    if len(a) > 1 and np.array_equal(a[0], a[-1]):  # tolerate a closing duplicate
         a = a[:-1]
     if len(a) < 3:
         raise ValueError(f"degenerate ring with {len(a)} vertices")
@@ -366,7 +450,7 @@ def _ring(pts) -> np.ndarray:
 
 def _i32(x) -> np.ndarray:
     a = np.ascontiguousarray(np.asarray(x, dtype=np.int32).ravel())
-    return a if a.size else np.zeros(1, dtype=np.int32)      # never hand the ABI a NULL/empty array
+    return a if a.size else np.zeros(1, dtype=np.int32)  # never hand the ABI a NULL/empty array
 
 
 def _f64(x) -> np.ndarray:
@@ -514,8 +598,8 @@ class _Progress:
 
             def loop():
                 while not self._stop.wait(self.every):
-                    print(f"[{self.label}] t={time.perf_counter() - t0:7.1f}s progress={self.fn()}",
-                          file=sys.stderr, flush=True)
+                    print(f"[{self.label}] t={time.perf_counter() - t0:7.1f}s progress={self.fn()}", file=sys.stderr, flush=True)
+
             threading.Thread(target=loop, daemon=True).start()
         return self
 
@@ -535,19 +619,50 @@ def solve_np(lib, inputs: NpInputs, params: NpParams, cap_s: float, progress: bo
         if prio is not None:
             if not hasattr(lib, "np_nest_prio"):
                 raise RuntimeError("inputs.prio is set but this nest_physics.dll has no np_nest_prio (pre-E1 build)")
-            rc = lib.np_nest_prio(n, _pi(inputs.pvc), _pd(inputs.pxy), _pi(inputs.prot), _pi(prio),
-                                  inputs.sheet_count, _pi(inputs.sovc), _pd(inputs.soxy), _pi(inputs.shc),
-                                  _pi(inputs.hvc), _pd(inputs.hxy),
-                                  _pi(inputs.phc), _pi(inputs.phvc), _pd(inputs.phxy),
-                                  ctypes.byref(params),
-                                  _pd(tx), _pd(ty), _pd(ang), _pi(sid), _pi(nsh))
+            rc = lib.np_nest_prio(
+                n,
+                _pi(inputs.pvc),
+                _pd(inputs.pxy),
+                _pi(inputs.prot),
+                _pi(prio),
+                inputs.sheet_count,
+                _pi(inputs.sovc),
+                _pd(inputs.soxy),
+                _pi(inputs.shc),
+                _pi(inputs.hvc),
+                _pd(inputs.hxy),
+                _pi(inputs.phc),
+                _pi(inputs.phvc),
+                _pd(inputs.phxy),
+                ctypes.byref(params),
+                _pd(tx),
+                _pd(ty),
+                _pd(ang),
+                _pi(sid),
+                _pi(nsh),
+            )
         else:
-            rc = lib.np_nest(n, _pi(inputs.pvc), _pd(inputs.pxy), _pi(inputs.prot),
-                             inputs.sheet_count, _pi(inputs.sovc), _pd(inputs.soxy), _pi(inputs.shc),
-                             _pi(inputs.hvc), _pd(inputs.hxy),
-                             _pi(inputs.phc), _pi(inputs.phvc), _pd(inputs.phxy),
-                             ctypes.byref(params),
-                             _pd(tx), _pd(ty), _pd(ang), _pi(sid), _pi(nsh))
+            rc = lib.np_nest(
+                n,
+                _pi(inputs.pvc),
+                _pd(inputs.pxy),
+                _pi(inputs.prot),
+                inputs.sheet_count,
+                _pi(inputs.sovc),
+                _pd(inputs.soxy),
+                _pi(inputs.shc),
+                _pi(inputs.hvc),
+                _pd(inputs.hxy),
+                _pi(inputs.phc),
+                _pi(inputs.phvc),
+                _pd(inputs.phxy),
+                ctypes.byref(params),
+                _pd(tx),
+                _pd(ty),
+                _pd(ang),
+                _pi(sid),
+                _pi(nsh),
+            )
         wall = time.perf_counter() - t0
     q = [c_int(-1) for _ in range(5)]
     clean = lib.np_last_quality(*[ctypes.byref(x) for x in q])
@@ -561,13 +676,22 @@ def solve_np(lib, inputs: NpInputs, params: NpParams, cap_s: float, progress: bo
         quality["mandatory"], quality["mandatory_missing"] = pm.value, pmiss.value
         quality["prio_retries"] = pr.value
         quality["placed_area"], quality["offered_area"] = pa.value, po.value
-    return {"rc": int(rc), "ok": rc == 0, "wall_s": wall, "tx": tx, "ty": ty, "angle_rad": ang,
-            "sheet": sid, "n_sheets": int(nsh[0]), "quality": quality, "rounds": rounds,
-            "cancelled": bool(timer.fired or quality["cancelled"] == 1)}
+    return {
+        "rc": int(rc),
+        "ok": rc == 0,
+        "wall_s": wall,
+        "tx": tx,
+        "ty": ty,
+        "angle_rad": ang,
+        "sheet": sid,
+        "n_sheets": int(nsh[0]),
+        "quality": quality,
+        "rounds": rounds,
+        "cancelled": bool(timer.fired or quality["cancelled"] == 1),
+    }
 
 
-def solve_np_warm(lib, inputs: NpInputs, params: NpParams, warm_placements: dict,
-                  cap_s: float, progress: bool = False) -> dict:
+def solve_np_warm(lib, inputs: NpInputs, params: NpParams, warm_placements: dict, cap_s: float, progress: bool = False) -> dict:
     """Opt-in complete one-sheet repair, starting from movable incumbent transforms.
 
     Seeds are keyed by part ID (quantity one) or (part ID, copy index). Missing
@@ -578,8 +702,7 @@ def solve_np_warm(lib, inputs: NpInputs, params: NpParams, warm_placements: dict
     if not hasattr(lib, "np_nest_warm_one"):
         raise RuntimeError("this DLL does not export np_nest_warm_one")
     fn = lib.np_nest_warm_one
-    fn.argtypes = list(lib.np_nest.argtypes[:4]) + [POINTER(c_int), POINTER(c_double),
-                    POINTER(c_double), POINTER(c_double)] + list(lib.np_nest.argtypes[4:])
+    fn.argtypes = list(lib.np_nest.argtypes[:4]) + [POINTER(c_int), POINTER(c_double), POINTER(c_double), POINTER(c_double)] + list(lib.np_nest.argtypes[4:])
     fn.restype = c_int
     n = inputs.part_count
     present = np.zeros(n, dtype=np.int32)
@@ -606,11 +729,31 @@ def solve_np_warm(lib, inputs: NpInputs, params: NpParams, warm_placements: dict
     lib.np_cancel_reset()
     with _CapTimer(cap_s, lib.np_cancel) as timer, _Progress(progress, lib.np_progress, "np-warm"):
         t0 = time.perf_counter()
-        rc = fn(n, _pi(inputs.pvc), _pd(inputs.pxy), _pi(inputs.prot),
-                _pi(present), _pd(seed_x), _pd(seed_y), _pd(seed_a),
-                inputs.sheet_count, _pi(inputs.sovc), _pd(inputs.soxy), _pi(inputs.shc),
-                _pi(inputs.hvc), _pd(inputs.hxy), _pi(inputs.phc), _pi(inputs.phvc), _pd(inputs.phxy),
-                ctypes.byref(params), _pd(tx), _pd(ty), _pd(ang), _pi(sid), _pi(nsh))
+        rc = fn(
+            n,
+            _pi(inputs.pvc),
+            _pd(inputs.pxy),
+            _pi(inputs.prot),
+            _pi(present),
+            _pd(seed_x),
+            _pd(seed_y),
+            _pd(seed_a),
+            inputs.sheet_count,
+            _pi(inputs.sovc),
+            _pd(inputs.soxy),
+            _pi(inputs.shc),
+            _pi(inputs.hvc),
+            _pd(inputs.hxy),
+            _pi(inputs.phc),
+            _pi(inputs.phvc),
+            _pd(inputs.phxy),
+            ctypes.byref(params),
+            _pd(tx),
+            _pd(ty),
+            _pd(ang),
+            _pi(sid),
+            _pi(nsh),
+        )
         wall = time.perf_counter() - t0
     q = [c_int(-1) for _ in range(5)]
     clean = lib.np_last_quality(*[ctypes.byref(x) for x in q])
@@ -618,9 +761,19 @@ def solve_np_warm(lib, inputs: NpInputs, params: NpParams, warm_placements: dict
     lib.np_cancel_reset()
     quality = dict(zip(["overlap_pairs", "oob", "unplaced", "cancelled", "demoted"], [x.value for x in q]))
     quality["clean"] = int(clean)
-    return {"rc": int(rc), "ok": rc == 0, "wall_s": wall, "tx": tx, "ty": ty, "angle_rad": ang,
-            "sheet": sid, "n_sheets": int(nsh[0]), "quality": quality, "rounds": rounds,
-            "cancelled": bool(timer.fired or quality["cancelled"] == 1)}
+    return {
+        "rc": int(rc),
+        "ok": rc == 0,
+        "wall_s": wall,
+        "tx": tx,
+        "ty": ty,
+        "angle_rad": ang,
+        "sheet": sid,
+        "n_sheets": int(nsh[0]),
+        "quality": quality,
+        "rounds": rounds,
+        "cancelled": bool(timer.fired or quality["cancelled"] == 1),
+    }
 
 
 def solve_nfp(lib, inputs: NfpInputs, params: NfpParams, cap_s: float, progress: bool = False) -> dict:
@@ -636,19 +789,49 @@ def solve_nfp(lib, inputs: NfpInputs, params: NfpParams, cap_s: float, progress:
         nest, options = lib.nfp_nest, []
         if params.inputOrder:
             nest, options = lib.nfp_nest_ex, [ctypes.byref(NfpOptions(ctypes.sizeof(NfpOptions), 1))]
-        placed = nest(inputs.part_count, _pi(inputs.pvc), _pd(inputs.pxy), _pi(inputs.pq),
-                      _pi(inputs.prot), _pi(inputs.phc), _pi(inputs.phvc), _pd(inputs.phxy),
-                      inputs.sheet_count, _pi(inputs.svc), _pd(inputs.sxy), _pi(inputs.shc),
-                      _pi(inputs.shvc), _pd(inputs.shxy),
-                      ctypes.byref(params), *options,
-                      _pd(tx), _pd(ty), _pd(ang), _pi(sid), _pi(pidx), _pi(nsh), _pd(fit))
+        placed = nest(
+            inputs.part_count,
+            _pi(inputs.pvc),
+            _pd(inputs.pxy),
+            _pi(inputs.pq),
+            _pi(inputs.prot),
+            _pi(inputs.phc),
+            _pi(inputs.phvc),
+            _pd(inputs.phxy),
+            inputs.sheet_count,
+            _pi(inputs.svc),
+            _pd(inputs.sxy),
+            _pi(inputs.shc),
+            _pi(inputs.shvc),
+            _pd(inputs.shxy),
+            ctypes.byref(params),
+            *options,
+            _pd(tx),
+            _pd(ty),
+            _pd(ang),
+            _pi(sid),
+            _pi(pidx),
+            _pi(nsh),
+            _pd(fit),
+        )
         wall = time.perf_counter() - t0
     gens = int(lib.nfp_progress())
     lib.nfp_cancel_reset()
-    return {"rc": int(placed), "ok": placed >= 0, "wall_s": wall, "tx": tx, "ty": ty,
-            "angle_rad": np.radians(ang), "sheet": sid, "part_index": pidx,
-            "n_sheets": int(nsh[0]), "fitness": float(fit[0]), "placed": int(placed),
-            "generations_done": gens, "cancelled": bool(timer.fired)}
+    return {
+        "rc": int(placed),
+        "ok": placed >= 0,
+        "wall_s": wall,
+        "tx": tx,
+        "ty": ty,
+        "angle_rad": np.radians(ang),
+        "sheet": sid,
+        "part_index": pidx,
+        "n_sheets": int(nsh[0]),
+        "fitness": float(fit[0]),
+        "placed": int(placed),
+        "generations_done": gens,
+        "cancelled": bool(timer.fired),
+    }
 
 
 # ----------------------------------------------------------------------------------------------------
@@ -656,11 +839,10 @@ def solve_nfp(lib, inputs: NfpInputs, params: NfpParams, cap_s: float, progress:
 # ----------------------------------------------------------------------------------------------------
 def _f(x) -> float:
     x = float(x)
-    return 0.0 if x == 0.0 else x          # drop -0.0 so identical layouts serialise identically
+    return 0.0 if x == 0.0 else x  # drop -0.0 so identical layouts serialise identically
 
 
-def to_placements(engine: str, instance_path: str, cfg: dict, seed: int, dll: dict, inputs, res: dict,
-                  params) -> dict:
+def to_placements(engine: str, instance_path: str, cfg: dict, seed: int, dll: dict, inputs, res: dict, params) -> dict:
     instances = []
     if engine == ENGINE_NP:
         keys = list(inputs.copies)
@@ -674,13 +856,10 @@ def to_placements(engine: str, instance_path: str, cfg: dict, seed: int, dll: di
             pid = inputs.part_ids[pi]
             keys.append((pid, counter.get(pid, 0)))
             counter[pid] = counter.get(pid, 0) + 1
-        report = {"rc": res["rc"], "placed": res["placed"], "fitness": res["fitness"],
-                  "n_sheets": res["n_sheets"], "generations_done": res["generations_done"]}
+        report = {"rc": res["rc"], "placed": res["placed"], "fitness": res["fitness"], "n_sheets": res["n_sheets"], "generations_done": res["generations_done"]}
     for k, (pid, c) in enumerate(keys):
         s = int(res["sheet"][k])
-        instances.append({"part": pid, "copy": c, "sheet": s if s >= 0 else -1,
-                          "tx": _f(res["tx"][k]), "ty": _f(res["ty"][k]),
-                          "angle_rad": _f(res["angle_rad"][k])})
+        instances.append({"part": pid, "copy": c, "sheet": s if s >= 0 else -1, "tx": _f(res["tx"][k]), "ty": _f(res["ty"][k]), "angle_rad": _f(res["angle_rad"][k])})
     used = sorted({i["sheet"] for i in instances if i["sheet"] >= 0})
     n_sheets = res["n_sheets"] if res["n_sheets"] > 0 else len(used)
     return {
@@ -705,9 +884,20 @@ def to_placements(engine: str, instance_path: str, cfg: dict, seed: int, dll: di
 def validate_placements(doc: dict, instance=None) -> list:
     """Minimal schema check; returns a list of problems (empty = valid)."""
     errs = []
-    req = {"schema": str, "instance": str, "engine": str, "config": str, "seed": int, "dll": dict,
-           "wall_s": (int, float), "cancelled": bool, "engine_report": dict, "frame": str,
-           "n_sheets": int, "instances": list}
+    req = {
+        "schema": str,
+        "instance": str,
+        "engine": str,
+        "config": str,
+        "seed": int,
+        "dll": dict,
+        "wall_s": (int, float),
+        "cancelled": bool,
+        "engine_report": dict,
+        "frame": str,
+        "n_sheets": int,
+        "instances": list,
+    }
     for k, t in req.items():
         if k not in doc:
             errs.append(f"missing key '{k}'")
@@ -728,8 +918,7 @@ def validate_placements(doc: dict, instance=None) -> list:
         errs.append("engine_report.np_last_quality missing")
     seen = set()
     for i, it in enumerate(doc["instances"]):
-        for k, t in (("part", int), ("copy", int), ("sheet", int), ("tx", float), ("ty", float),
-                     ("angle_rad", float)):
+        for k, t in (("part", int), ("copy", int), ("sheet", int), ("tx", float), ("ty", float), ("angle_rad", float)):
             v = it.get(k)
             if not isinstance(v, t) or isinstance(v, bool):
                 errs.append(f"instances[{i}].{k} bad: {v!r}")
@@ -746,8 +935,7 @@ def validate_placements(doc: dict, instance=None) -> list:
     return errs
 
 
-def run(instance_path: str, config_name: str, seed: int, cap_s: float, out_dir: str,
-        dll_override=None, sets=None, progress: bool = False):
+def run(instance_path: str, config_name: str, seed: int, cap_s: float, out_dir: str, dll_override=None, sets=None, progress: bool = False):
     """Run one solve and write <out_dir>/placements.json. Returns (placements_path, doc)."""
     with open(instance_path, "r", encoding="utf-8") as f:
         instance = json.load(f)
@@ -759,14 +947,16 @@ def run(instance_path: str, config_name: str, seed: int, cap_s: float, out_dir: 
     pvals["seed"] = int(seed)
     params = params_struct(engine, pvals)
     if engine == ENGINE_NP and params.iter_mode != 0 and params.iter_budget < 500:
-        print(f"warning: iter_budget {params.iter_budget} < 500 selects the engine's fast PREVIEW profile",
-              file=sys.stderr)
+        print(f"warning: iter_budget {params.iter_budget} < 500 selects the engine's fast PREVIEW profile", file=sys.stderr)
     dll = find_dll(engine, dll_override)
     lib = load_engine(engine, dll["path"])
     inputs = flatten_np(instance, cfg) if engine == ENGINE_NP else flatten_nfp(instance, cfg)
-    print(f"[engines] {engine} config={cfg['name']} seed={seed} cap={cap_s}s sheets={inputs.sheet_count} "
-          f"({inputs.sheet_w}x{inputs.sheet_h}) parts={inputs.part_count} dll={dll['path']} "
-          f"sha256={dll['sha256'][:12]}", flush=True)
+    print(
+        f"[engines] {engine} config={cfg['name']} seed={seed} cap={cap_s}s sheets={inputs.sheet_count} "
+        f"({inputs.sheet_w}x{inputs.sheet_h}) parts={inputs.part_count} dll={dll['path']} "
+        f"sha256={dll['sha256'][:12]}",
+        flush=True,
+    )
     solve = solve_np if engine == ENGINE_NP else solve_nfp
     res = solve(lib, inputs, params, cap_s, progress)
     doc = to_placements(engine, instance_path, cfg, seed, dll, inputs, res, params)
@@ -778,9 +968,12 @@ def run(instance_path: str, config_name: str, seed: int, cap_s: float, out_dir: 
     with open(path, "w", encoding="utf-8") as f:
         json.dump(doc, f, indent=1)
     placed = sum(1 for i in doc["instances"] if i["sheet"] >= 0)
-    print(f"[engines] rc={res['rc']} wall={res['wall_s']:.2f}s n_sheets={doc['n_sheets']} "
-          f"placed={placed}/{len(doc['instances'])} cancelled={doc['cancelled']} "
-          f"report={json.dumps(doc['engine_report'])}", flush=True)
+    print(
+        f"[engines] rc={res['rc']} wall={res['wall_s']:.2f}s n_sheets={doc['n_sheets']} "
+        f"placed={placed}/{len(doc['instances'])} cancelled={doc['cancelled']} "
+        f"report={json.dumps(doc['engine_report'])}",
+        flush=True,
+    )
     return str(path), doc
 
 
@@ -837,8 +1030,7 @@ def main(argv=None) -> int:
     ap.add_argument("--cap", type=float, default=900.0, help="wall-clock cap (s) -> cooperative cancel")
     ap.add_argument("--out")
     ap.add_argument("--dll", help="explicit engine DLL path (overrides env/baseline/build)")
-    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
-                    help="override a params struct field (or 'sheets'); repeatable")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="override a params struct field (or 'sheets'); repeatable")
     ap.add_argument("--progress", action="store_true", help="print engine progress to stderr every 15 s")
     a = ap.parse_args(argv)
     if a.selftest:
@@ -849,6 +1041,7 @@ def main(argv=None) -> int:
         _, doc = run(a.instance, a.config, a.seed, a.cap, a.out, a.dll, a.set, a.progress)
     except Exception as e:  # noqa: BLE001
         import traceback
+
         traceback.print_exc()
         print(f"[engines] FAILED: {e}", file=sys.stderr)
         return EXIT_FAIL

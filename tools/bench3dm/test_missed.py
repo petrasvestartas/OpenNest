@@ -1,4 +1,5 @@
 """Tests of missed.py on layouts with places left free on purpose. Needs g++, numpy and shapely."""
+
 import math
 import random
 import shutil
@@ -19,8 +20,14 @@ def turned(ring, degrees):
 
 
 def job(parts, w=1000.0, h=600.0, spacing=0.0, margin=0.0, count=2):
-    return {"schema": "opennest.job/1", "measure": "sheets", "spacing": spacing, "margin": margin, "sheets": [{"count": count, "outer": rect(w, h), "holes": []}],
-            "parts": [{"id": k, "qty": 1, "rotations": n, "outer": o, "holes": hs} for k, (o, hs, n) in enumerate(parts)]}
+    return {
+        "schema": "opennest.job/1",
+        "measure": "sheets",
+        "spacing": spacing,
+        "margin": margin,
+        "sheets": [{"count": count, "outer": rect(w, h), "holes": []}],
+        "parts": [{"id": k, "qty": 1, "rotations": n, "outer": o, "holes": hs} for k, (o, hs, n) in enumerate(parts)],
+    }
 
 
 def at(part, sheet, x, y, degrees=0.0):
@@ -73,12 +80,13 @@ def test_every_removed_part_is_found_again():
     """Parts at any angle, close together: each one is taken out, put on a second sheet at angle 0 and must fit again."""
     import shapely
     from shapely import affinity
+
     r, parts, places, shapes = random.Random(5), [], [], []
     for _ in range(4000):
         if len(parts) == 25:
             break
         n, size = r.randint(3, 9), r.uniform(40, 160)
-        ring = [[size * r.uniform(.4, 1) * math.cos(2 * math.pi * k / n), size * r.uniform(.4, 1) * math.sin(2 * math.pi * k / n)] for k in range(n)]
+        ring = [[size * r.uniform(0.4, 1) * math.cos(2 * math.pi * k / n), size * r.uniform(0.4, 1) * math.sin(2 * math.pi * k / n)] for k in range(n)]
         a, x, y = r.uniform(0, 360), r.uniform(0, 1000), r.uniform(0, 600)
         s = affinity.translate(affinity.rotate(shapely.Polygon(ring), a, origin=(0, 0)), x, y)
         if s.is_valid and shapely.box(3, 3, 997, 597).contains(s) and all(s.distance(t) >= 3 for t in shapes):
@@ -98,6 +106,7 @@ def test_agrees_with_a_plain_search():
     """At one angle, against shapely on a fine grid of moves: a place on the grid must be found, and what is found is valid."""
     import shapely
     from shapely import affinity
+
     r, yes, no = random.Random(8), 0, 0
     for case in range(60):
         blocks = [(rect(r.uniform(140, 200), r.uniform(120, 200)), [], 1) for _ in range(9)]

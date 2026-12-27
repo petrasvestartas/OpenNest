@@ -6,6 +6,7 @@
 gaps, doubled and overlapping lines. The parts have to come back within the tolerance, and every repair has to be marked.
 Heights and planes are laid flat before, in C#.
 """
+
 import collections
 import ctypes as C
 import math
@@ -13,7 +14,8 @@ import random
 import sys
 
 import numpy as np
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import Point
+from shapely.geometry import Polygon
 
 P = C.c_void_p
 lib = C.CDLL([a for a in sys.argv[1:] if not a.startswith("--")][0])
@@ -61,7 +63,10 @@ def flat(kind, start, mid, end, tol):
 
 def run(pieces, tol=0.01, gap=0.1, keep=False):
     global dashes
-    i32 = lambda v: np.array([*v, 0], dtype=np.int32)
+
+    def i32(v):
+        return np.array([*v, 0], dtype=np.int32)
+
     a = [i32([p[0] for p in pieces]), i32([p[1] for p in pieces]), i32([len(p[2]) for p in pieces]), np.concatenate([p[2].reshape(-1) for p in pieces] + [np.zeros(1)])]
     h = lib.on_drawing_create(len(pieces), *[v.ctypes.data for v in a], tol, gap, keep)
     if not h:
@@ -78,9 +83,9 @@ def run(pieces, tol=0.01, gap=0.1, keep=False):
     for k in range(c):
         own = []
         for i in range(at, at + sizes[k]):
-            own.append(pieces[sources[i]][2][::-1 if kinds[i] & 4 else 1] if kinds[i] < 8 else flat(kinds[i], *xy[i], tol))
+            own.append(pieces[sources[i]][2][:: -1 if kinds[i] & 4 else 1] if kinds[i] < 8 else flat(kinds[i], *xy[i], tol))
             check("direction", np.allclose(own[-1][0], xy[i][0], atol=1e-6) and np.allclose(own[-1][-1], xy[i][2], atol=1e-6))
-        chains.append((int(roles[k]), int(outlines[k]), np.vstack(own), list(kinds[at:at + sizes[k]] % 4)))
+        chains.append((int(roles[k]), int(outlines[k]), np.vstack(own), list(kinds[at : at + sizes[k]] % 4)))
         at += sizes[k]
     return chains, [(int(marks[k]), places[k]) for k in range(m)]
 
@@ -101,7 +106,7 @@ def shape(rng, x, y, tol):
         n = rng.randrange(5, 9)
         v = [(w / 2 + w / 2 * math.cos(2 * math.pi * i / n) * rng.uniform(0.7, 1), h / 2 + h / 2 * math.sin(2 * math.pi * i / n) * rng.uniform(0.7, 1)) for i in range(n)]
     v = [np.array(p) + (x, y) for p in v]
-    if kind == 3:                               # a slot with round ends
+    if kind == 3:  # a slot with round ends
         r = h / 4
         a, b = np.array([x, y]), np.array([x + w, y])
         outline = [line(a + (0, -r), b + (0, -r)), arc(b, r, -math.pi / 2, math.pi / 2, tol), line(b + (0, r), a + (0, r)), arc(a, r, math.pi / 2, 3 * math.pi / 2, tol)]
@@ -120,8 +125,11 @@ def shape(rng, x, y, tol):
             q = [middle + r * np.array(p) for p in ((-0.7, -0.7), (0.7, -0.7), (0.7, 0.7), (-0.7, 0.7))]
             loops.append([line(a, b) for a, b in zip(q, q[1:] + q[:1])])
     marks = [line(middle + room * np.array([-0.5, 0.8]), middle + room * np.array([0.5, 0.8]))] if rng.random() < 0.5 else []
-    ring = lambda l: np.vstack([p[2][:-1] for p in l])
-    return loops, marks, Polygon(ring(loops[0]), [ring(l) for l in loops[1:]])
+
+    def ring(loop_part):
+        return np.vstack([p[2][:-1] for p in loop_part])
+
+    return loops, marks, Polygon(ring(loops[0]), [ring(loop_part) for loop_part in loops[1:]])
 
 
 def broken(rng, tol, gap, far):
@@ -140,7 +148,7 @@ def broken(rng, tol, gap, far):
                     p[2][1] += d / np.linalg.norm(d) * rng.uniform(0.2, 0.6) * gap * rng.choice((-1, 1))
                     closed += 1
                 if rng.random() < 0.15:
-                    pieces.append([p[0], -1, p[2][::rng.choice((-1, 1))].copy()])
+                    pieces.append([p[0], -1, p[2][:: rng.choice((-1, 1))].copy()])
                     doubled += 1
                 elif p[0] == 0 and rng.random() < 0.15:
                     # two lines that overlap
@@ -151,7 +159,7 @@ def broken(rng, tol, gap, far):
                 pieces.append(p)
         pieces += marks
     rng.shuffle(pieces)
-    return [[p[0], -1, p[2][::rng.choice((-1, 1))].copy()] for p in pieces], polygons, engraved, closed, doubled
+    return [[p[0], -1, p[2][:: rng.choice((-1, 1))].copy()] for p in pieces], polygons, engraved, closed, doubled
 
 
 def random_drawings(rng):
@@ -195,20 +203,33 @@ def paper(square, hole, roles):
     inner = rect(10, 10, 400, 277)
     ticks = [line(a, b) for x in (105, 210, 315) for a, b in (((x, 0), (x, 10)), ((x, 287), (x, 297)))] + [line((0, 148), (10, 148)), line((410, 148), (420, 148))]
     title = [line((230, 10), (230, 60)), line((230, 60), (410, 60))] + [line((230, y), (410, y)) for y in (20, 30, 45)] + [line((300, 10), (300, 60))]
-    for name, border in (("two lines and ticks", rect(0, 0, 420, 297) + inner + ticks), ("two lines and a title block", rect(0, 0, 420, 297) + inner + title),
-                         ("everything", rect(0, 0, 420, 297) + inner + ticks + title), ("one line, title block, paper size", rect(10, 10, 400, 283) + title),
-                         ("ticks on a paper size", rect(0, 0, 420, 297) + ticks)):
+    for name, border in (
+        ("two lines and ticks", rect(0, 0, 420, 297) + inner + ticks),
+        ("two lines and a title block", rect(0, 0, 420, 297) + inner + title),
+        ("everything", rect(0, 0, 420, 297) + inner + ticks + title),
+        ("one line, title block, paper size", rect(10, 10, 400, 283) + title),
+        ("ticks on a paper size", rect(0, 0, 420, 297) + ticks),
+    ):
         c, m = run(border + plate)
         parts = [Polygon(x[2]).bounds for x in c if x[0] == OUTLINE]
-        check("paper, " + name, [x for x in roles(c) if x != FRAME] == [OUTLINE, HOLE, HOLE] and np.allclose(parts[0], (100, 120, 190, 180)) and roles(c).count(FRAME) == len(border)
-              and [x[0] for x in m] == [LEFT_OUT], (name, collections.Counter(roles(c)), m))
+        check(
+            "paper, " + name,
+            [x for x in roles(c) if x != FRAME] == [OUTLINE, HOLE, HOLE]
+            and np.allclose(parts[0], (100, 120, 190, 180))
+            and roles(c).count(FRAME) == len(border)
+            and [x[0] for x in m] == [LEFT_OUT],
+            (name, collections.Counter(roles(c)), m),
+        )
         c, m = run(border + plate, keep=True)
         check("paper kept, " + name, FRAME not in roles(c) and count(m, PAPER) == 1, collections.Counter(roles(c)))
     c, m = run(rect(0, 0, 420, 297) + inner + ticks + title)
     check("a frame with nothing in it stays", FRAME not in roles(c), roles(c))
     double = rect(0, 0, 420, 297) + [[0, 77, p[2]] for p in inner]
-    for name, border, n in (("a frame with a part in its window", double, 2), ("a sheet with a part", rect(0, 0, 420, 297), 2),
-                            ("a sheet with parts in a corner", rect(0, 0, 500, 250) + [q for i in range(3) for q in rect(40 * i, 0, 40, 50)], 2)):
+    for name, border, n in (
+        ("a frame with a part in its window", double, 2),
+        ("a sheet with a part", rect(0, 0, 420, 297), 2),
+        ("a sheet with parts in a corner", rect(0, 0, 500, 250) + [q for i in range(3) for q in rect(40 * i, 0, 40, 50)], 2),
+    ):
         c, m = run(border + plate)
         check(name + " stays", FRAME not in roles(c) and not count(m, LEFT_OUT), (roles(c), m))
 
@@ -227,7 +248,14 @@ def pointers(square, hole, roles):
     check("the same without a pointer is engraved", roles(c).count(NOTE) == 0, (roles(c), m))
     c, m = run(plate + leader + [line((170, 34), (170, 166)), line((174, 30), (200, 30))])
     check("straight from hole to hole or to the edge is engraved", roles(c).count(ENGRAVING) == 2, (roles(c), m))
-    cross = [line((24, 30), (36, 30)), line((30, 24), (30, 36)), line((100, 170), (100, 176)), line((100, 170), (106, 170)), line((100, 170), (100, 164)), line((100, 170), (94, 170))]
+    cross = [
+        line((24, 30), (36, 30)),
+        line((30, 24), (30, 36)),
+        line((100, 170), (100, 176)),
+        line((100, 170), (106, 170)),
+        line((100, 170), (100, 164)),
+        line((100, 170), (94, 170)),
+    ]
     c, m = run(plate + letter + cross)
     check("centre marks", roles(c).count(NOTE) == 6 and not count(m, LOOSE_END), (roles(c), m))
     c, m = run(plate + [line((0, 30), (200, 30)), line((100, 0), (100, 200))])
@@ -243,6 +271,7 @@ def dashed(square, roles):
             step = (b - a) / n
             out += [line(a + i * step + step / np.linalg.norm(step) * gap / 2, a + (i + 1) * step - step / np.linalg.norm(step) * gap / 2) for i in range(n)]
         return out
+
     row = dashes_of([(0, 0), (60, 0), (60, 40), (0, 40)], 6, 1.4) + dashes_of([(100, 0), (140, 0), (120, 50)], 6, 1.4)
     c, m = run(row, gap=0.1)
     check("dashed outlines", roles(c) == [OPEN] * len(row) and [x[0] for x in m] == [DASHED] * 2 and dashes == 1.5, (len(row), m, dashes))
@@ -257,7 +286,9 @@ def dashed(square, roles):
 
 
 def known_cases():
-    roles = lambda c: sorted(x[0] for x in c)
+    def roles(c):
+        return sorted(x[0] for x in c)
+
     s = square(0, 0, 100)
     s[2][2][1] = (1, 100)
     c, m = run(s)
@@ -280,8 +311,13 @@ def known_cases():
     check("two parts that touch in a corner", roles(c) == [OUTLINE] * 2 and count(m, BRANCH) == 1, (roles(c), m))
     c, m = run([arc((0, 0), 50, 0, 4, 0.01), arc((0, 0), 50, 3, 2 * math.pi + 1, 0.01)])
     check("a circle of two arcs that overlap", roles(c) == [OUTLINE] and c[0][3] == [1] and abs(Polygon(c[0][2]).area - math.pi * 2500) < 5, (roles(c), m))
-    ring = lambda n, turn: [(50 * math.cos(turn + 2 * math.pi * i / n), 50 * math.sin(turn + 2 * math.pi * i / n)) for i in range(n)]
-    loose = lambda v: [line(a, b) for a, b in zip(v, v[1:])]
+
+    def ring(n, turn):
+        return [(50 * math.cos(turn + 2 * math.pi * i / n), 50 * math.sin(turn + 2 * math.pi * i / n)) for i in range(n)]
+
+    def loose(v):
+        return [line(a, b) for a, b in zip(v, v[1:])]
+
     a, b = ring(300, 0), ring(700, 0.001)
     c, m = run(loose(a + a[:1]) + loose(b + b[:1]))
     check("a circle drawn twice with different corners", roles(c) == [OUTLINE] and abs(Polygon(c[0][2]).area - math.pi * 2500) < 5, (roles(c), len(m)))
@@ -295,9 +331,26 @@ def known_cases():
     check("a line drawn twice, once with a gap", roles(c) == [OUTLINE] and abs(Polygon(c[0][2]).area - 1e4) < 1e-6, (roles(c), m))
     plate = [[1, 0, p[2]] for p in [arc((0, 0), 125, 0, 2 * math.pi, 0.01)]]
     plate[0][2][-1] = plate[0][2][0]
-    c, m = run(plate + [arc((0, 0), 110, -math.pi / 2, math.pi / 2, 0.01), line((0, 110), (168, 110)), line((168, 110), (168, -110)), line((168, -110), (0, -110)), arc((60, 0), 10, 0, math.pi, 0.01), arc((60, 0), 10, math.pi, 2 * math.pi, 0.01)])
-    check("a loop that reaches out of its part", roles(c) == [OUTLINE, HOLE, CROSSING] and count(m, CROSS) == 2 and [x[1] for x in c if x[0] == HOLE] == [[x[0] for x in c].index(OUTLINE)], (roles(c), m))
-    hole = lambda x, y, r, number: [1, number, np.vstack([(q := arc((x, y), r, 0, 2 * math.pi, 0.01)[2])[:-1], q[:1]])]
+    c, m = run(
+        plate
+        + [
+            arc((0, 0), 110, -math.pi / 2, math.pi / 2, 0.01),
+            line((0, 110), (168, 110)),
+            line((168, 110), (168, -110)),
+            line((168, -110), (0, -110)),
+            arc((60, 0), 10, 0, math.pi, 0.01),
+            arc((60, 0), 10, math.pi, 2 * math.pi, 0.01),
+        ]
+    )
+    check(
+        "a loop that reaches out of its part",
+        roles(c) == [OUTLINE, HOLE, CROSSING] and count(m, CROSS) == 2 and [x[1] for x in c if x[0] == HOLE] == [[x[0] for x in c].index(OUTLINE)],
+        (roles(c), m),
+    )
+
+    def hole(x, y, r, number):
+        return [1, number, np.vstack([(q := arc((x, y), r, 0, 2 * math.pi, 0.01)[2])[:-1], q[:1]])]
+
     turn = [(100 + 40 * math.cos(k * math.pi / 3), 100 + 40 * math.sin(k * math.pi / 3)) for k in range(6)]
     c, m = run(square(0, 0, 200) + [hole(100, 100, 40, 4)] + [hole(x, y, 4, 5 + k) for k, (x, y) in enumerate(turn)] + [hole(100, 100, 10, 11)])
     check("drill holes on a circle", roles(c) == [OUTLINE] + [HOLE] * 7 + [ENGRAVING] and count(m, CROSS) == 12, (roles(c), m))
@@ -305,9 +358,19 @@ def known_cases():
     c, m = run(leaves)
     check("a pointer from inside to outside", roles(c) == [OUTLINE, NOTE] and not m, (roles(c), m))
     c, m = run(leaves, keep=True)
-    ends = lambda role: sorted((round(x, 6), round(y, 6)) for v in c if v[0] == role for x, y in (v[2][0], v[2][-1]))
-    check("an engraving that leaves its part", roles(c) == [OUTLINE, ENGRAVING, OPEN] and ends(ENGRAVING) == [(50, 50), (50, 100)] and ends(OPEN) == [(50, 100), (50, 120)]
-          and count(m, CROSS) == 1 and not count(m, LOOSE_END), (roles(c), m))
+
+    def ends(role):
+        return sorted((round(x, 6), round(y, 6)) for v in c if v[0] == role for x, y in (v[2][0], v[2][-1]))
+
+    check(
+        "an engraving that leaves its part",
+        roles(c) == [OUTLINE, ENGRAVING, OPEN]
+        and ends(ENGRAVING) == [(50, 50), (50, 100)]
+        and ends(OPEN) == [(50, 100), (50, 120)]
+        and count(m, CROSS) == 1
+        and not count(m, LOOSE_END),
+        (roles(c), m),
+    )
     c, m = run(square(0, 0, 100) + [line((50, 50), (50, 101)), line((-20, 30), (120, 30))])
     check("a line a little too long and a bending line", roles(c) == [OUTLINE, ENGRAVING, ENGRAVING, OPEN, OPEN, OPEN], (roles(c), m))
     c, m = run([arc((0, 0), 50, 0, 3, 0.01), arc((0, 0), 50, 3, 2 * math.pi, 0.01), arc((40, 0), 30, math.pi / 2 - 0.3, 3 * math.pi / 2 + 0.3, 0.01)])
@@ -331,13 +394,18 @@ def known_cases():
     check("not a number", run([line((0, 0), (math.nan, 0))]) is None)
     many = [p for i in range(40) for k in range(25) for p in square(120 * i, 120 * k, 100)]
     import time
+
     start = time.perf_counter()
     c, m = run(many)
     took = time.perf_counter() - start
     check("1000 squares", len(c) == 1000 and not m and took < 3, (len(c), took))
     rng = random.Random(5)
     spots = [(rng.uniform(0, 3000), rng.uniform(0, 3000)) for _ in range(20000)]
-    busy = square(-10, -10, 3100) + [hole(60 * i + 20, 60 * k + 20, 5, 1000 + 50 * i + k) for i in range(50) for k in range(50)] + [line(p, (p[0] + rng.uniform(-9, 9), p[1] + 9)) for p in spots]
+    busy = (
+        square(-10, -10, 3100)
+        + [hole(60 * i + 20, 60 * k + 20, 5, 1000 + 50 * i + k) for i in range(50) for k in range(50)]
+        + [line(p, (p[0] + rng.uniform(-9, 9), p[1] + 9)) for p in spots]
+    )
     start = time.process_time()
     c, m = run(busy)
     late = time.process_time() - start

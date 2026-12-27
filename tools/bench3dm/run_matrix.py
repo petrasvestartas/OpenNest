@@ -16,6 +16,7 @@ Outputs:
                                smallest remnant_used_width, then shortest wall)
   <out>/repeat_check.json      with --repeat-check: first seed run twice per config, instances compared
 """
+
 from __future__ import annotations
 
 import argparse
@@ -30,15 +31,36 @@ import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))   # -I drops the script dir from sys.path
+sys.path.insert(0, str(HERE))  # -I drops the script dir from sys.path
 
 import engines  # noqa: E402
 
-CSV_FIELDS = ["engine", "config", "seed", "sheets", "util_per_sheet", "total_util", "remnant_used_width",
-              "total_used_width", "overlaps", "clearance_violations", "oob_parts", "parts_in_holes",
-              "placed", "total", "cancelled", "wall_s", "score", "dll_sha256", "cpu_count", "ts",
-              # extras (after the fixed columns)
-              "exit_code", "eval_error", "run_dir"]
+CSV_FIELDS = [
+    "engine",
+    "config",
+    "seed",
+    "sheets",
+    "util_per_sheet",
+    "total_util",
+    "remnant_used_width",
+    "total_used_width",
+    "overlaps",
+    "clearance_violations",
+    "oob_parts",
+    "parts_in_holes",
+    "placed",
+    "total",
+    "cancelled",
+    "wall_s",
+    "score",
+    "dll_sha256",
+    "cpu_count",
+    "ts",
+    # extras (after the fixed columns)
+    "exit_code",
+    "eval_error",
+    "run_dir",
+]
 HARD_KILL_GRACE_S = 60.0
 
 
@@ -60,15 +82,13 @@ def _kill_tree(p) -> None:
             pass
 
 
-def run_engine_subprocess(instance: str, config: str, seed: int, cap: float, run_dir: Path,
-                          dll: str | None, sets: list) -> int:
+def run_engine_subprocess(instance: str, config: str, seed: int, cap: float, run_dir: Path, dll: str | None, sets: list) -> int:
     """One engines.py solve in a subprocess. Returns its exit code (124 = cap cancel or hard kill)."""
     run_dir.mkdir(parents=True, exist_ok=True)
     stale = run_dir / "placements.json"
     if stale.exists():
         stale.unlink()
-    cmd = [sys.executable, "-I", str(HERE / "engines.py"), "--instance", instance, "--config", config,
-           "--seed", str(seed), "--cap", str(cap), "--out", str(run_dir)]
+    cmd = [sys.executable, "-I", str(HERE / "engines.py"), "--instance", instance, "--config", config, "--seed", str(seed), "--cap", str(cap), "--out", str(run_dir)]
     if dll:
         cmd += ["--dll", dll]
     for s in sets or []:
@@ -80,8 +100,7 @@ def run_engine_subprocess(instance: str, config: str, seed: int, cap: float, run
     with open(run_dir / "engine_stdout.txt", "w", encoding="utf-8", errors="replace") as fo:
         fo.write("$ " + subprocess.list2cmdline(cmd) + "\n")
         fo.flush()
-        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=fo, stderr=subprocess.STDOUT, env=env,
-                             **popen_kw)
+        p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=fo, stderr=subprocess.STDOUT, env=env, **popen_kw)
         try:
             rc = p.wait(timeout=cap + HARD_KILL_GRACE_S)
         except subprocess.TimeoutExpired:
@@ -102,6 +121,7 @@ def _evaluate_files():
     global _EVAL
     if _EVAL is None:
         from evaluate import evaluate_files  # noqa: PLC0415  (lazy: written by the geometry half)
+
         _EVAL = evaluate_files
     return _EVAL
 
@@ -113,6 +133,7 @@ def _best_key(row: dict) -> tuple:
             return float(v)
         except (TypeError, ValueError):
             return default
+
     unplaced = num("total", 0) - num("placed", 0)
     defects = num("overlaps", 0) + num("clearance_violations", 0) + num("oob_parts", 0)
     return (unplaced, defects, num("sheets"), num("remnant_used_width"), num("wall_s"))
@@ -142,11 +163,18 @@ def one_run(a, cfg_name: str, engine: str, seed: int, run_dir: Path) -> tuple:
     proc_wall = time.perf_counter() - t0
     pj = run_dir / "placements.json"
     doc = json.loads(pj.read_text(encoding="utf-8")) if pj.is_file() else None
-    row = {"engine": engine, "config": cfg_name, "seed": seed, "cpu_count": os.cpu_count(),
-           "ts": time.strftime("%Y-%m-%dT%H:%M:%S"), "exit_code": rc, "run_dir": str(run_dir),
-           "cancelled": rc == 124 or bool(doc and doc.get("cancelled")),
-           "wall_s": doc["wall_s"] if doc else round(proc_wall, 3),
-           "dll_sha256": doc["dll"]["sha256"] if doc else ""}
+    row = {
+        "engine": engine,
+        "config": cfg_name,
+        "seed": seed,
+        "cpu_count": os.cpu_count(),
+        "ts": time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "exit_code": rc,
+        "run_dir": str(run_dir),
+        "cancelled": rc == 124 or bool(doc and doc.get("cancelled")),
+        "wall_s": doc["wall_s"] if doc else round(proc_wall, 3),
+        "dll_sha256": doc["dll"]["sha256"] if doc else "",
+    }
     if doc:
         row["sheets"] = doc["n_sheets"]
         row["placed"] = sum(1 for i in doc["instances"] if i["sheet"] >= 0)
@@ -154,15 +182,22 @@ def one_run(a, cfg_name: str, engine: str, seed: int, run_dir: Path) -> tuple:
         try:
             m = _evaluate_files()(a.instance, str(pj), str(run_dir), write_3dm=False, write_svg=True)
             (run_dir / "metrics.json").write_text(json.dumps(m, indent=1, default=str), encoding="utf-8")
-            row.update({
-                "sheets": m.get("n_sheets", row["sheets"]),
-                "util_per_sheet": m.get("util_per_sheet"), "total_util": m.get("total_util"),
-                "remnant_used_width": m.get("remnant_used_width"), "total_used_width": m.get("total_used_width"),
-                "overlaps": m.get("overlap_pairs"), "clearance_violations": m.get("clearance_violations"),
-                "oob_parts": m.get("oob_parts"), "parts_in_holes": m.get("parts_in_holes"),
-                "placed": m.get("placed", row["placed"]), "total": m.get("total", row["total"]),
-                "score": m.get("score"),
-            })
+            row.update(
+                {
+                    "sheets": m.get("n_sheets", row["sheets"]),
+                    "util_per_sheet": m.get("util_per_sheet"),
+                    "total_util": m.get("total_util"),
+                    "remnant_used_width": m.get("remnant_used_width"),
+                    "total_used_width": m.get("total_used_width"),
+                    "overlaps": m.get("overlap_pairs"),
+                    "clearance_violations": m.get("clearance_violations"),
+                    "oob_parts": m.get("oob_parts"),
+                    "parts_in_holes": m.get("parts_in_holes"),
+                    "placed": m.get("placed", row["placed"]),
+                    "total": m.get("total", row["total"]),
+                    "score": m.get("score"),
+                }
+            )
         except Exception as e:  # noqa: BLE001
             row["eval_error"] = f"{type(e).__name__}: {e}"
     else:
@@ -174,21 +209,21 @@ def summarize(rows: list) -> None:
     by = {}
     for r in rows:
         by.setdefault(r["config"], []).append(r)
-    hdr = f"{'config':<14}{'engine':<10}{'runs':>5}{'sheets med':>11}{'min':>5}{'max':>5}" \
-          f"{'best remnant':>14}{'wall med s':>11}{'defects':>9}{'unplaced':>9}{'cancel':>7}"
+    hdr = f"{'config':<14}{'engine':<10}{'runs':>5}{'sheets med':>11}{'min':>5}{'max':>5}{'best remnant':>14}{'wall med s':>11}{'defects':>9}{'unplaced':>9}{'cancel':>7}"
     print("\n" + hdr + "\n" + "-" * len(hdr))
     for cfg, rs in by.items():
         sheets = [float(r["sheets"]) for r in rs if r.get("sheets") not in (None, "")]
         rem = [float(r["remnant_used_width"]) for r in rs if r.get("remnant_used_width") not in (None, "")]
         walls = [float(r["wall_s"]) for r in rs if r.get("wall_s") not in (None, "")]
-        defects = sum(int(r.get("overlaps") or 0) + int(r.get("clearance_violations") or 0)
-                      + int(r.get("oob_parts") or 0) for r in rs)
+        defects = sum(int(r.get("overlaps") or 0) + int(r.get("clearance_violations") or 0) + int(r.get("oob_parts") or 0) for r in rs)
         unpl = sum(int(r.get("total") or 0) - int(r.get("placed") or 0) for r in rs)
         canc = sum(1 for r in rs if r.get("cancelled"))
         f = lambda xs, fn: f"{fn(xs):g}" if xs else "-"  # noqa: E731
-        print(f"{cfg:<14}{rs[0]['engine']:<10}{len(rs):>5}{f(sheets, statistics.median):>11}"
-              f"{f(sheets, min):>5}{f(sheets, max):>5}{(f'{min(rem):.1f}' if rem else '-'):>14}"
-              f"{f(walls, statistics.median):>11}{defects:>9}{unpl:>9}{canc:>7}")
+        print(
+            f"{cfg:<14}{rs[0]['engine']:<10}{len(rs):>5}{f(sheets, statistics.median):>11}"
+            f"{f(sheets, min):>5}{f(sheets, max):>5}{(f'{min(rem):.1f}' if rem else '-'):>14}"
+            f"{f(walls, statistics.median):>11}{defects:>9}{unpl:>9}{canc:>7}"
+        )
 
 
 def main(argv=None) -> int:
@@ -200,10 +235,8 @@ def main(argv=None) -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--dll-np")
     ap.add_argument("--dll-nfp")
-    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
-                    help="struct override passed to every run (must exist in every config's struct)")
-    ap.add_argument("--repeat-check", action="store_true",
-                    help="run the first seed twice per config and assert identical instances")
+    ap.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="struct override passed to every run (must exist in every config's struct)")
+    ap.add_argument("--repeat-check", action="store_true", help="run the first seed twice per config and assert identical instances")
     a = ap.parse_args(argv)
     a.instance = str(Path(a.instance).resolve())
     out = Path(a.out).resolve()
@@ -227,9 +260,10 @@ def main(argv=None) -> int:
             row, doc = one_run(a, cfg_name, engine, seed, run_dir)
             rows.append(row)
             append_csv(out / "results.csv", row)
-            log(f"  exit={row['exit_code']} sheets={row.get('sheets')} placed={row.get('placed')}/{row.get('total')} "
-                f"remnant={row.get('remnant_used_width')} wall={row['wall_s']}s score={row.get('score')}"
-                + (f"  EVAL ERROR: {row['eval_error']}" if row.get("eval_error") else ""))
+            log(
+                f"  exit={row['exit_code']} sheets={row.get('sheets')} placed={row.get('placed')}/{row.get('total')} "
+                f"remnant={row.get('remnant_used_width')} wall={row['wall_s']}s score={row.get('score')}" + (f"  EVAL ERROR: {row['eval_error']}" if row.get("eval_error") else "")
+            )
             if doc and (cfg_name not in best or _best_key(row) < _best_key(best[cfg_name])):
                 best[cfg_name] = row
                 bdir = out / "best" / cfg_name
@@ -242,12 +276,10 @@ def main(argv=None) -> int:
             if a.repeat_check and seed == seeds[0]:
                 rdir = out / "runs" / f"{cfg_name}_s{seed}_repeat"
                 log(f"repeat-check {cfg_name} seed {seed} ...")
-                rc2 = run_engine_subprocess(a.instance, cfg_name, seed, a.cap, rdir,
-                                            a.dll_np if engine == engines.ENGINE_NP else a.dll_nfp, a.set)
+                rc2 = run_engine_subprocess(a.instance, cfg_name, seed, a.cap, rdir, a.dll_np if engine == engines.ENGINE_NP else a.dll_nfp, a.set)
                 p2 = rdir / "placements.json"
                 doc2 = json.loads(p2.read_text(encoding="utf-8")) if p2.is_file() else None
-                same = bool(doc and doc2 and json.dumps(doc["instances"], sort_keys=True)
-                            == json.dumps(doc2["instances"], sort_keys=True))
+                same = bool(doc and doc2 and json.dumps(doc["instances"], sort_keys=True) == json.dumps(doc2["instances"], sort_keys=True))
                 cancelled = bool((doc and doc.get("cancelled")) or (doc2 and doc2.get("cancelled")) or rc2 == 124)
                 repeat[cfg_name] = {"seed": seed, "identical": same, "cancelled": cancelled, "exit_code": rc2}
                 log(f"  repeat identical={same}" + ("  (a run was cancelled: timing-dependent)" if cancelled else ""))

@@ -11,6 +11,7 @@ research/API_CONSISTENCY.md   the table for people, from --write.
 
 api_test.py compares the C headers with C# to the byte, with the .NET SDK. same_layout_test.py compares layouts.
 """
+
 import argparse
 import ast
 import json
@@ -18,8 +19,15 @@ import re
 import sys
 from pathlib import Path
 
-from api_options import INTERFACES, NO_FIELD, NO_OPTION, NOT_BOUND, OPTIONS, RESULTS
-from api_test import HERE, ROOT, Header
+from api_options import INTERFACES
+from api_options import NO_FIELD
+from api_options import NO_OPTION
+from api_options import NOT_BOUND
+from api_options import OPTIONS
+from api_options import RESULTS
+from api_test import HERE
+from api_test import ROOT
+from api_test import Header
 
 HPP = "src/api/cpp/opennest.hpp"
 NESTING = "src/api/dotnet/nest_lib/OpenNestCore/Nesting.cs"
@@ -29,8 +37,11 @@ SERVER = "src/api/mcp/src/opennest_mcp/server.py"
 C_LIST, COMPAS_LIST, TABLE = HERE / "c_api.txt", HERE / "compas_nest_api.json", ROOT / "research" / "API_CONSISTENCY.md"
 SOLVERS = {"NFP": "opennest", "Collision": "opennest_collision", "Constructive": "opennest_constructive"}
 GH1, GH2 = "src/api/grasshopper1/components/", "src/api/grasshopper2/components/"
-BUDGET = {"NFP": (GH1 + "component_nest2.cs", GH2 + "OpenNest2Component.cs"), "Collision": (GH1 + "component_nest.cs", GH2 + "OpenNestCollisionComponent.cs"),
-          "Constructive": (GH1 + "OpenNestConstructiveComponent.cs", GH2 + "OpenNestConstructiveComponent.cs")}
+BUDGET = {
+    "NFP": (GH1 + "component_nest2.cs", GH2 + "OpenNest2Component.cs"),
+    "Collision": (GH1 + "component_nest.cs", GH2 + "OpenNestCollisionComponent.cs"),
+    "Constructive": (GH1 + "OpenNestConstructiveComponent.cs", GH2 + "OpenNestConstructiveComponent.cs"),
+}
 WHERE = {"cpp": [HPP], "small": [HPP], "cs": [NESTING], "gh": [CATALOG], "rhino": [COMMAND], "mcp": [SERVER, "src/api/mcp/src/opennest_mcp/models.py"]}
 
 
@@ -60,7 +71,7 @@ def fields(body, types):
 
 def block(text, start, end):
     at = text.index(start)
-    return text[at:text.index(end, at)]
+    return text[at : text.index(end, at)]
 
 
 def signature(function):
@@ -139,8 +150,7 @@ def sources(compas_api):
     for solver in gh:
         (name, default), _ = budget(solver)
         gh[solver][name] = default
-    small = {s: fields(block(hpp, f"\nstruct {name} {{", "solve(const nest_geo"), "bool|int|double")
-             for s, name in (("NFP", "opennest_nfp"), ("Collision", "opennest_collision"))}
+    small = {s: fields(block(hpp, f"\nstruct {name} {{", "solve(const nest_geo"), "bool|int|double") for s, name in (("NFP", "opennest_nfp"), ("Collision", "opennest_collision"))}
     return {
         "cpp": {"": fields(nesting, "bool|int|double|part_order")},
         "small": small,
@@ -169,7 +179,10 @@ def cell(text):
 
 def compare(code, header):
     faults, named = [], {k: set() for k in INTERFACES}
-    fault = lambda text: text in faults or faults.append(text)
+
+    def fault(text):
+        return text in faults or faults.append(text)
+
     for row in OPTIONS:
         title = f"{row.solver}, {row.option}"
         defaults = {}
@@ -198,12 +211,17 @@ def compare(code, header):
                     continue
                 named[interface].add((solver, name))
                 if value(found[name]) != value(default):
-                    fault(f"{title}: the default of {name} in {INTERFACES[interface]} is {found[name]}, api_options.py says {default}. "
-                          "If that is meant, change the row there, and the other interfaces with it or the reason")
+                    fault(
+                        f"{title}: the default of {name} in {INTERFACES[interface]} is {found[name]}, api_options.py says {default}. "
+                        "If that is meant, change the row there, and the other interfaces with it or the reason"
+                    )
             defaults[interface] = value(default)
         differs = len(set(defaults.values())) > 1
-        absent = [INTERFACES[i] for i in INTERFACES if i not in row.cells and not (i == "gh1" and row.solver in ("Collision", "Constructive"))
-                  and not (i == "small" and row.solver == "Constructive") and i != "c"]
+        absent = [
+            INTERFACES[i]
+            for i in INTERFACES
+            if i not in row.cells and not (i == "gh1" and row.solver in ("Collision", "Constructive")) and not (i == "small" and row.solver == "Constructive") and i != "c"
+        ]
         if (differs or absent) and not row.why:
             fault(f"{title}: " + ("the defaults differ" if differs else "missing in " + ", ".join(absent)) + ", and api_options.py gives no reason")
         if row.kind not in ("same", "intended", "harmless", "trap") or row.kind == "same" and differs:
@@ -214,8 +232,10 @@ def compare(code, header):
         for solver, options in by_solver.items():
             for name in options:
                 if name not in NO_OPTION.get(interface, {}) and ((solver, name) not in named[interface] if solver else name not in known):
-                    fault(f"{solver or 'every solver'}: {INTERFACES[interface]} has the option {name}, api_options.py does not know it. "
-                          "Add a row: the option in the other interfaces, or the reason why it is not there")
+                    fault(
+                        f"{solver or 'every solver'}: {INTERFACES[interface]} has the option {name}, api_options.py does not know it. "
+                        "Add a row: the option in the other interfaces, or the reason why it is not there"
+                    )
     for interface, names in NO_OPTION.items():
         for name in names:
             if not any(name in options for options in code[interface].values()):
@@ -227,7 +247,7 @@ def compare(code, header):
     return faults
 
 
-UNUSED = {"NfpParams": ("useHoles", "exploreConcave", "clipByHull", "clipByRects", "simplify")}    # the engine ignores them
+UNUSED = {"NfpParams": ("useHoles", "exploreConcave", "clipByHull", "clipByRects", "simplify")}  # the engine ignores them
 
 
 def compare_results():
@@ -256,7 +276,9 @@ def compare_grasshopper():
 
 
 def c_lines(header):
-    kinds = lambda items: ", ".join(f"{k} {n}" for k, n in items)
+    def kinds(items):
+        return ", ".join(f"{k} {n}" for k, n in items)
+
     lines = [f"{library}: {result} {name}({kinds(arguments)})" for name, (library, result, arguments) in header.functions.items()]
     lines += [f"callback {name}: {result} ({kinds(arguments)})" for name, (result, arguments) in header.callbacks.items()]
     return lines + [f"struct {name}: {k} {n}" for name, items in header.structs.items() for k, n in items]
@@ -269,13 +291,17 @@ def compare_c(header, write):
     gone = [line for line in before if line not in now]
     faults += [f"C API: changed or removed: {line}. It is append-only: programs that are already built call it like this" for line in gone]
     for name in header.structs:
-        mine = lambda lines: [line for line in lines if line.startswith(f"struct {name}: ")]
-        if not gone and mine(now)[:len(mine(before))] != mine(before):
+
+        def mine(lines):
+            return [line for line in lines if line.startswith(f"struct {name}: ")]
+
+        if not gone and mine(now)[: len(mine(before))] != mine(before):
             faults.append(f"C API: a new field stands inside struct {name}. It has to come last")
     new = [line for line in now if line not in before]
     if write and not faults:
-        C_LIST.write_text("# C functions and structs, written by consistency_test.py --write. Lines are added, never changed or removed.\n"
-                          + "\n".join(now) + "\n", encoding="utf-8")
+        C_LIST.write_text(
+            "# C functions and structs, written by consistency_test.py --write. Lines are added, never changed or removed.\n" + "\n".join(now) + "\n", encoding="utf-8"
+        )
     elif new:
         faults += [f"C API: new: {line}. Declare it in the other interfaces, then run consistency_test.py --write" for line in new]
     return faults
@@ -284,9 +310,11 @@ def compare_c(header, write):
 def compare_copies(header):
     """The structs and calls that opennest.hpp and the C# files write down again."""
     faults, hpp = [], re.sub(r"//[^\n]*", "", read(HPP))
-    plain = lambda text: text.lower().replace("_", "").replace("std::", "").replace("int64t", "longlong").replace(" ", "")
-    pairs = {"NfpParams": "NfpParams", "NfpOptions": "NfpOptions", "NpParams": "NpParams",
-             "on_placement": "on_placement", "on_nest_options": "on_nest_options"}
+
+    def plain(text):
+        return text.lower().replace("_", "").replace("std::", "").replace("int64t", "longlong").replace(" ", "")
+
+    pairs = {"NfpParams": "NfpParams", "NfpOptions": "NfpOptions", "NpParams": "NpParams", "on_placement": "on_placement", "on_nest_options": "on_nest_options"}
     for name, mine in pairs.items():
         found = re.search(rf"struct {mine}\s*\{{([^}}]*)\}}", hpp)
         if not found:
@@ -328,20 +356,38 @@ def compare_binding(api, header):
 
 def table():
     """The rows for people."""
-    show = lambda text: "–" if text is None else text[1:].strip() if text.startswith("~") else f"`{text.replace('=', ' = ')}`"
+
+    def show(text):
+        return "–" if text is None else text[1:].strip() if text.startswith("~") else f"`{text.replace('=', ' = ')}`"
+
     kinds = {"same": "same", "intended": "intended", "harmless": "harmless", "trap": "**trap**"}
-    lines = ["# Options and results in every interface", "",
-             "Written by `python tools/api_test/consistency_test.py --write` from `tools/api_test/api_options.py`. The test compares that list with the code on every run of `tools/run_tests.py`.", "",
-             "- `name = default`. – = the interface does not have it. C fields have no default.",
-             "- Same: nothing differs. Intended: a reason stands in the row. Harmless: another start value. **Trap**: a user can be misled.",
-             "- Lengths are in model units, the MCP server takes its `units`. Grasshopper stands for Grasshopper 1, Grasshopper 2 and Nest Options, which share one list.",
-             "- C++ has the class `nesting` with the options of the C# class `Nesting`, and the older structs `opennest_nfp` and `opennest_collision` with their own defaults, superseded by it.", ""]
+    lines = [
+        "# Options and results in every interface",
+        "",
+        "Written by `python tools/api_test/consistency_test.py --write` from `tools/api_test/api_options.py`. The test compares that list with the code on every run of `tools/run_tests.py`.",
+        "",
+        "- `name = default`. – = the interface does not have it. C fields have no default.",
+        "- Same: nothing differs. Intended: a reason stands in the row. Harmless: another start value. **Trap**: a user can be misled.",
+        "- Lengths are in model units, the MCP server takes its `units`. Grasshopper stands for Grasshopper 1, Grasshopper 2 and Nest Options, which share one list.",
+        "- C++ has the class `nesting` with the options of the C# class `Nesting`, and the older structs `opennest_nfp` and `opennest_collision` with their own defaults, superseded by it.",
+        "",
+    ]
 
     def part(title, rows, heads):
         out = [f"## {title}", "", "| " + " | ".join(["Name", "Meaning", *(INTERFACES[h] for h in heads), "Difference"]) + " |", "|" + " --- |" * (len(heads) + 3)]
         for r in rows:
-            out.append("| " + " | ".join([f"**{r.option}**" + (f" ({r.solver})" if "," in r.solver else ""), r.meaning.replace("|", "\\|") or " ", *(show(r.cells.get(h)) for h in heads),
-                                          kinds[r.kind] + (f". {r.why}" if r.why else "")]) + " |")
+            out.append(
+                "| "
+                + " | ".join(
+                    [
+                        f"**{r.option}**" + (f" ({r.solver})" if "," in r.solver else ""),
+                        r.meaning.replace("|", "\\|") or " ",
+                        *(show(r.cells.get(h)) for h in heads),
+                        kinds[r.kind] + (f". {r.why}" if r.why else ""),
+                    ]
+                )
+                + " |"
+            )
         return out + [""]
 
     for solver in SOLVERS:

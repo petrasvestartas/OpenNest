@@ -10,6 +10,7 @@ Input:   the .ghx files under docs/components/files (components, bounds, wires, 
 Output:  docs/assets/players/<name>.json, <name>.webp and docs/_figures/player_<name>.html (include it with --8<--).
 Layouts are results of the real solvers, checked with shapely before they are written: no overlap, inside the sheet, gap kept.
 """
+
 import argparse
 import hashlib
 import html
@@ -30,24 +31,62 @@ DOCS = os.path.join(ROOT, "docs")
 OUT, FIG = os.path.join(DOCS, "assets", "players"), os.path.join(DOCS, "_figures")
 # component name: page with its input table, icon
 PAGES = {
-    "OpenNest1": ("opennest1", "opennest"), "OpenNest2": ("opennest2", "opennest_2"), "OpenNestCollision": ("opennest_collision", "nest_collision"),
-    "OpenNestConstructive": ("opennest_constructive", "nest_constructive"), "OpenNest3D": ("opennest3d", None), "NestOptions": ("nest_options", "nest_options"),
-    "Geometry": ("geometry", "element"), "Geometry (Surfaces)": ("geometry_srf", "element_surface"), "Geometry (Rhino)": ("geometry_rhino", "element_rhino"),
-    "Sheets": ("sheets", "sheet"), "Sheets (Surfaces)": ("sheets_surfaces", "sheet_surface"), "Merge": ("merge", "merge"), "Cut Lines": ("cut_lines", "cut_lines"), "Label": ("label", "label"),
-    "Transform Object": ("transform_guid", "transform_element_rhino"), "Unroll": ("unroll", "unroll"), "Project": ("project", "project"), "Region Slits": ("region_slits", "region_slits"),
-    "Rhino Objects": ("rhino_objects", None), "Text": ("text", "text"), "InscribeCircle": ("inscribe_circle", "inscribe_circle"), "Pack Objects": ("pack", "pack_objects"),
-    "PCA": ("pca", "pca"), "PackingBoxes": ("bin_packing", "packing_boxes"), "BBoxEdges": ("bbox_edges", "bbox_edges"), "Simplify": ("simplify", "simplify"),
+    "OpenNest1": ("opennest1", "opennest"),
+    "OpenNest2": ("opennest2", "opennest_2"),
+    "OpenNestCollision": ("opennest_collision", "nest_collision"),
+    "OpenNestConstructive": ("opennest_constructive", "nest_constructive"),
+    "OpenNest3D": ("opennest3d", None),
+    "NestOptions": ("nest_options", "nest_options"),
+    "Geometry": ("geometry", "element"),
+    "Geometry (Surfaces)": ("geometry_srf", "element_surface"),
+    "Geometry (Rhino)": ("geometry_rhino", "element_rhino"),
+    "Sheets": ("sheets", "sheet"),
+    "Sheets (Surfaces)": ("sheets_surfaces", "sheet_surface"),
+    "Merge": ("merge", "merge"),
+    "Cut Lines": ("cut_lines", "cut_lines"),
+    "Label": ("label", "label"),
+    "Transform Object": ("transform_guid", "transform_element_rhino"),
+    "Unroll": ("unroll", "unroll"),
+    "Project": ("project", "project"),
+    "Region Slits": ("region_slits", "region_slits"),
+    "Rhino Objects": ("rhino_objects", None),
+    "Text": ("text", "text"),
+    "InscribeCircle": ("inscribe_circle", "inscribe_circle"),
+    "Pack Objects": ("pack", "pack_objects"),
+    "PCA": ("pca", "pca"),
+    "PackingBoxes": ("bin_packing", "packing_boxes"),
+    "BBoxEdges": ("bbox_edges", "bbox_edges"),
+    "Simplify": ("simplify", "simplify"),
 }
-OPTION_ROWS = [("num_of_rotations", "Rotations"), ("placement_type", "Packing"), ("seed", "Seed"), ("mutation", "Mutation"), ("population", "Population"), ("all_rotations", "All Rotations"),
-               ("element_holes", "Element Holes"), ("batch", "Batch"), ("font", "Sheet Font"), ("input_order", "Input Order"),
-               ("any_sheet_order", "Any Sheet Order"), ("fewer_sheets", "Fewer Sheets")]
-OPTION_NAMES = {"placement_type": ["Box", "Gravity", "Squeeze", "Bottom Left"], "all_rotations": ["Off", "On"], "element_holes": ["Off", "Fill"], "batch": ["Off", "On"], "input_order": ["Off", "On"],
-                "any_sheet_order": ["Off", "On"], "fewer_sheets": ["Off", "On"]}
+OPTION_ROWS = [
+    ("num_of_rotations", "Rotations"),
+    ("placement_type", "Packing"),
+    ("seed", "Seed"),
+    ("mutation", "Mutation"),
+    ("population", "Population"),
+    ("all_rotations", "All Rotations"),
+    ("element_holes", "Element Holes"),
+    ("batch", "Batch"),
+    ("font", "Sheet Font"),
+    ("input_order", "Input Order"),
+    ("any_sheet_order", "Any Sheet Order"),
+    ("fewer_sheets", "Fewer Sheets"),
+]
+OPTION_NAMES = {
+    "placement_type": ["Box", "Gravity", "Squeeze", "Bottom Left"],
+    "all_rotations": ["Off", "On"],
+    "element_holes": ["Off", "Fill"],
+    "batch": ["Off", "On"],
+    "input_order": ["Off", "On"],
+    "any_sheet_order": ["Off", "On"],
+    "fewer_sheets": ["Off", "On"],
+}
 
 
 # ---- text of the pages ---------------------------------------------------------------------------------------------
 def to_html(md, page):
     """The little Markdown that the tables use. Links are written for a page that lies beside `page`."""
+
     def link(m):
         url = m.group(2)
         if url.startswith("#"):
@@ -56,6 +95,7 @@ def to_html(md, page):
             url = re.sub(r"^([\w/.]+?)\.md", r"\1/", url)
             url = "../" + url
         return f'<a href="{url}">{m.group(1)}</a>'
+
     s = re.sub(r"\[([^\]]+)\]\(([^)]+)\)", link, md)
     s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
     s = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", s)
@@ -94,13 +134,21 @@ def options_of(n):
 def graph(ex, nodes, wires):
     out, wired = [], {w[2] for w in wires}
 
-    def target(i):   # like Grasshopper, a slider without a name shows the name of the input it feeds
+    def target(i):  # like Grasshopper, a slider without a name shows the name of the input it feeds
         w = next(w for w in wires if w[0] == i)
         return ghx.item(nodes[w[2]].ins[w[3]], "NickName") if nodes[w[2]].ins else "Slider"
+
     for n in nodes:
         if n.kind in ("group", "note") or n.i in ex.skip:
             continue
-        d = {"id": n.i, "k": n.kind, "nm": n.name, "nk": n.nick if n.nick != n.name or n.kind in ("comp", "param") else (n.name if n.kind in ("toggle", "button") else ""), "d": n.desc.split("\n")[0], "b": [round(v, 1) for v in n.bounds]}
+        d = {
+            "id": n.i,
+            "k": n.kind,
+            "nm": n.name,
+            "nk": n.nick if n.nick != n.name or n.kind in ("comp", "param") else (n.name if n.kind in ("toggle", "button") else ""),
+            "d": n.desc.split("\n")[0],
+            "b": [round(v, 1) for v in n.bounds],
+        }
         if n.hidden:
             d["hid"] = 1
         if n.kind == "param" and n.i in wired:
@@ -118,8 +166,13 @@ def graph(ex, nodes, wires):
                 d[key] = []
                 for k, p in enumerate(ports):
                     b = ghx.rect(p)[0]
-                    row = {"n": ghx.item(p, "NickName") or ghx.item(p, "Name"), "y": round(b[1] + b[3] / 2, 1), "h": round(b[3], 1), "d": ghx.item(p, "Description", "").split("\n")[0]}
-                    if row["n"] == "Input Order":   # files of older versions keep the old words
+                    row = {
+                        "n": ghx.item(p, "NickName") or ghx.item(p, "Name"),
+                        "y": round(b[1] + b[3] / 2, 1),
+                        "h": round(b[3], 1),
+                        "d": ghx.item(p, "Description", "").split("\n")[0],
+                    }
+                    if row["n"] == "Input Order":  # files of older versions keep the old words
                         row["d"] = "0 Off: the solver chooses the order. 1 Loose: your order, gaps on earlier sheets may be filled. 2 Strict: no part goes back."
                     if key == "in" and not any(w[2] == n.i and w[3] == k for w in wires):
                         v = [x for _, x in n.data(k) if isinstance(x, str)]
@@ -137,6 +190,7 @@ def graph(ex, nodes, wires):
 
     def members(g):
         return [m for i in g.members if i in by_guid for m in ([by_guid[i]] if by_guid[i].kind != "group" else members(by_guid[i]))]
+
     for g in nodes:
         m = [x for x in members(g) if x.kind not in ("group", "note") and x.i not in ex.skip] if g.kind == "group" else []
         if len(m) > 1:
@@ -194,15 +248,17 @@ class Example:
             s["w"] = [i for i, w in enumerate(self.wires) if i not in order and w[0] in seen and w[2] in seen]
             order |= {i: k for i in s["w"]}
         assert len(order) == len(self.wires), f"{self.name}: wires without a step"
-        for s in self.solves:   # what the sheets are made from: its drawing gives way to the sheets
+        for s in self.solves:  # what the sheets are made from: its drawing gives way to the sheets
             up = {s["sheets"]} if s["sheets"] is not None else set()
             for _ in self.wires:
                 up |= {w[0] for w in self.wires if w[2] in up}
             s["from"] = sorted(up & {d["n"] for d in self.inputs})
-        for k, s in enumerate(self.solves):   # without a toggle the result is there as soon as everything is connected
+        for k, s in enumerate(self.solves):  # without a toggle the result is there as soon as everything is connected
             if not any(k in (t["run"] or []) for t in self.steps):
                 s["auto"] = max([order[i] for i, w in enumerate(self.wires) if w[2] == s["node"]] + [i for i, t in enumerate(self.steps) if s["node"] in t["add"]])
-        pts = [p for r, _, _ in self.shapes for q in r for p in q] or [p for s in self.solves for a in s["layouts"].values() for d in a.get("draw", []) for r in d.get("r", []) for p in r]
+        pts = [p for r, _, _ in self.shapes for q in r for p in q] or [
+            p for s in self.solves for a in s["layouts"].values() for d in a.get("draw", []) for r in d.get("r", []) for p in r
+        ]
         size = max(max(p[0] for p in pts) - min(p[0] for p in pts), max(p[1] for p in pts) - min(p[1] for p in pts))
         q = 10 ** math.floor(math.log10(size / 20000))
         q = next(m * q for m in (5, 2, 1) if m * q <= size / 20000)
@@ -214,6 +270,7 @@ class Example:
             a = [(u(x) - cx, u(y) - cy) for x, y in ring]
             a = [p for i, p in enumerate(a) if i == 0 or p != a[i - 1]]
             return [*a[0], *(v for i in range(1, len(a)) for v in (a[i][0] - a[i - 1][0], a[i][1] - a[i - 1][1]))]
+
         shapes, centre = [], []
         for rings, marks, text in self.shapes:
             xs, ys = [p[0] for p in rings[0]], [p[1] for p in rings[0]]
@@ -236,33 +293,66 @@ class Example:
                 if a.get(key):
                     out[key] = a[key]
             if a.get("draw"):
-                out["draw"] = [({"t": d["t"], "x": u(d["at"][0]), "y": u(d["at"][1]), "z": u(d["size"]), "c": d["c"]} if "t" in d else {"o": [u(v) for v in d["o"]], "c": d["c"]} if "o" in d
-                                else {"r": [flat(r) for r in d["r"]], "c": d["c"]} | ({"z": 1} if d.get("z") else {})) for d in a["draw"]]
+                out["draw"] = [
+                    (
+                        {"t": d["t"], "x": u(d["at"][0]), "y": u(d["at"][1]), "z": u(d["size"]), "c": d["c"]}
+                        if "t" in d
+                        else {"o": [u(v) for v in d["o"]], "c": d["c"]}
+                        if "o" in d
+                        else {"r": [flat(r) for r in d["r"]], "c": d["c"]} | ({"z": 1} if d.get("z") else {})
+                    )
+                    for d in a["draw"]
+                ]
             if a.get("laser"):
                 out["laser"] = {k: [flat(r) for r in v] for k, v in a["laser"].items()}
             if a.get("draw") and any("t" not in d for d in a["draw"]) and not a.get("p") and not a.get("sh") or a.get("box"):
-                pts = [p for d in a.get("draw", []) for r in d.get("r", []) for p in r] + [(d["o"][0] + s * d["o"][2], d["o"][1] + s * d["o"][2]) for d in a.get("draw", []) if "o" in d for s in (-1, 1)] + list(a.get("box") or [])
+                pts = (
+                    [p for d in a.get("draw", []) for r in d.get("r", []) for p in r]
+                    + [(d["o"][0] + s * d["o"][2], d["o"][1] + s * d["o"][2]) for d in a.get("draw", []) if "o" in d for s in (-1, 1)]
+                    + list(a.get("box") or [])
+                )
                 out["box"] = [u(min(p[0] for p in pts)), u(min(p[1] for p in pts)), u(max(p[0] for p in pts)), u(max(p[1] for p in pts))]
             return out
+
         nodes, groups = graph(self, self.nodes, self.wires)
         assert not groups, f"{self.name}: align.py does not move groups"
         align.align(nodes, self.wires)
         names = {n.name for n in shown if n.name in PAGES}
-        data = {"id": self.name, "title": self.title, "file": self.file, "q": q, "foot": self.foot, "nodes": nodes, "wires": self.wires, "groups": groups, "help": {n: page_help(n) for n in sorted(names)},
-                "why": self.why, "about": self.about, "steps": [{k: v for k, v in s.items() if v is not None} for s in self.steps], "shapes": shapes, "inputs": self.inputs,
-                "solves": [s | {"layouts": {k: layout(v) for k, v in s["layouts"].items()}} | ({"live": s["live"] | {"sheets": layout({"sh": s["live"]["sheets"]})["sh"]}} if s.get("live") else {}) for s in self.solves]} | self.extra
+        data = {
+            "id": self.name,
+            "title": self.title,
+            "file": self.file,
+            "q": q,
+            "foot": self.foot,
+            "nodes": nodes,
+            "wires": self.wires,
+            "groups": groups,
+            "help": {n: page_help(n) for n in sorted(names)},
+            "why": self.why,
+            "about": self.about,
+            "steps": [{k: v for k, v in s.items() if v is not None} for s in self.steps],
+            "shapes": shapes,
+            "inputs": self.inputs,
+            "solves": [
+                s
+                | {"layouts": {k: layout(v) for k, v in s["layouts"].items()}}
+                | ({"live": s["live"] | {"sheets": layout({"sh": s["live"]["sheets"]})["sh"]}} if s.get("live") else {})
+                for s in self.solves
+            ],
+        } | self.extra
         import rhino
+
         kinds = rhino.kinds(self)
         if kinds:
             data["wires"] = [[*w, k] for w, k in zip(self.wires, kinds)]
-        photos = os.path.join(OUT, self.name + "_gh1.json")   # tools/docs/players/photos.py
+        photos = os.path.join(OUT, self.name + "_gh1.json")  # tools/docs/players/photos.py
         if os.path.exists(photos):
             data["photo"] = json.load(open(photos, encoding="utf-8"))
         return {k: v for k, v in data.items() if v not in ({}, None)}
 
     def write(self):
         data = self.data()
-        two = os.path.join(OUT, self.name + "_gh2.json")   # tools/docs/players/gh2.py
+        two = os.path.join(OUT, self.name + "_gh2.json")  # tools/docs/players/gh2.py
         if os.path.exists(two):
             data["gh2"] = f"{self.name}_gh2.json?{hashlib.sha1(open(two, 'rb').read()).hexdigest()[:8]}"
         nodes = data["nodes"]
@@ -272,8 +362,12 @@ class Example:
         mark = hashlib.sha1(text.encode()).hexdigest()[:8]
         # Links in this fragment are seen from docs/components/<page>/
         open(os.path.join(FIG, f"player_{self.name}.html"), "w", encoding="utf-8").write(
-            f'<div class="gh-player" data-player="{self.name}.json?{mark}" style="min-height:52rem">\n<noscript><img src="../../assets/players/{self.name}.webp" alt="{html.escape(self.title)}: the finished definition in Grasshopper and its result" loading="lazy"></noscript>\n</div>\n')
-        print(f"{self.name}: {len(nodes)} components, {len(self.wires)} wires, {len(self.steps)} steps, {sum(len(s['layouts']) for s in self.solves)} layouts, {len(text) / 1024:.0f} KB", flush=True)
+            f'<div class="gh-player" data-player="{self.name}.json?{mark}" style="min-height:52rem">\n<noscript><img src="../../assets/players/{self.name}.webp" alt="{html.escape(self.title)}: the finished definition in Grasshopper and its result" loading="lazy"></noscript>\n</div>\n'
+        )
+        print(
+            f"{self.name}: {len(nodes)} components, {len(self.wires)} wires, {len(self.steps)} steps, {sum(len(s['layouts']) for s in self.solves)} layouts, {len(text) / 1024:.0f} KB",
+            flush=True,
+        )
 
 
 def pictures(names):
@@ -285,21 +379,34 @@ def pictures(names):
 
     from PIL import Image
     from playwright.sync_api import sync_playwright
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=DOCS))
+
+    server = http.server.ThreadingHTTPServer(
+        ("127.0.0.1", 0), functools.partial(type("Quiet", (http.server.SimpleHTTPRequestHandler,), {"log_message": lambda *a: None}), directory=DOCS)
+    )
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    page_text = ('<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/stylesheets/player.css"><body class="md-typeset" style="margin:0;font-family:Inter,sans-serif;--md-default-bg-color:#fff;--md-default-fg-color:#1d1d1d;--md-default-fg-color--light:#646464;'
-                 '--md-default-fg-color--lightest:#dcdcdc"><div style="width:760px"><div class="gh-player" data-player="%s.json" style="margin:0"></div></div><script src="/javascripts/player_loader.js"></script>')
+    page_text = (
+        '<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/stylesheets/player.css"><body class="md-typeset" style="margin:0;font-family:Inter,sans-serif;--md-default-bg-color:#fff;--md-default-fg-color:#1d1d1d;--md-default-fg-color--light:#646464;'
+        '--md-default-fg-color--lightest:#dcdcdc"><div style="width:760px"><div class="gh-player" data-player="%s.json" style="margin:0"></div></div><script src="/javascripts/player_loader.js"></script>'
+    )
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         page = browser.new_page(viewport={"width": 800, "height": 1200}, device_scale_factor=1.6, reduced_motion="reduce")
         for name in names:
-            page.route("**/player.html", lambda route, _=None, n=name: route.fulfill(body=(page_text.replace('class="gh-player" data-player=', 'class="gh-player gh-order" data-order=') if n == "fixed_order_page" else page_text) % n, content_type="text/html"))
+            page.route(
+                "**/player.html",
+                lambda route, _=None, n=name: route.fulfill(
+                    body=(page_text.replace('class="gh-player" data-player=', 'class="gh-player gh-order" data-order=') if n == "fixed_order_page" else page_text) % n,
+                    content_type="text/html",
+                ),
+            )
             page.goto(f"http://127.0.0.1:{server.server_port}/player.html")
             page.wait_for_selector(".gh-player[data-on=yes]")
             if name == "fixed_order_page":
                 page.evaluate("() => { const p = document.querySelector('.gh-player').player; p.show(p.n); }")
             else:
-                page.evaluate("""async () => { const p = document.querySelector('.gh-player').player; await new Promise(r => setTimeout(r, 400)); document.querySelectorAll('.ghp-zoom').forEach(e => e.style.display = 'none'); }""")
+                page.evaluate(
+                    """async () => { const p = document.querySelector('.gh-player').player; await new Promise(r => setTimeout(r, 400)); document.querySelectorAll('.ghp-zoom').forEach(e => e.style.display = 'none'); }"""
+                )
             shot = page.locator(".gho-stage" if name == "fixed_order_page" else ".ghp-stage").screenshot(type="png")
             Image.open(io.BytesIO(shot)).convert("RGB").save(os.path.join(OUT, name + ".webp"), quality=82, method=6)
             page.unroute("**/player.html")
@@ -308,9 +415,11 @@ def pictures(names):
 
 
 if __name__ == "__main__":
-    import examples
     import examples_rhino  # noqa: F401
     import rhino
+
+    import examples
+
     parser = argparse.ArgumentParser()
     parser.add_argument("names", nargs="*")
     parser.add_argument("--libs", default=os.path.join(ROOT, "scratch", "libs"), help="folder with the built nfp_nest and nest_spectral libraries")
@@ -324,6 +433,7 @@ if __name__ == "__main__":
         for n in todo:
             if n == "fixed_order_page":
                 import order_page
+
                 order_page.make(OUT, FIG, args.libs)
             else:
                 examples.ALL[n]().write()

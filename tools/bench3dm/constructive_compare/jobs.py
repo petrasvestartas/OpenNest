@@ -6,6 +6,7 @@ Writes one JSON file per job: {name, units, spacing, margin, rotations, mirror, 
 sheets: [{outer, holes, count}], parts: [{outer, holes, qty, rotations}] in the order of the input (rank = index).
 Everything is seeded; nothing here comes from a customer.
 """
+
 import argparse
 import importlib.util
 import json
@@ -38,8 +39,10 @@ def slot(length, r, n=12):
 
 def gear(r, teeth, depth, n):
     """A wavy disc with n points."""
-    return [((r + depth * math.sin(teeth * 2 * math.pi * i / n)) * math.cos(2 * math.pi * i / n),
-             (r + depth * math.sin(teeth * 2 * math.pi * i / n)) * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    return [
+        ((r + depth * math.sin(teeth * 2 * math.pi * i / n)) * math.cos(2 * math.pi * i / n), (r + depth * math.sin(teeth * 2 * math.pi * i / n)) * math.sin(2 * math.pi * i / n))
+        for i in range(n)
+    ]
 
 
 def guillotine(rng, w, h, count):
@@ -55,10 +58,11 @@ def guillotine(rng, w, h, count):
 def job(name, parts, sheets, spacing=0.0, margin=0.0, units="mm", **options):
     out = {"name": name, "units": units, "spacing": spacing, "margin": margin, "rotations": 8, "mirror": 0, "holes": 1, "order": 0}
     out.update(options)
-    out["parts"] = [{"outer": [list(p) for p in q["outer"]], "holes": [[list(p) for p in h] for h in q.get("holes", [])],
-                     "qty": q.get("qty", 1), "rotations": q.get("rotations", 0)} for q in parts]
-    out["sheets"] = [{"outer": [list(p) for p in s["outer"]], "holes": [[list(p) for p in h] for h in s.get("holes", [])],
-                      "count": s.get("count", 1)} for s in sheets]
+    out["parts"] = [
+        {"outer": [list(p) for p in q["outer"]], "holes": [[list(p) for p in h] for h in q.get("holes", [])], "qty": q.get("qty", 1), "rotations": q.get("rotations", 0)}
+        for q in parts
+    ]
+    out["sheets"] = [{"outer": [list(p) for p in s["outer"]], "holes": [[list(p) for p in h] for h in s.get("holes", [])], "count": s.get("count", 1)} for s in sheets]
     return out
 
 
@@ -66,8 +70,13 @@ def mixed(rng, count, size):
     parts = []
     for _ in range(count):
         w, h, t = rng.uniform(0.4, 1.0) * size, rng.uniform(0.3, 0.9) * size, rng.uniform(0.12, 0.25) * size
-        parts.append({"outer": rng.choice((rect(w, h), ell(w, h, t), [(0, 0), (w, 0), (0, h)], star(rng, 9, 0.3 * size, 0.6 * size),
-                                           disc(0.4 * w, 24), [(0, 0), (w, 0), (w * 0.8, h), (w * 0.2, h)]))})
+        parts.append(
+            {
+                "outer": rng.choice(
+                    (rect(w, h), ell(w, h, t), [(0, 0), (w, 0), (0, h)], star(rng, 9, 0.3 * size, 0.6 * size), disc(0.4 * w, 24), [(0, 0), (w, 0), (w * 0.8, h), (w * 0.2, h)])
+                )
+            }
+        )
     return parts
 
 
@@ -76,15 +85,26 @@ def generated():
     cells = guillotine(rng, 600, 400, 12)
     yield job("exact_cut", [{"outer": rect(w, h), "rotations": 4} for _, _, w, h in cells], [{"outer": rect(600, 400), "count": 3}])
     yield job("exact_grid", [{"outer": rect(100, 100), "qty": 24}], [{"outer": rect(600, 400), "count": 3}])
-    yield job("exact_two_sheets", [{"outer": rect(200, 100), "qty": 12}, {"outer": rect(100, 100), "qty": 24}],
-              [{"outer": rect(600, 400), "count": 4}])
+    yield job("exact_two_sheets", [{"outer": rect(200, 100), "qty": 12}, {"outer": rect(100, 100), "qty": 24}], [{"outer": rect(600, 400), "count": 4}])
     yield job("many_sheets", mixed(rng, 60, 300), [{"outer": rect(700, 500), "count": 40}], 4, 5)
-    offcuts = [{"outer": rect(420, 300)}, {"outer": rect(500, 260)}, {"outer": [(0, 0), (600, 0), (600, 250), (300, 250), (300, 500), (0, 500)]},
-               {"outer": rect(1000, 700), "count": 3}]
+    offcuts = [
+        {"outer": rect(420, 300)},
+        {"outer": rect(500, 260)},
+        {"outer": [(0, 0), (600, 0), (600, 250), (300, 250), (300, 500), (0, 500)]},
+        {"outer": rect(1000, 700), "count": 3},
+    ]
     yield job("offcuts_first", mixed(rng, 36, 150), offcuts, 4, 5)
-    yield job("sheet_shapes", mixed(rng, 30, 150),
-              [{"outer": disc(450, 48, 450, 450)}, {"outer": [(0, 0), (1000, 0), (800, 600), (150, 600)], "count": 2},
-               {"outer": rect(1000, 700), "holes": [disc(90, 32, 500, 350)], "count": 2}], 4, 5)
+    yield job(
+        "sheet_shapes",
+        mixed(rng, 30, 150),
+        [
+            {"outer": disc(450, 48, 450, 450)},
+            {"outer": [(0, 0), (1000, 0), (800, 600), (150, 600)], "count": 2},
+            {"outer": rect(1000, 700), "holes": [disc(90, 32, 500, 350)], "count": 2},
+        ],
+        4,
+        5,
+    )
     ordered = mixed(rng, 22, 220)
     yield job("order_loose", ordered, [{"outer": rect(900, 600), "count": 12}], 4, 5, order=1)
     yield job("order_strict", ordered, [{"outer": rect(900, 600), "count": 12}], 4, 5, order=2)
@@ -95,25 +115,35 @@ def generated():
     frame = {"outer": rect(300, 300), "holes": [rect(230, 230, 35, 35)], "qty": 4}
     yield job("frames16", [frame, {"outer": rect(100, 100), "qty": 16}], [{"outer": rect(700, 700), "count": 4}], 4, 5)
     yield job("frames16_holes_off", [frame, {"outer": rect(100, 100), "qty": 16}], [{"outer": rect(700, 700), "count": 6}], 4, 5, holes=0)
-    rings = [{"outer": disc(150, 64), "holes": [disc(118, 64)], "qty": 4}, {"outer": disc(52, 32), "qty": 8},
-             {"outer": rect(330, 240), "holes": [rect(120, 150, 20, 20), rect(120, 150, 180, 20)], "qty": 3},
-             {"outer": rect(100, 60), "qty": 10}, {"outer": star(rng, 9, 20, 40), "qty": 8}]
+    rings = [
+        {"outer": disc(150, 64), "holes": [disc(118, 64)], "qty": 4},
+        {"outer": disc(52, 32), "qty": 8},
+        {"outer": rect(330, 240), "holes": [rect(120, 150, 20, 20), rect(120, 150, 180, 20)], "qty": 3},
+        {"outer": rect(100, 60), "qty": 10},
+        {"outer": star(rng, 9, 20, 40), "qty": 8},
+    ]
     yield job("holes_rich", rings, [{"outer": rect(1000, 700), "count": 4}], 4, 8)
-    zero = [{"outer": ell(180, 120, 60), "qty": 8}, {"outer": [(0, 0), (160, 0), (0, 120)], "qty": 10}, {"outer": rect(120, 80), "qty": 8},
-            {"outer": [(0, 0), (200, 0), (160, 80), (40, 80)], "qty": 6}]
+    zero = [
+        {"outer": ell(180, 120, 60), "qty": 8},
+        {"outer": [(0, 0), (160, 0), (0, 120)], "qty": 10},
+        {"outer": rect(120, 80), "qty": 8},
+        {"outer": [(0, 0), (200, 0), (160, 80), (40, 80)], "qty": 6},
+    ]
     yield job("zero_distance", zero, [{"outer": rect(800, 600), "count": 4}])
-    inch = lambda ring: [(x / 25.4, y / 25.4) for x, y in ring]
-    yield job("inches", [{"outer": inch(p["outer"])} for p in mixed(rng, 26, 200)], [{"outer": inch(rect(1219.2, 609.6)), "count": 6}],
-              0.125, 0.25, "in")
-    metre = lambda ring: [(x / 1000, y / 1000) for x, y in ring]
-    yield job("metres", [{"outer": metre(p["outer"])} for p in mixed(rng, 26, 200)], [{"outer": metre(rect(1250, 625)), "count": 6}],
-              0.004, 0.005, "m")
+
+    def inch(ring):
+        return [(x / 25.4, y / 25.4) for x, y in ring]
+
+    yield job("inches", [{"outer": inch(p["outer"])} for p in mixed(rng, 26, 200)], [{"outer": inch(rect(1219.2, 609.6)), "count": 6}], 0.125, 0.25, "in")
+
+    def metre(ring):
+        return [(x / 1000, y / 1000) for x, y in ring]
+
+    yield job("metres", [{"outer": metre(p["outer"])} for p in mixed(rng, 26, 200)], [{"outer": metre(rect(1250, 625)), "count": 6}], 0.004, 0.005, "m")
     yield job("parts_320", [dict(p, qty=4) for p in mixed(rng, 80, 110)], [{"outer": rect(2000, 1000), "count": 6}], 3, 5)
-    fine = [{"outer": gear(180, 9, 14, 2000), "qty": 3}, {"outer": gear(110, 7, 9, 2000), "qty": 3}, {"outer": gear(70, 5, 6, 500), "qty": 6},
-            {"outer": rect(150, 90), "qty": 6}]
+    fine = [{"outer": gear(180, 9, 14, 2000), "qty": 3}, {"outer": gear(110, 7, 9, 2000), "qty": 3}, {"outer": gear(70, 5, 6, 500), "qty": 6}, {"outer": rect(150, 90), "qty": 6}]
     yield job("points_2000", fine, [{"outer": rect(1200, 800), "count": 4}], 4, 5)
-    curved = [{"outer": disc(rng.uniform(40, 110), 48)} for _ in range(12)] + [{"outer": slot(rng.uniform(80, 260), rng.uniform(20, 45)), "qty": 2}
-                                                                                 for _ in range(10)]
+    curved = [{"outer": disc(rng.uniform(40, 110), 48)} for _ in range(12)] + [{"outer": slot(rng.uniform(80, 260), rng.uniform(20, 45)), "qty": 2} for _ in range(10)]
     curved += [{"outer": disc(120, 64), "holes": [disc(70, 48)], "qty": 3}, {"outer": gear(90, 6, 10, 96), "qty": 5}]
     yield job("curved", curved, [{"outer": rect(1200, 800), "count": 4}], 4, 5)
 
@@ -145,8 +175,7 @@ def strips(folder, names=("swim", "trousers", "shirts", "albano", "jakobs1", "ma
             material += area * item["demand"]
         height = data["strip_height"]
         length = math.ceil(material / height / 0.75 / 2)
-        longest = max(max(max(p[0] for p in q["outer"]) - min(p[0] for p in q["outer"]), max(p[1] for p in q["outer"]) - min(p[1] for p in q["outer"]))
-                      for q in parts)
+        longest = max(max(max(p[0] for p in q["outer"]) - min(p[0] for p in q["outer"]), max(p[1] for p in q["outer"]) - min(p[1] for p in q["outer"])) for q in parts)
         yield job("strip_" + name, parts, [{"outer": rect(max(length, math.ceil(longest * 1.05)), height), "count": 6}])
 
 
@@ -161,8 +190,10 @@ def main():
     jobs = list(generated()) + (list(suite(a.instances_py)) if a.instances_py else []) + (list(strips(a.strips)) if a.strips else [])
     for j in jobs:
         (out / (j["name"] + ".json")).write_text(json.dumps(j))
-        print(f"{j['name']:<28}{sum(p['qty'] for p in j['parts']):>5} parts {len(j['parts']):>4} kinds "
-              f"{max(len(p['outer']) for p in j['parts']):>5} points  {sum(s['count'] for s in j['sheets'])} sheets")
+        print(
+            f"{j['name']:<28}{sum(p['qty'] for p in j['parts']):>5} parts {len(j['parts']):>4} kinds "
+            f"{max(len(p['outer']) for p in j['parts']):>5} points  {sum(s['count'] for s in j['sheets'])} sheets"
+        )
 
 
 if __name__ == "__main__":

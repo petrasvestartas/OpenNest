@@ -9,6 +9,7 @@
 
 BUILD is a folder that holds nfp_nest, nest_physics and nest_constructive (for example build/tests).
 """
+
 import argparse
 import hashlib
 import json
@@ -33,9 +34,9 @@ import gh_solvers  # noqa: E402
 import layout_validator  # noqa: E402
 
 DATA = os.environ.get("OPENNEST_BENCH_DATA") or str(ROOT / "build" / "bench_data")
-START = {"opennest2": 10, "collision": 4000}                       # the defaults of the components; first guess for --cpu
-SMALLEST = {"opennest2": 1, "collision": 500}                      # below 500 rounds Collision only makes a rough preview
-QUICK_WORK = {"opennest2": 4, "collision": 500}                     # Constructive: 3 s of processor time
+START = {"opennest2": 10, "collision": 4000}  # the defaults of the components; first guess for --cpu
+SMALLEST = {"opennest2": 1, "collision": 500}  # below 500 rounds Collision only makes a rough preview
+QUICK_WORK = {"opennest2": 4, "collision": 500}  # Constructive: 3 s of processor time
 
 
 # ----------------------------------------------------------------------------------------------- measuring
@@ -65,7 +66,7 @@ def measure(job, placements, tol=1e-6):
     for k, b in boxes.items():
         xs, ys = zip(*sheets[k]["outer"])
         w, h = max(xs) - min(xs), max(ys) - min(ys)
-        across = min(max(b[2] - min(xs), 0.0), max(max(xs) - b[0], 0.0)) / w      # the rest may lie on either side
+        across = min(max(b[2] - min(xs), 0.0), max(max(xs) - b[0], 0.0)) / w  # the rest may lie on either side
         up = min(max(b[3] - min(ys), 0.0), max(max(ys) - b[1], 0.0)) / h
         usable = abs(bench_jobs.area(sheets[k]["outer"])) - sum(abs(bench_jobs.area(q)) for q in sheets[k]["holes"])
         if job["measure"] == "length":
@@ -73,11 +74,18 @@ def measure(job, placements, tol=1e-6):
         shares.append((usable * (1.0 - min(1.0, across, up)), usable))
         material += usable
     if verdict["placed"] == verdict["required"]:
-        material -= max(shares, default=(0.0, 0.0))[0]                           # one rest is kept: the largest
+        material -= max(shares, default=(0.0, 0.0))[0]  # one rest is kept: the largest
     material += 3.0 * max(0.0, total - placed)
-    return {"valid": bool(verdict["valid"]), "complete": bool(verdict["complete"]), "filled": round(100.0 * total / material, 4) if material else 0.0,
-            "sheets": len(boxes), "placed": verdict["placed"], "parts": verdict["required"], "violations": verdict["violation_counts"],
-            "shortfall": verdict["worst_shortfall"]}
+    return {
+        "valid": bool(verdict["valid"]),
+        "complete": bool(verdict["complete"]),
+        "filled": round(100.0 * total / material, 4) if material else 0.0,
+        "sheets": len(boxes),
+        "placed": verdict["placed"],
+        "parts": verdict["required"],
+        "violations": verdict["violation_counts"],
+        "shortfall": verdict["worst_shortfall"],
+    }
 
 
 def fingerprint(placements):
@@ -86,12 +94,12 @@ def fingerprint(placements):
 
 def one(spec):
     """In a process of its own: solve, check, print one row."""
-    if spec["core"] is not None:                                   # before the solver counts the cores
+    if spec["core"] is not None:  # before the solver counts the cores
         os.sched_setaffinity(0, {spec["core"]})
-    instance, = bench_jobs.select(spec["instance"])
+    (instance,) = bench_jobs.select(spec["instance"])
     job = bench_jobs.build(spec["data"], instance)
     settings = dict(spec["settings"])
-    broken = settings.pop("break_layout", None)                    # for the tests of this program
+    broken = settings.pop("break_layout", None)  # for the tests of this program
     start = time.process_time()
     placements, info = gh_solvers.solve(spec["libraries"], job, spec["solver"], spec["seed"], spec["work"], spec["seconds"], settings)
     cpu = time.process_time() - start
@@ -176,7 +184,7 @@ class Runner:
             for line in self.out.read_text().splitlines():
                 try:
                     r = json.loads(line)
-                    if r.get("version", 1) != self.versions.get(r["instance"], 1):   # the instance has changed since
+                    if r.get("version", 1) != self.versions.get(r["instance"], 1):  # the instance has changed since
                         continue
                     self.rows[(r["engine"], r["instance"], r["seed"], r["budget"])] = r
                 except (ValueError, KeyError):
@@ -186,8 +194,18 @@ class Runner:
         key = (engine.key, instance, seed, budget)
         if key in self.rows:
             return self.rows[key] | {"label": engine.label}
-        spec = {"instance": instance, "data": self.data, "libraries": engine.libraries, "solver": engine.solver, "seed": seed, "work": work,
-                "seconds": seconds, "settings": engine.settings, "keep": self.keep, "label": engine.label}
+        spec = {
+            "instance": instance,
+            "data": self.data,
+            "libraries": engine.libraries,
+            "solver": engine.solver,
+            "seed": seed,
+            "work": work,
+            "seconds": seconds,
+            "settings": engine.settings,
+            "keep": self.keep,
+            "label": engine.label,
+        }
         # NP_WORKERS (attempts per round) stays as it is: it changes the layout. NP_THREADS does not.
         env = {"PATH": os.environ.get("PATH", ""), "NP_THREADS": "1", "NFP_THREADS": "1", "OMP_NUM_THREADS": "1", "OPENBLAS_NUM_THREADS": "1", **engine.env}
         extra = [k for k in engine.settings if k in gh_solvers.NFP_OPTIONS]
@@ -198,18 +216,41 @@ class Runner:
         core, start = self.cores.take(), time.monotonic()
         spec["core"] = core
         try:
-            p = subprocess.run([sys.executable, "-B", "-I", __file__, "_one", json.dumps(spec)], env=env, capture_output=True, text=True,
-                               timeout=self.max_wall)
+            p = subprocess.run([sys.executable, "-B", "-I", __file__, "_one", json.dumps(spec)], env=env, capture_output=True, text=True, timeout=self.max_wall)
             found = [x[4:] for x in p.stdout.splitlines() if x.startswith("ROW ")]
             error = f"exit {p.returncode}: " + " ".join(p.stderr.strip().splitlines()[-1:])
         except subprocess.TimeoutExpired:
             found, error = [], f"no result after {self.max_wall:g} s"
         finally:
             self.cores.give_back(core)
-        row = json.loads(found[0]) if found else {"valid": False, "complete": False, "filled": 0.0, "sheets": 0, "placed": 0, "parts": 0, "cpu": 0.0,
-                                                  "violations": {"no_result": 1}, "layout": "", "info": {"error": error}}
-        row = {"engine": engine.key, "label": engine.label, "solver": engine.solver, "instance": instance, "seed": seed, "budget": budget,
-               "work": work, "version": self.versions.get(instance, 1), **row, "wall": round(time.monotonic() - start, 2)}
+        row = (
+            json.loads(found[0])
+            if found
+            else {
+                "valid": False,
+                "complete": False,
+                "filled": 0.0,
+                "sheets": 0,
+                "placed": 0,
+                "parts": 0,
+                "cpu": 0.0,
+                "violations": {"no_result": 1},
+                "layout": "",
+                "info": {"error": error},
+            }
+        )
+        row = {
+            "engine": engine.key,
+            "label": engine.label,
+            "solver": engine.solver,
+            "instance": instance,
+            "seed": seed,
+            "budget": budget,
+            "work": work,
+            "version": self.versions.get(instance, 1),
+            **row,
+            "wall": round(time.monotonic() - start, 2),
+        }
         self.store(row)
         return row
 
@@ -233,7 +274,7 @@ class Runner:
         w = START[engine.solver] if cpu >= 5 else smallest
         for _ in range(6):
             trial = self.solve(engine, instance, 9999, f"trial {w}", w, 0.0)
-            c = max(trial["cpu"], 0.01) if trial["layout"] else math.inf      # no layout within --max-wall
+            c = max(trial["cpu"], 0.01) if trial["layout"] else math.inf  # no layout within --max-wall
             tried.append((w, c))
             if abs(c / cpu - 1) < 0.15 or (w == smallest and c > cpu):
                 break
@@ -241,13 +282,13 @@ class Runner:
             lo, hi = max(below, default=None), min(above, default=None)
             if c == math.inf:
                 w = (lo[0] + w) / 2 if lo else w / 8
-            elif lo and hi and lo[0] < hi[0] and hi[1] < math.inf:     # between the two nearest trials
+            elif lo and hi and lo[0] < hi[0] and hi[1] < math.inf:  # between the two nearest trials
                 w = lo[0] + (hi[0] - lo[0]) * (cpu - lo[1]) / (hi[1] - lo[1])
             else:
-                w = w * min(cpu / c, 4.0)                            # in steps: the cost of a round is not constant
+                w = w * min(cpu / c, 4.0)  # in steps: the cost of a round is not constant
             w = max(smallest, round(w))
             ends = len(below) > 1 and max(below)[0] >= 2 * sorted(below)[-2][0] and max(below)[1] < 1.1 * sorted(below)[-2][1]
-            if ends or w in [t[0] for t in tried]:                   # the solver stops by itself before the budget
+            if ends or w in [t[0] for t in tried]:  # the solver stops by itself before the budget
                 break
         return min(tried, key=lambda t: (abs(math.log(t[1] / cpu)), -t[0]))[0]
 
@@ -261,7 +302,7 @@ class Runner:
 
 
 # ---------------------------------------------------------------------------------------------- statistics
-LIMIT = math.log(19)                   # both kinds of error 5 %
+LIMIT = math.log(19)  # both kinds of error 5 %
 
 
 def judge(pairs, passes, gain=0.5, simplify=False, least=5, last=True, samples=4000):
@@ -276,7 +317,7 @@ def judge(pairs, passes, gain=0.5, simplify=False, least=5, last=True, samples=4
     means = {k: st.fmean(v) for k, v in pairs.items()}
     mean, n = st.fmean(means.values()), len(means)
     spread = st.fmean([st.variance(v) for v in pairs.values() if len(v) > 1] or [math.inf])
-    variance = max(spread / (n * passes), 1e-6)                      # of the overall mean
+    variance = max(spread / (n * passes), 1e-6)  # of the overall mean
     llr = (high - low) * (mean - (low + high) / 2) / variance
     rng, values = random.Random(1), list(means.values())
     boot = sorted(st.fmean(rng.choices(values, k=n)) for _ in range(samples))
@@ -305,7 +346,7 @@ def compare(runner, a, b, instances, work, cpu, max_seeds, first_seed, shift, qu
     for k in range(max_seeds):
         seed = first_seed + k
         futures = {}
-        for j, n in enumerate(names):                                # old and new alternate, and so does who is first
+        for j, n in enumerate(names):  # old and new alternate, and so does who is first
             order = [("a", a, seed), ("b", b, seed + shift)]
             for side, engine, s in order if (j + k) % 2 else order[::-1]:
                 futures[(side, n)] = runner.pool.submit(runner.budgeted, engine, n, s, work, cpu)
@@ -313,7 +354,7 @@ def compare(runner, a, b, instances, work, cpu, max_seeds, first_seed, shift, qu
             ra, rb = futures[("a", n)].result(), futures[("b", n)].result()
             rows["a"].append(ra)
             rows["b"].append(rb)
-            if not ra["layout"] and not rb["layout"]:                # neither engine gave a layout: says nothing about the change
+            if not ra["layout"] and not rb["layout"]:  # neither engine gave a layout: says nothing about the change
                 both.append(f"{n} seed {seed}: no layout from A nor from B, left out of the comparison")
                 continue
             pairs[n].append(rb["filled"] - ra["filled"])
@@ -343,17 +384,26 @@ def same(rows):
 
 
 def report(a, b, names, pairs, rows, v, lost, say=print):
-    by = lambda side, n, key: st.fmean([r[key] for r in rows[side] if r["instance"] == n])
+    def by(side, n, key):
+        return st.fmean([r[key] for r in rows[side] if r["instance"] == n])
+
     say(f"\n{'instance':20s} {'filled A':>8s} {'filled B':>8s} {'B - A':>7s} {'sheets A/B':>11s} {'CPU A':>7s} {'CPU B':>7s}")
     for n in names:
-        say(f"{n:20s} {by('a', n, 'filled'):8.2f} {by('b', n, 'filled'):8.2f} {st.fmean(pairs[n] or [0.0]):+7.2f} "
-            f"{by('a', n, 'sheets'):5.1f}/{by('b', n, 'sheets'):<5.1f} {by('a', n, 'cpu'):6.1f}s {by('b', n, 'cpu'):6.1f}s")
-    count = lambda side, key: sum(not r[key] for r in rows[side])
+        say(
+            f"{n:20s} {by('a', n, 'filled'):8.2f} {by('b', n, 'filled'):8.2f} {st.fmean(pairs[n] or [0.0]):+7.2f} "
+            f"{by('a', n, 'sheets'):5.1f}/{by('b', n, 'sheets'):<5.1f} {by('a', n, 'cpu'):6.1f}s {by('b', n, 'cpu'):6.1f}s"
+        )
+
+    def count(side, key):
+        return sum(not r[key] for r in rows[side])
+
     cpu = {s: sum(r["cpu"] for r in rows[s]) for s in rows}
     equal = sum(x["layout"] == y["layout"] and bool(x["layout"]) for x, y in zip(rows["a"], rows["b"]))
     ratios = [math.log(max(by("b", n, "cpu"), 1e-3) / max(by("a", n, "cpu"), 1e-3)) for n in names]
-    say(f"\nA = {a.label}, B = {b.label}, {a.solver}, {len(names)} instances x {v['passes']} seeds, budget {rows['a'][0]['budget']}, "
-        f"load of the computer {os.getloadavg()[0] if hasattr(os, 'getloadavg') else 0:.0f}")
+    say(
+        f"\nA = {a.label}, B = {b.label}, {a.solver}, {len(names)} instances x {v['passes']} seeds, budget {rows['a'][0]['budget']}, "
+        f"load of the computer {os.getloadavg()[0] if hasattr(os, 'getloadavg') else 0:.0f}"
+    )
     say(f"mean difference   {v['mean']:+.2f} points of filled material (95 % interval {v['interval'][0]:+.2f} to {v['interval'][1]:+.2f})")
     say(f"worst instance    {v['worst'][0]} {v['worst'][1]:+.2f}")
     say(f"invalid layouts   A {count('a', 'valid')}, B {count('b', 'valid')} of {len(rows['a'])};  parts left out in A {count('a', 'complete')}, B {count('b', 'complete')}")
@@ -368,6 +418,7 @@ def report(a, b, names, pairs, rows, v, lost, say=print):
 def sparrow(runner, binary, instances, seeds, cpus, tol):
     """One worker of sparrow on one core. The time given to it is wall time; its processor time is what is reported."""
     import resource
+
     for i in instances:
         if i["source"] != "sparrow" or i["kind"] != "strip":
             continue
@@ -385,8 +436,13 @@ def sparrow(runner, binary, instances, seeds, cpus, tol):
                 env = {"PATH": os.environ.get("PATH", "")}
                 if runner.preload:
                     env |= {"LD_PRELOAD": runner.preload, "BENCH_CPU_CLOCK": "1"}
-                p = subprocess.run(["taskset", "-c", str(core), str(Path(binary).resolve()), "-i", str(source), "-t", str(int(cpu)), "-s", str(seed), "--workers", "1"], cwd=work,
-                                   env=env, capture_output=True, text=True)
+                p = subprocess.run(
+                    ["taskset", "-c", str(core), str(Path(binary).resolve()), "-i", str(source), "-t", str(int(cpu)), "-s", str(seed), "--workers", "1"],
+                    cwd=work,
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                )
                 runner.cores.give_back(core)
                 after = resource.getrusage(resource.RUSAGE_CHILDREN)
                 spent = after.ru_utime + after.ru_stime - before.ru_utime - before.ru_stime
@@ -398,11 +454,21 @@ def sparrow(runner, binary, instances, seeds, cpus, tol):
                         if h and m:
                             k = int(h[1])
                             seen[k] = seen.get(k, -1) + 1
-                            placements.append({"part": k, "copy": seen[k], "sheet": 0, "tx": float(m[1]) * scale, "ty": float(m[2]) * scale,
-                                               "angle": math.radians(float(m[3]))})
+                            placements.append({"part": k, "copy": seen[k], "sheet": 0, "tx": float(m[1]) * scale, "ty": float(m[2]) * scale, "angle": math.radians(float(m[3]))})
                 shutil.rmtree(work)
-                row = {"engine": "sparrow", "label": "sparrow", "solver": "sparrow", "instance": i["name"], "seed": seed, "budget": f"{cpu:g} s",
-                       "work": 0, **measure(job, placements, tol), "cpu": round(spent, 2), "layout": fingerprint(placements), "info": {"exit": p.returncode}}
+                row = {
+                    "engine": "sparrow",
+                    "label": "sparrow",
+                    "solver": "sparrow",
+                    "instance": i["name"],
+                    "seed": seed,
+                    "budget": f"{cpu:g} s",
+                    "work": 0,
+                    **measure(job, placements, tol),
+                    "cpu": round(spent, 2),
+                    "layout": fingerprint(placements),
+                    "info": {"exit": p.returncode},
+                }
                 runner.store(row)
                 print_row(row)
 
@@ -413,22 +479,32 @@ def few_table(rows, say=print):
     rows = [r for r in rows if "bound" in r]
     if not rows:
         return
-    known = {i["name"]: i["best"] for i in bench_jobs.sets()["instances"] if "best" in i}      # may be smaller than when the rows were made
-    good = lambda r: r["valid"] and r["complete"]
+    known = {i["name"]: i["best"] for i in bench_jobs.sets()["instances"] if "best" in i}  # may be smaller than when the rows were made
+
+    def good(r):
+        return r["valid"] and r["complete"]
+
     say(f"\n{'few parts a sheet':22s} {'engine':14s} {'budget':>8s} {'sheets':>7s} {'bound':>5s} {'above':>6s} {'best':>4s} {'reached':>8s}")
     for key in sorted({(r["instance"], r["label"], r["budget"]) for r in rows}, key=lambda k: (k[0], k[1], float(k[2].split()[0]))):
         g = [r for r in rows if (r["instance"], r["label"], r["budget"]) == key]
         best = min([known.get(key[0], g[0]["best"])] + [r["sheets"] for r in rows if r["instance"] == key[0] and good(r)])
         whole = [r["sheets"] for r in g if good(r)]
         mean = st.fmean(whole) if whole else math.nan
-        say(f"{key[0]:22s} {key[1]:14s} {key[2]:>8s} {mean:7.2f} {g[0]['bound']:5d} {mean - g[0]['bound']:+6.2f} {best:4d} "
-            f"{sum(n == best for n in whole):4d}/{len(g)}" + (f"  {len(g) - len(whole)} not valid or incomplete" if len(whole) < len(g) else ""))
+        say(
+            f"{key[0]:22s} {key[1]:14s} {key[2]:>8s} {mean:7.2f} {g[0]['bound']:5d} {mean - g[0]['bound']:+6.2f} {best:4d} "
+            f"{sum(n == best for n in whole):4d}/{len(g)}" + (f"  {len(g) - len(whole)} not valid or incomplete" if len(whole) < len(g) else "")
+        )
 
 
 def print_row(r):
-    print(f"{r['label']:14s} {r['solver']:12s} {r['instance']:20s} {r['budget']:>8s} seed {r['seed']:<3d} {r['filled']:6.2f} %  sheets {r['sheets']}  "
-          f"{r['placed']}/{r['parts']}  " + (f"bound {r['bound']} best {r['best']}  " if "bound" in r else "") + f"CPU {r['cpu']:.1f} s  {'ok' if r['valid'] else 'NOT VALID ' + ', '.join(r['violations'])}"
-          f"{' ' + r['info']['error'] if 'error' in r['info'] else ''}", flush=True)
+    print(
+        f"{r['label']:14s} {r['solver']:12s} {r['instance']:20s} {r['budget']:>8s} seed {r['seed']:<3d} {r['filled']:6.2f} %  sheets {r['sheets']}  "
+        f"{r['placed']}/{r['parts']}  "
+        + (f"bound {r['bound']} best {r['best']}  " if "bound" in r else "")
+        + f"CPU {r['cpu']:.1f} s  {'ok' if r['valid'] else 'NOT VALID ' + ', '.join(r['violations'])}"
+        f"{' ' + r['info']['error'] if 'error' in r['info'] else ''}",
+        flush=True,
+    )
 
 
 def table(files):
@@ -443,7 +519,7 @@ def table(files):
     columns = sorted({(r["label"], r["solver"], r["budget"]) for r in rows}, key=lambda c: (c[0], c[1], float(c[2].split()[0])))
     order = [i["name"] for i in bench_jobs.sets()["instances"]]
     names = sorted({r["instance"] for r in rows}, key=order.index)
-    print("| instance | " + " | ".join(f"{s} {b}" + (f" ({l})" if l != s else "") for l, s, b in columns) + " |\n|---|" + "---|" * len(columns))
+    print("| instance | " + " | ".join(f"{s} {b}" + (f" ({heading})" if heading != s else "") for heading, s, b in columns) + " |\n|---|" + "---|" * len(columns))
     means = {c: [] for c in columns}
     for n in names:
         cells = []
@@ -452,8 +528,13 @@ def table(files):
             v = [r["filled"] for r in g]
             means[c] += [st.fmean(v)] if g else []
             bad, left = sum(not r["valid"] for r in g), sum(r["valid"] and not r["complete"] for r in g)
-            cells.append(f"{st.fmean(v):.1f} ({min(v):.1f}-{max(v):.1f}) {st.fmean([r['cpu'] for r in g]):.0f} s" + (f" **{bad} invalid**" if bad else "")
-                         + (f" {left} incomplete" if left else "") if g else "-")
+            cells.append(
+                f"{st.fmean(v):.1f} ({min(v):.1f}-{max(v):.1f}) {st.fmean([r['cpu'] for r in g]):.0f} s"
+                + (f" **{bad} invalid**" if bad else "")
+                + (f" {left} incomplete" if left else "")
+                if g
+                else "-"
+            )
         print(f"| {n} | " + " | ".join(cells) + " |")
     print("| **mean** | " + " | ".join(f"**{st.fmean(means[c]):.2f}** ({len(means[c])})" if means[c] else "-" for c in columns) + " |")
     few_table([r for r in rows if "bound" in r])
@@ -481,6 +562,7 @@ def main():
         s.add_argument("--out", required=out, help="file for the rows; runs that are in it are not repeated")
         s.add_argument("--keep", help="folder for the layouts")
         return s
+
     command("list", "the fixed instances")
     command("fetch", "downloads the instances")
     c = command("compare", "old against new: same instance, same seed, alternating")
@@ -533,14 +615,19 @@ def main():
             a.cpu = None if a.work else 3.0
         if bool(a.work) == bool(a.cpu):
             raise SystemExit("give --work or --cpu")
-        engines = [Engine(l, f, a.solver, s, e) for l, f, s, e in (("A", a.a, a.a_set, a.a_env), ("B", a.b, a.b_set, a.b_env))]
+        engines = [Engine(heading, f, a.solver, s, e) for heading, f, s, e in (("A", a.a, a.a_set, a.a_env), ("B", a.b, a.b_set, a.b_env))]
         compare(runner, *engines, instances, a.work, a.cpu, a.seeds or (2 if a.quick else 6), a.first_seed, a.shift, a.quick, a.simplify, a.gain, a.all_seeds)
     elif a.cmd == "run":
         if bool(a.work) == bool(a.cpu):
             raise SystemExit("give --work or --cpu")
         engines = [Engine(a.label or s, a.lib, s, a.set, a.env) for s in a.solver.split(",")]
-        todo = [(e, i["name"], seed, a.work, cpu) for cpu in ([float(x) for x in a.cpu.split(",")] if a.cpu else [None]) for seed in numbers(a.seeds)
-                for i in instances for e in engines]
+        todo = [
+            (e, i["name"], seed, a.work, cpu)
+            for cpu in ([float(x) for x in a.cpu.split(",")] if a.cpu else [None])
+            for seed in numbers(a.seeds)
+            for i in instances
+            for e in engines
+        ]
         rows = []
         for row in runner.pool.map(lambda x: runner.budgeted(*x), todo):
             print_row(row)

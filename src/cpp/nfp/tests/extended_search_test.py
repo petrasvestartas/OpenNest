@@ -1,23 +1,30 @@
 """Tests NfpOptions.extendedSearch as the interfaces use it. Needs shapely.
 
-    python extended_search_test.py NFP_LIB [--quick]
+  python extended_search_test.py NFP_LIB [--quick]
 
-  - random jobs with every order of parts, with and without pairs, limits per part, holes and unequal sheets:
-    no overlap, distances and rotation limits kept, nothing off the sheet, same seed gives the same layout;
-    a strict order never goes back to an earlier sheet
-  - fixed parts of the job: an exact fit is found, a small part goes into a hole
-  - the fitness: every used sheet costs its area, then the last one counts by the share a straight cut has to leave to its
-    parts, so a layout with one sheet less is always ahead; parts left out cost more than all of that
-  - an options block from before the field, and the value 0, give the classic search
-  - a stop ends the call soon with a sound layout, and the live preview shows layouts on the way
+- random jobs with every order of parts, with and without pairs, limits per part, holes and unequal sheets:
+  no overlap, distances and rotation limits kept, nothing off the sheet, same seed gives the same layout;
+  a strict order never goes back to an earlier sheet
+- fixed parts of the job: an exact fit is found, a small part goes into a hole
+- the fitness: every used sheet costs its area, then the last one counts by the share a straight cut has to leave to its
+  parts, so a layout with one sheet less is always ahead; parts left out cost more than all of that
+- an options block from before the field, and the value 0, give the classic search
+- a stop ends the call soon with a sound layout, and the live preview shows layouts on the way
 """
+
 import ctypes as C
 import random
 import sys
 import threading
 import time
 
-from strict_order_test import KINDS, faults, job, placed, rect, solve, unsound
+from strict_order_test import KINDS
+from strict_order_test import faults
+from strict_order_test import job
+from strict_order_test import placed
+from strict_order_test import rect
+from strict_order_test import solve
+from strict_order_test import unsound
 
 LIB = C.CDLL(sys.argv[1])
 QUICK = "--quick" in sys.argv
@@ -80,7 +87,7 @@ def fitness():
         want = len(size) * area + min(2 * wide, area) * min(last[0] / wide, last[1] / high) + sum(w for w, _ in size.values()) / area
         if -1 in size or abs(r["fit"] - want) > 1:
             bad.append(f"job {k}: {r['fit']:.2f} instead of {want:.2f}, {len(size)} sheets")
-        fewer = run(parts, sheets[:len(size) - 1], seed=k, generations=2, compactionPasses=0) if len(size) > 1 else None
+        fewer = run(parts, sheets[: len(size) - 1], seed=k, generations=2, compactionPasses=0) if len(size) > 1 else None
         if fewer and fewer["rc"] < len(r["idx"]) and fewer["fit"] <= r["fit"]:
             bad.append(f"job {k}: parts left out are ahead")
     check(not bad, "fitness of the last sheet" + "".join("\n        " + b for b in bad[:5]))

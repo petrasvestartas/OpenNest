@@ -23,6 +23,7 @@ called in turn, job by job: load on the machine hits all alike. Reported per run
 Jobs: public strip sets (../sparrow/data/input, ESICUP), the jobs of the browser examples (tools/web/jobs.json),
 the examples of opennest_job, and generated cases (seeded, so every run sees the same geometry).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -42,19 +43,42 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[3]
 STRIPS = REPO.parent / "sparrow" / "data" / "input"
-TOL = 0.05          # mm: deeper than this into another part, or further off the sheet, is a fault. The engine
-                    # itself works on a 1e-5 grid and may move a vertex by 0.0072 (1 % of curveTolerance).
+TOL = 0.05  # mm: deeper than this into another part, or further off the sheet, is a fault. The engine
+# itself works on a 1e-5 grid and may move a vertex by 0.0072 (1 % of curveTolerance).
 
 # ------------------------------------------------------------------------------------------------ C ABI
-PARAM_FIELDS = [("placementType", "i"), ("rotations", "i"), ("mutationRate", "i"), ("populationSize", "i"), ("seed", "i"),
-                ("curveTolerance", "d"), ("clipperScale", "d"), ("spacing", "d"), ("sheetSpacing", "d"),
-                ("rotationLimit", "d"), ("useHoles", "i"), ("exploreConcave", "i"), ("clipByHull", "i"),
-                ("clipByRects", "i"), ("simplify", "i"), ("mode", "i"), ("generations", "i"), ("numSeeds", "i"),
-                ("useParallel", "i"), ("timeBudgetSecs", "d"), ("maxSheets", "i"), ("edgeSamples", "i"),
-                ("compactionPasses", "i"), ("tryAllRotations", "i"), ("exactNfp", "i"), ("stagnationGens", "i"),
-                ("exactVoids", "i"), ("smartRotations", "i"), ("rotationTiltDeg", "d")]
-OPTION_FIELDS = ["structSize", "inputOrder", "simplifiedSearch", "extendedSearch", "skipHoles", "tidy", "blocks",
-                 "thinOutlines", "exactFit"]
+PARAM_FIELDS = [
+    ("placementType", "i"),
+    ("rotations", "i"),
+    ("mutationRate", "i"),
+    ("populationSize", "i"),
+    ("seed", "i"),
+    ("curveTolerance", "d"),
+    ("clipperScale", "d"),
+    ("spacing", "d"),
+    ("sheetSpacing", "d"),
+    ("rotationLimit", "d"),
+    ("useHoles", "i"),
+    ("exploreConcave", "i"),
+    ("clipByHull", "i"),
+    ("clipByRects", "i"),
+    ("simplify", "i"),
+    ("mode", "i"),
+    ("generations", "i"),
+    ("numSeeds", "i"),
+    ("useParallel", "i"),
+    ("timeBudgetSecs", "d"),
+    ("maxSheets", "i"),
+    ("edgeSamples", "i"),
+    ("compactionPasses", "i"),
+    ("tryAllRotations", "i"),
+    ("exactNfp", "i"),
+    ("stagnationGens", "i"),
+    ("exactVoids", "i"),
+    ("smartRotations", "i"),
+    ("rotationTiltDeg", "d"),
+]
+OPTION_FIELDS = ["structSize", "inputOrder", "simplifiedSearch", "extendedSearch", "skipHoles", "tidy", "blocks", "thinOutlines", "exactFit"]
 CT = {"i": ctypes.c_int, "d": ctypes.c_double}
 
 
@@ -67,25 +91,49 @@ class NfpOptions(ctypes.Structure):
 
 
 # src/cpp/core/nest_job.cpp nfp_params(), and SolverSettings.cs for the numbers the user does not set.
-INTERFACE_PARAMS = dict(placementType=1, rotations=4, mutationRate=10, populationSize=10, seed=1, curveTolerance=0.72,
-                        clipperScale=1e5, spacing=0.0, sheetSpacing=0.0, rotationLimit=360.0, useHoles=0,
-                        exploreConcave=1, clipByHull=0, clipByRects=1, simplify=0, mode=1, generations=20, numSeeds=0,
-                        useParallel=1, timeBudgetSecs=0.0, maxSheets=0, edgeSamples=-1, compactionPasses=0,
-                        tryAllRotations=1, exactNfp=1, stagnationGens=30, exactVoids=0, smartRotations=1,
-                        rotationTiltDeg=0.0)
-INTERFACE_OPTIONS = dict(inputOrder=0, simplifiedSearch=0, extendedSearch=0, skipHoles=0, tidy=0, blocks=0,
-                         thinOutlines=1, exactFit=1)
+INTERFACE_PARAMS = dict(
+    placementType=1,
+    rotations=4,
+    mutationRate=10,
+    populationSize=10,
+    seed=1,
+    curveTolerance=0.72,
+    clipperScale=1e5,
+    spacing=0.0,
+    sheetSpacing=0.0,
+    rotationLimit=360.0,
+    useHoles=0,
+    exploreConcave=1,
+    clipByHull=0,
+    clipByRects=1,
+    simplify=0,
+    mode=1,
+    generations=20,
+    numSeeds=0,
+    useParallel=1,
+    timeBudgetSecs=0.0,
+    maxSheets=0,
+    edgeSamples=-1,
+    compactionPasses=0,
+    tryAllRotations=1,
+    exactNfp=1,
+    stagnationGens=30,
+    exactVoids=0,
+    smartRotations=1,
+    rotationTiltDeg=0.0,
+)
+INTERFACE_OPTIONS = dict(inputOrder=0, simplifiedSearch=0, extendedSearch=0, skipHoles=0, tidy=0, blocks=0, thinOutlines=1, exactFit=1)
 
 
 def _arr(values, ctype):
     a = (ctype * max(1, len(values)))()
-    a[:len(values)] = values
+    a[: len(values)] = values
     return a
 
 
 def solve(lib, case, seed, cap):
     """One call of nfp_nest_ex. Returns rows (part, sheet, tx, ty, degrees) in the units of the case."""
-    k = case.get("enlarge", 1.0)                       # nest_job.cpp enlarges models in metres or inches
+    k = case.get("enlarge", 1.0)  # nest_job.cpp enlarges models in metres or inches
     pvc, pxy, pq, prot, phc, phvc, phxy = [], [], [], [], [], [], []
     for p in case["parts"]:
         pvc.append(len(p["outer"]))
@@ -105,15 +153,15 @@ def solve(lib, case, seed, cap):
             shvc.append(len(h))
             shxy += [c * k for pt in h for c in pt]
     n = sum(pq)
-    P = NfpParams()
+    params = NfpParams()
     for name, value in {**INTERFACE_PARAMS, **case.get("params", {}), "seed": seed}.items():
-        setattr(P, name, value)
-    P.spacing = case.get("spacing", 0.0) * k
-    P.curveTolerance *= k / case.get("mm", 1.0)       # 0.72 mm in the units of the case, enlarged with it
-    O = NfpOptions()
+        setattr(params, name, value)
+    params.spacing = case.get("spacing", 0.0) * k
+    params.curveTolerance *= k / case.get("mm", 1.0)  # 0.72 mm in the units of the case, enlarged with it
+    nfp_options = NfpOptions()
     for name, value in {**INTERFACE_OPTIONS, **case.get("options", {})}.items():
-        setattr(O, name, value)
-    O.structSize = ctypes.sizeof(NfpOptions)
+        setattr(nfp_options, name, value)
+    nfp_options.structSize = ctypes.sizeof(NfpOptions)
     tx, ty, ang = ((ctypes.c_double * n)() for _ in range(3))
     sid, pidx = ((ctypes.c_int * n)() for _ in range(2))
     nsh, fit = ctypes.c_int(0), ctypes.c_double(0)
@@ -122,18 +170,45 @@ def solve(lib, case, seed, cap):
     timer.daemon = True
     timer.start()
     r0, w0 = resource.getrusage(resource.RUSAGE_SELF), time.perf_counter()
-    rc = lib.nfp_nest_ex(len(pvc), _arr(pvc, ctypes.c_int), _arr(pxy, ctypes.c_double), _arr(pq, ctypes.c_int),
-                         _arr(prot, ctypes.c_int), _arr(phc, ctypes.c_int), _arr(phvc, ctypes.c_int),
-                         _arr(phxy, ctypes.c_double), len(svc), _arr(svc, ctypes.c_int), _arr(sxy, ctypes.c_double),
-                         _arr(shc, ctypes.c_int), _arr(shvc, ctypes.c_int), _arr(shxy, ctypes.c_double),
-                         ctypes.byref(P), ctypes.byref(O), tx, ty, ang, sid, pidx, ctypes.byref(nsh), ctypes.byref(fit))
+    rc = lib.nfp_nest_ex(
+        len(pvc),
+        _arr(pvc, ctypes.c_int),
+        _arr(pxy, ctypes.c_double),
+        _arr(pq, ctypes.c_int),
+        _arr(prot, ctypes.c_int),
+        _arr(phc, ctypes.c_int),
+        _arr(phvc, ctypes.c_int),
+        _arr(phxy, ctypes.c_double),
+        len(svc),
+        _arr(svc, ctypes.c_int),
+        _arr(sxy, ctypes.c_double),
+        _arr(shc, ctypes.c_int),
+        _arr(shvc, ctypes.c_int),
+        _arr(shxy, ctypes.c_double),
+        ctypes.byref(params),
+        ctypes.byref(nfp_options),
+        tx,
+        ty,
+        ang,
+        sid,
+        pidx,
+        ctypes.byref(nsh),
+        ctypes.byref(fit),
+    )
     r1, wall = resource.getrusage(resource.RUSAGE_SELF), time.perf_counter() - w0
     capped = not timer.is_alive()
     timer.cancel()
     lib.nfp_cancel_reset()
     rows = [(int(pidx[i]), int(sid[i]), tx[i] / k, ty[i] / k, float(ang[i])) for i in range(n)]
-    return {"rc": rc, "rows": rows, "cpu": r1.ru_utime + r1.ru_stime - r0.ru_utime - r0.ru_stime, "wall": wall,
-            "capped": capped, "fitness": fit.value, "peak_mb": r1.ru_maxrss / 1024}
+    return {
+        "rc": rc,
+        "rows": rows,
+        "cpu": r1.ru_utime + r1.ru_stime - r0.ru_utime - r0.ru_stime,
+        "wall": wall,
+        "capped": capped,
+        "fitness": fit.value,
+        "peak_mb": r1.ru_maxrss / 1024,
+    }
 
 
 # ---------------------------------------------------------------------------------------- independent check
@@ -142,7 +217,8 @@ def check(case, rows):
     from shapely import affinity
     from shapely.geometry import Polygon
     from shapely.strtree import STRtree
-    mm = case.get("mm", 1.0)                    # mm per unit
+
+    mm = case.get("mm", 1.0)  # mm per unit
     tol, gap = TOL / mm, case.get("spacing", 0.0)
     sheets = []
     for s in case["sheets"]:
@@ -185,7 +261,7 @@ def check(case, rows):
                     if d < gap - 2 * tol:
                         faults["gap"] += 1
     order = case.get("options", {}).get("inputOrder", 0)
-    if order == 2:                              # strict: the sheet never falls along the given order
+    if order == 2:  # strict: the sheet never falls along the given order
         last = -1
         for part, sheet, *_ in rows:
             if sheet < 0:
@@ -204,9 +280,15 @@ def check(case, rows):
             shares.append((max(g.bounds[2] for g in on[s]) - x0) / width)
         equiv = len(used) - 1 + min(shares)
     area = sum(g.area for geoms in on.values() for g in geoms)
-    return {"placed": placed, "parts": len(rows), "sheets": len(used), "equiv": round(equiv, 4),
-            "used_share": round(area / sum(sheets[s][0].area for s in used), 4) if used else 0.0,
-            "faults": {k: v for k, v in faults.items() if v}, "worst_gap": None if worst_gap == math.inf else round(worst_gap * mm, 4)}
+    return {
+        "placed": placed,
+        "parts": len(rows),
+        "sheets": len(used),
+        "equiv": round(equiv, 4),
+        "used_share": round(area / sum(sheets[s][0].area for s in used), 4) if used else 0.0,
+        "faults": {k: v for k, v in faults.items() if v},
+        "worst_gap": None if worst_gap == math.inf else round(worst_gap * mm, 4),
+    }
 
 
 # --------------------------------------------------------------------------------------------------- jobs
@@ -215,8 +297,7 @@ def rect(w, h, x=0.0, y=0.0):
 
 
 def part(outer, qty=1, holes=(), rotations=0):
-    return {"outer": [list(map(float, p)) for p in outer], "holes": [[list(map(float, p)) for p in h] for h in holes],
-            "qty": qty, "rotations": rotations}
+    return {"outer": [list(map(float, p)) for p in outer], "holes": [[list(map(float, p)) for p in h] for h in holes], "qty": qty, "rotations": rotations}
 
 
 def sheets_of(w, h, n, holes=()):
@@ -244,8 +325,9 @@ def comb(w, h, teeth, notch_w, notch_d):
 
 def blob(rng, r, n, wobble):
     """Star-shaped polygon with n points: concave when wobble is large."""
-    return [[r * (1 + wobble * (rng.random() - 0.5)) * math.cos(2 * math.pi * i / n),
-             r * (1 + wobble * (rng.random() - 0.5)) * math.sin(2 * math.pi * i / n) * 0.7] for i in range(n)]
+    return [
+        [r * (1 + wobble * (rng.random() - 0.5)) * math.cos(2 * math.pi * i / n), r * (1 + wobble * (rng.random() - 0.5)) * math.sin(2 * math.pi * i / n) * 0.7] for i in range(n)
+    ]
 
 
 def mixed_parts(rng, kinds, copies, size=60.0):
@@ -254,14 +336,16 @@ def mixed_parts(rng, kinds, copies, size=60.0):
     for i in range(kinds):
         a, b = size * rng.uniform(0.5, 1.6), size * rng.uniform(0.4, 1.1)
         t = min(a, b) * rng.uniform(0.25, 0.4)
-        shape = [rect(a, b),
-                 [[0, 0], [a, 0], [a, t], [t, t], [t, b], [0, b]],
-                 [[0, 0], [a, 0], [a, t], [(a + t) / 2, t], [(a + t) / 2, b], [(a - t) / 2, b], [(a - t) / 2, t], [0, t]],
-                 [[0, 0], [a, 0], [a, b], [a - t, b], [a - t, t], [t, t], [t, b], [0, b]],
-                 [[0, 0], [a, 0], [0, b]],
-                 [[0, 0], [a, 0], [a - t, b], [t, b]],
-                 ellipse(a / 2, a / 2, 6),
-                 blob(rng, a / 2, 9, 0.5)][i % 8]
+        shape = [
+            rect(a, b),
+            [[0, 0], [a, 0], [a, t], [t, t], [t, b], [0, b]],
+            [[0, 0], [a, 0], [a, t], [(a + t) / 2, t], [(a + t) / 2, b], [(a - t) / 2, b], [(a - t) / 2, t], [0, t]],
+            [[0, 0], [a, 0], [a, b], [a - t, b], [a - t, t], [t, t], [t, b], [0, b]],
+            [[0, 0], [a, 0], [0, b]],
+            [[0, 0], [a, 0], [a - t, b], [t, b]],
+            ellipse(a / 2, a / 2, 6),
+            blob(rng, a / 2, 9, 0.5),
+        ][i % 8]
         out.append(part(shape, copies if isinstance(copies, int) else copies[i % len(copies)]))
     return out
 
@@ -292,6 +376,7 @@ def web_case(name, sheet=(400.0, 300.0), count=4, **more):
 def job_case(name):
     """opennest.job/1 of src/cpp/command_line/examples. A margin is taken off the sheet here (mitred, as the interfaces do)."""
     from shapely.geometry import Polygon
+
     job = json.loads((REPO / "src" / "cpp" / "command_line" / "examples" / name).read_text())
     spacing, margin = job.get("spacing", 0), job.get("margin", 0)
     sheets = []
@@ -299,20 +384,29 @@ def job_case(name):
         usable = Polygon(s["outer"]).buffer(-max(0.0, margin - spacing / 2), join_style="mitre")
         for h in s.get("holes") or []:
             usable = usable.difference(Polygon(h).buffer(max(0.0, margin - spacing / 2), join_style="mitre"))
-        ring = lambda r: [list(map(float, p)) for p in r.coords[:-1]]
+
+        def ring(r):
+            return [list(map(float, p)) for p in r.coords[:-1]]
+
         sheets += [{"outer": ring(usable.exterior), "holes": [ring(r) for r in usable.interiors]} for _ in range(int(s.get("count", 1)))]
-    return {"parts": [part(p["outer"], int(p.get("qty", 1)), p.get("holes") or [], int(p.get("rotations") or 0)) for p in job["parts"]],
-            "sheets": sheets, "spacing": float(spacing)}
+    return {
+        "parts": [part(p["outer"], int(p.get("qty", 1)), p.get("holes") or [], int(p.get("rotations") or 0)) for p in job["parts"]],
+        "sheets": sheets,
+        "spacing": float(spacing),
+    }
 
 
 def scaled(case, factor, mm):
     """The same job drawn in another unit (metres: factor 0.001, mm 1000)."""
-    f = lambda ring: [[x * factor, y * factor] for x, y in ring]
+
+    def f(ring):
+        return [[x * factor, y * factor] for x, y in ring]
+
     out = dict(case, mm=mm, spacing=case.get("spacing", 0.0) * factor)
     out["parts"] = [dict(p, outer=f(p["outer"]), holes=[f(h) for h in p["holes"]]) for p in case["parts"]]
     out["sheets"] = [dict(s, outer=f(s["outer"]), holes=[f(h) for h in s["holes"]]) for s in case["sheets"]]
     side = max(abs(c) for s in out["sheets"] for p in s["outer"] for c in p)
-    times = 1.0                                 # src/cpp/core/unit_scale.h
+    times = 1.0  # src/cpp/core/unit_scale.h
     if 0 < side < 100:
         while times < 1e9 and times * side < 1000:
             times *= 10
@@ -322,24 +416,28 @@ def scaled(case, factor, mm):
 
 def build_cases():
     """name -> (group, builder). Builders are lazy: a worker builds only what it is asked for."""
-    R = lambda seed: random.Random(seed)
-    frames = lambda: [part(rect(220, 220), 4, [rect(100, 100, 5, 5), rect(100, 100, 115, 5), rect(100, 100, 5, 115), rect(100, 100, 115, 115)]),
-                      part(rect(90, 90), 16)]
+
+    def R(seed):
+        return random.Random(seed)
+
+    def frames():
+        return [part(rect(220, 220), 4, [rect(100, 100, 5, 5), rect(100, 100, 115, 5), rect(100, 100, 5, 115), rect(100, 100, 115, 115)]), part(rect(90, 90), 16)]
+
     c = {}
     # public strip sets: one long sheet, the length used counts. Parts carry their own rotation limits.
     for name in ("fu", "jakobs1", "jakobs2", "dagli", "mao", "marques", "albano", "shirts", "trousers", "blaz1", "shapes0"):
         c["strip_" + name] = ("strips", lambda name=name: strip_case(name))
-    c["strip_swim"] = ("curved", lambda: strip_case("swim"))                       # free curves with many points
+    c["strip_swim"] = ("curved", lambda: strip_case("swim"))  # free curves with many points
     c["sheets_jakobs1"] = ("sheets", lambda: strip_case("jakobs1", 0.45, 6))
     c["sheets_shirts"] = ("sheets", lambda: strip_case("shirts", 0.3, 8))
     c["sheets_trousers"] = ("sheets", lambda: strip_case("trousers", 0.3, 8))
-    c["full_shirts"] = ("sheets", lambda: strip_case("shirts", 0.3, 2))             # more parts than the sheets hold
+    c["full_shirts"] = ("sheets", lambda: strip_case("shirts", 0.3, 2))  # more parts than the sheets hold
     c["full_trousers"] = ("full", lambda: strip_case("trousers", 0.3, 2))
     c["full_jakobs2"] = ("full", lambda: strip_case("jakobs2", 0.3, 2))
     c["full_marques"] = ("full", lambda: strip_case("marques", 0.3, 2))
     c["full_dagli"] = ("full", lambda: strip_case("dagli", 0.3, 2))
     c["full_swim"] = ("full", lambda: strip_case("swim", 0.3, 2))
-    c["full_rects"] = ("full", lambda: {"parts": [part(rect(300, 200), 11)], "sheets": sheets_of(600, 400, 2)})   # 8 fit exactly
+    c["full_rects"] = ("full", lambda: {"parts": [part(rect(300, 200), 11)], "sheets": sheets_of(600, 400, 2)})  # 8 fit exactly
     c["full_rounded"] = ("full", lambda: {"parts": [part(ellipse(150, 100, 48), 6), part(rect(300, 200), 6)], "sheets": sheets_of(600, 400, 2)})
     # the jobs of the browser examples, and of opennest_job
     for name in ("Mixed", "Rectangles", "Curved", "Notched", "Triangles", "Frames"):
@@ -351,32 +449,61 @@ def build_cases():
     # parts that fill their sheet exactly
     c["exact_rects"] = ("generated", lambda: {"parts": [part(rect(600, 100), 2), part(rect(300, 200), 2), part(rect(200, 400), 3)], "sheets": sheets_of(600, 400, 2)})
     c["exact_triangles"] = ("generated", lambda: {"parts": [part([[0, 0], [500, 0], [0, 300]], 4)], "sheets": sheets_of(500, 300, 2)})
-    c["exact_l_and_rect"] = ("generated", lambda: {"parts": [part([[0, 0], [400, 0], [400, 100], [150, 100], [150, 300], [0, 300]], 2), part(rect(250, 200), 2)], "sheets": sheets_of(400, 300, 2)})
+    c["exact_l_and_rect"] = (
+        "generated",
+        lambda: {"parts": [part([[0, 0], [400, 0], [400, 100], [150, 100], [150, 300], [0, 300]], 2), part(rect(250, 200), 2)], "sheets": sheets_of(400, 300, 2)},
+    )
     c["exact_full_width"] = ("generated", lambda: {"parts": [part(rect(500, 120), 3), part(rect(500, 140), 1), part(rect(100, 100), 4)], "sheets": sheets_of(500, 500, 2)})
     # holes of parts that smaller parts fit into; plates with holes nothing fits into
     c["holes_frames"] = ("holes", lambda: {"parts": frames(), "sheets": sheets_of(460, 460, 3)})
     c["holes_frames_off"] = ("holes", lambda: {"parts": frames(), "sheets": sheets_of(460, 460, 3), "options": {"skipHoles": 1}})
-    c["holes_rings"] = ("holes", lambda: {"parts": [part(ellipse(120, 120, 40), 5, [ellipse(90, 90, 32)[::-1]]), part(ellipse(40, 40, 24), 12), part(rect(60, 40), 12)], "sheets": sheets_of(800, 520, 3)})
-    c["holes_perforated"] = ("holes", lambda: {"parts": [part(rect(200, 120), 6, [rect(12, 12, 20 + 30 * i, 20 + 40 * j) for i in range(6) for j in range(3)]), part(rect(70, 50), 10), part([[0, 0], [90, 0], [0, 60]], 10)], "sheets": sheets_of(700, 500, 3)})
+    c["holes_rings"] = (
+        "holes",
+        lambda: {"parts": [part(ellipse(120, 120, 40), 5, [ellipse(90, 90, 32)[::-1]]), part(ellipse(40, 40, 24), 12), part(rect(60, 40), 12)], "sheets": sheets_of(800, 520, 3)},
+    )
+    c["holes_perforated"] = (
+        "holes",
+        lambda: {
+            "parts": [
+                part(rect(200, 120), 6, [rect(12, 12, 20 + 30 * i, 20 + 40 * j) for i in range(6) for j in range(3)]),
+                part(rect(70, 50), 10),
+                part([[0, 0], [90, 0], [0, 60]], 10),
+            ],
+            "sheets": sheets_of(700, 500, 3),
+        },
+    )
     c["holes_sheet"] = ("holes", lambda: {"parts": mixed_parts(R(5), 8, 4), "sheets": sheets_of(600, 400, 4, [rect(120, 80, 100, 60), rect(80, 80, 400, 250)])})
     # narrow notches and the bars that go into them
-    c["notches"] = ("generated", lambda: {"parts": [part(comb(300, 80, 6, 12, 50), 6), part(rect(11, 48), 20), part(comb(200, 60, 4, 6, 40), 4), part(rect(90, 40), 6)], "sheets": sheets_of(640, 420, 3)})
+    c["notches"] = (
+        "generated",
+        lambda: {"parts": [part(comb(300, 80, 6, 12, 50), 6), part(rect(11, 48), 20), part(comb(200, 60, 4, 6, 40), 4), part(rect(90, 40), 6)], "sheets": sheets_of(640, 420, 3)},
+    )
     # order of the parts as given: loose and strict
     c["order_loose"] = ("generated", lambda: {"parts": mixed_parts(R(7), 10, 3), "sheets": sheets_of(420, 300, 6), "options": {"inputOrder": 1}})
     c["order_strict"] = ("generated", lambda: {"parts": mixed_parts(R(7), 10, 3), "sheets": sheets_of(420, 300, 6), "options": {"inputOrder": 2}})
     c["order_off"] = ("generated", lambda: {"parts": mixed_parts(R(7), 10, 3), "sheets": sheets_of(420, 300, 6)})
 
-    def limits():                               # every part with its own number of orientations
+    def limits():  # every part with its own number of orientations
         parts = mixed_parts(R(11), 12, 3)
         for i, p in enumerate(parts):
             p["rotations"] = (1, 2, 4, 0, 3, 8)[i % 6]
         return {"parts": parts, "sheets": sheets_of(480, 320, 6)}
+
     c["rotation_limits"] = ("generated", limits)
-    c["rotation_long"] = ("generated", lambda: {"parts": [part(rect(560, 30), 3, rotations=0), part(rect(120, 80), 6, rotations=1), part([[0, 0], [150, 0], [0, 90]], 6, rotations=2)], "sheets": sheets_of(500, 400, 3)})
+    c["rotation_long"] = (
+        "generated",
+        lambda: {
+            "parts": [part(rect(560, 30), 3, rotations=0), part(rect(120, 80), 6, rotations=1), part([[0, 0], [150, 0], [0, 90]], 6, rotations=2)],
+            "sheets": sheets_of(500, 400, 3),
+        },
+    )
     # distance between the parts
     c["spacing_0"] = ("generated", lambda: {"parts": mixed_parts(R(13), 10, 4), "sheets": sheets_of(500, 360, 6)})
     c["spacing_5"] = ("generated", lambda: {"parts": mixed_parts(R(13), 10, 4), "sheets": sheets_of(500, 360, 6), "spacing": 5.0})
-    c["spacing_5_curved"] = ("curved", lambda: {"parts": [part(ellipse(45, 45, 48), 8), part(slot(120, 25, 16), 8), part(ellipse(70, 35, 40), 6)], "sheets": sheets_of(600, 400, 3), "spacing": 5.0})
+    c["spacing_5_curved"] = (
+        "curved",
+        lambda: {"parts": [part(ellipse(45, 45, 48), 8), part(slot(120, 25, 16), 8), part(ellipse(70, 35, 40), 6)], "sheets": sheets_of(600, 400, 3), "spacing": 5.0},
+    )
     # the same job in metres and in inches
     c["units_m"] = ("generated", lambda: scaled({"parts": mixed_parts(R(13), 10, 4), "sheets": sheets_of(500, 360, 6), "spacing": 5.0}, 0.001, 1000.0))
     c["units_inch"] = ("generated", lambda: scaled({"parts": mixed_parts(R(13), 10, 4), "sheets": sheets_of(500, 360, 6), "spacing": 5.0}, 1 / 25.4, 25.4))
@@ -414,6 +541,7 @@ def worker(path):
 
 def hash_rows(rows):
     import hashlib
+
     return hashlib.sha1(json.dumps(rows).encode()).hexdigest()[:12]
 
 
@@ -423,12 +551,11 @@ def cmd_run(a):
     names = a.cases.split(",") if a.cases else [n for n, (g, _) in cases.items() if groups is None or g in groups]
     libs = [s.split("=", 1) for s in a.libs.split(",")]
     env = dict(os.environ, NFP_THREADS=str(a.threads), PYTHONDONTWRITEBYTECODE="1")
-    procs = {label: subprocess.Popen([sys.executable, "-B", __file__, "worker", path], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                     text=True, env=env) for label, path in libs}
+    procs = {label: subprocess.Popen([sys.executable, "-B", __file__, "worker", path], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env) for label, path in libs}
     a.out.mkdir(parents=True, exist_ok=True)
     out = a.out / (a.name + ".jsonl")
     done = set()
-    if out.exists():                            # resume: complete lines only
+    if out.exists():  # resume: complete lines only
         for line in out.read_text().splitlines():
             try:
                 r = json.loads(line)
@@ -447,15 +574,19 @@ def cmd_run(a):
                         line = p.stdout.readline()
                         if not line:
                             res = {"crashed": p.wait(), "placed": 0, "parts": 0, "sheets": 0, "equiv": 0, "cpu": 0, "faults": {"crash": 1}}
-                            procs[label] = p = subprocess.Popen([sys.executable, "-B", __file__, "worker", dict(libs)[label]],
-                                                                stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env)
+                            procs[label] = p = subprocess.Popen(
+                                [sys.executable, "-B", __file__, "worker", dict(libs)[label]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env
+                            )
                         else:
                             res = json.loads(line)
                         res.update(lib=label, case=name, group=cases[name][0], seed=seed, rep=rep)
                         f.write(json.dumps(res) + "\n")
                         f.flush()
-                        print(f"{name:22s} seed {seed} {label:8s} {res['placed']:4d}/{res['parts']:<4d} sheets {res['sheets']:2d} "
-                              f"equiv {res['equiv']:7.3f} cpu {res['cpu']:7.2f}  {res.get('faults') or ''}{' CAPPED' if res.get('capped') else ''}", flush=True)
+                        print(
+                            f"{name:22s} seed {seed} {label:8s} {res['placed']:4d}/{res['parts']:<4d} sheets {res['sheets']:2d} "
+                            f"equiv {res['equiv']:7.3f} cpu {res['cpu']:7.2f}  {res.get('faults') or ''}{' CAPPED' if res.get('capped') else ''}",
+                            flush=True,
+                        )
     for p in procs.values():
         p.stdin.close()
         p.wait()
@@ -490,7 +621,11 @@ def cmd_table(a):
             capped = any(r.get("capped") for r in first)
             summary[lib] = (left, sheets, equiv, cpu, faults, {s: v[0] for s, v in seeds.items()})
             t = total[lib]
-            t[0] += left; t[1] += sheets; t[2] += equiv; t[3] += cpu; t[4] += faults
+            t[0] += left
+            t[1] += sheets
+            t[2] += equiv
+            t[3] += cpu
+            t[4] += faults
             line += f"{left:5.1f} {sheets:5.1f} {equiv:6.3f} {cpu:7.2f}{'!' if faults else ' '}{'c' if capped else ' '} "
         print(line)
         if base in summary:
@@ -499,11 +634,16 @@ def cmd_table(a):
                     continue
                 b, o = summary[base], summary[lib]
                 why = []
-                if b[0] > o[0] + 1e-9: why.append(f"left out {b[0]:.1f} against {o[0]:.1f}")
-                elif b[0] == o[0] and b[1] > o[1] + 1e-9: why.append(f"sheets {b[1]:.1f} against {o[1]:.1f}")
-                elif b[0] == o[0] and b[1] == o[1] and b[2] > o[2] * 1.02 + 0.005: why.append(f"equiv {b[2]:.3f} against {o[2]:.3f}")
-                if b[3] > o[3] * 1.25 + 0.05: why.append(f"cpu {b[3]:.2f} against {o[3]:.2f}")
-                if b[4] > o[4]: why.append(f"faults {b[4]} against {o[4]}")
+                if b[0] > o[0] + 1e-9:
+                    why.append(f"left out {b[0]:.1f} against {o[0]:.1f}")
+                elif b[0] == o[0] and b[1] > o[1] + 1e-9:
+                    why.append(f"sheets {b[1]:.1f} against {o[1]:.1f}")
+                elif b[0] == o[0] and b[1] == o[1] and b[2] > o[2] * 1.02 + 0.005:
+                    why.append(f"equiv {b[2]:.3f} against {o[2]:.3f}")
+                if b[3] > o[3] * 1.25 + 0.05:
+                    why.append(f"cpu {b[3]:.2f} against {o[3]:.2f}")
+                if b[4] > o[4]:
+                    why.append(f"faults {b[4]} against {o[4]}")
                 if why:
                     worse.append(f"  {case:22s} worse than {lib}: " + ", ".join(why))
     print(f"{'SUM':22s} " + " ".join(f"{t[0]:5.1f} {t[1]:5.1f} {t[2]:6.2f} {t[3]:7.1f}{'!' if t[4] else ' '}  " for t in total.values()))

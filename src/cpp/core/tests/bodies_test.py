@@ -4,6 +4,7 @@
 
 Bodies with known outline, thickness and marks, turned and moved at random, once as faces and once as a mesh of triangles.
 """
+
 import ctypes as C
 import json
 import math
@@ -13,12 +14,26 @@ import sys
 import time
 
 import numpy as np
-import shapely
-from shapely.geometry import LineString, Point, Polygon, box
-from shapely.ops import unary_union
-
 import plates_test as T
-from plates_test import L, SHAPES, across, anywhere, check, dbls, drilled, ints, lib, moved, plate, ring, side_hole
+import shapely
+from plates_test import SHAPES
+from plates_test import L
+from plates_test import across
+from plates_test import anywhere
+from plates_test import check
+from plates_test import dbls
+from plates_test import drilled
+from plates_test import ints
+from plates_test import lib
+from plates_test import moved
+from plates_test import plate
+from plates_test import ring
+from plates_test import side_hole
+from shapely.geometry import LineString
+from shapely.geometry import Point
+from shapely.geometry import Polygon
+from shapely.geometry import box
+from shapely.ops import unary_union
 
 PLATE, SLANTED, BAR, BODY = 0, 1, 6, 7
 BELOW, NOT_FOUND, TURNED = 1, 2, 4
@@ -40,8 +55,8 @@ def ptr(v):
 def edges_of(solid):
     out = {}
     for f in solid:
-        for l in f[1]:
-            for a, b in zip(l, np.roll(l, -1, 0)):
+        for loop in f[1]:
+            for a, b in zip(loop, np.roll(loop, -1, 0)):
                 key = tuple(sorted((tuple(np.round(a, 4)), tuple(np.round(b, 4)))))
                 out.setdefault(key, [np.array([a, b]), set()])[1].add(id(f))
     return [e for e, faces in out.values() if len(faces) > 1]
@@ -53,20 +68,21 @@ def triangles(solid):
     for planar, loops, _, normals in solid:
         if planar:
             z = normals[0] / np.linalg.norm(normals[0])
-            x = np.cross(z, [0, 0, 1] if abs(z[2]) < 0.9 else [0, 1, 0]); x /= np.linalg.norm(x)
+            x = np.cross(z, [0, 0, 1] if abs(z[2]) < 0.9 else [0, 1, 0])
+            x /= np.linalg.norm(x)
             y, o = np.cross(z, x), loops[0][0]
-            flat = [np.column_stack([(l - o) @ x, (l - o) @ y]) for l in loops]
+            flat = [np.column_stack([(loop - o) @ x, (loop - o) @ y]) for loop in loops]
             big = max(range(len(flat)), key=lambda i: Polygon(flat[i]).area)
             region = Polygon(flat[big], [r for i, r in enumerate(flat) if i != big])
-            own = {tuple(np.round(q, 7)): p for r, l in zip(flat, loops) for q, p in zip(r, l)}
+            own = {tuple(np.round(q, 7)): p for r, loop in zip(flat, loops) for q, p in zip(r, loop)}
             for t in shapely.constrained_delaunay_triangles(region).geoms:
                 c = np.array(shapely.geometry.polygon.orient(t).exterior.coords)[:3]
                 corners.append(range(len(points), len(points) + 3))
                 points += [own[tuple(np.round(q, 7) + 0.0)] for q in c]
         else:
-            l, n = loops[0], len(loops[0]) // 2
+            loop, n = loops[0], len(loops[0]) // 2
             for i in range(n - 1):
-                a, b, c, d = l[i], l[i + 1], l[-2 - i], l[-1 - i]
+                a, b, c, d = loop[i], loop[i + 1], loop[-2 - i], loop[-1 - i]
                 out = normals[min(len(normals) - 1, i // 8)]
                 for t in ((a, b, c), (a, c, d)):
                     if np.cross(t[1] - t[0], t[2] - t[0]) @ out < 0:
@@ -80,17 +96,33 @@ def run(solids, sides=None, face=False, mesh=False, tolerance=0.01, equal=0.1, k
     h = lib.on_bodies_new()
     for k, s in enumerate(solids):
         if mesh:
-            p, c = s if isinstance(s, tuple) else triangles(s)      # a mesh or a body
+            p, c = s if isinstance(s, tuple) else triangles(s)  # a mesh or a body
             lib.on_bodies_add_mesh(h, len(p), ptr(p.reshape(-1)), len(c), ptr(c.reshape(-1)), tolerance)
         else:
-            loops, edges = [l for f in s for l in f[1]], edges_of(s)
-            lib.on_bodies_add(h, len(s), ptr(ints([f[0] for f in s])), ptr(ints([len(f[1]) for f in s])), ptr(ints([len(l) for l in loops])), ptr(dbls(loops)),
-                              ptr(ints([len(f[2]) for f in s])), ptr(dbls([f[2] for f in s])), ptr(dbls([f[3] for f in s])),
-                              len(edges), ptr(ints([len(e) for e in edges])), ptr(dbls(edges)))
+            loops, edges = [loop for f in s for loop in f[1]], edges_of(s)
+            lib.on_bodies_add(
+                h,
+                len(s),
+                ptr(ints([f[0] for f in s])),
+                ptr(ints([len(f[1]) for f in s])),
+                ptr(ints([len(loop) for loop in loops])),
+                ptr(dbls(loops)),
+                ptr(ints([len(f[2]) for f in s])),
+                ptr(dbls([f[2] for f in s])),
+                ptr(dbls([f[3] for f in s])),
+                len(edges),
+                ptr(ints([len(e) for e in edges])),
+                ptr(dbls(edges)),
+            )
         if sides and sides[k]:
             point, normal = sides[k]
-            lib.on_bodies_side_up(h, k, (point is not None) + 2 * (normal is not None), None if point is None else ptr(np.array(point, float)),
-                                  None if normal is None else ptr(np.array(normal, float)))
+            lib.on_bodies_side_up(
+                h,
+                k,
+                (point is not None) + 2 * (normal is not None),
+                None if point is None else ptr(np.array(point, float)),
+                None if normal is None else ptr(np.array(normal, float)),
+            )
     plates = lib.on_bodies_solve(h, None if kinds is None else ptr(ints(kinds)), tolerance, equal, int(face), 0, 0, gap)
     lib.on_bodies_destroy(h)
     n4 = ints([0] * 4)
@@ -108,10 +140,12 @@ def run(solids, sides=None, face=False, mesh=False, tolerance=0.01, equal=0.1, k
     flags, normal, lc, ls, lxyz = ints([0] * n), np.zeros((n, 3)), ints([0] * n), ints([0] * sl), np.zeros((sp, 3))
     lib.on_bodies_sides(plates, *[ptr_of(v) for v in (flags, normal, lc, ls, lxyz)])
     lib.on_plates_destroy(plates)
+
     def split(per, sizes, data):
         ends = np.cumsum(sizes)[:-1] if len(sizes) else []
         items = iter(np.split(data, ends) if len(sizes) else [])
         return [[next(items) for _ in range(c)] for c in per]
+
     polygons = [Polygon(r[0], r[1:]) for r in split(counts, sizes, xy)]
     return dict(state=state, part=part, thickness=thick, move=move, polygons=polygons, marks=split(mc, ms, mxy), flags=flags, normal=normal, sides=split(lc, ls, lxyz))
 
@@ -125,7 +159,7 @@ def mark_length(marks):
 
 
 def congruent(a, b):
-    return abs(a.area - b.area) < 1e-3 * a.area ** 0.5 and abs(a.length - b.length) < 0.02
+    return abs(a.area - b.area) < 1e-3 * a.area**0.5 and abs(a.length - b.length) < 0.02
 
 
 rebate = across([(0, 0), (300, 0), (300, 9), (290, 9), (290, 18), (0, 18)], 200)
@@ -148,7 +182,7 @@ def pockets(rng):
         for name, (solid, area, t, marks) in CASES.items():
             name += " as mesh" if mesh else ""
             if mesh and "drilled" in name:
-                continue                        # the cone of the test body is no strip
+                continue  # the cone of the test body is no strip
             solids = [moved(solid, anywhere(rng, 5000)) for _ in range(4)]
             r = run(solids, mesh=mesh)
             ok = list(r["state"]) == [BODY] * 4 and len(r["polygons"]) == 1
@@ -163,9 +197,14 @@ def pockets(rng):
             # every body lies on its outline, with its marks where they are
             for k, s in enumerate(solids):
                 m = r["move"][k]
-                p = np.vstack([l for f in s for l in f[1]]) @ m[:3, :3].T + m[:3, 3]
-                check(name + ", move", np.linalg.det(m[:3, :3]) > 0.999999 and abs(p[:, 2].min()) < 0.02 and abs(p[:, 2].max() - t) < 0.02
-                      and max(r["polygons"][0].distance(Point(q)) for q in p[:, :2]) < 0.05)
+                p = np.vstack([loop for f in s for loop in f[1]]) @ m[:3, :3].T + m[:3, 3]
+                check(
+                    name + ", move",
+                    np.linalg.det(m[:3, :3]) > 0.999999
+                    and abs(p[:, 2].min()) < 0.02
+                    and abs(p[:, 2].max() - t) < 0.02
+                    and max(r["polygons"][0].distance(Point(q)) for q in p[:, :2]) < 0.05,
+                )
                 up = r["normal"][k] @ m[:3, :3].T
                 check(name + ", up", up[2] > 0.999999, up)
 
@@ -184,13 +223,16 @@ def round_pocket(top, floor, step=0.0):
         for t in shapely.constrained_delaunay_triangles(region).geoms:
             add([(x, y, z) for x, y in shapely.geometry.polygon.orient(t).exterior.coords[:3]][::way])
     for p, q in zip(box_, np.roll(box_, -1, 0)):
-        add([(*p, 0), (*q, 0), (*q, 18)]); add([(*p, 0), (*q, 18), (*p, 18)])
+        add([(*p, 0), (*q, 0), (*q, 18)])
+        add([(*p, 0), (*q, 18), (*p, 18)])
     i = k = 0
-    while i < top or k < floor:                 # the wall
+    while i < top or k < floor:  # the wall
         if k == floor or (i < top and (i + 1) / top <= (k + 1) / floor):
-            add([(*a[(i + 1) % top], 18), (*a[i % top], 18), (*b[k % floor], 8)]); i += 1
+            add([(*a[(i + 1) % top], 18), (*a[i % top], 18), (*b[k % floor], 8)])
+            i += 1
         else:
-            add([(*b[k % floor], 8), (*b[(k + 1) % floor], 8), (*a[i % top], 18)]); k += 1
+            add([(*b[k % floor], 8), (*b[(k + 1) % floor], 8), (*a[i % top], 18)])
+            k += 1
     return np.array(points, float), ints([list(c) for c in corners])
 
 
@@ -202,7 +244,7 @@ def rims(rng):
 
 
 def depth_counts(rng):
-    deep = [(f[0], [np.where(np.isclose(l[:, 2:], -10), l * [1, 1, 1.2], l) for l in f[1]], f[2], f[3]) for f in drilled("floor")]
+    deep = [(f[0], [np.where(np.isclose(loop[:, 2:], -10), loop * [1, 1, 1.2], loop) for loop in f[1]], f[2], f[3]) for f in drilled("floor")]
     r = run([moved(drilled("floor"), anywhere(rng, 500)), moved(deep, anywhere(rng, 500)), moved(drilled("floor"), anywhere(rng, 500))])
     check("a deeper hole is another part", r["part"][0] == r["part"][2] != r["part"][1], r["part"])
     flipped = moved(drilled("floor"), anywhere(rng, 500, mirror=True))
@@ -216,7 +258,7 @@ def chosen_side(rng):
         handed = T_hand(shape) > 3e-3
         for mesh in (False, True):
             solids = [moved(plate(shape, 18, rng), anywhere(rng, 3000)) for _ in range(5)]
-            solids += [[*s[len(s) // 2:], *s[:len(s) // 2]] for s in solids] + [s[::-1] for s in solids]
+            solids += [[*s[len(s) // 2 :], *s[: len(s) // 2]] for s in solids] + [s[::-1] for s in solids]
             r = run(solids, mesh=mesh)
             check(name + ", one part", len(r["polygons"]) == 1 and congruent(r["polygons"][0], shape), (r["part"], mesh))
             for k in range(5):
@@ -245,6 +287,7 @@ def chosen_side(rng):
 def T_hand(shape):
     """0 for shapes that equal their mirror image."""
     from shapely import affinity
+
     m = affinity.scale(shape, -1, 1)
     c = shape.centroid
     best = min(shape.symmetric_difference(affinity.rotate(affinity.translate(m, c.x - m.centroid.x, c.y - m.centroid.y), a, origin=c)).area for a in np.arange(0, 360, 0.5))
@@ -269,7 +312,10 @@ def outlines(rng):
 def lofted(low, high, t):
     """Solid between two outlines with the same points, low at z = -t and high at z = 0; the first ring is the outer one."""
     low, high = [[np.array(r, float) for r in side] for side in (low, high)]
-    lift = lambda r, z: np.column_stack([r, np.full(len(r), z)])
+
+    def lift(r, z):
+        return np.column_stack([r, np.full(len(r), z)])
+
     up = np.array([[0, 0, 1.0]])
     faces = [(1, [lift(r, 0.0) for r in high], lift(high[0][:1], 0.0), up), (1, [lift(r, -t) for r in low], lift(low[0][:1], -t), -up)]
     for k, (b, h) in enumerate(zip(low, high)):
@@ -287,7 +333,7 @@ def lofted(low, high, t):
 def with_hole(solid, face, rim, walls):
     """The solid with a hole in one of its flat faces: rim on that face, walls = the faces of the hole."""
     f = solid[face]
-    return [*solid[:face], (f[0], [*f[1], rim], f[2], f[3]), *solid[face + 1:], *walls]
+    return [*solid[:face], (f[0], [*f[1], rim], f[2], f[3]), *solid[face + 1 :], *walls]
 
 
 def box_pocket(x, y, w, h, top, floor):
@@ -298,17 +344,23 @@ def box_pocket(x, y, w, h, top, floor):
     walls = [(1, [low], low[:1], np.array([[0, 0, way]], float))]
     for i in range(4):
         j, inside = (i + 1) % 4, np.array([[*(np.array([x + w / 2, y + h / 2]) - (a[i] + a[(i + 1) % 4]) / 2), 0]])
-        walls.append((1, [np.array([rim[i], rim[j], low[j], low[i]])], rim[i:i + 1], inside / np.linalg.norm(inside)))
+        walls.append((1, [np.array([rim[i], rim[j], low[j], low[i]])], rim[i : i + 1], inside / np.linalg.norm(inside)))
     return rim, walls
 
 
 def countersink(x, y, r, wide, t, depth):
     """A hole of radius r through the plate with a cone of radius `wide` at the top: (upper rim, lower rim, faces)."""
-    circle = lambda q, z: np.array([(*p, z) for p in ring(x, y, q)], float)
+
+    def circle(q, z):
+        return np.array([(*p, z) for p in ring(x, y, q)], float)
+
     upper, middle, lower = circle(wide, 0.0), circle(r, -depth), circle(r, -t)
-    out = (np.array([[x, y, 0.0]]) - circle(1, 0.0))
+    out = np.array([[x, y, 0.0]]) - circle(1, 0.0)
     cone = out * depth + [0, 0, wide - r]
-    around = lambda a, b, n: (0, [np.vstack([a, a[:1], b[:1], b[::-1]])], (a[::7] + b[::7]) / 2, n[::7] / np.linalg.norm(n[::7], axis=1)[:, None])
+
+    def around(a, b, n):
+        return (0, [np.vstack([a, a[:1], b[:1], b[::-1]])], (a[::7] + b[::7]) / 2, n[::7] / np.linalg.norm(n[::7], axis=1)[:, None])
+
     return upper, lower, [around(middle, upper, cone), around(lower, middle, out)]
 
 
@@ -316,14 +368,26 @@ def slants(r_or_solids, **how):
     """The largest angle of the slanted edges of every body."""
     h = lib.on_bodies_new()
     for s in r_or_solids:
-        loops, edges = [l for f in s for l in f[1]], edges_of(s)
-        lib.on_bodies_add(h, len(s), ptr(ints([f[0] for f in s])), ptr(ints([len(f[1]) for f in s])), ptr(ints([len(l) for l in loops])), ptr(dbls(loops)),
-                          ptr(ints([len(f[2]) for f in s])), ptr(dbls([f[2] for f in s])), ptr(dbls([f[3] for f in s])),
-                          len(edges), ptr(ints([len(e) for e in edges])), ptr(dbls(edges)))
+        loops, edges = [loop for f in s for loop in f[1]], edges_of(s)
+        lib.on_bodies_add(
+            h,
+            len(s),
+            ptr(ints([f[0] for f in s])),
+            ptr(ints([len(f[1]) for f in s])),
+            ptr(ints([len(loop) for loop in loops])),
+            ptr(dbls(loops)),
+            ptr(ints([len(f[2]) for f in s])),
+            ptr(dbls([f[2] for f in s])),
+            ptr(dbls([f[3] for f in s])),
+            len(edges),
+            ptr(ints([len(e) for e in edges])),
+            ptr(dbls(edges)),
+        )
     plates = lib.on_bodies_solve(h, None, 0.01, 0.1, 0, 0, 0, 10)
     out = np.zeros(len(r_or_solids))
     check("slants", lib.on_bodies_slants(plates, ptr_of(out)) == 0)
-    lib.on_plates_destroy(plates); lib.on_bodies_destroy(h)
+    lib.on_plates_destroy(plates)
+    lib.on_bodies_destroy(h)
     return out
 
 
@@ -343,7 +407,7 @@ def angle_of(low, high, t):
 
 def slanted_edges(rng):
     """Slanted edges are no engravings, pockets beside them are."""
-    data = json.loads(pathlib.Path(__file__).with_name("slanted_plates.json").read_text())["plates"]       # Research: IBOIS, EPFL
+    data = json.loads(pathlib.Path(__file__).with_name("slanted_plates.json").read_text())["plates"]  # Research: IBOIS, EPFL
     for p in data:
         solid = lofted(p["bottom"], p["top"], p["thickness"])
         # the shadow of the whole body: both flat sides and all walls
@@ -367,7 +431,11 @@ def slanted_edges(rng):
                 body = with_hole(body, face, rim, walls)
             for mesh in (False, True):
                 r = run([moved(body, anywhere(rng, 5000))], mesh=mesh)
-                check(f"{p['name']}, {name}{' as mesh' if mesh else ''}", abs(mark_length(r["marks"][0]) - 4 * size) < 0.5 and (r["flags"][0] & BELOW) == flag, (mark_length(r["marks"][0]), 4 * size, r["flags"]))
+                check(
+                    f"{p['name']}, {name}{' as mesh' if mesh else ''}",
+                    abs(mark_length(r["marks"][0]) - 4 * size) < 0.5 and (r["flags"][0] & BELOW) == flag,
+                    (mark_length(r["marks"][0]), 4 * size, r["flags"]),
+                )
 
     # a plain slab with one leaning side: rebate, chamfer, rounded edge, groove and countersink
     for name, across_, t, marks, angle, flag in (
@@ -379,13 +447,23 @@ def slanted_edges(rng):
         ("groove and leaning side", [(0, 0), (300, 0), (280, 18), (160, 18), (160, 10), (140, 10), (140, 18), (0, 18)], 18, 400, math.degrees(math.atan(20 / 18)), 0),
         ("V groove and leaning side", [(0, 0), (300, 0), (280, 18), (160, 18), (150, 6), (140, 18), (0, 18)], 18, 600, math.degrees(math.atan(20 / 18)), 0),
         ("groove and chamfer", [(0, 0), (300, 0), (300, 14), (296, 18), (160, 18), (160, 10), (140, 10), (140, 18), (0, 18)], 18, 400, 0, 0),
-        ("groove and rounded edge", [(0, 0), (300, 0), *[(290 + 10 * math.cos(a), 8 + 10 * math.sin(a)) for a in np.linspace(0, math.pi / 2, 5)],
-                                     (160, 18), (160, 10), (140, 10), (140, 18), (0, 18)], 18, 400, 0, 0),
+        (
+            "groove and rounded edge",
+            [(0, 0), (300, 0), *[(290 + 10 * math.cos(a), 8 + 10 * math.sin(a)) for a in np.linspace(0, math.pi / 2, 5)], (160, 18), (160, 10), (140, 10), (140, 18), (0, 18)],
+            18,
+            400,
+            0,
+            0,
+        ),
     ):
         solid = across(across_, 200)
         for mesh in (False, True):
             r = run([moved(solid, anywhere(rng, 500))], mesh=mesh)
-            check(name + (" as mesh" if mesh else ""), abs(mark_length(r["marks"][0]) - marks) < 0.5 and r["flags"][0] & BELOW == flag, (mark_length(r["marks"][0]), marks, r["flags"], r["state"]))
+            check(
+                name + (" as mesh" if mesh else ""),
+                abs(mark_length(r["marks"][0]) - marks) < 0.5 and r["flags"][0] & BELOW == flag,
+                (mark_length(r["marks"][0]), marks, r["flags"], r["state"]),
+            )
         got = slants([moved(solid, anywhere(rng, 500))])[0]
         check(name + ", angle", abs(got - angle) < 0.1, (got, angle))
     # a disc with a finely rounded edge from its lower side up, as a mesh, and a pocket: a flat cone with a steep rim
@@ -403,20 +481,26 @@ def slanted_edges(rng):
     for name, solid in (("upright plate", plate(box(0, 0, 300, 200), 18)), ("slanted plate", plate(box(0, 0, 300, 200), 18, None, 5.0))):
         upper, lower, walls = countersink(100, 90, 4, 9, 18, 5)
         r = run([moved(with_hole(with_hole(solid, 0, upper, walls), 1, lower, []), anywhere(rng, 500))])
-        check(name + " with a countersink", abs(mark_length(r["marks"][0]) - Polygon(ring(0, 0, 9)).length) < 0.5 and not r["flags"][0] & BELOW and len(r["polygons"][0].interiors) == 1,
-              (mark_length(r["marks"][0]), r["flags"], r["state"]))
+        check(
+            name + " with a countersink",
+            abs(mark_length(r["marks"][0]) - Polygon(ring(0, 0, 9)).length) < 0.5 and not r["flags"][0] & BELOW and len(r["polygons"][0].interiors) == 1,
+            (mark_length(r["marks"][0]), r["flags"], r["state"]),
+        )
 
 
 def units(rng):
     for scale, tol, reach in ((0.001, 1e-5, 1e3), (1 / 25.4, 4e-4, 1e4), (1, 0.01, 1e6)):
         r = run([moved(CASES["groove"][0], anywhere(rng, reach, scale)) for _ in range(3)], tolerance=tol, equal=0.1 * scale)
-        check(f"scale {scale}", len(r["polygons"]) == 1 and abs(r["polygons"][0].area / scale ** 2 - 60000) < 20
-              and abs(mark_length(r["marks"][0]) / scale - 400) < 1, (r["state"], r["part"]))
+        check(
+            f"scale {scale}",
+            len(r["polygons"]) == 1 and abs(r["polygons"][0].area / scale**2 - 60000) < 20 and abs(mark_length(r["marks"][0]) / scale - 400) < 1,
+            (r["state"], r["part"]),
+        )
 
 
 def speed(rng):
     n = 100 if "--quick" in sys.argv else 500
-    names = list(CASES)                         # the hole with a floor and the drilled one have the same edges here
+    names = list(CASES)  # the hole with a floor and the drilled one have the same edges here
     solids = [moved(CASES[names[i % 6]][0], anywhere(rng, 5000)) for i in range(n)]
     for mesh in (False, True):
         if mesh:

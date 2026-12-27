@@ -2,11 +2,12 @@
 
 Large and small parts are mixed, as an order of assembly mixes them. Plain numbers only, so that tools/docs/derive_ghx.py can use it too.
 """
+
 import math
 
-SHEET = (1000, 570)      # mm
-SHEETS, GAP = 5, 60      # sheets in stock, distance between them in Rhino
-OFFSET = 2               # Offset of Geometry and of Sheets: 4 between parts, 4 to the edge
+SHEET = (1000, 570)  # mm
+SHEETS, GAP = 5, 60  # sheets in stock, distance between them in Rhino
+OFFSET = 2  # Offset of Geometry and of Sheets: 4 between parts, 4 to the edge
 ITERATIONS, ROTATIONS, SEED = 10, 4, 30
 
 
@@ -18,7 +19,7 @@ def box(w, h, x=0, y=0):
     return [(x, y), (x + w, y), (x + w, y + h), (x, y + h)]
 
 
-PARTS = [   # outline, then holes
+PARTS = [  # outline, then holes
     [box(420, 170)],
     [[(0, 0), (330, 0), (330, 110), (120, 110), (120, 290), (0, 290)]],
     [[(0, 0), (300, 0), (150, 240)]],

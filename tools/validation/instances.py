@@ -6,6 +6,7 @@
 CASES maps a name to (builder, all_must_fit). all_must_fit: the sheets hold all parts with room to spare,
 so an unplaced part is a failure. Coordinates are rounded to 1e-6, so a job is the same on every platform.
 """
+
 import argparse
 import json
 import math
@@ -26,8 +27,7 @@ def disc(r, n=32, x=0.0, y=0.0):
 
 
 def star(rng, n, r0, r1):
-    return [(r * math.cos(a), r * math.sin(a)) for a, r in
-            ((2 * math.pi * (k + 0.6 * rng.random()) / n, rng.uniform(r0, r1)) for k in range(n))]
+    return [(r * math.cos(a), r * math.sin(a)) for a, r in ((2 * math.pi * (k + 0.6 * rng.random()) / n, rng.uniform(r0, r1)) for k in range(n))]
 
 
 def comb(teeth, pitch, slot, height, back):
@@ -48,18 +48,29 @@ def ell(w, h, t):
 
 
 def job(name, parts, sheets, spacing, margin, units="mm"):
-    return {"schema": "opennest.job/1", "name": name, "units": units, "spacing": spacing, "margin": margin,
-            "parts": [{"id": f"{name}-{i}", "qty": p.get("qty", 1), "rotations": p.get("rotations", 0),
-                       "outer": ring(p["outer"], *p.get("at", (0, 0))),
-                       "holes": [ring(h, *p.get("at", (0, 0))) for h in p.get("holes", [])]} for i, p in enumerate(parts)],
-            "sheets": [{"id": f"S{i}", "count": s.get("count", 1), "outer": ring(s["outer"]),
-                        "holes": [ring(h) for h in s.get("holes", [])]} for i, s in enumerate(sheets)]}
+    return {
+        "schema": "opennest.job/1",
+        "name": name,
+        "units": units,
+        "spacing": spacing,
+        "margin": margin,
+        "parts": [
+            {
+                "id": f"{name}-{i}",
+                "qty": p.get("qty", 1),
+                "rotations": p.get("rotations", 0),
+                "outer": ring(p["outer"], *p.get("at", (0, 0))),
+                "holes": [ring(h, *p.get("at", (0, 0))) for h in p.get("holes", [])],
+            }
+            for i, p in enumerate(parts)
+        ],
+        "sheets": [{"id": f"S{i}", "count": s.get("count", 1), "outer": ring(s["outer"]), "holes": [ring(h) for h in s.get("holes", [])]} for i, s in enumerate(sheets)],
+    }
 
 
 def concave(rng):
     parts = [{"outer": star(rng, 14, 30, 130)} for _ in range(14)]
-    parts += [{"outer": comb(5, 40, 22, 160, 25), "qty": 6}, {"outer": channel(200, 180, 25), "qty": 8},
-              {"outer": ell(220, 160, 30), "qty": 6}]
+    parts += [{"outer": comb(5, 40, 22, 160, 25), "qty": 6}, {"outer": channel(200, 180, 25), "qty": 8}, {"outer": ell(220, 160, 30), "qty": 6}]
     return job("concave", parts, [{"outer": rect(1200, 800), "count": 3}], 4, 6)
 
 
@@ -78,8 +89,7 @@ def near_touching(rng):
 
 def thin(rng):
     parts = [{"outer": rect(rng.uniform(500, 1150), rng.uniform(2, 12))} for _ in range(16)]
-    parts += [{"outer": [(0, 0), (900, 40), (900, 43), (0, 3)], "qty": 4},
-              {"outer": [(0, 0), (700, 0), (350, 6)], "qty": 4}, {"outer": ell(600, 500, 5), "qty": 2}]
+    parts += [{"outer": [(0, 0), (900, 40), (900, 43), (0, 3)], "qty": 4}, {"outer": [(0, 0), (700, 0), (350, 6)], "qty": 4}, {"outer": ell(600, 500, 5), "qty": 2}]
     return job("thin", parts, [{"outer": rect(1200, 600), "count": 2}], 3, 5)
 
 
@@ -90,15 +100,16 @@ def identical(rng):
 def holes(rng):
     frame = {"outer": rect(300, 260), "holes": [rect(110, 180, 40, 40), disc(45, 40, 215, 130)], "qty": 4}
     ringp = {"outer": disc(140, 64), "holes": [disc(105, 64)[::-1]], "qty": 3}
-    parts = [frame, ringp, {"outer": disc(38, 32), "qty": 6}, {"outer": rect(90, 60), "qty": 8},
-             {"outer": star(rng, 9, 25, 45), "qty": 4}]
+    parts = [frame, ringp, {"outer": disc(38, 32), "qty": 6}, {"outer": rect(90, 60), "qty": 8}, {"outer": star(rng, 9, 25, 45), "qty": 4}]
     return job("holes", parts, [{"outer": rect(1000, 700), "count": 3}], 4, 8)
 
 
 def large_coordinates(rng):
     """Each part and each sheet is drawn far from the origin, as in a site model in millimetres."""
+
     def far():
         return round(rng.uniform(-9e6, 9e6), 3), round(rng.uniform(-9e6, 9e6), 3)
+
     parts = [{"outer": star(rng, 11, 40, 140), "at": far()} for _ in range(20)]
     parts += [{"outer": rect(150, 90), "qty": 8, "at": far()}, {"outer": channel(180, 150, 30), "qty": 2, "at": far()}]
     x, y = far()
@@ -127,9 +138,11 @@ def mixed_sheets(rng):
     """Offcuts: a rectangle with keep-outs, an L-shaped sheet and a trapezoid."""
     parts = [{"outer": star(rng, 10, 40, 110)} for _ in range(24)]
     parts += [{"outer": rect(220, 90), "qty": 10}, {"outer": channel(170, 140, 30), "qty": 8}]
-    sheets = [{"outer": rect(1000, 700), "holes": [disc(70, 32, 500, 350), rect(120, 80, 100, 500)], "count": 2},
-              {"outer": [(0, 0), (900, 0), (900, 350), (400, 350), (400, 800), (0, 800)]},
-              {"outer": [(2000, 0), (3000, 0), (2800, 600), (2150, 600)], "count": 2}]
+    sheets = [
+        {"outer": rect(1000, 700), "holes": [disc(70, 32, 500, 350), rect(120, 80, 100, 500)], "count": 2},
+        {"outer": [(0, 0), (900, 0), (900, 350), (400, 350), (400, 800), (0, 800)]},
+        {"outer": [(2000, 0), (3000, 0), (2800, 600), (2150, 600)], "count": 2},
+    ]
     return job("mixed_sheets", parts, sheets, 5, 10)
 
 
@@ -153,14 +166,24 @@ def over_capacity(rng):
     return job("over_capacity", parts, [{"outer": rect(800, 600), "count": 2}], 5, 5)
 
 
-CASES = {"concave": (concave, True), "near_touching": (near_touching, True), "thin": (thin, True),
-         "identical": (identical, True), "holes": (holes, True), "large_coordinates": (large_coordinates, True),
-         "long_sheet": (long_sheet, True), "tiny_tolerance": (tiny_tolerance, True), "rotations": (rotations, True),
-         "mixed_sheets": (mixed_sheets, True), "multi_sheet": (multi_sheet, True),
-         "multi_sheet_large": (multi_sheet_large, True), "over_capacity": (over_capacity, False)}
+CASES = {
+    "concave": (concave, True),
+    "near_touching": (near_touching, True),
+    "thin": (thin, True),
+    "identical": (identical, True),
+    "holes": (holes, True),
+    "large_coordinates": (large_coordinates, True),
+    "long_sheet": (long_sheet, True),
+    "tiny_tolerance": (tiny_tolerance, True),
+    "rotations": (rotations, True),
+    "mixed_sheets": (mixed_sheets, True),
+    "multi_sheet": (multi_sheet, True),
+    "multi_sheet_large": (multi_sheet_large, True),
+    "over_capacity": (over_capacity, False),
+}
 
 
-MM = {"mm": 1.0, "m": 1000.0}               # length of one unit
+MM = {"mm": 1.0, "m": 1000.0}  # length of one unit
 
 
 def build(name):
