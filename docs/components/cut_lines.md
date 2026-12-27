@@ -67,7 +67,7 @@ OpenNest2 or OpenNestConstructive: their parts touch exactly. Length saved, mean
 
 Gap 0. Two parts share an edge, so half of the length is the most that can be saved. Curved parts share almost nothing. For the jobs see [Which solver?](which_solver.md)
 
-In code: [`on_cut_lines`](../api/reference.md#nfp_nest), with examples in [C++](../api/cpp/13_cut_lines.md) and [C#](../api/csharp/13_cut_lines.md).
+In code: [`on_cut_lines`](../api/reference.md#nfp_nest), with examples in [C++](../api/cpp/18_fabrication.md) and [C#](../api/csharp/18_fabrication.md).
 
 <div class="files" markdown>
 

@@ -25,7 +25,7 @@ import align_grasshopper  # noqa: E402
 import check_players  # noqa: E402
 import ghx_version  # noqa: E402
 import pack_grasshopper_examples  # noqa: E402
-from pack_examples import DATA  # noqa: E402
+from pack_examples import DATA, SLUGS  # noqa: E402
 
 DOCS = os.path.join(ROOT, "docs")
 errors = []
@@ -159,7 +159,7 @@ for f in walk(files, ".ghx"):
             ):
                 errors.append(f"{rel(f)}: {name} has an unknown input {get(p, 'Name')}")
 
-main = {"cpp": "main.cpp", "csharp": "Program.cs", "python": "main.py"}
+main = {"cpp": "main.cpp", "csharp": "Program.cs"}
 
 for lang, src in main.items():
     base, out = (
@@ -167,7 +167,7 @@ for lang, src in main.items():
         os.path.join(DOCS, "api", lang, "downloads"),
     )
 
-    for slug in sorted(d for d in os.listdir(base) if d != "_shared"):
+    for slug in sorted(d for d in os.listdir(base) if d in SLUGS):
         path = os.path.join(out, slug + ".zip")
 
         if not os.path.exists(path):

@@ -17,7 +17,7 @@ The functions of the four engines. The headers in the source have every detail.
   corner of the sheet's bounding box.
 - Sheet id `-1` means not placed.
 - For a gap between parts, grow the parts and shrink the sheet with `nfp_offset_polygon` first
-  ([example 04](cpp/04_offset.md)). `nfp_nest` can also do it itself; the `spacing` field of `NpParams` has no effect.
+  ([example 04](https://github.com/petrasvestartas/OpenNest/blob/main/examples/downloads/cpp/04_offset/main.cpp)). `nfp_nest` can also do it itself; the `spacing` field of `NpParams` has no effect.
 - Set a parameter struct to zero before you fill it in, so that fields added later get their default.
 
 | | Angle | Copies |
@@ -31,12 +31,12 @@ The functions of the four engines. The headers in the source have every detail.
 
 | Function | What it does | Example |
 | --- | --- | --- |
-| `nfp_nest` | Nest with no-fit polygons and a genetic algorithm. Returns the number of placed parts, below 0 on error. | [02](cpp/02_nfp.md) |
+| `nfp_nest` | Nest with no-fit polygons and a genetic algorithm. Returns the number of placed parts, below 0 on error. | [02](https://github.com/petrasvestartas/OpenNest/blob/main/examples/downloads/cpp/02_nfp/main.cpp) |
 | `nfp_nest_ex` | `nfp_nest` with one more argument, `NfpOptions`. Set `structSize` to the size of the struct. `inputOrder` 1 (loose) places the parts in the order you pass them, 2 (strict) also never goes back to an earlier sheet, `skipHoles` 1 leaves the holes of parts empty. See [Input order](../components/sheets_and_clearance.md#input-order). | none |
-| `nfp_pack` | Lay parts out in a grid, without nesting | [06](cpp/06_pack_array.md), [07](cpp/07_pack_distance.md) |
-| `nfp_offset_polygon` | Grow or shrink one polygon | [04](cpp/04_offset.md) |
-| `nfp_text_to_polylines` | Text as single-line strokes for engraving | [08](cpp/08_text.md) |
-| `on_cut_lines` | Turn placed outlines that touch into cutting lines, every shared line once. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/core/on_core_capi.h). See [Cut Lines](../components/cut_lines.md). | [13](cpp/13_cut_lines.md) |
+| `nfp_pack` | Lay parts out in a grid, without nesting | [06](https://github.com/petrasvestartas/OpenNest/blob/main/examples/downloads/cpp/06_pack_array/main.cpp), [07](https://github.com/petrasvestartas/OpenNest/blob/main/examples/downloads/cpp/07_pack_distance/main.cpp) |
+| `nfp_offset_polygon` | Grow or shrink one polygon | [04](https://github.com/petrasvestartas/OpenNest/blob/main/examples/downloads/cpp/04_offset/main.cpp) |
+| `nfp_text_to_polylines` | Text as single-line strokes for engraving | [08](https://github.com/petrasvestartas/OpenNest/blob/main/examples/downloads/cpp/08_text/main.cpp) |
+| `on_cut_lines` | Turn placed outlines that touch into cutting lines, every shared line once. Declared in [`on_core_capi.h`](https://github.com/petrasvestartas/OpenNest/blob/main/src/cpp/core/on_core_capi.h). See [Cut Lines](../components/cut_lines.md). | [13](https://github.com/petrasvestartas/OpenNest/blob/main/examples/downloads/cpp/13_cut_lines/main.cpp) |
 | `on_kerf_lines` | The path of the tool for placed outlines: half the kerf outside the parts and inside their holes. In `on_nest_solve` it is the field `kerf`, and `on_nest_cuts` gives the path. See [Kerf](../components/sheets_and_clearance.md#kerf). |
 | `on_check_run` | What would go wrong when a nest is cut: `on_check_create`, sheets, parts and places, `on_check_run`, then one `on_finding` for each fault, with its place and a sentence. See [Check](../components/check.md). |
 | `on_nest_part_grain`, `on_nest_sheet_grain` | The grain of a part and of a sheet of a job, in degrees. See [Grain](../components/sheets_and_clearance.md#grain). |
@@ -83,8 +83,8 @@ Fields of `NfpOptions` (0 = off):
 
 | Function | What it does | Example |
 | --- | --- | --- |
-| `np_nest` | Nest by collision and overlap relaxation. Returns 0 on success. | [01](cpp/01_collision.md), [09](cpp/09_multi_sheet.md) |
-| `np_last_quality` | Checks the last layout: overlaps, unplaced parts, stopped early. Returns 1 if it is clean. **Always call it:** a layout can contain overlaps. | [09](cpp/09_multi_sheet.md) |
+| `np_nest` | Nest by collision and overlap relaxation. Returns 0 on success. | [01](https://github.com/petrasvestartas/OpenNest/blob/main/examples/downloads/cpp/01_collision/main.cpp), [09](https://github.com/petrasvestartas/OpenNest/blob/main/examples/downloads/cpp/09_multi_sheet/main.cpp) |
+| `np_last_quality` | Checks the last layout: overlaps, unplaced parts, stopped early. Returns 1 if it is clean. **Always call it:** a layout can contain overlaps. | [09](https://github.com/petrasvestartas/OpenNest/blob/main/examples/downloads/cpp/09_multi_sheet/main.cpp) |
 | `np_nest_prio` | `np_nest` with a list of parts that must be on the sheet. Only for `fit_mode` 1. | none |
 | `np_last_prio` | How many of those parts are missing | none |
 | `np_nest_warm_one` | Add parts to an existing layout on one sheet; the parts already there may move. Returns 1 if it did not work. | none |
@@ -109,10 +109,10 @@ Main fields of `NpParams`:
 
 | Function | What it does | Example |
 | --- | --- | --- |
-| `nc_solve` | Nest on identical rectangular sheets, with keep-outs. Returns 0 complete, 1 partial, below 0 error. | [10](cpp/10_constructive.md) |
+| `nc_solve` | Nest on identical rectangular sheets, with keep-outs. Returns 0 complete, 1 partial, below 0 error. | [10](https://github.com/petrasvestartas/OpenNest/blob/main/examples/downloads/cpp/10_constructive/main.cpp) |
 | `nc_poll` | From another thread: the best layout of the running solve | |
-| `nc_last_error` | Text of the last error on this thread | [10](cpp/10_constructive.md) |
-| `nc_version` | Name and version | [10](cpp/10_constructive.md) |
+| `nc_last_error` | Text of the last error on this thread | [10](https://github.com/petrasvestartas/OpenNest/blob/main/examples/downloads/cpp/10_constructive/main.cpp) |
+| `nc_version` | Name and version | [10](https://github.com/petrasvestartas/OpenNest/blob/main/examples/downloads/cpp/10_constructive/main.cpp) |
 | `nc_cancel` | Stop a running solve | none |
 
 Set `struct_size` in `NcParams` and `NcStats` to the size of the struct. All other fields of `NcParams` need a valid

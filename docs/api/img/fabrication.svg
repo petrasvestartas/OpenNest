@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 5800 4340" role="img" aria-label="68 panels on four boards and the path of the tool">
+<rect x="-20" y="-20" width="100%" height="100%" fill="#fff"/>
+<rect x="0" y="0" width="2800" height="2070" fill="#eee" stroke="#999" stroke-width="8"/>
+<rect x="2960" y="0" width="2800" height="2070" fill="#eee" stroke="#999" stroke-width="8"/>
+<rect x="0" y="2230" width="2800" height="2070" fill="#eee" stroke="#999" stroke-width="8"/>
+<rect x="2960" y="2230" width="2800" height="2070" fill="#eee" stroke="#999" stroke-width="8"/>
+<path fill-rule="evenodd" d="M10,1500 10,2060 2110,2060 2110,1500 10,1500zM1910,2000 1910,1560 1130,1560 1130,2000 1910,2000z"/>
+<path fill-rule="evenodd" d="M2110,924 2110,364 10,364 10,924 2110,924zM770,404 770,884 1350,884 1350,404 770,404z"/>
+<path fill-rule="evenodd" d="M730,1492 730,932 10,932 10,1492 730,1492z"/>
+<path fill-rule="evenodd" d="M1453,1492 1453,1046 738,1046 738,1492 1453,1492z"/>
+<path fill-rule="evenodd" d="M2176,1492 2176,1046 1461,1046 1461,1492 2176,1492z"/>
+<path fill-rule="evenodd" d="M2682,2060 2682,1500 2118,1500 2118,2060 2682,2060z"/>
+<path fill-rule="evenodd" d="M2682,570 2682,10 2118,10 2118,570 2682,570z"/>
+<path fill-rule="evenodd" d="M2748,1492 2748,932 2184,932 2184,1492 2748,1492z"/>
+<path fill-rule="evenodd" d="M774,356 774,36 10,36 10,356 774,356z"/>
+<path fill-rule="evenodd" d="M1546,356 1546,36 782,36 782,356 1546,356z"/>
+<path fill-rule="evenodd" d="M1858,1992 1858,1672 1138,1672 1138,1992 1858,1992z"/>
+<path fill-rule="evenodd" d="M1342,876 1342,556 778,556 778,876 1342,876z"/>
+<path fill-rule="evenodd" d="M2682,898 2682,578 2118,578 2118,898 2682,898z"/>
+<path fill-rule="evenodd" d="M1302,1038 1302,938 738,938 738,1038 1302,1038z"/>
+<path fill-rule="evenodd" d="M1342,548 1342,448 778,448 778,548 1342,548z"/>
+<path fill-rule="evenodd" d="M2176,1038 2176,938 1612,938 1612,1038 2176,1038z"/>
+<path fill-rule="evenodd" d="M1968,356 1968,256 1554,256 1554,356 1968,356z"/>
+<path fill-rule="evenodd" d="M1968,248 1968,148 1554,148 1554,248 1968,248z"/>
+<path fill-rule="evenodd" d="M1968,140 1968,40 1554,40 1554,140 1968,140z"/>
+<path fill-rule="evenodd" d="M3685,2060 3685,1464 2970,1464 2970,2060 3685,2060zM3040,1534 3040,1990 3615,1990 3615,1534 3040,1534z"/>
+<path fill-rule="evenodd" d="M3685,1456 3685,860 2970,860 2970,1456 3685,1456zM3040,930 3040,1386 3615,1386 3615,930 3040,930z"/>
+<path fill-rule="evenodd" d="M4408,2060 4408,1464 3693,1464 3693,2060 4408,2060zM3763,1534 3763,1990 4338,1990 4338,1534 3763,1534z"/>
+<path fill-rule="evenodd" d="M3685,852 3685,256 2970,256 2970,852 3685,852zM3040,326 3040,782 3615,782 3615,326 3040,326z"/>
+<path fill-rule="evenodd" d="M4408,1456 4408,860 3693,860 3693,1456 4408,1456zM3763,930 3763,1386 4338,1386 4338,930 3763,930z"/>
+<path fill-rule="evenodd" d="M4408,852 4408,256 3693,256 3693,852 4408,852z"/>
+<path fill-rule="evenodd" d="M5131,2060 5131,1464 4416,1464 4416,2060 5131,2060z"/>
+<path fill-rule="evenodd" d="M5131,1456 5131,860 4416,860 4416,1456 5131,1456z"/>
+<path fill-rule="evenodd" d="M5131,852 5131,256 4416,256 4416,852 5131,852z"/>
+<path fill-rule="evenodd" d="M5703,2060 5703,1500 5139,1500 5139,2060 5703,2060z"/>
+<path fill-rule="evenodd" d="M5703,1492 5703,932 5139,932 5139,1492 5703,1492z"/>
+<path fill-rule="evenodd" d="M5703,924 5703,364 5139,364 5139,924 5703,924z"/>
+<path fill-rule="evenodd" d="M5703,356 5703,36 5139,36 5139,356 5703,356z"/>
+<path fill-rule="evenodd" d="M3534,248 3534,148 2970,148 2970,248 3534,248z"/>
+<path fill-rule="evenodd" d="M4106,140 4106,40 3542,40 3542,140 4106,140z"/>
+<path fill-rule="evenodd" d="M4106,248 4106,148 3542,148 3542,248 4106,248z"/>
+<path fill-rule="evenodd" d="M3534,140 3534,40 2970,40 2970,140 3534,140z"/>
+<path fill-rule="evenodd" d="M5131,248 5131,148 4567,148 4567,248 5131,248z"/>
+<path fill-rule="evenodd" d="M3462,1982 3462,1882 3048,1882 3048,1982 3462,1982z"/>
+<path fill-rule="evenodd" d="M725,4290 725,3694 10,3694 10,4290 725,4290zM80,3764 80,4220 655,4220 655,3764 80,3764z"/>
+<path fill-rule="evenodd" d="M2186,3154 2186,2594 1466,2594 1466,3154 2186,3154z"/>
+<path fill-rule="evenodd" d="M2186,3722 2186,3162 1466,3162 1466,3722 2186,3722z"/>
+<path fill-rule="evenodd" d="M730,3118 730,2558 10,2558 10,3118 730,3118z"/>
+<path fill-rule="evenodd" d="M2181,4290 2181,3730 1461,3730 1461,4290 2181,4290z"/>
+<path fill-rule="evenodd" d="M1458,3154 1458,2594 738,2594 738,3154 1458,3154z"/>
+<path fill-rule="evenodd" d="M1458,3722 1458,3162 738,3162 738,3722 1458,3722z"/>
+<path fill-rule="evenodd" d="M1453,4290 1453,3730 733,3730 733,4290 1453,4290z"/>
+<path fill-rule="evenodd" d="M730,3686 730,3126 10,3126 10,3686 730,3686z"/>
+<path fill-rule="evenodd" d="M2758,3194 2758,2654 2194,2654 2194,3194 2758,3194z"/>
+<path fill-rule="evenodd" d="M2753,4290 2753,3750 2189,3750 2189,4290 2753,4290z"/>
+<path fill-rule="evenodd" d="M2758,3742 2758,3202 2194,3202 2194,3742 2758,3742z"/>
+<path fill-rule="evenodd" d="M2186,2586 2186,2266 1466,2266 1466,2586 2186,2586z"/>
+<path fill-rule="evenodd" d="M1458,2586 1458,2266 738,2266 738,2586 1458,2586z"/>
+<path fill-rule="evenodd" d="M2758,2646 2758,2326 2194,2326 2194,2646 2758,2646z"/>
+<path fill-rule="evenodd" d="M3690,3154 3690,2594 2970,2594 2970,3154 3690,3154z"/>
+<path fill-rule="evenodd" d="M3690,3722 3690,3162 2970,3162 2970,3722 3690,3722z"/>
+<path fill-rule="evenodd" d="M3690,4290 3690,3730 2970,3730 2970,4290 3690,4290z"/>
+<path fill-rule="evenodd" d="M4262,4290 4262,3750 3698,3750 3698,4290 4262,4290z"/>
+<path fill-rule="evenodd" d="M4112,3742 4112,3182 3698,3182 3698,3742 4112,3742z"/>
+<path fill-rule="evenodd" d="M4112,3174 4112,2614 3698,2614 3698,3174 4112,3174z"/>
+<path fill-rule="evenodd" d="M4840,3086 4840,2766 4120,2766 4120,3086 4840,3086z"/>
+<path fill-rule="evenodd" d="M4840,3414 4840,3094 4120,3094 4120,3414 4840,3414z"/>
+<path fill-rule="evenodd" d="M4418,2560 4418,2240 3698,2240 3698,2560 4418,2560z"/>
+<path fill-rule="evenodd" d="M3690,2586 3690,2266 2970,2266 2970,2586 3690,2586z"/>
+<path fill-rule="evenodd" d="M4840,3742 4840,3422 4120,3422 4120,3742 4840,3742z"/>
+<path fill-rule="evenodd" d="M5262,3741 5262,3201 4848,3201 4848,3741 5262,3741z"/>
+<path fill-rule="evenodd" d="M5262,3193 5262,2653 4848,2653 4848,3193 5262,3193z"/>
+<path fill-rule="evenodd" d="M4990,2560 4990,2240 4426,2240 4426,2560 4990,2560z"/>
+<path fill-rule="evenodd" d="M4834,4290 4834,3970 4270,3970 4270,4290 4834,4290z"/>
+<polyline points="1134,1668 1134,1564 1906,1564 1906,1996 1134,1996 1134,1668 1862,1668 1862,1996" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="774,552 1346,552 1346,880 774,880 774,408 1346,408 1346,552" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="1346,444 774,444" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="778,360 778,32" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="6,360 2114,360" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="1972,360 1972,36 1550,36 1550,360" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="1550,252 1972,252" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="1972,144 1550,144" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="1550,36 1550,32 6,32 6,2064 2686,2064 2686,1496" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2114,2064 2114,1496" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2180,1496 2180,928 2752,928 2752,1496 6,1496" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="6,928 734,928" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="734,934 1306,934 1306,1042" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="1457,1496 1457,1042" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="1608,1042 1608,934 2180,934" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2180,1042 734,1042" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="734,1496 734,928 2114,928 2114,6 2686,6 2686,902 2114,902" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2114,574 2686,574" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="3044,1878 3044,1986 3611,1986 3611,1538 3044,1538 3044,1878 3466,1878 3466,1986" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="3767,1538 4334,1538 4334,1986 3767,1986 3767,1538" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="3767,1382 3767,934 4334,934 4334,1382 3767,1382" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="3611,934 3611,1382 3044,1382 3044,934 3611,934" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="3611,778 3044,778 3044,330 3611,330 3611,778" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="3689,252 3689,2064 2966,2064 2966,1460" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2966,856 5135,856" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="5135,928 5707,928" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="5707,1496 5135,1496" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="5135,1460 2966,1460 2966,36 3538,36 3538,252" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="3538,36 4110,36 4110,252" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="4110,144 2966,144" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2966,252 5135,252" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="5135,144 4563,144 4563,252" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="4412,252 4412,2064" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="5135,2064 5135,32 5707,32 5707,360 5135,360" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="5707,360 5707,2064 3689,2064" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="84,4216 84,3768 651,3768 651,4216 84,4216" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="729,4294 729,3690" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="734,3690 6,3690" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="6,3122 734,3122" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="734,3158 2190,3158" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2190,3198 2762,3198" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2757,3746 2757,4294 6,4294 6,2554 734,2554" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="734,2590 2190,2590" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2190,2650 2762,2650" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2190,2322 2762,2322 2762,3746 2185,3746" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2190,3746 2190,2262 734,2262 734,3726" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="729,3726 2190,3726" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2185,3726 2185,4294" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="1457,4294 1457,3726" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="1462,3726 1462,2262" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2966,3726 3694,3726" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="3694,3746 4266,3746" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="4116,3746 4116,2610 3694,2610" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="3694,2590 2966,2590" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="2966,3158 3694,3158" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="3694,3178 4116,3178" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="4116,3418 4844,3418" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="4844,3745 5266,3745 5266,2649 4844,2649 4844,3090 4116,3090" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="4116,2762 4844,2762" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="5266,3197 4844,3197" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="4844,3090 4844,3746 4266,3746 4266,4294" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="4266,3966 4838,3966 4838,4294 2966,4294 2966,2262 3694,2262" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="3694,2564 4994,2564 4994,2236 4422,2236" fill="none" stroke="#d81b60" stroke-width="14"/>
+<polyline points="4422,2564 4422,2236 3694,2236 3694,4294" fill="none" stroke="#d81b60" stroke-width="14"/>
+</svg>

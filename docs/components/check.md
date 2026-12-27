@@ -7,6 +7,8 @@ Before you cut: what would go wrong, in plain words and with the place.
 <figcaption>Drawing</figcaption>
 </figure>
 
+[Example in C++, C#](../api/cpp/18_fabrication.md) and [Python](https://petrasvestartas.github.io/compas_nest/examples/26_fabrication/).
+
 **No findings do not mean that all is fine.** The report says what was looked at and what was not. It is geometry only: look at the paths in your CAM program and make a test cut first.
 
 **Tested in a cutting simulation, not on a machine.** Slanted edges with the plates of a timber arch and a folding, and with random parts.
