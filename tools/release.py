@@ -73,7 +73,8 @@ def preflight():
     if re.search(r"^co-authored-by|generated with", run("git", "log", "origin/main..HEAD", "--format=%B"), re.I | re.M):
         faults.append("a commit message names a co-author or a tool")
     added = [x for x in run("git", "diff", "origin/main..HEAD").splitlines() if x.startswith("+")]
-    private = re.compile(r"/home/[a-z]|/Users/[a-z]|C:\\Users\\[A-Za-z]|[\w.]+@gmail\.|BEGIN [A-Z ]*PRIVATE KEY|pypi-[A-Za-z0-9]{20}|gh[pousr]_[A-Za-z0-9]{20}")
+    # /home/web_user is the home folder Emscripten writes into every browser build
+    private = re.compile(r"/home/(?!web_user\b)[a-z]|/Users/[a-z]|C:\\Users\\[A-Za-z]|[\w.]+@gmail\.|BEGIN [A-Z ]*PRIVATE KEY|pypi-[A-Za-z0-9]{20}|gh[pousr]_[A-Za-z0-9]{20}")
     faults += ["private path, address or key: " + x[:120] for x in added if private.search(x)]
     for name in run("git", "diff", "--name-only", "--diff-filter=AM", "origin/main..HEAD").splitlines():
         if (ROOT / name).stat().st_size > 2_000_000 or name.endswith((".mp4", ".mov", ".yak")):

@@ -8,55 +8,60 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
-- New: component Prepare (Grasshopper 1 and 2) and Rhino command OpenNestPrepare. Solids, meshes, surfaces, blocks and drawings become
-  nesting parts: laid flat, pockets as engravings, small gaps closed, double lines removed, and marks where something needs a look.
-  In drawings the frame and title block of the paper, pointer lines and centre marks are left out; Keep Notes keeps them.
-  Pockets, blind holes, countersinks and steps are engraved, slanted, chamfered and rounded edges are not: a message names the parts and
-  the largest angle (`on_bodies_slants`, core version 22).
-- C API: `on_nest_solve` does every step of a nest with any of the solvers, `on_nest_options` holds its options; the rules around a solve are
-  functions too, for example `on_tidy_fill` (core version 17). `Nesting` in C# and `nesting` in C++ use it; the layouts stay the same.
-- OpenNest2 with `Tidy` on also tries regular rows of many equal parts (six copies or more), alone or with a half turn between two copies, on
-  sheets of any shape and with holes, and keeps them only where the layout gets better. Only for parts that cover a quarter of a sheet or more,
-  not with a given order of parts. Such jobs take up to four times as long, most about twice. Several attempts
-  try the rows only once.
-- OpenNest2: parts with other parts in their holes are laid in rows and pairs like solid ones, and a layout with filled holes is no longer
-  refused when it saves height instead of length.
-- OpenNestConstructive starts its search from regular rows too when a job has many equal parts, within the same time limit.
-- C API: `on_nest_add_sheet_drawn` and `on_nest_add_part_drawn` take sheets and parts as drawn, `on_nest_options` has `spacing` and `margin`;
+**Fewer sheets**
+- Jobs with few parts per sheet (up to about 13, equal sheets) need fewer sheets: after the solve all three solvers search which parts share a
+  sheet and turn them edge against edge. It takes typically 30, at most about 90 seconds of one processor more; the option `Fewer Sheets` turns it off.
+- OpenNest2 makes three searches from different orders of the parts and keeps the best layout, in Grasshopper and the Rhino command too. Jobs of
+  more than 1000 parts have one.
+- OpenNestCollision and OpenNestConstructive also try one sheet less when all parts are placed, and find exact rows and grids that they missed
+  before. They leave fewer parts out, and more layouts end with a larger rest.
+
+**Better packing**
+- OpenNest2 with `Tidy` on also tries regular rows of equal parts, for six copies or more of a part that covers at least a quarter of a sheet.
+  Such jobs take about twice, at most four times as long; not with a given order of parts.
+- OpenNest2 lays parts that have other parts in their holes in rows and pairs too, and keeps such a layout when it saves height instead of length.
+- OpenNestConstructive starts from regular rows too when a job has many equal parts, within the same time.
+
+**Prepare**
+- New component Prepare (Grasshopper 1 and 2) and Rhino command OpenNestPrepare: solids, meshes, surfaces, blocks and drawings become flat nesting
+  parts, with small gaps closed, double lines removed and marks where something needs a look.
+- Pockets, blind holes, countersinks and steps become engravings. Slanted, chamfered and rounded edges do not: a message names the parts and the largest angle.
+- In drawings the frame, title block, pointer lines and centre marks are left out; Keep Notes keeps them.
+
+**New options**
+- `Fewer Sheets` of OpenNest2, OpenNestCollision and OpenNestConstructive, on by default (`FewerSheets` in the Rhino command). It turns parts to any
+  angle; `Rotations` 1 and 2, and the `Rotations` of Geometry, stay exact limits.
+- `Any Sheet Order` of OpenNest2, off by default (`AnySheetOrder` in the Rhino command): the largest sheets first are tried as well.
+- The live preview and `Progress` work for all three solvers in Grasshopper, the Rhino command, C#, C++ and Python.
+
+**Changed defaults and times**
+- `Seconds` 10 of OpenNestConstructive is the default, and the search for fewer sheets comes on top. Any other time holds for both; below 5 seconds the
+  solver gets all of it.
+- After OpenNestCollision and OpenNestConstructive the search for exact rows takes a few seconds, up to about 23 on large jobs on a busy computer,
+  and at most as long again as a time that is given.
+- C# `Nesting` and C++ `nesting` turn parts to any angle by default (`Rotations` 0), before by quarter turns. Set 4 for the old behaviour, 2 for grain.
+- C# `Nesting` and C++ `nesting` keep a margin below half of the spacing, as everywhere else. Before, they raised it to that half.
+
+**Repairs**
+- OpenNestCollision with the same seed gives the same layout on a busy computer too, also when parts are left over.
+- OpenNestConstructive with a fixed number of constructions gives the same layout for every number of threads; it can differ from the one of
+  2.111. With a time limit the clock still decides how far it gets.
+- OpenNestCollision ends sooner after a stop.
+- MCP server: when a solver refuses a part, the message names it by the number it has in the answers, from 1. Before, it named the one before.
+- On Linux two versions of the engine loaded in one program no longer crash it.
+
+**C API, C# and C++**
+- `on_nest_solve` does every step of a nest with any of the solvers, `on_nest_options` holds its options; the components, the Rhino command, C#
+  `Nesting` and C++ `nesting` use it. The rules around a solve are functions too, for example `on_tidy_fill` (core version 17).
+- `on_nest_add_sheet_drawn` and `on_nest_add_part_drawn` take sheets and parts as drawn, with `spacing` and `margin` in the options.
   `on_nest_message` says what a user should know, for example that a sheet was too small (core version 19).
-- Changed: `Nesting` in C# and `nesting` in C++ turn parts to any angle by default (`Rotations` 0), before by quarter turns. Set `Rotations` 4 for the old behaviour,
-  2 for grain. The C function `on_nest_solve` keeps quarter turns.
-- Changed: `Nesting` in C# and `nesting` in C++ keep a margin below half of the spacing, as everywhere else. Before, they raised it to that half.
-- Fixed: OpenNestCollision with the same seed sometimes gave another layout on a busy computer, when parts were left over and the search of
-  OpenNest2 was tried as well: a time limit ended it. Now a fixed amount of work does. It leaves fewer parts out and uses fewer sheets; the search usually takes a few seconds,
-  up to about 23 seconds on large jobs on a busy computer, and at most as long again as a time that is given. When all parts are placed it also tries one sheet less, and finds exact rows and grids
-  that were missed before.
-- Fixed: OpenNestConstructive with a fixed number of constructions gives the same layout for every number of threads, and every time. Before,
-  the same seed gave different layouts with two threads or more. With a time limit the clock still decides how far it gets.
-- C API: `NfpOptions.workLimit`, a limit in steps of work instead of seconds. `nfp_clock_ended` tells when the time ended the search after all,
-  and `on_nest_message` says so too.
-- Fixed: on Linux two versions of the engine loaded in one program could crash it.
-- `on_nest_solve` with OpenNest2 makes three attempts from different orders of the parts and keeps the best layout of every batch: more parts
-  placed, then less sheet area, then the larger rest. They run at the same time where there are processor cores, and the layout does not depend
-  on it. Jobs of more than 1000 copies have one attempt; `attempts` 1 makes one search as before. The preview shows the best layout so far,
-  `time_limit` holds for all attempts together. OpenNest2 in Grasshopper and in the Rhino command makes three attempts too.
-- `on_nest_options.sheet_order` 1 (`AnySheetOrder` in C#, `any_sheet_order` in C++): the sheets may be used in any order, so OpenNest2 also tries
-  the largest first. Off by default: the sheets are filled in the given order.
-- Jobs with few parts per sheet (up to about 13, equal sheets) need fewer sheets: after any of the three solvers `on_nest_solve` searches which
-  parts share a sheet and turns them edge against edge. It takes typically 30, at most about 90 seconds of one processor more, a few seconds when by area no sheet can be saved, ends by work, and gains most with Rotations 0.
-  `seconds` 0 is the default of Constructive now: 10 seconds, the search comes on top. A time that is given holds for both; below 5 seconds the solver gets all of it.
-  `on_nest_options.fewer_sheets` 0 (`FewerSheets` in C#, `fewer_sheets` in C++) leaves it out (core version 21).
-- OpenNestCollision and OpenNestConstructive: the short OpenNest2 search after them is also taken when it leaves a larger rest with the same sheet
-  area. About one Collision layout in four gets a larger rest.
-- New option `Fewer Sheets` of OpenNest2, OpenNestCollision and OpenNestConstructive (`fewer_sheets` in Nest Options, `FewerSheets` in the Rhino command),
-  on by default: the search for jobs with few parts per sheet. `Seconds` 10 of OpenNestConstructive is the default, with the search on top; any other time holds for both.
-  It turns parts to any angle; `Rotations` 1 and 2, and the `Rotations` of Geometry, stay exact limits.
-- New option `Any Sheet Order` of OpenNest2 (`any_sheet_order` in Nest Options, `AnySheetOrder` in the Rhino command), off by default: the largest
-  sheets first are tried as well.
-- The components and the Rhino command run a whole nest with `on_nest_solve`, as C++, C# and compas_nest do. The live preview and `Progress` work for
-  all three solvers in every language.
-- C API: `on_nest_options` has `max_sheets`, `edge_angles`, `strip`, a list of `angles` and `start_angles`; `on_nest_stage` tells what a solve
-  does now (core version 23). In C# and C++: `MaxSheets`, `EdgeAngles`, `Strip`, `Angles`. Structs of older programs are still accepted.
+- Several batches with `margin` on the same sheets keep it in every attempt, and their sheets are numbered in the order they are filled.
+- `attempts` (1 = one search as before), `sheet_order` and `fewer_sheets` (core version 21) are `Attempts`, `AnySheetOrder` and `FewerSheets` in C#.
+  `time_limit` holds for all attempts together; `seconds` 0 of Constructive is 10 seconds, with the search for fewer sheets on top.
+- `max_sheets`, `edge_angles`, `strip`, a list of `angles` and `start_angles`; `on_nest_stage` tells what a solve does now (core version 23). Structs of
+  older programs are still accepted, and `on_nest_solve` keeps quarter turns as its default.
+- `NfpOptions.workLimit` limits a search by work instead of seconds. `nfp_clock_ended` and `on_nest_message` tell when the time ended it.
+- `on_bodies_slants` names the slanted edges that Prepare did not engrave (core version 22).
 
 ## [2.111.0.0] - 2026-12-26
 - Fixed: with a strict order OpenNest2 sometimes left a sheet empty, or a part out, though the part fits there: about one job in twenty on sheets
