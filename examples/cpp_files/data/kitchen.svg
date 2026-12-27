@@ -1,14 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="-168 -168 8676 4260">
-  <!-- 68 panels of a row of kitchen cabinets, in millimetres. Boards: 2800 x 2070 -->
+  <!-- 68 panels of a row of kitchen cabinets, in millimetres: worktops with openings for sink and hob, six doors with glass. Boards: 2800 x 2070 -->
   <g id="parts" fill="black" fill-rule="evenodd">
-    <path d="M 2100 560 L 2100 0 L 0 0 L 0 560 Z"/>
-    <path d="M 4284 560 L 4284 0 L 2184 0 L 2184 560 Z"/>
-    <path d="M 5083 596 L 5083 0 L 4368 0 L 4368 596 Z"/>
-    <path d="M 5882 596 L 5882 0 L 5167 0 L 5167 596 Z"/>
-    <path d="M 6681 596 L 6681 0 L 5966 0 L 5966 596 Z"/>
-    <path d="M 7480 596 L 7480 0 L 6765 0 L 6765 596 Z"/>
-    <path d="M 8279 596 L 8279 0 L 7564 0 L 7564 596 Z"/>
-    <path d="M 715 1299.84 L 715 703.84 L 0 703.84 L 0 1299.84 Z"/>
+    <path d="M 2100 560 L 2100 0 L 0 0 L 0 560 Z M 200 60 L 200 500 L 980 500 L 980 60 Z"/>
+    <path d="M 4284 560 L 4284 0 L 2184 0 L 2184 560 Z M 2944 40 L 2944 520 L 3524 520 L 3524 40 Z"/>
+    <path d="M 5083 596 L 5083 0 L 4368 0 L 4368 596 Z M 4438 70 L 4438 526 L 5013 526 L 5013 70 Z"/>
+    <path d="M 5882 596 L 5882 0 L 5167 0 L 5167 596 Z M 5237 70 L 5237 526 L 5812 526 L 5812 70 Z"/>
+    <path d="M 6681 596 L 6681 0 L 5966 0 L 5966 596 Z M 6036 70 L 6036 526 L 6611 526 L 6611 70 Z"/>
+    <path d="M 7480 596 L 7480 0 L 6765 0 L 6765 596 Z M 6835 70 L 6835 526 L 7410 526 L 7410 70 Z"/>
+    <path d="M 8279 596 L 8279 0 L 7564 0 L 7564 596 Z M 7634 70 L 7634 526 L 8209 526 L 8209 70 Z"/>
+    <path d="M 715 1299.84 L 715 703.84 L 0 703.84 L 0 1299.84 Z M 70 773.84 L 70 1229.84 L 645 1229.84 L 645 773.84 Z"/>
     <path d="M 1514 1299.84 L 1514 703.84 L 799 703.84 L 799 1299.84 Z"/>
     <path d="M 2313 1299.84 L 2313 703.84 L 1598 703.84 L 1598 1299.84 Z"/>
     <path d="M 3112 1299.84 L 3112 703.84 L 2397 703.84 L 2397 1299.84 Z"/>

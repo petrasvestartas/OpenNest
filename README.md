@@ -12,12 +12,12 @@
 <tr><th colspan="2">OpenNest2</th></tr>
 <tr align="center">
 <td width="50%"><img src="docs/assets/readme/cardboard_shell.svg" alt="Cardboard shell, 56 plates, 2 sheets"><br><b>Cardboard shell</b><br>56 plates, 2 sheets</td>
-<td width="50%"><img src="docs/assets/readme/folded_plates.svg" alt="Folded timber plates, 20 plates, 2 sheets"><br><b>Folded timber plates</b><br>20 plates, 2 sheets</td>
+<td width="50%"><img src="docs/assets/readme/steel_parts.svg" alt="Steel parts, 71 parts, 1 sheet"><br><b>Steel parts</b><br>71 parts, 1 sheet</td>
 </tr>
 <tr><th colspan="2">OpenNestCollision</th></tr>
 <tr align="center">
 <td width="50%"><img src="docs/assets/readme/strips.svg" alt="Curved strips, 48 strips, 1 sheet"><br><b>Curved strips</b><br>48 strips, 1 sheet</td>
-<td width="50%"><img src="docs/assets/readme/timber_pavilion.svg" alt="Timber pavilion, 24 plates, 2 sheets"><br><b>Timber pavilion</b><br>24 plates, 2 sheets</td>
+<td width="50%"><img src="docs/assets/readme/gaskets.svg" alt="Gaskets, 53 gaskets, 1 sheet"><br><b>Gaskets</b><br>53 gaskets, 1 sheet</td>
 </tr>
 <tr><th colspan="2">OpenNestConstructive</th></tr>
 <tr align="center">
@@ -31,7 +31,7 @@
 </tr>
 </table>
 
-[The files of these pictures and the command for each](examples/cpp_files/README.md#the-pictures-of-the-first-page)
+Small parts also go into the openings of large ones. [The files of these pictures and the command for each](examples/cpp_files/README.md#the-pictures-of-the-first-page)
 
 ## Rhino and Grasshopper
 
