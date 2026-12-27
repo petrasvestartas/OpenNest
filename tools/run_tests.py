@@ -65,6 +65,7 @@ def tests(full, base):
     yield "plates", [[*PY, "src/cpp/core/tests/plates_test.py", nfp, *quick]], ["nfp"], ["numpy", "shapely"]
     yield "tool path", [[*PY, "src/cpp/core/tests/tool_path_test.py", str(built("nfp", "tool_path_run" + EXE)), *quick]], ["nfp"], ["numpy", "shapely"]
     yield "bodies", [[*PY, "src/cpp/core/tests/bodies_test.py", nfp, *quick]], ["nfp"], ["numpy", "shapely"]
+    yield "polygon files", [[*PY, "src/cpp/core/tests/polygon_file_test.py", nfp]], ["nfp"], []
     yield "drawings", [[*PY, "src/cpp/core/tests/drawing_test.py", nfp]], ["nfp"], ["numpy", "shapely"]
     yield "unroll", [[*PY, "src/cpp/core/tests/unroll_test.py", nfp, *quick]], ["nfp"], ["numpy"]
     yield "offcuts", [[*PY, "src/cpp/core/tests/offcuts_test.py", nfp, str(built("constructive", "nest_constructive" + LIB)),

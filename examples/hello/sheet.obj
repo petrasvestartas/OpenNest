@@ -1,0 +1,7 @@
+# One steel sheet in millimetres
+o sheet
+v 0 0 0
+v 1200 0 0
+v 1200 900 0
+v 0 900 0
+l 1 2 3 4 1

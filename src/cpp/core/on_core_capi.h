@@ -1052,3 +1052,19 @@ ON_API int on_check_lines(on_check* check, int count, const int* sizes, const do
 ON_API int on_check_run(on_check* check);               // number of findings
 ON_API int on_check_finding(on_check* check, int i, on_finding* out);           // number of findings; out receives finding i, may be null
 ON_API const char* on_check_summary(on_check* check);   // where nothing was found, and what was not looked at and why. UTF-8
+
+// ---- outlines out of files -----------------------------------------------------------------------------
+// Reads outlines with holes from an OBJ, PLY or JSON file (since version 28). path: UTF-8, its ending picks the reader.
+// OBJ, PLY: flat objects keep their place, solids are laid on their largest flat side; an object without an outline is an error. JSON: a list of outlines, or an
+// object with the list "parts", "polygons" or "sheets", of which the first one is read. An outline is a list of points, a Polyline or
+// Polygon of COMPAS, or {"outline": points, "holes": [points, ...], "copies": 2}.
+// tolerance: a length, 0 = 1/100000 of the size of the file. Never null; look at on_polygons_error first.
+typedef struct on_polygons on_polygons;
+ON_API on_polygons* on_polygons_read(const char* path, double tolerance);
+ON_API void on_polygons_destroy(on_polygons* polygons);
+ON_API const char* on_polygons_error(const on_polygons* polygons);      // UTF-8, empty = the file was read
+// Counts: polygons, rings of all polygons, points of all rings.
+ON_API int on_polygons_counts(const on_polygons* polygons, int* out3);
+// Per polygon its rings, the outline first; per ring its points, without a closing one; points x, y. Null = not wanted.
+ON_API int on_polygons_get(const on_polygons* polygons, int* out_ring_counts, int* out_ring_sizes, double* out_xy);
+ON_API const char* on_polygons_name(const on_polygons* polygons, int i);     // UTF-8, empty = without a name

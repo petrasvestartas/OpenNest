@@ -55,53 +55,29 @@ cmake --build build/files --config Release
 build/files/bin/hello
 ```
 
-It nests the steel parts of the picture. They are in the file [steel_parts.txt](examples/hello/steel_parts.txt), beside the program: one line for each sheet or part, first its outline, then its holes.
-
-```text
-sheet; 0 0 1200 0 1200 900 0 900
-part; outline as x y x y ...; hole; hole
-```
+It nests the steel parts of the picture, from two files beside the program: [sheet.obj](examples/hello/sheet.obj) and [parts.obj](examples/hello/parts.obj).
 
 ```cpp
-#include <fstream>
 #include <iostream>
-#include <sstream>
 #include "opennest.hpp"
 
-opennest::Ring ring(const std::string& text) {
-    std::istringstream numbers(text);
-    opennest::Ring points;
-    for (opennest::Point p; numbers >> p.x >> p.y;)
-        points.push_back(p);
-    return points;
-}
-
 int main() {
-    opennest::nesting nest;
+    using namespace opennest;
+    nesting nest;
     nest.spacing = 4;
-    std::ifstream file("examples/hello/steel_parts.txt");
-    for (std::string line; std::getline(file, line);) {
-        std::istringstream rings(line);
-        std::string kind, outline, hole;
-        std::vector<opennest::Ring> holes;
-        std::getline(rings, kind, ';');
-        std::getline(rings, outline, ';');
-        while (std::getline(rings, hole, ';'))
-            holes.push_back(ring(hole));
-        if (kind == "sheet")
-            nest.add_sheet(ring(outline), holes);
-        else
-            nest.add_part(ring(outline), holes);
-    }
+    for (auto& s : read_polygons("examples/hello/sheet.obj"))
+        nest.add_sheet(s.outline, s.holes);
+    for (auto& p : read_polygons("examples/hello/parts.obj"))
+        nest.add_part(p.outline, p.holes);
 
-    auto result = nest.solve(opennest::solver::opennest);
+    auto result = nest.solve(solver::opennest);
     for (auto& p : result.parts)
         std::cout << p.sheet << " " << p.x << " " << p.y
                   << " " << p.angle() << "\n";
 }
 ```
 
-Other solvers: `solver::collision`, `solver::constructive`.
+`read_polygons` takes OBJ, PLY and JSON files. Other solvers: `solver::collision`, `solver::constructive`.
 
 ## Python
 
@@ -111,27 +87,30 @@ For Python 3.12 and newer, on Windows, Mac and Linux.
 pip install compas_nest
 ```
 
-The same parts. Save [steel_parts.txt](examples/hello/steel_parts.txt) next to your script:
+The same parts. Save [sheet.obj](examples/hello/sheet.obj) and [parts.obj](examples/hello/parts.obj) next to your script:
 
 ```python
+from compas.files import read_obj
 from compas.geometry import Polyline
 from compas_nest import nest_geo, nest_sheets, opennest
 
 
-def ring(text):
-    n = [float(number) for number in text.split()]
-    points = [[x, y, 0] for x, y in zip(n[::2], n[1::2])]
-    return Polyline(points + points[:1])
+def polygons(path):
+    file = read_obj(path)
+    for item in file.objects.values():
+        rings = []
+        for element in item.elements:
+            line = file.lines[element.index].vertices
+            points = [file.vertices[v.vertex] for v in line]
+            rings.append(Polyline(points))
+        yield rings
 
 
-parts, sheets = nest_geo(), nest_sheets()
-for line in open("steel_parts.txt"):
-    kind, *rings = line.split(";")
-    outline, *holes = [ring(text) for text in rings]
-    if kind == "sheet":
-        sheets.add_sheet(outline, holes)
-    else:
-        parts.add_part(outline, holes)
+sheets, parts = nest_sheets(), nest_geo()
+for outline, *holes in polygons("sheet.obj"):
+    sheets.add_sheet(outline, holes)
+for outline, *holes in polygons("parts.obj"):
+    parts.add_part(outline, holes)
 
 solver = opennest(spacing=4, verbose=False)
 result = solver.solve(parts, sheets)
@@ -153,36 +132,24 @@ cmake --build build/files --config Release
 dotnet run --project examples/hello
 ```
 
-The same parts, from the same file [steel_parts.txt](examples/hello/steel_parts.txt):
+The same parts, from the same files:
 
 ```csharp
 using System;
-using System.Globalization;
-using System.IO;
-using System.Linq;
 using OpenNestCore;
 
 var nest = new Nesting { Spacing = 4 };
-var file = "examples/hello/steel_parts.txt";
-foreach (var line in File.ReadLines(file))
-{
-    var text = line.Split(';');
-    var rings = text.Skip(1).Select(Ring).ToArray();
-    if (text[0] == "sheet") nest.AddSheet(rings[0], rings[1..]);
-    else nest.AddPart(rings[0], rings[1..]);
-}
+foreach (var s in Polygon.Read("examples/hello/sheet.obj"))
+    nest.AddSheet(s.Outline, s.Holes);
+foreach (var p in Polygon.Read("examples/hello/parts.obj"))
+    nest.AddPart(p.Outline, p.Holes);
 
 var result = nest.Solve(Solver.OpenNest);
 foreach (var p in result.Parts)
     Console.WriteLine($"{p.Sheet} {p.X} {p.Y} {p.Angle}");
-
-static double[] Ring(string text) => text
-    .Split(' ', StringSplitOptions.RemoveEmptyEntries)
-    .Select(n => double.Parse(n, CultureInfo.InvariantCulture))
-    .ToArray();
 ```
 
-Other solvers: `Solver.Collision`, `Solver.Constructive`.
+`Polygon.Read` takes OBJ, PLY and JSON files. Other solvers: `Solver.Collision`, `Solver.Constructive`.
 
 ## AI assistants
 

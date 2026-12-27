@@ -255,6 +255,28 @@ namespace OpenNestCore
         public static extern int on_drawing_result(DrawingHandle drawing, [Out] int[] roles, [Out] int[] outlines, [Out] int[] sizes, [Out] int[] kinds, [Out] int[] sources,
                                                    [Out] double[] xy6, [Out] int[] marks, [Out] double[] places);
 
+        // ---- outlines out of files, see Polygon ----
+
+        public sealed class PolygonsHandle : SafeHandle
+        {
+            private PolygonsHandle() : base(IntPtr.Zero, true) { }
+            public override bool IsInvalid { get { return handle == IntPtr.Zero; } }
+            protected override bool ReleaseHandle() { on_polygons_destroy(handle); return true; }
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern PolygonsHandle on_polygons_read(byte[] path, double tolerance);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        private static extern void on_polygons_destroy(IntPtr polygons);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern IntPtr on_polygons_error(PolygonsHandle polygons);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_polygons_counts(PolygonsHandle polygons, [Out] int[] out3);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_polygons_get(PolygonsHandle polygons, [Out] int[] ring_counts, [Out] int[] ring_sizes, [Out] double[] xy);
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern IntPtr on_polygons_name(PolygonsHandle polygons, int i);
+
         // ---- unrolling curved faces, see Unroll ----
 
         public sealed class UnrollHandle : SafeHandle

@@ -50,3 +50,4 @@ src/cpp/nfp/out/*
 
 # Models are built files elsewhere, here they belong to an example
 !examples/cpp_files/data/*.obj
+!examples/hello/*.obj

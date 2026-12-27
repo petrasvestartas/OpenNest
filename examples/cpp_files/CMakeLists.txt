@@ -30,7 +30,6 @@ add_library(shared STATIC
 target_compile_features(shared PUBLIC cxx_std_17)
 target_include_directories(shared PUBLIC readers shared ${REPOSITORY}/src/cpp/core)
 target_include_directories(shared SYSTEM PUBLIC ${REPOSITORY}/src/api/cpp)            # opennest.hpp
-target_include_directories(shared SYSTEM PRIVATE ${REPOSITORY}/src/cpp/command_line)  # json_mini.hpp
 target_link_libraries(shared PUBLIC nfp_nest Threads::Threads ${CMAKE_DL_LIBS})
 add_dependencies(shared nest_physics nest_constructive)
 if(MSVC)

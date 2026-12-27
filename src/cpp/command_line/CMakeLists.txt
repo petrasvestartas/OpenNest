@@ -33,7 +33,8 @@ set(ON_CORE_SOURCES ${ON_CORE_DIR}/clearance.cpp ${ON_CORE_DIR}/ring_math.cpp ${
     ${ON_CORE_DIR}/part_labels.cpp ${ON_CORE_DIR}/quick_hull3.cpp ${ON_CORE_DIR}/sheet_layout.cpp ${ON_CORE_DIR}/tidy_layout.cpp
     ${ON_CORE_DIR}/sheet_groups.cpp ${ON_CORE_DIR}/constructive_fill.cpp ${ON_CORE_DIR}/pack_together.cpp ${ON_CORE_DIR}/fewer_sheets.cpp
     ${ON_CORE_DIR}/nurbs_surface.cpp ${ON_CORE_DIR}/surface_develop.cpp ${ON_CORE_DIR}/unroll.cpp
-    ${ON_CORE_DIR}/mesh_faces.cpp ${ON_CORE_DIR}/drawing.cpp)
+    ${ON_CORE_DIR}/mesh_faces.cpp ${ON_CORE_DIR}/mesh_file.cpp ${ON_CORE_DIR}/polygon_file.cpp
+    ${ON_CORE_DIR}/drawing.cpp)
 set(NFP_SOURCES ${NFP_DIR}/capi/nfp_nest_capi.cpp ${NFP_DIR}/GeometryUtil.cpp
     ${NFP_DIR}/NfpWorker.cpp ${NFP_DIR}/GeneticAlgorithm.cpp ${NFP_DIR}/NestingEngine.cpp ${NFP_DIR}/NestingContext.cpp)
 

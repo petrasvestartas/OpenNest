@@ -12,6 +12,7 @@
     <Compile Include="../nest_lib/OpenNestCore/KerfLines.cs" />
     <Compile Include="../nest_lib/OpenNestCore/CheckCuts.cs" />
     <Compile Include="../nest_lib/OpenNestCore/Nesting.cs" />
+    <Compile Include="../nest_lib/OpenNestCore/Polygon.cs" />
     <Compile Include="../nest_lib/OpenNestCore/Unroll.cs" />
     <Compile Include="../nest_lib/EngineGate.cs" />
     <Compile Include="../nest_lib/NfpNestWrapper/NfpNestWrapper.cs" />

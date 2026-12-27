@@ -18,6 +18,7 @@
 #include "nest_report.h"
 #include "drawing.h"
 #include "plates.h"
+#include "polygon_file.h"
 #include "oriented_box.h"
 #include "outline_simplify.h"
 #include "part_labels.h"
@@ -47,7 +48,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 } // namespace
 
 ON_API int on_core_version(void) {
-    return 27;
+    return 28;
 }
 
 ON_API double on_ring_area(int n, const double* xy) {
@@ -1600,4 +1601,64 @@ ON_API int on_check_finding(on_check* check, int i, on_finding* out) {
 
 ON_API const char* on_check_summary(on_check* check) {
     return check ? check->result.summary.c_str() : "";
+}
+
+// ---- outlines out of files ----
+
+struct on_polygons {
+    std::vector<FilePolygon> polygons;
+    std::string error;
+};
+
+ON_API on_polygons* on_polygons_read(const char* path, double tolerance) {
+    on_polygons* out = new on_polygons;
+    try {
+        if (!path) throw std::invalid_argument("There is no path.");
+        out->polygons = read_polygons(path, tolerance);
+    } catch (const std::exception& e) {
+        out->error = e.what();
+    }
+    return out;
+}
+
+ON_API void on_polygons_destroy(on_polygons* polygons) {
+    delete polygons;
+}
+
+ON_API const char* on_polygons_error(const on_polygons* polygons) {
+    return polygons ? polygons->error.c_str() : "";
+}
+
+ON_API int on_polygons_counts(const on_polygons* polygons, int* out3) {
+    if (!polygons || !out3) return ON_ERR_INPUT;
+    size_t rings = 0, points = 0;
+    for (const FilePolygon& p : polygons->polygons) {
+        rings += p.rings.size();
+        for (const auto& ring : p.rings) points += ring.size();
+    }
+    out3[0] = static_cast<int>(polygons->polygons.size());
+    out3[1] = static_cast<int>(rings);
+    out3[2] = static_cast<int>(points);
+    return 0;
+}
+
+ON_API int on_polygons_get(const on_polygons* polygons, int* out_ring_counts, int* out_ring_sizes, double* out_xy) {
+    if (!polygons) return ON_ERR_INPUT;
+    for (const FilePolygon& p : polygons->polygons) {
+        if (out_ring_counts) *out_ring_counts++ = static_cast<int>(p.rings.size());
+        for (const auto& ring : p.rings) {
+            if (out_ring_sizes) *out_ring_sizes++ = static_cast<int>(ring.size());
+            if (!out_xy) continue;
+            for (const Pt& q : ring) {
+                *out_xy++ = q.x;
+                *out_xy++ = q.y;
+            }
+        }
+    }
+    return 0;
+}
+
+ON_API const char* on_polygons_name(const on_polygons* polygons, int i) {
+    const bool known = polygons && i >= 0 && i < static_cast<int>(polygons->polygons.size());
+    return known ? polygons->polygons[i].name.c_str() : "";
 }

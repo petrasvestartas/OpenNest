@@ -956,4 +956,36 @@ private:
     }
 };
 
+struct polygon {
+    std::string name;           // of its object in the file, may be empty
+    Ring outline;
+    std::vector<Ring> holes;
+};
+
+// Outlines with holes from an OBJ, PLY or JSON file, for add_sheet and add_part. path: UTF-8. Flat objects keep their place, solids are
+// laid on their largest flat side. tolerance: a length, 0 = 1/100000 of the size of the file. Throws std::runtime_error with the reason.
+inline std::vector<polygon> read_polygons(const std::string& path, double tolerance = 0) {
+    using namespace detail;
+    struct handle;
+    const std::unique_ptr<handle, void (*)(handle*)> file(nfp_sym<handle* (*)(const char*, double)>("on_polygons_read")(path.c_str(), tolerance),
+                                                          nfp_sym<void (*)(handle*)>("on_polygons_destroy"));
+    const std::string error = nfp_sym<const char* (*)(const handle*)>("on_polygons_error")(file.get());
+    if (!error.empty()) throw std::runtime_error(error);
+    int counts[3] = {};
+    nfp_sym<int (*)(const handle*, int*)>("on_polygons_counts")(file.get(), counts);
+    std::vector<int> ring_counts((size_t)counts[0]), ring_sizes((size_t)counts[1]);
+    std::vector<double> xy(2 * (size_t)counts[2]);
+    nfp_sym<int (*)(const handle*, int*, int*, double*)>("on_polygons_get")(file.get(), ring_counts.data(), ring_sizes.data(), xy.data());
+    const auto name = nfp_sym<const char* (*)(const handle*, int)>("on_polygons_name");
+    std::vector<polygon> out;
+    size_t ring = 0, at = 0;
+    for (int i = 0; i < counts[0]; ++i) {
+        std::vector<Ring> rings((size_t)ring_counts[(size_t)i]);
+        for (Ring& r : rings)
+            for (int k = ring_sizes[ring++]; k > 0; --k, at += 2) r.push_back({xy[at], xy[at + 1]});
+        out.push_back({name(file.get(), i), rings.front(), {rings.begin() + 1, rings.end()}});
+    }
+    return out;
+}
+
 } // namespace opennest

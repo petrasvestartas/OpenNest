@@ -1,21 +1,24 @@
+from compas.files import read_obj
 from compas.geometry import Polyline
 from compas_nest import nest_geo, nest_sheets, opennest
 
 
-def ring(text):
-    n = [float(number) for number in text.split()]
-    points = [[x, y, 0] for x, y in zip(n[::2], n[1::2])]
-    return Polyline(points + points[:1])
+def polygons(path):
+    file = read_obj(path)
+    for item in file.objects.values():
+        rings = []
+        for element in item.elements:
+            line = file.lines[element.index].vertices
+            points = [file.vertices[v.vertex] for v in line]
+            rings.append(Polyline(points))
+        yield rings
 
 
-parts, sheets = nest_geo(), nest_sheets()
-for line in open("steel_parts.txt"):
-    kind, *rings = line.split(";")
-    outline, *holes = [ring(text) for text in rings]
-    if kind == "sheet":
-        sheets.add_sheet(outline, holes)
-    else:
-        parts.add_part(outline, holes)
+sheets, parts = nest_sheets(), nest_geo()
+for outline, *holes in polygons("sheet.obj"):
+    sheets.add_sheet(outline, holes)
+for outline, *holes in polygons("parts.obj"):
+    parts.add_part(outline, holes)
 
 solver = opennest(spacing=4, verbose=False)
 result = solver.solve(parts, sheets)

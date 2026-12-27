@@ -1,6 +1,6 @@
 # Examples
 
-[`hello`](hello) is the smallest program in [Python](hello/hello.py), [C#](hello/hello.cs) and [C++](hello/hello.cpp), as shown in the [README](../README.md). It reads sheets and parts from [`steel_parts.txt`](hello/steel_parts.txt).
+[`hello`](hello) is the smallest program in [Python](hello/hello.py), [C#](hello/hello.cs) and [C++](hello/hello.cpp), as shown in the [README](../README.md). It reads [`sheet.obj`](hello/sheet.obj) and [`parts.obj`](hello/parts.obj).
 
 Two programs without Rhino, in C++ (`cpp_console`, uses [opennest.hpp](../src/api/cpp/opennest.hpp)) and in C# (`csharp_console`). Each nests a few
 parts on a sheet with a hole and prints the layout.

@@ -1,5 +1,5 @@
-// Minimal JSON reader/writer for the opennest_job CLI. Standard library only (the solver has no external
-// dependencies, so the job runner keeps that property). Reads RFC 8259 JSON into a tree of `Value`s and
+// Minimal JSON reader/writer. Standard library only, as the solvers have no external
+// dependencies. Reads RFC 8259 JSON into a tree of `Value`s and
 // writes numbers with 17 significant digits so doubles round-trip exactly.
 #pragma once
 
@@ -7,7 +7,9 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <locale>
 #include <memory>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -204,12 +206,10 @@ private:
             if (i_ < s_.size() && (s_[i_] == '+' || s_[i_] == '-')) ++i_;
             if (digits() == 0) fail("invalid number");
         }
-        // strtod is locale-sensitive for the decimal point; the CLI never calls setlocale, so the
-        // "C" locale (decimal '.') is in effect.
-        std::string tok = s_.substr(start, i_ - start);
-        char* end = nullptr;
-        double d = std::strtod(tok.c_str(), &end);
-        if (end != tok.c_str() + tok.size()) fail("invalid number");
+        std::istringstream token(s_.substr(start, i_ - start));
+        token.imbue(std::locale::classic()); // a decimal point in every language
+        double d = 0;
+        if (!(token >> d)) fail("invalid number");
         return d;
     }
 
