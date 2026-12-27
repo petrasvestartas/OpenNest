@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 import statistics
 import subprocess
 import sys
@@ -143,6 +144,11 @@ async def label(job: Job, placed: list[Placed], kind: str) -> labels.Labels:
     return out
 
 
+def _from_one(text: str) -> str:
+    """A message of the solver, which counts parts from 0, with the part numbers of the answers here, which start at 1."""
+    return re.sub(r"(?<=\b[Pp]art )\d+", lambda m: str(int(m[0]) + 1), text)
+
+
 async def _run(job: Job, data: dict[str, Any], seconds: float, threads: int, progress: Progress | None) -> list[Placed]:
     # Engines get millimetres, and parts with their corner at (0, 0), whatever the drawing uses
     scale = MM_PER_UNIT.get(job.units, 1.0)
@@ -169,9 +175,10 @@ async def _run(job: Job, data: dict[str, Any], seconds: float, threads: int, pro
     async with _one_at_a_time:
         answer = await _process(json.dumps(data), seconds, threads, progress)
     if "error" in answer:
+        text = _from_one(answer["error"]).rstrip(".")
         if answer.get("expected"):
-            raise JobError(f"The solver cannot use this input: {answer['error']}.")
-        raise JobError(f"The solver failed: {answer['error']}. Try another solver.")
+            raise JobError(f"The solver cannot use this input: {text}.")
+        raise JobError(f"The solver failed: {text}. Try another solver.")
 
     placed: list[Placed] = []
     copies: dict[int, int] = {}
