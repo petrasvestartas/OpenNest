@@ -16,7 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include "grid.hpp"
-#include "fft.hpp"   // cd, transforms, fast_size
+#include "fft.hpp" // cd, transforms, fast_size
 
 namespace nsp {
 
@@ -34,7 +34,12 @@ void gpu_corr_free();
 class Correlator {
 public:
     Correlator(int nx, int ny, int nz, size_t nthreads = 1)
-        : nx_(nx), ny_(ny), nz_(nz), X_(fast_size(nx)), Y_(fast_size(ny)), Z_(fast_size(nz, true)),
+        : nx_(nx),
+          ny_(ny),
+          nz_(nz),
+          X_(fast_size(nx)),
+          Y_(fast_size(ny)),
+          Z_(fast_size(nz, true)),
           ZC_(Z_ / 2 + 1),
           // Waking a thread costs more than it brings on small trays.
           nthreads_(std::min(nthreads, 1 + (size_t)nx * ny * nz / 65536)) {
@@ -54,7 +59,7 @@ public:
 
     // The operands that stay the same for all orientations of an item.
     void set_tray(const Grid& tray) { set(tray, last_tray_, trayF_, true); }
-    void set_phi(const Grid& phi)   { set(phi, last_phi_, phiF_, false); }
+    void set_phi(const Grid& phi) { set(phi, last_phi_, phiF_, false); }
 
     // collision(q) = overlapping voxels and proximity(q) = summed distance field of `item` at offset q, both of tray
     // size. Only offsets that keep the item inside the tray are filled in. Returns false when none of them is free
@@ -64,7 +69,8 @@ public:
         if (gpu_) {
             if (gpu_corr_correlate(item, collision, proximity)) return true;
             // GPU failed mid-solve: drop to CPU and rebuild the caches from the stored tray/phi.
-            gpu_ = false; gpu_corr_free();
+            gpu_ = false;
+            gpu_corr_free();
             forward(last_tray_, trayF_);
             forward(last_phi_, phiF_);
         }
@@ -76,20 +82,24 @@ public:
     }
 
 private:
-    int nx_, ny_, nz_;          // tray
-    int X_, Y_, Z_, ZC_;        // transform lengths >= tray; a real row of Z_ has ZC_ spectrum values
+    int nx_, ny_, nz_;   // tray
+    int X_, Y_, Z_, ZC_; // transform lengths >= tray; a real row of Z_ has ZC_ spectrum values
     size_t nthreads_;
     bool gpu_ = false;
     std::vector<cd> trayF_, phiF_, itemF_, work_;
     std::vector<double> rows_;
-    Grid last_tray_, last_phi_;  // GPU only: what the CPU caches are rebuilt from
+    Grid last_tray_, last_phi_; // GPU only: what the CPU caches are rebuilt from
 
     void set(const Grid& g, Grid& kept, std::vector<cd>& F, bool is_tray) {
-        (void)kept; (void)is_tray;
+        (void)kept;
+        (void)is_tray;
 #ifdef NSP_CUDA
         if (gpu_) {
             kept = g;
-            if (is_tray) gpu_corr_set_tray(g); else gpu_corr_set_phi(g);
+            if (is_tray)
+                gpu_corr_set_tray(g);
+            else
+                gpu_corr_set_phi(g);
             return;
         }
 #endif
@@ -111,11 +121,11 @@ private:
     // out(q) = correlation of the operand behind F with the item behind itemF_. Returns whether any value is 0.
     bool inverse(const std::vector<cd>& F, const Grid& item, Grid& out) {
         work_.resize(F.size());
-        for (size_t n = 0; n < F.size(); n++) {   // F * conj(item), written out: std::complex checks for NaN
+        for (size_t n = 0; n < F.size(); n++) { // F * conj(item), written out: std::complex checks for NaN
             const double a = F[n].real(), b = F[n].imag(), c = itemF_[n].real(), d = itemF_[n].imag();
             work_[n] = cd(a * c + b * d, b * c - a * d);
         }
-        const int ni = nx_ - item.nx + 1, nj = ny_ - item.ny + 1, nk = nz_ - item.nz + 1;   // offsets of interest
+        const int ni = nx_ - item.nx + 1, nj = ny_ - item.ny + 1, nk = nz_ - item.nz + 1; // offsets of interest
         fft_axis(work_.data(), X_, Y_, ZC_, 0, Y_, false, nthreads_);
         fft_axis(work_.data(), ni, Y_, ZC_, 1, Y_, false, nthreads_);
         rows_.resize((size_t)ni * nj * Z_);
@@ -127,7 +137,7 @@ private:
             for (int j = 0; j < nj; j++) {
                 const double* row = &rows_[((size_t)i * nj + j) * Z_];
                 for (int k = 0; k < nk; k++) {
-                    const int v = (int)std::floor(row[k] + 0.5);   // values are whole numbers >= 0 up to rounding
+                    const int v = (int)std::floor(row[k] + 0.5); // values are whole numbers >= 0 up to rounding
                     out(i, j, k) = v;
                     any_zero |= v == 0;
                 }

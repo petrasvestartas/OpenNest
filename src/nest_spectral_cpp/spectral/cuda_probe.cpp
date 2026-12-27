@@ -21,15 +21,19 @@ static void preload_cufft() {
     DWORD n = GetEnvironmentVariableA("CUDA_PATH", buf, (DWORD)sizeof(buf));
     if (n == 0 || n >= sizeof(buf)) return;
     std::string base(buf, n);
-    const char* subdirs[] = { "\\bin\\x64", "\\bin" };   // CUDA 13 moved runtime DLLs to bin\x64
+    // CUDA 13 moved runtime DLLs to bin\x64
+    const char* subdirs[] = {"\\bin\\x64", "\\bin"};
     for (const char* sd : subdirs) {
         std::string dir = base + sd;
         WIN32_FIND_DATAA fd;
         HANDLE h = FindFirstFileA((dir + "\\cufft64_*.dll").c_str(), &fd);
         if (h == INVALID_HANDLE_VALUE) continue;
         do {
-            if (std::string(fd.cFileName).rfind("cufftw", 0) == 0) continue;   // skip the FFTW shim
-            if (LoadLibraryA((dir + "\\" + fd.cFileName).c_str())) { FindClose(h); return; }
+            if (std::string(fd.cFileName).rfind("cufftw", 0) == 0) continue; // skip the FFTW shim
+            if (LoadLibraryA((dir + "\\" + fd.cFileName).c_str())) {
+                FindClose(h);
+                return;
+            }
         } while (FindNextFileA(h, &fd));
         FindClose(h);
     }
@@ -49,7 +53,7 @@ static bool cufft_loads() {
         cufftDestroy(p);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return false;   // cufft64_*.dll not present -> delay-load raised; fall back to CPU
+        return false; // cufft64_*.dll not present -> delay-load raised; fall back to CPU
     }
 }
 #else

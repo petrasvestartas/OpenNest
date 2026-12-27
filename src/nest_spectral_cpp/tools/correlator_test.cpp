@@ -38,7 +38,7 @@ int main() {
     const auto upto = [&](int n) { return 1 + (int)(rng() % n); };
     for (int round = 0; round < 60; round++) {
         Grid tray(upto(13), upto(13), upto(13));
-        const unsigned filled = rng() % 60;                     // per cent; 0 = empty tray
+        const unsigned filled = rng() % 60; // per cent; 0 = empty tray
         for (int& v : tray.data) v = rng() % 100 < filled ? upto(900) : 0;
         Grid phi;
         distance_field(tray, phi);
@@ -46,7 +46,7 @@ int main() {
         Correlator corr(tray.nx, tray.ny, tray.nz);
         corr.set_tray(tray);
         corr.set_phi(phi);
-        for (int turn = 0; turn < 3; turn++) {                  // several items on the same tray
+        for (int turn = 0; turn < 3; turn++) { // several items on the same tray
             Grid item(upto(tray.nx), upto(tray.ny), upto(tray.nz));
             for (int& v : item.data) v = rng() % 4 > 0;
             Grid collision, proximity;

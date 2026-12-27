@@ -29,7 +29,7 @@ struct GpuCorr {
     size_t PV;
     cufftHandle plan = 0;
     cufftComplex *dTrayF = nullptr, *dPhiF = nullptr, *dItem = nullptr, *dProd = nullptr;
-    std::vector<cufftComplex> h;   // host scratch (PV)
+    std::vector<cufftComplex> h; // host scratch (PV)
 };
 static GpuCorr* g = nullptr;
 
@@ -47,15 +47,19 @@ void gpu_corr_free() {
 bool gpu_corr_init(int nx, int ny, int nz) {
     gpu_corr_free();
     GpuCorr* c = new GpuCorr();
-    c->nx = nx; c->ny = ny; c->nz = nz;
-    c->X = 2 * nx + 1; c->Y = 2 * ny + 1; c->Z = 2 * nz + 1;
+    c->nx = nx;
+    c->ny = ny;
+    c->nz = nz;
+    c->X = 2 * nx + 1;
+    c->Y = 2 * ny + 1;
+    c->Z = 2 * nz + 1;
     c->PV = (size_t)c->X * c->Y * c->Z;
     c->h.resize(c->PV);
-    bool ok = cudaMalloc(&c->dTrayF, c->PV * sizeof(cufftComplex)) == cudaSuccess
-           && cudaMalloc(&c->dPhiF,  c->PV * sizeof(cufftComplex)) == cudaSuccess
-           && cudaMalloc(&c->dItem,  c->PV * sizeof(cufftComplex)) == cudaSuccess
-           && cudaMalloc(&c->dProd,  c->PV * sizeof(cufftComplex)) == cudaSuccess
-           && cufftPlan3d(&c->plan, c->X, c->Y, c->Z, CUFFT_C2C) == CUFFT_SUCCESS;
+    bool ok = cudaMalloc(&c->dTrayF, c->PV * sizeof(cufftComplex)) == cudaSuccess &&
+              cudaMalloc(&c->dPhiF, c->PV * sizeof(cufftComplex)) == cudaSuccess &&
+              cudaMalloc(&c->dItem, c->PV * sizeof(cufftComplex)) == cudaSuccess &&
+              cudaMalloc(&c->dProd, c->PV * sizeof(cufftComplex)) == cudaSuccess &&
+              cufftPlan3d(&c->plan, c->X, c->Y, c->Z, CUFFT_C2C) == CUFFT_SUCCESS;
     if (!ok) {
         if (c->plan) cufftDestroy(c->plan);
         if (c->dTrayF) cudaFree(c->dTrayF);
@@ -73,7 +77,8 @@ bool gpu_corr_init(int nx, int ny, int nz) {
 static bool upload_fft(const Grid& src, cufftComplex* dst, bool flip) {
     std::fill(g->h.begin(), g->h.end(), cufftComplex{0.f, 0.f});
     if (flip) {
-        Grid f; flip3(src, f);
+        Grid f;
+        flip3(src, f);
         for (int i = 0; i < g->nx; i++)
             for (int j = 0; j < g->ny; j++)
                 for (int k = 0; k < g->nz; k++) g->h[((size_t)i * g->Y + j) * g->Z + k].x = (float)f(i, j, k);
@@ -82,12 +87,17 @@ static bool upload_fft(const Grid& src, cufftComplex* dst, bool flip) {
             for (int j = 0; j < src.ny; j++)
                 for (int k = 0; k < src.nz; k++) g->h[((size_t)i * g->Y + j) * g->Z + k].x = (float)src(i, j, k);
     }
-    if (cudaMemcpy(g->dItem, g->h.data(), g->PV * sizeof(cufftComplex), cudaMemcpyHostToDevice) != cudaSuccess) return false;
+    if (cudaMemcpy(g->dItem, g->h.data(), g->PV * sizeof(cufftComplex), cudaMemcpyHostToDevice) != cudaSuccess)
+        return false;
     return cufftExecC2C(g->plan, g->dItem, dst, CUFFT_FORWARD) == CUFFT_SUCCESS;
 }
 
-void gpu_corr_set_tray(const Grid& tray) { upload_fft(tray, g->dTrayF, true); }
-void gpu_corr_set_phi(const Grid& phi)   { upload_fft(phi,  g->dPhiF,  true); }
+void gpu_corr_set_tray(const Grid& tray) {
+    upload_fft(tray, g->dTrayF, true);
+}
+void gpu_corr_set_phi(const Grid& phi) {
+    upload_fft(phi, g->dPhiF, true);
+}
 
 // out = flip( truncate( IFFT( cached_F .* itemF ) ) ).  dItem must hold itemF (kept between the two calls).
 static bool corr_one(const cufftComplex* F, Grid& out) {
@@ -95,20 +105,20 @@ static bool corr_one(const cufftComplex* F, Grid& out) {
     nsp_cmul<<<blocks, threads>>>(g->dProd, F, g->dItem, (int)g->PV, 1.0f / (float)g->PV);
     if (cudaGetLastError() != cudaSuccess) return false;
     if (cufftExecC2C(g->plan, g->dProd, g->dProd, CUFFT_INVERSE) != CUFFT_SUCCESS) return false;
-    if (cudaMemcpy(g->h.data(), g->dProd, g->PV * sizeof(cufftComplex), cudaMemcpyDeviceToHost) != cudaSuccess) return false;
+    if (cudaMemcpy(g->h.data(), g->dProd, g->PV * sizeof(cufftComplex), cudaMemcpyDeviceToHost) != cudaSuccess)
+        return false;
     Grid conv(g->nx, g->ny, g->nz);
     for (int i = 0; i < g->nx; i++)
         for (int j = 0; j < g->ny; j++)
-            for (int k = 0; k < g->nz; k++)
-                conv(i, j, k) = (int)llroundf(g->h[((size_t)i * g->Y + j) * g->Z + k].x);
+            for (int k = 0; k < g->nz; k++) conv(i, j, k) = (int)llroundf(g->h[((size_t)i * g->Y + j) * g->Z + k].x);
     flip3(conv, out);
     return true;
 }
 
 bool gpu_corr_correlate(const Grid& item, Grid& collision, Grid& proximity) {
-    if (!upload_fft(item, g->dItem, false)) return false;   // itemF in dItem (in-place forward FFT)
+    if (!upload_fft(item, g->dItem, false)) return false; // itemF in dItem (in-place forward FFT)
     if (!corr_one(g->dTrayF, collision)) return false;
-    if (!corr_one(g->dPhiF,  proximity)) return false;
+    if (!corr_one(g->dPhiF, proximity)) return false;
     return true;
 }
 

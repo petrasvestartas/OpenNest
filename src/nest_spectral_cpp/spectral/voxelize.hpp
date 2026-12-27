@@ -16,15 +16,19 @@
 namespace nsp {
 
 struct VoxelizeResult {
-    Grid   grid;            // binary occupancy, dims derived from the mesh bbox and pitch
-    Grid   near;            // clearance > 0: voxels closer to the part than that, with ceil(clearance) more on every side
-    double origin[3] = {0, 0, 0};  // world coord of voxel (0,0,0)'s min corner (= mesh bbox min)
-    double pitch = 1.0;     // model units per voxel edge
-    double extent[3] = {0, 0, 0};  // size of the part's bounding box, in voxels
+    Grid grid; // binary occupancy, dims derived from the mesh bbox and pitch
+    Grid near; // clearance > 0: voxels closer to the part than that, with ceil(clearance) more on every side
+    // world coord of voxel (0,0,0)'s min corner (= mesh bbox min)
+    double origin[3] = {0, 0, 0};
+    double pitch = 1.0; // model units per voxel edge
+    // size of the part's bounding box, in voxels
+    double extent[3] = {0, 0, 0};
 };
 
 // Whole voxels for a clearance, rounded up; what rounding adds to a whole number does not count.
-inline int clearance_cells(double voxels) { return voxels > 0 ? std::max(1, (int)std::ceil(voxels - 1e-6)) : 0; }
+inline int clearance_cells(double voxels) {
+    return voxels > 0 ? std::max(1, (int)std::ceil(voxels - 1e-6)) : 0;
+}
 
 // Does the triangle enter the open cube with the given centre and half edge? Separating axes: the cube's axes, the
 // triangle's normal, and the products of their edges.
@@ -33,7 +37,8 @@ inline bool triangle_enters(const double t[3][3], const double centre[3], double
     for (int a = 0; a < 3; a++)
         for (int d = 0; d < 3; d++) v[a][d] = t[a][d] - centre[d];
     for (int d = 0; d < 3; d++) {
-        if (std::min({v[0][d], v[1][d], v[2][d]}) >= half || std::max({v[0][d], v[1][d], v[2][d]}) <= -half) return false;
+        if (std::min({v[0][d], v[1][d], v[2][d]}) >= half || std::max({v[0][d], v[1][d], v[2][d]}) <= -half)
+            return false;
         for (int a = 0; a < 3; a++) e[a][d] = v[(a + 1) % 3][d] - v[a][d];
     }
     auto apart = [&](double x, double y, double z) {
@@ -41,13 +46,15 @@ inline bool triangle_enters(const double t[3][3], const double centre[3], double
         double lo = 1e300, hi = -1e300;
         for (int a = 0; a < 3; a++) {
             const double q = x * v[a][0] + y * v[a][1] + z * v[a][2];
-            lo = std::min(lo, q); hi = std::max(hi, q);
+            lo = std::min(lo, q);
+            hi = std::max(hi, q);
         }
         const double r = half * (std::fabs(x) + std::fabs(y) + std::fabs(z));
         return lo >= r || hi <= -r;
     };
     if (apart(e[0][1] * e[1][2] - e[0][2] * e[1][1], e[0][2] * e[1][0] - e[0][0] * e[1][2],
-              e[0][0] * e[1][1] - e[0][1] * e[1][0])) return false;
+              e[0][0] * e[1][1] - e[0][1] * e[1][0]))
+        return false;
     for (int a = 0; a < 3; a++)
         if (apart(0, -e[a][2], e[a][1]) || apart(e[a][2], 0, -e[a][0]) || apart(-e[a][1], e[a][0], 0)) return false;
     return true;
@@ -55,15 +62,18 @@ inline bool triangle_enters(const double t[3][3], const double centre[3], double
 
 // Marks every voxel that a triangle enters when the voxel is grown by `grow` on all sides (negative: made smaller).
 // Voxel (0,0,0) of the grid lies `pad` voxels before the corner `mn`. Lengths in voxels.
-inline void mark_surface(Grid& g, const double* verts, int n_verts, const int* tris, int n_tris,
-                         const double mn[3], double pitch, double grow, int pad = 0) {
+inline void mark_surface(Grid& g, const double* verts, int n_verts, const int* tris, int n_tris, const double mn[3],
+                         double pitch, double grow, int pad = 0) {
     const int dim[3] = {g.nx, g.ny, g.nz};
     for (int t = 0; t < n_tris; t++) {
         double p[3][3];
         bool valid = true;
         for (int a = 0; a < 3; a++) {
             const int v = tris[t * 3 + a];
-            if (v < 0 || v >= n_verts) { valid = false; break; }
+            if (v < 0 || v >= n_verts) {
+                valid = false;
+                break;
+            }
             for (int d = 0; d < 3; d++) p[a][d] = (verts[v * 3 + d] - mn[d]) / pitch + pad;
         }
         if (!valid) continue;
@@ -83,24 +93,28 @@ inline void mark_surface(Grid& g, const double* verts, int n_verts, const int* t
 }
 
 // Voxelize one mesh. `clearance` in voxels. `verts` = n_verts*3 doubles (x,y,z); `tris` = n_tris*3 int vertex indices.
-inline VoxelizeResult voxelize_mesh(const double* verts, int n_verts,
-                                    const int* tris, int n_tris, double pitch, double clearance = 0) {
+inline VoxelizeResult voxelize_mesh(const double* verts, int n_verts, const int* tris, int n_tris, double pitch,
+                                    double clearance = 0) {
     VoxelizeResult R;
     R.pitch = pitch;
-    if (n_verts <= 0 || n_tris <= 0 || pitch <= 0) { R.grid = Grid(1, 1, 1); return R; }
+    if (n_verts <= 0 || n_tris <= 0 || pitch <= 0) {
+        R.grid = Grid(1, 1, 1);
+        return R;
+    }
 
     double mn[3] = {1e300, 1e300, 1e300}, mx[3] = {-1e300, -1e300, -1e300};
     for (int v = 0; v < n_verts; v++)
         for (int d = 0; d < 3; d++) {
             double c = verts[v * 3 + d];
-            mn[d] = std::min(mn[d], c); mx[d] = std::max(mx[d], c);
+            mn[d] = std::min(mn[d], c);
+            mx[d] = std::max(mx[d], c);
         }
     for (int d = 0; d < 3; d++) R.origin[d] = mn[d];
 
     // Rhino meshes have single-precision vertices: what that rounds away must not cost a voxel.
     double far = 0;
     for (int d = 0; d < 3; d++) far = std::max({far, std::fabs(mn[d]), std::fabs(mx[d])});
-    const double tolerance = std::min(0.01, 1e-6 + 4.0 * FLT_EPSILON * far / pitch);   // in voxels
+    const double tolerance = std::min(0.01, 1e-6 + 4.0 * FLT_EPSILON * far / pitch); // in voxels
 
     int dim[3];
     for (int d = 0; d < 3; d++) {
@@ -116,12 +130,12 @@ inline VoxelizeResult voxelize_mesh(const double* verts, int n_verts,
     for (int t = 0; t < n_tris; t++) {
         const int ia = tris[t * 3 + 0], ib = tris[t * 3 + 1], ic = tris[t * 3 + 2];
         if (ia < 0 || ib < 0 || ic < 0 || ia >= n_verts || ib >= n_verts || ic >= n_verts) continue;
-        const double Ax = verts[ia*3], Ay = verts[ia*3+1], Az = verts[ia*3+2];
-        const double Bx = verts[ib*3], By = verts[ib*3+1], Bz = verts[ib*3+2];
-        const double Cx = verts[ic*3], Cy = verts[ic*3+1], Cz = verts[ic*3+2];
+        const double Ax = verts[ia * 3], Ay = verts[ia * 3 + 1], Az = verts[ia * 3 + 2];
+        const double Bx = verts[ib * 3], By = verts[ib * 3 + 1], Bz = verts[ib * 3 + 2];
+        const double Cx = verts[ic * 3], Cy = verts[ic * 3 + 1], Cz = verts[ic * 3 + 2];
 
-        const double det = (By - Cy) * (Ax - Cx) + (Cx - Bx) * (Ay - Cy);   // 2*signed area (xy)
-        if (std::fabs(det) < 1e-18) continue;                               // edge-on / degenerate in xy
+        const double det = (By - Cy) * (Ax - Cx) + (Cx - Bx) * (Ay - Cy); // 2*signed area (xy)
+        if (std::fabs(det) < 1e-18) continue;                             // edge-on / degenerate in xy
         const double inv = 1.0 / det;
 
         double tminx = std::min({Ax, Bx, Cx}), tmaxx = std::max({Ax, Bx, Cx});
@@ -142,7 +156,7 @@ inline VoxelizeResult voxelize_mesh(const double* verts, int n_verts,
                 const double l1 = ((By - Cy) * (px - Cx) + (Cx - Bx) * (py - Cy)) * inv;
                 const double l2 = ((Cy - Ay) * (px - Cx) + (Ax - Cx) * (py - Cy)) * inv;
                 const double l3 = 1.0 - l1 - l2;
-                if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue;       // outside triangle
+                if (l1 < -1e-9 || l2 < -1e-9 || l3 < -1e-9) continue; // outside triangle
                 col[(size_t)i * ny + j].push_back(l1 * Az + l2 * Bz + l3 * Cz);
             }
         }
@@ -153,9 +167,9 @@ inline VoxelizeResult voxelize_mesh(const double* verts, int n_verts,
             auto& zs = col[(size_t)i * ny + j];
             if (zs.size() < 2) continue;
             std::sort(zs.begin(), zs.end());
-            for (size_t p = 0; p + 1 < zs.size(); p += 2) {                 // parity: fill between pairs
+            for (size_t p = 0; p + 1 < zs.size(); p += 2) { // parity: fill between pairs
                 const double z0 = zs[p], z1 = zs[p + 1];
-                int k0 = std::max(0,      (int)std::ceil((z0 - mn[2]) / pitch - 0.5));
+                int k0 = std::max(0, (int)std::ceil((z0 - mn[2]) / pitch - 0.5));
                 int k1 = std::min(nz - 1, (int)std::floor((z1 - mn[2]) / pitch - 0.5));
                 for (int k = k0; k <= k1; k++) R.grid(i, j, k) = 1;
             }

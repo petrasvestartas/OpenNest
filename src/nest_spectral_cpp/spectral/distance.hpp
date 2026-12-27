@@ -22,18 +22,18 @@ inline void distance_field(const Grid& occ, Grid& dist) {
     const size_t row = L, plane = (size_t)M * L;
     int* d = dist.data.data();
     // sweep along x
-    for (int i = 1; i < N; i++)      closer(d + i * plane, d + (i - 1) * plane, plane);
+    for (int i = 1; i < N; i++) closer(d + i * plane, d + (i - 1) * plane, plane);
     for (int i = N - 2; i >= 0; i--) closer(d + i * plane, d + (i + 1) * plane, plane);
     // sweep along y
     for (int i = 0; i < N; i++) {
         int* p = d + i * plane;
-        for (int j = 1; j < M; j++)      closer(p + j * row, p + (j - 1) * row, row);
+        for (int j = 1; j < M; j++) closer(p + j * row, p + (j - 1) * row, row);
         for (int j = M - 2; j >= 0; j--) closer(p + j * row, p + (j + 1) * row, row);
     }
     // sweep along z
     for (int i = 0; i < N; i++)
         for (int j = 0; j < M; j++) {
-            for (int k = 1; k < L; k++)     dist(i, j, k) = std::min(dist(i, j, k), dist(i, j, k - 1) + 1);
+            for (int k = 1; k < L; k++) dist(i, j, k) = std::min(dist(i, j, k), dist(i, j, k - 1) + 1);
             for (int k = L - 2; k >= 0; k--) dist(i, j, k) = std::min(dist(i, j, k), dist(i, j, k + 1) + 1);
         }
 }

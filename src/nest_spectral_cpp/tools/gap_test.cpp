@@ -14,21 +14,37 @@
 
 static const double PI = std::acos(-1.0);
 using V = std::array<double, 3>;
-static V operator-(const V& a, const V& b) { return {a[0] - b[0], a[1] - b[1], a[2] - b[2]}; }
-static V operator+(const V& a, const V& b) { return {a[0] + b[0], a[1] + b[1], a[2] + b[2]}; }
-static V operator*(double s, const V& a) { return {s * a[0], s * a[1], s * a[2]}; }
-static double dot(const V& a, const V& b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-static V cross(const V& a, const V& b) { return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]}; }
-static double norm(const V& a) { return std::sqrt(dot(a, a)); }
+static V operator-(const V& a, const V& b) {
+    return {a[0] - b[0], a[1] - b[1], a[2] - b[2]};
+}
+static V operator+(const V& a, const V& b) {
+    return {a[0] + b[0], a[1] + b[1], a[2] + b[2]};
+}
+static V operator*(double s, const V& a) {
+    return {s * a[0], s * a[1], s * a[2]};
+}
+static double dot(const V& a, const V& b) {
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+static V cross(const V& a, const V& b) {
+    return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
+}
+static double norm(const V& a) {
+    return std::sqrt(dot(a, a));
+}
 
 struct Mesh {
     std::vector<V> v;
     std::vector<std::array<int, 3>> t;
     V lo{}, hi{};
     void bound() {
-        lo = {1e300, 1e300, 1e300}; hi = {-1e300, -1e300, -1e300};
+        lo = {1e300, 1e300, 1e300};
+        hi = {-1e300, -1e300, -1e300};
         for (const V& p : v)
-            for (int d = 0; d < 3; d++) { lo[d] = std::min(lo[d], p[d]); hi[d] = std::max(hi[d], p[d]); }
+            for (int d = 0; d < 3; d++) {
+                lo[d] = std::min(lo[d], p[d]);
+                hi[d] = std::max(hi[d], p[d]);
+            }
     }
 };
 
@@ -47,13 +63,18 @@ static double point_triangle(const V& p, const V& a, const V& b, const V& c) {
     return above ? std::fabs(dot(n, p - a)) / norm(n) : best;
 }
 
-static double segments(const V& p, const V& u, const V& q, const V& w) {   // p..p+u and q..q+w
+static double segments(const V& p, const V& u, const V& q, const V& w) { // p..p+u and q..q+w
     const V r = p - q;
     const double a = dot(u, u), e = dot(w, w), f = dot(w, r), c = dot(u, r), b = dot(u, w), den = a * e - b * b;
     double s = den > 1e-14 * a * e ? std::clamp((b * f - c * e) / den, 0.0, 1.0) : 0;
     double t = e > 0 ? (b * s + f) / e : 0;
-    if (t < 0) { t = 0; s = a > 0 ? std::clamp(-c / a, 0.0, 1.0) : 0; }
-    else if (t > 1) { t = 1; s = a > 0 ? std::clamp((b - c) / a, 0.0, 1.0) : 0; }
+    if (t < 0) {
+        t = 0;
+        s = a > 0 ? std::clamp(-c / a, 0.0, 1.0) : 0;
+    } else if (t > 1) {
+        t = 1;
+        s = a > 0 ? std::clamp((b - c) / a, 0.0, 1.0) : 0;
+    }
     return norm((p + s * u) - (q + t * w));
 }
 
@@ -83,7 +104,8 @@ static double surface_gap(const Mesh& a, const Mesh& b, double best) {
                 best = std::min(best, point_triangle(a.v[s[i]], b.v[t[0]], b.v[t[1]], b.v[t[2]]));
                 best = std::min(best, point_triangle(b.v[t[i]], a.v[s[0]], a.v[s[1]], a.v[s[2]]));
                 for (int j = 0; j < 3; j++)
-                    best = std::min(best, segments(a.v[s[i]], a.v[s[(i + 1) % 3]] - a.v[s[i]], b.v[t[j]], b.v[t[(j + 1) % 3]] - b.v[t[j]]));
+                    best = std::min(best, segments(a.v[s[i]], a.v[s[(i + 1) % 3]] - a.v[s[i]], b.v[t[j]],
+                                                   b.v[t[(j + 1) % 3]] - b.v[t[j]]));
             }
         }
     }
@@ -109,7 +131,8 @@ static bool inside(const V& p, const Mesh& m) {
 static double depth(const Mesh& a, const Mesh& b) {
     double worst = 0;
     auto look = [&](const V& p) {
-        for (int d = 0; d < 3; d++) if (p[d] <= b.lo[d] + worst || p[d] >= b.hi[d] - worst) return;
+        for (int d = 0; d < 3; d++)
+            if (p[d] <= b.lo[d] + worst || p[d] >= b.hi[d] - worst) return;
         if (!inside(p, b)) return;
         double near = 1e300;
         for (const auto& t : b.t) near = std::min(near, point_triangle(p, b.v[t[0]], b.v[t[1]], b.v[t[2]]));
@@ -128,9 +151,17 @@ using Ring = std::vector<std::array<double, 2>>;
 static Mesh prism(const Ring& r, double h) {
     Mesh m;
     const int n = (int)r.size();
-    for (double z : {0.0, h}) for (auto& p : r) m.v.push_back({p[0], p[1], z});
-    for (int i = 1; i < n - 1; i++) { m.t.push_back({0, i + 1, i}); m.t.push_back({n, n + i, n + i + 1}); }
-    for (int i = 0; i < n; i++) { const int j = (i + 1) % n; m.t.push_back({i, j, n + j}); m.t.push_back({i, n + j, n + i}); }
+    for (double z : {0.0, h})
+        for (auto& p : r) m.v.push_back({p[0], p[1], z});
+    for (int i = 1; i < n - 1; i++) {
+        m.t.push_back({0, i + 1, i});
+        m.t.push_back({n, n + i, n + i + 1});
+    }
+    for (int i = 0; i < n; i++) {
+        const int j = (i + 1) % n;
+        m.t.push_back({i, j, n + j});
+        m.t.push_back({i, n + j, n + i});
+    }
     return m;
 }
 static Ring circle(double r, int n) {
@@ -138,16 +169,25 @@ static Ring circle(double r, int n) {
     for (int i = 0; i < n; i++) c.push_back({r * std::cos(2 * PI * i / n), r * std::sin(2 * PI * i / n)});
     return c;
 }
-static Mesh box(double a, double b, double c) { return prism({{0, 0}, {a, 0}, {a, b}, {0, b}}, c); }
-static Mesh pipe(const Ring& out, const Ring& in, double h) {    // a plate with a hole
+static Mesh box(double a, double b, double c) {
+    return prism({{0, 0}, {a, 0}, {a, b}, {0, b}}, c);
+}
+static Mesh pipe(const Ring& out, const Ring& in, double h) { // a plate with a hole
     Mesh m;
     const int n = (int)out.size();
-    for (double z : {0.0, h}) for (const Ring* r : {&out, &in}) for (auto& p : *r) m.v.push_back({p[0], p[1], z});
-    auto quad = [&](int a, int b, int c, int d) { m.t.push_back({a, b, c}); m.t.push_back({a, c, d}); };
+    for (double z : {0.0, h})
+        for (const Ring* r : {&out, &in})
+            for (auto& p : *r) m.v.push_back({p[0], p[1], z});
+    auto quad = [&](int a, int b, int c, int d) {
+        m.t.push_back({a, b, c});
+        m.t.push_back({a, c, d});
+    };
     for (int i = 0; i < n; i++) {
         const int j = (i + 1) % n;
-        quad(i, n + i, n + j, j); quad(2 * n + i, 2 * n + j, 3 * n + j, 3 * n + i);
-        quad(i, j, 2 * n + j, 2 * n + i); quad(n + i, 3 * n + i, 3 * n + j, n + j);
+        quad(i, n + i, n + j, j);
+        quad(2 * n + i, 2 * n + j, 3 * n + j, 3 * n + i);
+        quad(i, j, 2 * n + j, 2 * n + i);
+        quad(n + i, 3 * n + i, 3 * n + j, n + j);
     }
     return m;
 }
@@ -161,15 +201,25 @@ static void tilt(Mesh& m, std::mt19937& g) {
     for (V& p : m.v) p = {dot(x, p), dot(y, p), dot(z, p)};
 }
 
-struct Job { std::vector<Mesh> parts; std::vector<int> copies; V room; int resolution, turns; double clearance; };
-struct Outcome { int placed = 0, wanted = 0; double gap = 1e300, depth = 0, wall = 1e300, height = 0, ms = 0; };
+struct Job {
+    std::vector<Mesh> parts;
+    std::vector<int> copies;
+    V room;
+    int resolution, turns;
+    double clearance;
+};
+struct Outcome {
+    int placed = 0, wanted = 0;
+    double gap = 1e300, depth = 0, wall = 1e300, height = 0, ms = 0;
+};
 
 static Outcome run(const Job& job) {
     std::vector<int> nv, nt, tris;
     std::vector<double> xyz;
     Outcome o;
     for (size_t p = 0; p < job.parts.size(); p++) {
-        nv.push_back((int)job.parts[p].v.size()); nt.push_back((int)job.parts[p].t.size());
+        nv.push_back((int)job.parts[p].v.size());
+        nt.push_back((int)job.parts[p].t.size());
         for (const V& q : job.parts[p].v) xyz.insert(xyz.end(), q.begin(), q.end());
         for (const auto& t : job.parts[p].t) tris.insert(tris.end(), t.begin(), t.end());
         o.wanted += job.copies[p];
@@ -180,16 +230,18 @@ static Outcome run(const Job& job) {
     NsParams q{job.resolution, job.turns, 0, 1, 1, job.clearance};
     int used = 0;
     const auto start = std::chrono::steady_clock::now();
-    o.placed = nest_spectral((int)nv.size(), nv.data(), xyz.data(), nt.data(), tris.data(), job.copies.data(), job.room[0],
-                             job.room[1], job.room[2], &q, x.data(), y.data(), z.data(), r.data(), id.data(), part.data(), &used, nullptr);
+    o.placed = nest_spectral((int)nv.size(), nv.data(), xyz.data(), nt.data(), tris.data(), job.copies.data(),
+                             job.room[0], job.room[1], job.room[2], &q, x.data(), y.data(), z.data(), r.data(),
+                             id.data(), part.data(), &used, nullptr);
     o.ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     std::vector<Mesh> at;
     for (size_t i = 0; i < n; i++) {
         if (id[i] < 0) continue;
         Mesh m = job.parts[part[i]];
         const double* R = &r[9 * i];
-        for (V& p : m.v) p = {R[0] * p[0] + R[1] * p[1] + R[2] * p[2] + x[i], R[3] * p[0] + R[4] * p[1] + R[5] * p[2] + y[i],
-                              R[6] * p[0] + R[7] * p[1] + R[8] * p[2] + z[i]};
+        for (V& p : m.v)
+            p = {R[0] * p[0] + R[1] * p[1] + R[2] * p[2] + x[i], R[3] * p[0] + R[4] * p[1] + R[5] * p[2] + y[i],
+                 R[6] * p[0] + R[7] * p[1] + R[8] * p[2] + z[i]};
         m.bound();
         for (int d = 0; d < 3; d++) o.wall = std::min({o.wall, m.lo[d], job.room[d] - m.hi[d]});
         o.height = std::max(o.height, m.hi[2]);
@@ -206,7 +258,8 @@ static Outcome run(const Job& job) {
 int main(int argc, char** argv) {
     const bool quick = argc > 1 && !std::strcmp(argv[1], "--quick");
     int bad = 0, jobs = 0;
-    printf("%10s %10s %8s %9s %9s %9s %9s %8s %9s\n", "resolution", "clearance", "voxel", "gap", "overlap", "wall", "placed", "height", "ms");
+    printf("%10s %10s %8s %9s %9s %9s %9s %8s %9s\n", "resolution", "clearance", "voxel", "gap", "overlap", "wall",
+           "placed", "height", "ms");
     for (int resolution : quick ? std::vector<int>{20} : std::vector<int>{16, 24, 32, 48})
         for (double clearance : {0.0, 1.0, 3.0, 7.0}) {
             Outcome all;
@@ -216,36 +269,51 @@ int main(int argc, char** argv) {
                 auto u = [&](double a, double b) { return std::uniform_real_distribution<double>(a, b)(g); };
                 Job job{{}, {}, {100, u(70, 95), u(60, 90)}, resolution, 24, clearance};
                 const double a = u(16, 30), b = u(16, 30);
-                job.parts = {prism(circle(u(8, 16), 24), u(8, 20)), prism({{0, 0}, {a, 0}, {0, b}}, u(10, 24)), box(u(10, 24), u(10, 24), u(10, 24)),
-                             box(u(20, 36), u(16, 28), u(0.4, 1.5)), pipe(circle(u(14, 20), 20), circle(u(6, 12), 20), u(4, 12)),
-                             pipe({{0, 0}, {a, 0}, {a, b}, {0, b}}, {{5, 5}, {a - 5, 5}, {a - 5, b - 5}, {5, b - 5}}, u(3, 9)),
-                             box(u(8, 24), u(8, 24), u(8, 24))};
-                tilt(job.parts[2], g); tilt(job.parts[3], g);
+                job.parts = {
+                    prism(circle(u(8, 16), 24), u(8, 20)),
+                    prism({{0, 0}, {a, 0}, {0, b}}, u(10, 24)),
+                    box(u(10, 24), u(10, 24), u(10, 24)),
+                    box(u(20, 36), u(16, 28), u(0.4, 1.5)),
+                    pipe(circle(u(14, 20), 20), circle(u(6, 12), 20), u(4, 12)),
+                    pipe({{0, 0}, {a, 0}, {a, b}, {0, b}}, {{5, 5}, {a - 5, 5}, {a - 5, b - 5}, {5, b - 5}}, u(3, 9)),
+                    box(u(8, 24), u(8, 24), u(8, 24))};
+                tilt(job.parts[2], g);
+                tilt(job.parts[3], g);
                 if (seed % 2) tilt(job.parts[4], g);
                 for (Mesh& m : job.parts) {
                     const V move = {u(-900, 900), u(-900, 900), u(-900, 900)};
-                    for (V& p : m.v) for (int d = 0; d < 3; d++) p[d] = (float)(p[d] + move[d]);   // as Rhino keeps them
+                    for (V& p : m.v)
+                        for (int d = 0; d < 3; d++) p[d] = (float)(p[d] + move[d]); // as Rhino keeps them
                     job.copies.push_back(3);
                 }
                 const Outcome o = run(job);
-                all.placed += o.placed; all.wanted += o.wanted; all.height += o.height; all.ms += o.ms;
-                all.gap = std::min(all.gap, o.gap); all.wall = std::min(all.wall, o.wall); all.depth = std::max(all.depth, o.depth);
+                all.placed += o.placed;
+                all.wanted += o.wanted;
+                all.height += o.height;
+                all.ms += o.ms;
+                all.gap = std::min(all.gap, o.gap);
+                all.wall = std::min(all.wall, o.wall);
+                all.depth = std::max(all.depth, o.depth);
                 jobs++;
             }
-            const double noise = 1e-3;     // single-precision vertices about 900 from the origin, twice
-            const bool ok = all.placed && all.depth <= noise && all.gap >= clearance - noise && all.wall >= clearance - noise;
+            const double noise = 1e-3; // single-precision vertices about 900 from the origin, twice
+            const bool ok =
+                all.placed && all.depth <= noise && all.gap >= clearance - noise && all.wall >= clearance - noise;
             bad += !ok;
-            printf("%10d %10.1f %8.3f %9.4f %9.4f %9.4f %5d/%-3d %8.1f %9.1f  %s\n", resolution, clearance, voxel, all.gap, all.depth, all.wall, all.placed,
-                   all.wanted, all.height / (quick ? 2 : 5), all.ms, ok ? "ok" : "FAIL");
+            printf("%10d %10.1f %8.3f %9.4f %9.4f %9.4f %5d/%-3d %8.1f %9.1f  %s\n", resolution, clearance, voxel,
+                   all.gap, all.depth, all.wall, all.placed, all.wanted, all.height / (quick ? 2 : 5), all.ms,
+                   ok ? "ok" : "FAIL");
         }
     // Boxes of whole voxels fill the container to the last voxel, whatever rounding does to their size and place.
     for (double side : {24.0, 10.0, 0.7}) {
         Job job{{box(side / 6, side / 4, side / 3)}, {72}, {side, side, side}, 24, 1, 0};
-        for (V& p : job.parts[0].v) for (double& c : p) c = (float)(c + 13.7 * side);
+        for (V& p : job.parts[0].v)
+            for (double& c : p) c = (float)(c + 13.7 * side);
         const Outcome o = run(job);
         const bool ok = o.placed == 72 && o.depth <= 1e-4 * side && o.wall >= -1e-4 * side;
         bad += !ok;
-        printf("whole voxels, side %.1f: %d of 72 placed, overlap %.6f  %s\n", side, o.placed, o.depth, ok ? "ok" : "FAIL");
+        printf("whole voxels, side %.1f: %d of 72 placed, overlap %.6f  %s\n", side, o.placed, o.depth,
+               ok ? "ok" : "FAIL");
     }
     // A container thinner than a voxel still takes a flat part, and no thicker one.
     for (double thick : {1.0, 1.2}) {
