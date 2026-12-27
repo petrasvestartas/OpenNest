@@ -39,8 +39,10 @@ PAGES = {
     "PCA": ("pca", "pca"), "PackingBoxes": ("bin_packing", "packing_boxes"), "BBoxEdges": ("bbox_edges", "bbox_edges"), "Simplify": ("simplify", "simplify"),
 }
 OPTION_ROWS = [("num_of_rotations", "Rotations"), ("placement_type", "Packing"), ("seed", "Seed"), ("mutation", "Mutation"), ("population", "Population"), ("all_rotations", "All Rotations"),
-               ("element_holes", "Element Holes"), ("batch", "Batch"), ("font", "Sheet Font"), ("input_order", "Input Order")]
-OPTION_NAMES = {"placement_type": ["Box", "Gravity", "Squeeze", "Bottom Left"], "all_rotations": ["Off", "On"], "element_holes": ["Off", "Fill"], "batch": ["Off", "On"], "input_order": ["Off", "On"]}
+               ("element_holes", "Element Holes"), ("batch", "Batch"), ("font", "Sheet Font"), ("input_order", "Input Order"),
+               ("any_sheet_order", "Any Sheet Order"), ("fewer_sheets", "Fewer Sheets")]
+OPTION_NAMES = {"placement_type": ["Box", "Gravity", "Squeeze", "Bottom Left"], "all_rotations": ["Off", "On"], "element_holes": ["Off", "Fill"], "batch": ["Off", "On"], "input_order": ["Off", "On"],
+                "any_sheet_order": ["Off", "On"], "fewer_sheets": ["Off", "On"]}
 
 
 # ---- text of the pages ---------------------------------------------------------------------------------------------

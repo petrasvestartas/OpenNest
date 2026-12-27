@@ -98,7 +98,7 @@ def split(out):
     assert len(borders) == len(whole), "every part has its outlines only"
     groups = []
     for a, b in zip(borders, whole):
-        p, q = Polygon(rhino.xy(groups[-1][0][0])) if groups else None, Polygon(rhino.xy(a))
+        p, q = Polygon(rhino.xy(groups[-1][0][0]), [rhino.xy(h) for h, _ in groups[-1][1:]]) if groups else None, Polygon(rhino.xy(a))   # a part in a hole is a part
         if groups and p.contains(q.representative_point()) and q.area < .99 * p.area:   # parts without a place lie on each other
             groups[-1].append((a, b))
         else:

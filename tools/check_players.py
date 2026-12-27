@@ -93,7 +93,11 @@ class Source:
 def options():
     text = open(os.path.join(ROOT, "src/opennest_2/grasshopper/nest_options_catalog.cs"), encoding="utf-8-sig").read()
     body = block(text, text.index("new List<NestOption>", text.index("List<NestOption> OpenNest2()")))
-    return [("Input Order",) * 2 if m[0].startswith("Order") else (m[1],) * 2 for m in re.finditer(r'NestOption\.\w+\("\w+", "([^"]+)"|Order\(\)', body)]
+    row = r'NestOption\.\w+\("\w+", "([^"]+)"'
+
+    def name(m):   # a row is written in the list or made by a function of its own
+        return m[1] or re.search(row, block(text, text.index(f"NestOption {m[2]}()")))[1]
+    return [(name(m),) * 2 for m in re.finditer(row + r"|^\s*(\w+)\(\),", body, re.M)]
 
 
 def check():
