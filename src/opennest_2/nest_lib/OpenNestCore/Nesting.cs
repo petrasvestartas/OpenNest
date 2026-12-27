@@ -174,9 +174,8 @@ namespace OpenNestCore
         {
             try
             {
-                if (solver == Solver.Collision) NestPhysics.NestPhysicsWrapper.np_cancel();
-                if (solver == Solver.Constructive) NestConstructive.Native.nc_cancel();
-                else NestConstructive.Native.nc_version();       // FewerSheets
+                if (solver == Solver.Collision) NestPhysics.NestPhysicsWrapper.np_progress();
+                NestConstructive.Native.nc_version();       // for FewerSheets of every solver; never a cancel, which would reach the solve of another job
             }
             catch (DllNotFoundException) { }        // the solve says what is missing
         }

@@ -47,6 +47,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - OpenNestConstructive with a fixed number of constructions gives the same layout for every number of threads; it can differ from the one of
   2.111. With a time limit the clock still decides how far it gets.
 - OpenNestCollision ends sooner after a stop.
+- Several solves at once in one program wait for each other where they need the same solver: none fails with "another constructive solve is active",
+  no layout depends on the others, and a stop ends only its own solve.
 - MCP server: when a solver refuses a part, the message names it by the number it has in the answers, from 1. Before, it named the one before.
 - On Linux two versions of the engine loaded in one program no longer crash it.
 

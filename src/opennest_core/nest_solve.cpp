@@ -7,6 +7,7 @@
 #include <condition_variable>
 #include <functional>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -19,6 +20,7 @@
 #include "ring_math.h"
 #include "sheet_layout.h"
 #include "capi/solve.h"
+#include "EngineTurn.h"
 #include "NfpStore.h"
 #include "NfpWorker.h"
 #include "solve_rules.h"
@@ -338,9 +340,12 @@ void NestJob::solve_once(const on_nest_options& options) {
         s.all_rotations = o.all_rotations;
         s.tidy = o.tidy && o.order == 0 ? 3 : 0;     // the engine has the finish itself
         s.attempts = std::max(0, o.attempts);
+        // the time the user gave begins with the solve, not while another one has the engine
+        std::optional<EngineTurn> turn(std::in_place, EngineTurn::nfp, [this] { return !stop_requested; });
         const auto started = std::chrono::steady_clock::now();
         const double limit = std::max(0.0, o.time_limit);
         solve_nfp(s, o.sheet_order != 0, search ? solver_seconds(limit) : limit);
+        turn.reset();
         if (!search || stop_requested) return;
         // once, on the best of all attempts
         if (limit > 0 && (few.search.seconds = limit - seconds_since(started)) < 0.05 * limit) return;
@@ -366,16 +371,20 @@ void NestJob::solve_once(const on_nest_options& options) {
         if (few_here) own.time_limit = solver_seconds(o.time_limit);       // of Collision, for an engine with a limit in seconds
         if (few_here && given > 0) own.seconds = solver_seconds(given);    // of Constructive; the search and the rest of the solve follow
         std::vector<NcPlacement> layout;             // of the engine of Constructive
+        // the time the user gave begins with the first solve, not while another one has the engine
+        const EngineTurn::Engine used_here = o.solver == ON_SOLVER_COLLISION ? EngineTurn::collision : EngineTurn::constructive;
+        std::optional<EngineTurn> turn(std::in_place, used_here, [this] { return !stop_requested; });
         const auto started = std::chrono::steady_clock::now();
         stage = ON_STAGE_ENGINE;
         if (o.solver == ON_SOLVER_COLLISION) run_collision(b, own); else run_constructive(b, own, &layout);
+        turn.reset();                                // never held while waiting for another engine
         show(engine_results[b].parts);
         stage = ON_STAGE_EXACT_FIT;
         const int quarters = allowed_angles.empty() ? steps_of(o) : quarter_steps(allowed_angles);
         double most = exact_fit_seconds(seconds_since(started));
         if (given > 0) most = std::min(most, few_here ? SOLVER_SHARE * given : given);
         if (o.exact_fit && !stop_requested && !one_sheet(o) && (quarters > 0 || allowed_angles.empty()) &&
-            exact_fit(b, exact_fit_settings(quarters, o.seed, o.use_holes != 0, o.order), most)) {
+            exact_fit(b, exact_fit_settings(quarters, o.seed, o.use_holes != 0, o.order), most, given > 0)) {
             verdict = before;                        // that layout has no overlaps
             show(engine_results[b].parts);
         }
@@ -391,10 +400,16 @@ void NestJob::solve_once(const on_nest_options& options) {
         // The time the search leaves goes back to Constructive, which goes on from its layout.
         if (few_here && o.solver == ON_SOLVER_CONSTRUCTIVE && !stop_requested && left() >= std::max(1.0, 0.05 * given) && !better(value(b, parts), value(b, made))) {
             stage = ON_STAGE_ENGINE;
-            if (b < static_cast<int>(runs.size())) runs[b] = {};
-            own.seconds = left();
-            run_constructive(b, own, &layout);
-            if (better(value(b, engine_results[b].parts), value(b, parts))) parts = engine_results[b].parts;
+            const double wait = 0.9 * left();
+            const auto asked = std::chrono::steady_clock::now();
+            turn.emplace(used_here, [&] { return !stop_requested && seconds_since(asked) < wait; });
+            if (*turn) {
+                if (b < static_cast<int>(runs.size())) runs[b] = {};
+                own.seconds = left();
+                run_constructive(b, own, &layout);
+                if (better(value(b, engine_results[b].parts), value(b, parts))) parts = engine_results[b].parts;
+            } else clock_ended = clock_ended || !stop_requested;
+            turn.reset();
         }
         if (parts.empty()) continue;
         regrouped = true;
@@ -590,6 +605,8 @@ void NestJob::run_collision(int batch, const on_nest_options& o) {
         return place(batch, x.data(), y.data(), a.data(), on.data());
     };
     int sheets_used = 0, code;
+    const EngineTurn turn(EngineTurn::collision, [this] { return !stop_requested; });
+    if (!turn) { set_result(batch, tx.data(), ty.data(), angle.data(), sheet.data(), 0); return; }       // stopped while it waited
     {
         const Running now(*this, engine.np_cancel, poll, engine.np_progress);
         code = engine.np_nest(f.part_count, f.part_sizes, f.part_xy, f.part_rotations, f.sheet_count, f.sheet_sizes, f.sheet_xy,
@@ -627,13 +644,14 @@ void NestJob::run_constructive(int batch, const on_nest_options& o, std::vector<
         NcParams p = all;
         constructive_run_params(run, left, p);
         std::vector<NcPlacement> at(run.copy_count);
+        for (NcPlacement& q : at) q.sheet = -1;
         if (resume && !(p.flags & NC_LAYOUT_SEARCH)) p.seed = p.seed > 0 ? p.seed - 1 : 1;     // constructions only: others than before
         else if (resume && go_on->size() == at.size()) { at = *go_on; p.flags |= NC_GO_ON; }
         resume = false;
         NcStats stats{};
         stats.struct_size = static_cast<int>(sizeof stats);
-        int code;
-        {
+        int code = 0;
+        if (const EngineTurn turn(EngineTurn::constructive, [this] { return !stop_requested; }); turn) {      // else stopped while it waited
             const auto poll = [&]() -> std::vector<Instance> {
                 std::vector<NcPlacement> shown(run.copy_count);
                 if (!engine.nc_poll || engine.nc_poll(shown.data(), run.copy_count, nullptr) <= 0) return {};

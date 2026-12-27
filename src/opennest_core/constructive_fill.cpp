@@ -7,14 +7,15 @@
 #include <thread>
 
 #include "../nest_constructive_cpp/include/nest_constructive.h"
+#include "EngineTurn.h"
 #include "sheet_layout.h"
 
 namespace on_core {
 
-constexpr int ANOTHER_SOLVE = -3;       // nc_solve: the engine is in use
+constexpr int ANOTHER_SOLVE = -3;       // nc_solve: a program that calls the engine itself has it
 
 SheetFill constructive_fill(const std::vector<TidyGroup>& groups, const TidySheet& sheet, const void* nc_solve,
-                            const std::function<bool()>& stopped) {
+                            const std::function<bool()>& stopped, const std::function<void(bool)>& runs) {
     using Solve = decltype(&::nc_solve);
     if (!nc_solve || sheet.rings.empty()) return {};
     const Solve solve = reinterpret_cast<Solve>(const_cast<void*>(nc_solve));
@@ -73,11 +74,19 @@ SheetFill constructive_fill(const std::vector<TidyGroup>& groups, const TidyShee
         NcStats stats{};
         stats.struct_size = sizeof(NcStats);
         const auto until = std::chrono::steady_clock::now() + std::chrono::duration<double>(seconds > 0 ? seconds : 1e6);
+        const auto on = [&] { return !(stopped && stopped()) && std::chrono::steady_clock::now() <= until; };
+        const EngineTurn turn(EngineTurn::constructive, on);
+        if (!turn) return made;
+        struct Runs {
+            explicit Runs(const std::function<void(bool)>& tell) : tell(tell) { tell(true); }
+            ~Runs() { tell(false); }
+            const std::function<void(bool)>& tell;
+        } const now(runs);
         int code;
         while ((code = solve(xy.data(), static_cast<int>(xy.size() / 2), starts.data(), sizes.data(), owners.data(), holes.data(), static_cast<int>(starts.size()),
                              quantities.data(), mirrors.data(), static_cast<int>(group.size()), angles.data(), first.data(), count.data(),
                              static_cast<int>(angles.size()), width, height, &p, out.data(), static_cast<int>(out.size()), &stats)) == ANOTHER_SOLVE) {
-            if ((stopped && stopped()) || std::chrono::steady_clock::now() > until) return made;
+            if (!on()) return made;
             std::this_thread::sleep_for(std::chrono::milliseconds(2));
         }
         if (code < 0) return made;

@@ -458,8 +458,10 @@ typedef struct on_nest_options {
 // Writes the defaults above. struct_size has to be set before; no more than that is written.
 ON_API int on_nest_options_default(int solver, on_nest_options* options);
 // Blocks until done or stopped by on_nest_stop, and may be called again, also with another solver. Every solver runs one nest
-// at a time in a process: Collision and Constructive use the search of NFP as well, and fewer_sheets Constructive. Arrays of on_nest_flatten and
-// on_nest_constructive_run end with it. Returns the number of copies left out.
+// at a time in a process, and Collision and Constructive use the search of NFP as well, fewer_sheets Constructive. Solves on several
+// threads wait for each other where they need the same one, in the order they came; no layout depends on that. A time limit begins
+// when the solve has its solver; a later wait counts and ends with it. on_nest_stop ends a wait too, and never the solve of
+// another job. Arrays of on_nest_flatten and on_nest_constructive_run end with it. Returns the number of copies left out.
 ON_API int on_nest_solve(on_nest* job, const on_nest_options* options);
 // What on_nest_solve does now (since version 23): the engine, the search of NFP after another engine, the finish, the search
 // of fewer_sheets. 0 = it does not run.

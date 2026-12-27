@@ -149,7 +149,8 @@ public:
     // for, the NFP engine nests it with these settings (its exact-fit searches included). That result replaces the
     // given one only when better() says so. True when it was taken.
     // seconds > 0: a fixed amount of work ends the search, or that time. Not after stop().
-    bool exact_fit(int batch, const on_nfp_settings& settings, double seconds);
+    // typed: the user gave the time, so waiting for the engine counts as well.
+    bool exact_fit(int batch, const on_nfp_settings& settings, double seconds, bool typed = false);
     void assemble();
     // The finish of tidy_layout.h on the result. rotations: steps of the groups without their own number, 0 = any angle.
     TidyReport tidy(const TidySettings& settings, int rotations);

@@ -5,6 +5,7 @@
 #include "NestingContext.h"
 #include "NestingEngine.h"
 #include "NfpWorker.h"
+#include "EngineTurn.h"
 #include "NFP.h"
 #include "GeometryUtil.h"
 #include "RectPack.h"
@@ -23,6 +24,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <limits>
+#include <optional>
 #include <cstddef>
 #include <functional>
 
@@ -137,6 +139,8 @@ NFP_API int nfp_nest_ex(
     // the simplified search) do not clear it again, or a Stop during the first would be lost for the rest. The
     // layout, fitness and progress a caller may poll are cleared here, before anything else: until this call has a
     // layout of its own, nfp_poll_layout gives an empty one and never the parts of the call before.
+    std::optional<EngineTurn> turn;           // the calls within a call, and beside one of the same solve, belong to its turn
+    if (g_depth == 0) turn.emplace(EngineTurn::nfp);
     struct Call {
         Call() {
             if (g_depth++ != 0) return;
