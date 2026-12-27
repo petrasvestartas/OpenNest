@@ -7,7 +7,7 @@ copyright: © Petras Vestartas
 
 theme:
   name: material
-  custom_dir: overrides   # overrides/partials/header.html renders the section tabs INLINE in the header bar
+  custom_dir: docs/_theme   # partials/header.html renders the section tabs INLINE in the header bar
   logo: assets/logo.png
   favicon: assets/favicon.png
   font:
@@ -51,6 +51,7 @@ hooks:
 # Not pages: figure fragments that pages include with --8<-- (tools/docs/gen_figures.py).
 exclude_docs: |
   _figures/
+  _theme/
 
 extra_css:
   - stylesheets/extra.css
