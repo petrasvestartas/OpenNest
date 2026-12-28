@@ -140,52 +140,80 @@ public:
             if (static_cast<int>(found.seats.size()) < kFew)
                 continue;
 
-            std::vector<on_core::RowSeat> kept;
-
-            for (const on_core::RowSeat& seat : found.seats) {
-                const int vi = variant(p, seat.angle);
-
-                if (vi < 0 || !geometry_.valid(
-                                  vi, {seat.x, seat.y},
-                                  placed,
-                                  sheet
-                              ))
-                    continue;
-
-                placed.push_back(
-                    {p,
-                        used[p]++,
-                        sheet,
-                        vi,
-                        seat.x,
-                        seat.y}
-                );
-                kept.push_back(seat);
-            }
+            const std::vector<on_core::RowSeat> kept = seat(
+                found.seats,
+                p,
+                sheet,
+                placed,
+                used
+            );
 
             if (kept.empty())
                 continue;
 
             ++kinds;
-            std::vector<double> xy;
-
-            for (Point q : problem_.parts[p].outer) {
-                xy.push_back(q.x);
-                xy.push_back(q.y);
-            }
 
             if (order_.size() > 1)
-                for (std::vector<double>& ring : on_core::asHoles(
-                         xy,
-                         kept,
-                         0.0,
-                         0.0
-                     ))
-                    rest.push_back(std::move(ring));
+                add_holes(rest, p, kept);
         }
     }
 
 private:
+    // Puts copies of the part on the seats that pass the exact test. Returns those seats.
+    std::vector<on_core::RowSeat> seat(
+        const std::vector<on_core::RowSeat>& seats,
+        int part,
+        int sheet,
+        std::vector<Placement>& placed,
+        std::vector<int>& used
+    ) {
+        std::vector<on_core::RowSeat> kept;
+
+        for (const on_core::RowSeat& s : seats) {
+            const int vi = variant(part, s.angle);
+
+            if (vi < 0 || !geometry_.valid(
+                              vi, {s.x, s.y},
+                              placed,
+                              sheet
+                          ))
+                continue;
+
+            placed.push_back(
+                {part,
+                    used[part]++,
+                    sheet,
+                    vi,
+                    s.x,
+                    s.y}
+            );
+            kept.push_back(s);
+        }
+
+        return kept;
+    }
+
+    // Takes the copies of the part on these seats out of the free ground.
+    void add_holes(
+        std::vector<std::vector<double>>& ground, int part,
+        const std::vector<on_core::RowSeat>& seats
+    ) const {
+        std::vector<double> xy;
+
+        for (Point q : problem_.parts[part].outer) {
+            xy.push_back(q.x);
+            xy.push_back(q.y);
+        }
+
+        for (std::vector<double>& ring : on_core::asHoles(
+                 xy,
+                 seats,
+                 0.0,
+                 0.0
+             ))
+            ground.push_back(std::move(ring));
+    }
+
     static constexpr double kTurn = 6.28318530717958647692;
 
     int variant(int part, double angle) const {

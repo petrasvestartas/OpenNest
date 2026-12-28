@@ -83,69 +83,67 @@ public:
                     placed.push_back(q);
         }
 
-        int last = 0;
+        last_ = 0;
+        refused_ = std::numeric_limits<double>::infinity();
 
         for (const Placement& q : placed)
-            last = std::max(last, q.sheet);
+            last_ = std::max(last_, q.sheet);
 
-        double refused = std::numeric_limits<
-            double>::infinity(); // area of the smallest part refused by the last sheet
-
-        for (std::size_t k = kept; k < order_.size() && !stop_(); ++k) {
-            const auto [part, copy] = order_[k];
-
-            if (variants_[part].empty())
-                continue;
-
-            Placement found;
-            bool ok = false;
-
-            for (int s = strict() ? last : 0; s <= last && !ok; ++s)
-                ok = place(
-                    part,
-                    copy,
-                    s,
-                    placed,
-                    found
-                );
-
-            const double area = area_of(variants_[part].front());
-
-            if (!ok && strict() && !stop_()) {
-                if (area < refused && together(
-                                          part,
-                                          copy,
-                                          last,
-                                          placed
-                                      ))
-                    continue;
-
-                refused = std::min(refused, area);
-            }
-
-            if (!ok && !stop_() && last + 1 < config_.max_sheets) {
-                ok = place(
-                    part,
-                    copy,
-                    last + 1,
-                    placed,
-                    found
-                );
-
-                if (ok) {
-                    ++last;
-                    refused = std::numeric_limits<double>::infinity();
-                }
-            }
-
-            if (ok)
-                placed.push_back(found);
-        }
+        for (std::size_t k = kept; k < order_.size() && !stop_(); ++k)
+            if (!variants_[order_[k].first].empty())
+                add(order_[k].first, order_[k].second, placed);
 
         return placed;
     }
 
 private:
+    // Places one part: on a sheet in use, else together with what already lies on the last one,
+    // else on the next sheet.
+    void add(int part, int copy, std::vector<Placement>& placed) {
+        Placement found;
+
+        for (int s = strict() ? last_ : 0; s <= last_; ++s)
+            if (place(
+                    part,
+                    copy,
+                    s,
+                    placed,
+                    found
+                )) {
+                placed.push_back(found);
+                return;
+            }
+
+        if (strict() && !stop_()) {
+            const double area = area_of(variants_[part].front());
+
+            if (area < refused_ && together(
+                                       part,
+                                       copy,
+                                       last_,
+                                       placed
+                                   ))
+                return;
+
+            refused_ = std::min(refused_, area);
+        }
+
+        if (stop_() || last_ + 1 >= config_.max_sheets)
+            return;
+
+        if (place(
+                part,
+                copy,
+                last_ + 1,
+                placed,
+                found
+            )) {
+            ++last_;
+            refused_ = std::numeric_limits<double>::infinity();
+            placed.push_back(found);
+        }
+    }
+
     const Problem& problem_;
     const Config& config_;
     Geometry& geometry_;
@@ -155,6 +153,8 @@ private:
     std::vector<std::pair<int, int>> order_; // part and copy
     bool column_major_ = true;
     double chance_ = 0;
+    int last_ = 0;       // last sheet of the layout in work
+    double refused_ = 0; // area of the smallest part that this sheet has refused
 
     bool strict() const {
         return config_.part_order == 2;

@@ -1,4 +1,5 @@
 #include "GeneticAlgorithm.h"
+#include <algorithm>
 #include <limits>
 #include <cmath>
 
@@ -322,100 +323,75 @@ PopulationItem GeneticAlgorithm::mutate(const PopulationItem& p) {
     return clone;
 }
 
+namespace {
+
+// The first `count` parts of one parent, then the parts of the other that are still missing.
+PopulationItem crossed(const PopulationItem& first, const PopulationItem& second, int count) {
+    PopulationItem child;
+    child.policy = first.policy;
+    child.placements.assign(first.placements.begin(), first.placements.begin() + count);
+    child.Rotation.assign(first.Rotation.begin(), first.Rotation.begin() + count);
+    child.rotationLocked.assign(first.rotationLocked.begin(), first.rotationLocked.begin() + count);
+
+    for (size_t i = 0; i < second.placements.size(); i++) {
+        const int id = second.placements[i]->Id;
+        const bool known = std::any_of(
+            child.placements.begin(), child.placements.end(), [&](const std::shared_ptr<NFP>& g) {
+                return g->Id == id;
+            }
+        );
+
+        if (known)
+            continue;
+
+        child.placements.push_back(second.placements[i]);
+        child.Rotation.push_back(second.Rotation[i]);
+        child.rotationLocked.push_back(second.rotationLocked[i]);
+    }
+
+    return child;
+}
+
+// The placement rule of a part follows it from the parent that had it at the same place, else from
+// `second`.
+void carry_rules(PopulationItem& child, const PopulationItem& first, const PopulationItem& second) {
+    if (first.partPolicy.size() != first.placements.size() ||
+        second.partPolicy.size() != second.placements.size())
+        return;
+
+    child.partPolicy.reserve(child.placements.size());
+
+    for (size_t k = 0; k < child.placements.size(); k++) {
+        const std::shared_ptr<NFP>& part = child.placements[k];
+        const bool same = k < first.placements.size() && first.placements[k] == part;
+        const PopulationItem& from = same ? first : second;
+        const auto at = std::find(from.placements.begin(), from.placements.end(), part);
+        signed char rule = 0;
+
+        if (at != from.placements.end())
+            rule = from.partPolicy[at - from.placements.begin()];
+
+        child.partPolicy.push_back(rule);
+    }
+}
+
+double fitness_of(const PopulationItem& p) {
+    return p.fitness.value_or(std::numeric_limits<double>::max());
+}
+
+}
+
 std::vector<PopulationItem> GeneticAlgorithm::mate(
     const PopulationItem& male, const PopulationItem& female
 ) {
-    int cutpoint = static_cast<int>(std::round(
+    const int cutpoint = static_cast<int>(std::round(
         std::min(std::max(r.NextDouble(), 0.1), 0.9) *
         (static_cast<int>(male.placements.size()) - 1)
     ));
-
-    std::vector<std::shared_ptr<NFP>> gene1(
-        male.placements.begin(), male.placements.begin() + cutpoint
-    );
-    std::vector<float> rot1(male.Rotation.begin(), male.Rotation.begin() + cutpoint);
-    std::vector<char> lock1(male.rotationLocked.begin(), male.rotationLocked.begin() + cutpoint);
-
-    std::vector<std::shared_ptr<NFP>> gene2(
-        female.placements.begin(), female.placements.begin() + cutpoint
-    );
-    std::vector<float> rot2(female.Rotation.begin(), female.Rotation.begin() + cutpoint);
-    std::vector<char> lock2(
-        female.rotationLocked.begin(), female.rotationLocked.begin() + cutpoint
-    );
-
-    // Fill gene1 with missing from female
-    for (size_t i = 0; i < female.placements.size(); i++) {
-        bool found = false;
-
-        for (std::shared_ptr<NFP>& g : gene1) {
-            if (g->Id == female.placements[i]->Id) {
-                found = true;
-                break;
-            }
-        }
-
-        if (!found) {
-            gene1.push_back(female.placements[i]);
-            rot1.push_back(female.Rotation[i]);
-            lock1.push_back(female.rotationLocked[i]);
-        }
-    }
-
-    // Fill gene2 with missing from male
-    for (size_t i = 0; i < male.placements.size(); i++) {
-        bool found = false;
-
-        for (std::shared_ptr<NFP>& g : gene2) {
-            if (g->Id == male.placements[i]->Id) {
-                found = true;
-                break;
-            }
-        }
-
-        if (!found) {
-            gene2.push_back(male.placements[i]);
-            rot2.push_back(male.Rotation[i]);
-            lock2.push_back(male.rotationLocked[i]);
-        }
-    }
-
-    PopulationItem child1;
-    child1.placements = gene1;
-    child1.Rotation = rot1;
-    child1.policy = male.policy;
-    child1.rotationLocked = lock1;
-
-    PopulationItem child2;
-    child2.placements = gene2;
-    child2.Rotation = rot2;
-    child2.policy = female.policy;
-    child2.rotationLocked = lock2;
-
-    // per-part placement rules follow their part
-    auto carry = [](PopulationItem& child, const PopulationItem& a, const PopulationItem& b) {
-        if (a.partPolicy.size() != a.placements.size() ||
-            b.partPolicy.size() != b.placements.size())
-            return;
-
-        child.partPolicy.reserve(child.placements.size());
-
-        for (size_t k = 0; k < child.placements.size(); k++) {
-            const PopulationItem& from =
-                (k < a.placements.size() && a.placements[k] == child.placements[k]) ? a : b;
-            signed char pol = 0;
-
-            for (size_t q = 0; q < from.placements.size(); q++)
-                if (from.placements[q] == child.placements[k]) {
-                    pol = from.partPolicy[q];
-                    break;
-                }
-
-            child.partPolicy.push_back(pol);
-        }
-    };
-    carry(child1, male, female);
-    carry(child2, female, male);
+    PopulationItem child1 = crossed(male, female, cutpoint);
+    PopulationItem child2 = crossed(female, male, cutpoint);
+    carry_rules(child1, male, female);
+    carry_rules(child2, female, male);
 
     return {child1, child2};
 }
@@ -427,21 +403,7 @@ std::vector<PopulationItem> GeneticAlgorithm::mate(
 void GeneticAlgorithm::generation() {
     std::sort(
         population.begin(), population.end(), [](const PopulationItem& a, const PopulationItem& b) {
-            double fa;
-
-            if (a.fitness.has_value())
-                fa = a.fitness.value();
-            else
-                fa = std::numeric_limits<double>::max();
-
-            double fb;
-
-            if (b.fitness.has_value())
-                fb = b.fitness.value();
-            else
-                fb = std::numeric_limits<double>::max();
-
-            return fa < fb;
+            return fitness_of(a) < fitness_of(b);
         }
     );
 

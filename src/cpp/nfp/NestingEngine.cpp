@@ -735,6 +735,29 @@ std::vector<DataInfo> NestingEngine::pendingCandidates(const DataInfo& sheets) {
     return datas;
 }
 
+// The parts at `a` and `b` of a candidate, not turned yet: process() turns them.
+static NfpPair pairOf(const DataInfo& d, size_t a, size_t b) {
+    NfpPair pair;
+    pair.A = d.individual.placements[a].get();
+    pair.B = d.individual.placements[b].get();
+    pair.Asource = d.sources[a];
+    pair.Bsource = d.sources[b];
+    pair.ARotation = d.individual.Rotation[a];
+    pair.BRotation = d.individual.Rotation[b];
+
+    return pair;
+}
+
+static DbCacheKey cacheKey(const NfpPair& pair) {
+    DbCacheKey key;
+    key.A = pair.Asource;
+    key.B = pair.Bsource;
+    key.ARotation = pair.ARotation;
+    key.BRotation = pair.BRotation;
+
+    return key;
+}
+
 // The union of the outer part-pair NFPs of candidates `from` to `to`, computed in ONE batch on all
 // cores. The outer-NFP cache key is order-sensitive (NFP(A,B) != NFP(B,A)); GA permutes part order,
 // so each candidate would otherwise recompute its own permuted-order pairs serially. Computing the
@@ -756,49 +779,32 @@ void NestingEngine::prewarm(const std::vector<DataInfo>& datas, int from, int to
 
         for (size_t i = 0; i < placements.size(); i++)
             for (size_t j = 0; j < i; j++) {
-                const int as = d.sources[j];
-                const int bs = d.sources[i];
-                const float ar = d.individual.Rotation[j];
-                const float br = d.individual.Rotation[i];
+                const NfpPair pair = pairOf(d, j, i);
 
-                if (symmetric && NfpWorker::latticeAngle(ar) && NfpWorker::latticeAngle(br)) {
+                if (symmetric && NfpWorker::latticeAngle(pair.ARotation) &&
+                    NfpWorker::latticeAngle(pair.BRotation)) {
+                    const bool solid =
+                        placements[j]->children.empty() && placements[i]->children.empty();
                     symRequests.push_back(
-                        {as,
-                            bs,
-                            ar,
-                            br,
-                            placements[j]->children.empty() && placements[i]->children.empty()}
+                        {pair.Asource,
+                            pair.Bsource,
+                            pair.ARotation,
+                            pair.BRotation,
+                            solid}
                     );
                     continue;
                 }
 
-                if (!seen
-                        .insert(pairKey(
-                            as,
-                            bs,
-                            ar,
-                            br
-                        ))
-                        .second)
-                    continue;
+                const uint64_t key = pairKey(
+                    pair.Asource,
+                    pair.Bsource,
+                    pair.ARotation,
+                    pair.BRotation
+                );
 
-                DbCacheKey doc;
-                doc.A = as;
-                doc.B = bs;
-                doc.ARotation = ar;
-                doc.BRotation = br;
-
-                if (background.window->db->has(doc))
-                    continue; // from a previous generation
-
-                NfpPair pair;
-                pair.A = placements[j].get(); // unrotated clone; process() rotates by ARotation
-                pair.B = placements[i].get();
-                pair.Asource = as;
-                pair.Bsource = bs;
-                pair.ARotation = ar;
-                pair.BRotation = br;
-                pairs.push_back(pair);
+                // the cache may have it from a previous generation
+                if (seen.insert(key).second && !background.window->db->has(cacheKey(pair)))
+                    pairs.push_back(pair);
             }
     }
 
@@ -821,11 +827,7 @@ void NestingEngine::prewarm(const std::vector<DataInfo>& datas, int from, int to
         if (pair.Asource < 0 || pair.Bsource < 0)
             continue; // skipped by abort/deadline — don't cache
 
-        DbCacheKey doc;
-        doc.A = pair.Asource;
-        doc.B = pair.Bsource;
-        doc.ARotation = pair.ARotation;
-        doc.BRotation = pair.BRotation;
+        DbCacheKey doc = cacheKey(pair);
 
         if (pair.nfp)
             doc.nfp = {pair.nfp};

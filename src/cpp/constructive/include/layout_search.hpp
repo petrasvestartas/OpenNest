@@ -888,74 +888,77 @@ private:
             return (*rank_)[a] > (*rank_)[b];
         });
         std::vector<int> rest;
-        std::vector<std::size_t> order;
 
-        for (int part : layout.pool) {
-            order.resize(layout.sheets.size());
-            std::iota(order.begin(), order.end(), 0);
-            std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
-                return layout.sheets[a].area > layout.sheets[b].area;
-            });
-            bool done = false;
-
-            for (std::size_t s : order) {
-                Sheet& sheet = layout.sheets[s];
-                const std::size_t before = sheet.placed.size();
-                const bool known = area_[part] > sheet_area_ - sheet.area + sheet_area_ * 1e-10 ||
-                                   certified(sheet, part, before);
-
-                if (place(sheet, Item{part, -1, -1})) {
-                    done = true;
-                    break;
-                }
-
-                if (known || stop_() || !options_.certificates)
-                    continue;
-
-                // A fresh failure on the full sheet. Ask once whether the part already fails among
-                // the placements that rank above it: that answer outlives most later moves on this
-                // sheet.
-                const std::size_t leading = rank_position(sheet, part);
-
-                if (leading < before) {
-                    const std::vector<Placement> head(
-                        sheet.placed.begin(),
-                        sheet.placed.begin() + static_cast<std::ptrdiff_t>(leading)
-                    );
-                    Key state;
-
-                    if (leading)
-                        state = sheet.prefix[leading - 1];
-                    else
-                        state = Key{};
-
-                    if (!query(
-                            head,
-                            state,
-                            Item{part, -1, -1},
-                            sheet.direction
-                        )
-                            .found &&
-                        !stop_())
-                        certify(state, part);
-                }
-            }
-
-            if (!done && layout.sheets.size() < static_cast<std::size_t>(max_sheets_)) {
-                Sheet sheet = new_sheet(first_direction_ + layout.sheets.size());
-
-                if (place(sheet, Item{part, -1, -1})) {
-                    layout.sheets.push_back(std::move(sheet));
-                    done = true;
-                }
-            }
-
-            if (!done)
+        for (int part : layout.pool)
+            if (!onto_fullest(layout, part) && !onto_new_sheet(layout, part))
                 rest.push_back(part);
-        }
 
         layout.pool = std::move(rest);
         in_refill_ = false;
+    }
+
+    // Puts the part on the fullest sheet that takes it.
+    bool onto_fullest(Layout& layout, int part) {
+        std::vector<std::size_t> order(layout.sheets.size());
+        std::iota(order.begin(), order.end(), 0);
+        std::stable_sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+            return layout.sheets[a].area > layout.sheets[b].area;
+        });
+
+        for (std::size_t s : order) {
+            Sheet& sheet = layout.sheets[s];
+            const bool known = area_[part] > sheet_area_ - sheet.area + sheet_area_ * 1e-10 ||
+                               certified(sheet, part, sheet.placed.size());
+
+            if (place(sheet, Item{part, -1, -1}))
+                return true;
+
+            if (!known && !stop_() && options_.certificates)
+                certify_failure(sheet, part);
+        }
+
+        return false;
+    }
+
+    // After a fresh failure on the full sheet. Asks once whether the part already fails among the
+    // placements that rank above it: that answer outlives most later moves on this sheet.
+    void certify_failure(const Sheet& sheet, int part) {
+        const std::size_t leading = rank_position(sheet, part);
+
+        if (leading >= sheet.placed.size())
+            return;
+
+        const std::vector<Placement> head(
+            sheet.placed.begin(), sheet.placed.begin() + static_cast<std::ptrdiff_t>(leading)
+        );
+        Key state{};
+
+        if (leading)
+            state = sheet.prefix[leading - 1];
+
+        const Entry entry = query(
+            head,
+            state,
+            Item{part, -1, -1},
+            sheet.direction
+        );
+
+        if (!entry.found && !stop_())
+            certify(state, part);
+    }
+
+    bool onto_new_sheet(Layout& layout, int part) {
+        if (layout.sheets.size() >= static_cast<std::size_t>(max_sheets_))
+            return false;
+
+        Sheet sheet = new_sheet(first_direction_ + layout.sheets.size());
+
+        if (!place(sheet, Item{part, -1, -1}))
+            return false;
+
+        layout.sheets.push_back(std::move(sheet));
+
+        return true;
     }
 
     double extent(const Sheet& sheet) const {
