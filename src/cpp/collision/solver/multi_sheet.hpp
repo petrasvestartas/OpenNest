@@ -789,12 +789,16 @@ struct MsChain {
 
     // total excess width of the columns, in sheet widths (0 = all columns at the sheet width)
     f32 excess() const {
-        double e = 0.0;
+        return excess_of(walls);
+    }
 
-        for (f32 w : walls)
-            e += (double)w - (double)cg.W;
+    f32 excess_of(const std::vector<f32>& column_walls) const {
+        double over = 0.0;
 
-        return (f32)(e / (double)cg.W);
+        for (f32 w : column_walls)
+            over += (double)w - (double)cg.W;
+
+        return (f32)(over / (double)cg.W);
     }
 
     bool at_sheet() const {
@@ -875,30 +879,9 @@ struct MsChain {
         });
         rx->rng.shuffle(cand);
 
-        for (PartKey pk : cand) {
-            if (!rx->ct.has_loss(pk))
-                continue;
-
-            usize ne = 0;
-            std::optional<std::pair<RigidTransform, SampleEval>> best = ms_search(
-                layout(),
-                rx->ct,
-                *inst,
-                pk,
-                cg,
-                k,
-                walls,
-                mp,
-                rx->rng,
-                0,
-                1,
-                &ne
-            );
-            n_evals += ne;
-
-            if (best)
-                rx->relocate_part(pk, best->first);
-        }
+        for (PartKey pk : cand)
+            if (rx->ct.has_loss(pk))
+                settle(pk);
 
         tick();
     }
@@ -1111,157 +1094,174 @@ struct MsChain {
     }
 
     void apply_move(int m) {
-        Rng& rng = rx->rng;
-        std::vector<PartKey> col = colliders();
+        const std::vector<PartKey> colliding = colliders();
 
-        if (col.empty())
+        if (colliding.empty())
             return;
 
         switch (m) {
-            case MS_SWAP_LARGE: {
-                ExplorationConfig ec = default_solver_config().expl_cfg;
-                perturb_layout(*rx, ec);
-            } break;
-            case MS_RELOCATE: {
-                usize n = 1 + rng.random_range_usize(0, std::min<usize>(3, col.size()));
-
-                // keys of the other colliders stay valid: relocate only re-keys the moved part
-                for (usize i = 0; i < n && i < col.size(); ++i)
-                    strong_move(col[i], 1);
-            } break;
-            case MS_CLUSTER: {
-                // a collider and its nearest neighbours on the same sheet, re-inserted big first
-                const PartKey seed = col[rng.random_range_usize(0, std::min<usize>(4, col.size()))];
-                const Rect sb = layout().placed_parts[seed].shape->bbox;
-                const int sc = column_of(cg, layout().placed_parts[seed].shape->centroid().x, k);
-                std::vector<std::pair<f32, PartKey>> nb;
-                layout().placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
-                    if (pk == seed || column_of(cg, pi.shape->centroid().x, k) != sc)
-                        return;
-                    const Rect& b = pi.shape->bbox;
-                    f32 dx = max_f(0.0f, max_f(b.x_min - sb.x_max, sb.x_min - b.x_max));
-                    f32 dy = max_f(0.0f, max_f(b.y_min - sb.y_max, sb.y_min - b.y_max));
-                    nb.emplace_back(dx * dx + dy * dy, pk);
-                });
-                std::stable_sort(nb.begin(), nb.end(), [](const auto& a, const auto& b) {
-                    return a.first < b.first;
-                });
-                usize r = 2 + rng.random_range_usize(0, 4);
-                std::vector<PartKey> set{seed};
-
-                for (usize i = 0; i < r && i < nb.size(); ++i)
-                    set.push_back(nb[i].second);
-
-                std::stable_sort(set.begin(), set.end(), [&](PartKey a, PartKey b) {
-                    return layout().placed_parts[a].shape->area >
-                           layout().placed_parts[b].shape->area;
-                });
-
-                for (PartKey pk : set)
-                    strong_move(pk, 1);
-            } break;
-            case MS_CROSS_SWAP: {
-                // a collider trades places with a look-alike (closest diameter) on another sheet
-                const PartKey p1 = col[rng.random_range_usize(0, std::min<usize>(4, col.size()))];
-                const PlacedPart& pi1 = layout().placed_parts[p1];
-                const int c1 = column_of(cg, pi1.shape->centroid().x, k);
-                std::vector<std::pair<f32, PartKey>> cands;
-                layout().placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
-                    if (column_of(cg, pi.shape->centroid().x, k) == c1)
-                        return;
-                    f32 d =
-                        std::fabs(pi.shape->diameter - pi1.shape->diameter) / pi1.shape->diameter +
-                        std::fabs(pi.shape->area - pi1.shape->area) / pi1.shape->area;
-                    cands.emplace_back(d, pk);
-                });
-
-                if (cands.empty()) {
-                    strong_move(p1, 1);
-                    break;
-                }
-
-                std::stable_sort(cands.begin(), cands.end(), [](const auto& a, const auto& b) {
-                    return a.first < b.first;
-                });
-                const PartKey p2 =
-                    cands[rng.random_range_usize(0, std::min<usize>(4, cands.size()))].second;
-                const RigidTransform d1 = pi1.d_transf;
-                const RigidTransform d2 = layout().placed_parts[p2].d_transf;
-                const usize id1 = pi1.part_id;
-                const usize id2 = layout().placed_parts[p2].part_id;
-                PartKey n1 =
-                    rx->relocate_part(p1, convert_sample_to_closest_feasible(d2, inst->part(id1)));
-                PartKey n2 =
-                    rx->relocate_part(p2, convert_sample_to_closest_feasible(d1, inst->part(id2)));
-                // settle both at the least-overlap pose near where they landed
-                usize ne = 0;
-
-                if (std::optional<std::pair<RigidTransform, SampleEval>> b = ms_search(
-                        layout(),
-                        rx->ct,
-                        *inst,
-                        n1,
-                        cg,
-                        k,
-                        walls,
-                        mp,
-                        rng,
-                        0,
-                        1,
-                        &ne
-                    ))
-                    n1 = rx->relocate_part(n1, b->first);
-
-                if (std::optional<std::pair<RigidTransform, SampleEval>> b = ms_search(
-                        layout(),
-                        rx->ct,
-                        *inst,
-                        n2,
-                        cg,
-                        k,
-                        walls,
-                        mp,
-                        rng,
-                        0,
-                        1,
-                        &ne
-                    ))
-                    n2 = rx->relocate_part(n2, b->first);
-
-                n_evals += ne;
-            } break;
-            case MS_EVACUATE: {
-                // the sheet carrying the most loss sends its colliders (smallest first) to the other sheets
-                std::vector<f32> closs((usize)k, 0.0f);
-
-                for (PartKey pk : col)
-                    closs[(usize)column_of(cg, layout().placed_parts[pk].shape->centroid().x, k)] +=
-                        rx->ct.get_loss(pk);
-
-                int worst = 0;
-
-                for (int c = 1; c < k; ++c)
-                    if (closs[(usize)c] > closs[(usize)worst])
-                        worst = c;
-
-                std::vector<PartKey> set;
-
-                for (PartKey pk : col)
-                    if (column_of(cg, layout().placed_parts[pk].shape->centroid().x, k) == worst)
-                        set.push_back(pk);
-
-                std::stable_sort(set.begin(), set.end(), [&](PartKey a, PartKey b) {
-                    return layout().placed_parts[a].shape->area <
-                           layout().placed_parts[b].shape->area;
-                });
-                usize n = 1 + rng.random_range_usize(0, std::min<usize>(3, set.size()));
-
-                for (usize i = 0; i < n && i < set.size(); ++i)
-                    strong_move(set[i], 2);
-            } break;
+            case MS_SWAP_LARGE:
+                perturb_layout(*rx, default_solver_config().expl_cfg);
+                break;
+            case MS_RELOCATE:
+                relocate_some(colliding, 1);
+                break;
+            case MS_CLUSTER:
+                reinsert_cluster(one_of_first(colliding));
+                break;
+            case MS_CROSS_SWAP:
+                cross_swap(one_of_first(colliding));
+                break;
+            case MS_EVACUATE:
+                evacuate_worst(colliding);
+                break;
             default:
                 break;
         }
+    }
+
+    PartKey one_of_first(const std::vector<PartKey>& keys) {
+        return keys[rx->rng.random_range_usize(0, std::min<usize>(4, keys.size()))];
+    }
+
+    int column_of_part(PartKey pk) {
+        return column_of(cg, layout().placed_parts[pk].shape->centroid().x, k);
+    }
+
+    // The first one to three. The other keys stay valid: only the moved part gets a new one.
+    void relocate_some(const std::vector<PartKey>& keys, int mode) {
+        const usize n = 1 + rx->rng.random_range_usize(0, std::min<usize>(3, keys.size()));
+
+        for (usize i = 0; i < n && i < keys.size(); ++i)
+            strong_move(keys[i], mode);
+    }
+
+    // A part and its nearest neighbours on the same sheet, the largest first.
+    void reinsert_cluster(PartKey seed) {
+        const Rect box = layout().placed_parts[seed].shape->bbox;
+        const int column = column_of_part(seed);
+        std::vector<std::pair<f32, PartKey>> near;
+        layout().placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
+            if (pk == seed || column_of(cg, pi.shape->centroid().x, k) != column)
+                return;
+
+            const Rect& b = pi.shape->bbox;
+            const f32 dx = max_f(0.0f, max_f(b.x_min - box.x_max, box.x_min - b.x_max));
+            const f32 dy = max_f(0.0f, max_f(b.y_min - box.y_max, box.y_min - b.y_max));
+            near.emplace_back(dx * dx + dy * dy, pk);
+        });
+        sort_by_first(near);
+        const usize n = 2 + rx->rng.random_range_usize(0, 4);
+        std::vector<PartKey> cluster{seed};
+
+        for (usize i = 0; i < n && i < near.size(); ++i)
+            cluster.push_back(near[i].second);
+
+        std::stable_sort(cluster.begin(), cluster.end(), [&](PartKey a, PartKey b) {
+            return layout().placed_parts[a].shape->area > layout().placed_parts[b].shape->area;
+        });
+
+        for (PartKey pk : cluster)
+            strong_move(pk, 1);
+    }
+
+    static void sort_by_first(std::vector<std::pair<f32, PartKey>>& entries) {
+        std::stable_sort(
+            entries.begin(), entries.end(),
+            [](const std::pair<f32, PartKey>& a, const std::pair<f32, PartKey>& b) {
+                return a.first < b.first;
+            }
+        );
+    }
+
+    // The part trades places with a look-alike (closest diameter and area) on another sheet. Their new
+    // keys, or nothing when there is none.
+    std::optional<std::pair<PartKey, PartKey>> trade_places(PartKey p1) {
+        const PlacedPart& first = layout().placed_parts[p1];
+        const int column = column_of_part(p1);
+        std::vector<std::pair<f32, PartKey>> alike;
+        layout().placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
+            if (column_of(cg, pi.shape->centroid().x, k) == column)
+                return;
+
+            alike.emplace_back(
+                std::fabs(pi.shape->diameter - first.shape->diameter) / first.shape->diameter +
+                    std::fabs(pi.shape->area - first.shape->area) / first.shape->area,
+                pk
+            );
+        });
+
+        if (alike.empty())
+            return std::nullopt;
+
+        sort_by_first(alike);
+        const PartKey p2 =
+            alike[rx->rng.random_range_usize(0, std::min<usize>(4, alike.size()))].second;
+        const RigidTransform place1 = first.d_transf;
+        const RigidTransform place2 = layout().placed_parts[p2].d_transf;
+        const Part& part1 = inst->part(first.part_id);
+        const Part& part2 = inst->part(layout().placed_parts[p2].part_id);
+        const PartKey new1 =
+            rx->relocate_part(p1, convert_sample_to_closest_feasible(place2, part1));
+        const PartKey new2 =
+            rx->relocate_part(p2, convert_sample_to_closest_feasible(place1, part2));
+
+        return std::make_pair(new1, new2);
+    }
+
+    // Both settle at the place with the least overlap near where they landed.
+    void cross_swap(PartKey p1) {
+        const std::optional<std::pair<PartKey, PartKey>> traded = trade_places(p1);
+
+        if (!traded) {
+            strong_move(p1, 1);
+            return;
+        }
+
+        settle(traded->first);
+        settle(traded->second);
+    }
+
+    void settle(PartKey pk) {
+        usize evaluated = 0;
+        const std::optional<std::pair<RigidTransform, SampleEval>> place = ms_search(
+            layout(),
+            rx->ct,
+            *inst,
+            pk,
+            cg,
+            k,
+            walls,
+            mp,
+            rx->rng,
+            0,
+            1,
+            &evaluated
+        );
+        n_evals += evaluated;
+
+        if (place)
+            rx->relocate_part(pk, place->first);
+    }
+
+    // The sheet with the most loss sends some of its colliding parts, the smallest first, to the others.
+    void evacuate_worst(const std::vector<PartKey>& colliding) {
+        std::vector<f32> loss((usize)k, 0.0f);
+
+        for (PartKey pk : colliding)
+            loss[(usize)column_of_part(pk)] += rx->ct.get_loss(pk);
+
+        const int worst = (int)(std::max_element(loss.begin(), loss.end()) - loss.begin());
+        std::vector<PartKey> leaving;
+
+        for (PartKey pk : colliding)
+            if (column_of_part(pk) == worst)
+                leaving.push_back(pk);
+
+        std::stable_sort(leaving.begin(), leaving.end(), [&](PartKey a, PartKey b) {
+            return layout().placed_parts[a].shape->area < layout().placed_parts[b].shape->area;
+        });
+        relocate_some(leaving, 2);
     }
 
     // Feasibility search at the current walls: relax, then restart from the pool of the best infeasible
@@ -1358,112 +1358,128 @@ struct MsChain {
     // strip at the end of a column). Then one over-wide column at a time is shrunk by an adaptive step
     // and the layout is separated over ALL columns, until every column is back at the sheet width.
     void run_squeeze() {
-        // phase A: widen until an overlap-free layout exists
-        // (a seeded wide layout gets the full number of tries before it is widened further)
-        while (!halt) {
-            bool at_max = true;
-
-            for (f32 w : walls)
-                if (w < wall_max())
-                    at_max = false;
-
-            if (attempt(at_max ? 0 : (n_relax == 0 ? mp.tries : 1), at_sheet())) {
-                feas_x = excess();
-                feas_sol = rx->prob.save();
-                feas_walls = walls;
-                break;
-            }
-
-            if (halt)
-                break;
-
-            if (!pool.empty())
-                rx->rollback(pool.front().first, nullptr);
-
-            std::vector<f32> nw = walls;
-
-            for (f32& w : nw)
-                w += mp.widen * cg.W;
-
-            set_walls(std::move(nw), -1);
-            log_squeeze("widen", -1, mp.widen * cg.W);
-        }
+        widen_until_free();
 
         if (!has_feas())
             return;
 
         log_squeeze("start", -1, 0.0f);
 
-        if (mp.sched == 1) {
+        if (mp.sched == 1)
             run_schedule_kick();
-            return;
-        }
-
-        // phase B: shrink the over-wide columns, picked with probability ~ their excess
-        const f32 base = mp.step * cg.W;
-        const f32 cap = mp.step_cap * cg.W;
-        f32 floor_step = base;
-
-        for (usize i = 0; i < mp.bisect; ++i)
-            floor_step *= 0.5f;
-
-        std::vector<f32> step((usize)k, base);
-
-        while (!halt && feas_x > 0.0f) {
-            double tot = 0.0;
-
-            for (f32 w : feas_walls)
-                tot += (double)w - (double)cg.W;
-
-            double r = (double)rx->rng.gen_f32() * tot;
-            int c = -1;
-
-            for (int j = 0; j < k; ++j) {
-                const double e = (double)feas_walls[(usize)j] - (double)cg.W;
-
-                if (e <= 0.0)
-                    continue;
-
-                c = j;
-
-                if (r < e)
-                    break;
-
-                r -= e;
-            }
-
-            if (c < 0)
-                break;
-
-            rx->rollback(feas_sol, nullptr);
-            walls = feas_walls;
-            std::vector<f32> nw = feas_walls;
-            nw[(usize)c] = std::max(cg.W, nw[(usize)c] - step[(usize)c]);
-            set_walls(std::move(nw), c);
-
-            if (attempt(mp.tries, at_sheet())) {
-                feas_x = excess();
-                feas_sol = rx->prob.save();
-                feas_walls = walls;
-                ++n_shrink_ok;
-                log_squeeze("ok", c, step[(usize)c]);
-                step[(usize)c] = std::min(step[(usize)c] * 1.5f, cap);
-            } else if (!halt) {
-                ++n_shrink_fail;
-                log_squeeze("fail", c, step[(usize)c]);
-                step[(usize)c] = std::max(step[(usize)c] * 0.5f, floor_step);
-            }
-        }
+        else
+            shrink_columns();
 
         if (feas_x <= 0.0f) {
             solved = true;
             solved_sol = feas_sol;
-        } else {
-            // best valid subset of the narrowest layout at the real sheet width
-            rx->rollback(feas_sol, nullptr);
-            walls = feas_walls;
-            set_walls(std::vector<f32>((usize)k, cg.W), -1);
-            record_partial();
+            return;
+        }
+
+        // best valid subset of the narrowest layout at the real sheet width
+        rx->rollback(feas_sol, nullptr);
+        walls = feas_walls;
+        set_walls(std::vector<f32>((usize)k, cg.W), -1);
+        record_partial();
+    }
+
+    void widen_until_free() {
+        while (!halt) {
+            const bool at_max = std::none_of(walls.begin(), walls.end(), [&](f32 w) {
+                return w < wall_max();
+            });
+            usize most = 1;
+
+            // a seeded wide layout gets the full number of tries before it is widened further
+            if (at_max)
+                most = 0;
+            else if (n_relax == 0)
+                most = mp.tries;
+
+            if (attempt(most, at_sheet())) {
+                feas_x = excess();
+                feas_sol = rx->prob.save();
+                feas_walls = walls;
+                return;
+            }
+
+            if (halt)
+                return;
+
+            if (!pool.empty())
+                rx->rollback(pool.front().first, nullptr);
+
+            std::vector<f32> wider = walls;
+
+            for (f32& w : wider)
+                w += mp.widen * cg.W;
+
+            set_walls(std::move(wider), -1);
+            log_squeeze("widen", -1, mp.widen * cg.W);
+        }
+    }
+
+    // How far every column is over the width of the sheet.
+    std::vector<double> excesses(const std::vector<f32>& column_walls) const {
+        std::vector<double> over;
+
+        for (f32 w : column_walls)
+            over.push_back((double)w - (double)cg.W);
+
+        return over;
+    }
+
+    // Cuts one column of an overlap-free layout and separates the parts again, over all columns.
+    bool cut_column(
+        const StripSolution& sol,
+        const std::vector<f32>& column_walls,
+        int column,
+        f32 step
+    ) {
+        rx->rollback(sol, nullptr);
+        walls = column_walls;
+        std::vector<f32> cut = column_walls;
+        cut[(usize)column] = std::max(cg.W, cut[(usize)column] - step);
+        set_walls(std::move(cut), column);
+
+        return attempt(mp.tries, at_sheet());
+    }
+
+    // Shrinks the over-wide columns, drawn by their excess, until all have the width of the sheet.
+    void shrink_columns() {
+        const f32 base = mp.step * cg.W;
+        f32 least = base;
+
+        for (usize i = 0; i < mp.bisect; ++i)
+            least *= 0.5f;
+
+        std::vector<f32> steps((usize)k, base);
+
+        while (!halt && feas_x > 0.0f) {
+            const int c = draw_column(excesses(feas_walls));
+
+            if (c < 0)
+                break;
+
+            f32& step = steps[(usize)c];
+
+            if (cut_column(
+                    feas_sol,
+                    feas_walls,
+                    c,
+                    step
+                )) {
+                feas_x = excess();
+                feas_sol = rx->prob.save();
+                feas_walls = walls;
+                ++n_shrink_ok;
+                log_squeeze("ok", c, step);
+                step = std::min(step * 1.5f, mp.step_cap * cg.W);
+            } else if (!halt) {
+                ++n_shrink_fail;
+                log_squeeze("fail", c, step);
+                step = std::max(step * 0.5f, least);
+            }
         }
     }
 
@@ -1475,85 +1491,46 @@ struct MsChain {
     // the search goes on from that state when it separates. The best layout seen is kept apart from the
     // working one. (The constants are the paper's as reported to us second-hand; all are NP_MS_* knobs.)
     void run_schedule_kick() {
-        StripSolution cur_sol = feas_sol;
-        std::vector<f32> cur_walls = feas_walls;
-        std::vector<f32> step((usize)k, mp.cut0 * cg.W);
+        std::vector<f32> steps((usize)k, mp.cut0 * cg.W);
 
         if (id == 0 && g_ms_step_carry.size() == (usize)k)
             for (int j = 0; j < k; ++j)
-                step[(usize)j] =
+                steps[(usize)j] =
                     std::min(mp.cut0, std::max(mp.cut_min, 2.0f * g_ms_step_carry[(usize)j])) *
                     cg.W;
 
-        struct Carry {
-            std::vector<f32>& st;
-            f32 W;
-            int id;
+        cut_and_kick(steps);
 
-            ~Carry() {
-                if (id == 0) {
-                    g_ms_step_carry.clear();
+        if (id != 0)
+            return;
 
-                    for (f32 v : st)
-                        g_ms_step_carry.push_back(v / W);
-                }
-            }
-        } carry{step, cg.W, id};
+        g_ms_step_carry.clear();
 
+        for (f32 step : steps)
+            g_ms_step_carry.push_back(step / cg.W);
+    }
+
+    // steps: the next cut of every column.
+    void cut_and_kick(std::vector<f32>& steps) {
+        StripSolution cur_sol = feas_sol;
+        std::vector<f32> cur_walls = feas_walls;
         usize fails = 0;
-        auto cur_excess = [&]() {
-            double e = 0.0;
 
-            for (f32 w : cur_walls)
-                e += (double)w - (double)cg.W;
+        while (!halt && feas_x > 0.0f && excess_of(cur_walls) > 0.0) {
+            const int c = draw_column(excesses(cur_walls));
+            f32& step = steps[(usize)c];
 
-            return e;
-        };
-
-        while (!halt && feas_x > 0.0f) {
-            const double tot = cur_excess();
-
-            if (tot <= 0.0)
-                break;
-
-            double r = (double)rx->rng.gen_f32() * tot;
-            int c = -1;
-
-            for (int j = 0; j < k; ++j) {
-                const double e = (double)cur_walls[(usize)j] - (double)cg.W;
-
-                if (e <= 0.0)
-                    continue;
-
-                c = j;
-
-                if (r < e)
-                    break;
-
-                r -= e;
-            }
-
-            if (c < 0)
-                break;
-
-            rx->rollback(cur_sol, nullptr);
-            walls = cur_walls;
-            std::vector<f32> nw = cur_walls;
-            nw[(usize)c] = std::max(cg.W, nw[(usize)c] - step[(usize)c]);
-            set_walls(std::move(nw), c);
-
-            if (attempt(mp.tries, at_sheet())) {
+            if (cut_column(
+                    cur_sol,
+                    cur_walls,
+                    c,
+                    step
+                )) {
                 cur_sol = rx->prob.save();
                 cur_walls = walls;
                 ++n_shrink_ok;
-
-                if (excess() < feas_x) {
-                    feas_x = excess();
-                    feas_sol = cur_sol;
-                    feas_walls = walls;
-                }
-
-                log_squeeze("ok", c, step[(usize)c]);
+                keep_if_narrower(cur_sol);
+                log_squeeze("ok", c, step);
                 continue;
             }
 
@@ -1562,65 +1539,64 @@ struct MsChain {
 
             ++n_shrink_fail;
             ++fails;
-            log_squeeze("fail", c, step[(usize)c]);
-            step[(usize)c] = std::max(step[(usize)c] * 0.5f, mp.cut_min * cg.W);
+            log_squeeze("fail", c, step);
+            step = std::max(step * 0.5f, mp.cut_min * cg.W);
 
-            if (mp.repack > 0.0f && rx->rng.gen_f32() < mp.repack) {
-                if (repack_move(cur_sol, cur_walls))
-                    continue;
+            if (move_between_sheets(cur_sol, cur_walls))
+                continue;
 
-                if (halt)
-                    break;
-            }
+            if (halt)
+                break;
 
-            if (mp.load > 0.0f && rx->rng.gen_f32() < mp.load) {
-                if (load_move(cur_sol, cur_walls))
-                    continue;
-
-                if (halt)
-                    break;
-            }
-
-            if (mp.kick_every > 0 && fails % mp.kick_every == 0) {
-                rx->rollback(cur_sol, nullptr);
-                walls = cur_walls;
-                nw = cur_walls;
-                nw[(usize)c] += mp.kick * cg.W;
-                set_walls(std::move(nw), -1);
-
-                for (usize i = 0; i < mp.kick_swaps; ++i) {
-                    // any part may be the first of the pair here: the kicked layout has no colliders yet
-                    std::vector<PartKey> all;
-                    layout().placed_parts.for_each([&](PartKey pk, const PlacedPart&) {
-                        all.push_back(pk);
-                    });
-
-                    if (all.empty())
-                        break;
-
-                    kick_swap(all[rx->rng.random_range_usize(0, all.size())]);
-                }
-
-                if (attempt(mp.tries, false)) {
-                    cur_sol = rx->prob.save();
-                    cur_walls = walls;
-                    step[(usize)c] = mp.cut0 * cg.W;
-                    log_squeeze("kick", c, mp.kick * cg.W);
-                }
+            if (mp.kick_every > 0 && fails % mp.kick_every == 0 &&
+                kick_column(cur_sol, cur_walls, c)) {
+                step = mp.cut0 * cg.W;
+                log_squeeze("kick", c, mp.kick * cg.W);
             }
         }
+    }
 
-        if (feas_x <= 0.0f) {
-            solved = true;
-            solved_sol = feas_sol;
+    // Now and then a move that a cut does not make.
+    bool move_between_sheets(StripSolution& cur_sol, std::vector<f32>& cur_walls) {
+        if (mp.repack > 0.0f && rx->rng.gen_f32() < mp.repack) {
+            if (repack_move(cur_sol, cur_walls))
+                return true;
 
-            return;
+            if (halt)
+                return false;
         }
 
-        rx->rollback(feas_sol, nullptr);
-        walls = feas_walls;
-        set_walls(std::vector<f32>((usize)k, cg.W), -1);
-        record_partial();
+        return mp.load > 0.0f && rx->rng.gen_f32() < mp.load && load_move(cur_sol, cur_walls);
+    }
+
+    // More width for the column, and pairs of look-alikes trade places. Any part may be the first of a
+    // pair, the layout has no colliders yet.
+    bool kick_column(StripSolution& cur_sol, std::vector<f32>& cur_walls, int column) {
+        rx->rollback(cur_sol, nullptr);
+        walls = cur_walls;
+        std::vector<f32> wider = cur_walls;
+        wider[(usize)column] += mp.kick * cg.W;
+        set_walls(std::move(wider), -1);
+
+        for (usize i = 0; i < mp.kick_swaps; ++i) {
+            std::vector<PartKey> all;
+            layout().placed_parts.for_each([&](PartKey pk, const PlacedPart&) {
+                all.push_back(pk);
+            });
+
+            if (all.empty())
+                break;
+
+            trade_places(all[rx->rng.random_range_usize(0, all.size())]);
+        }
+
+        if (!attempt(mp.tries, false))
+            return false;
+
+        cur_sol = rx->prob.save();
+        cur_walls = walls;
+
+        return true;
     }
 
     // Load move between sheets (after the "load step" idea of Dunnock, arXiv:2612.29492, adapted to k
@@ -1631,152 +1607,40 @@ struct MsChain {
     // giving column is then tightened to what its parts still need, and the state is kept when it
     // separates with less summed overhang than before.
     bool load_move(StripSolution& cur_sol, std::vector<f32>& cur_walls) {
-        rx->rollback(cur_sol, nullptr);
-        walls = cur_walls;
-        set_walls(std::vector<f32>(cur_walls), -1);
-        int src = 0;
+        start_from(cur_sol, cur_walls);
+        const int src = widest_column(cur_walls);
 
-        for (int j = 1; j < k; ++j)
-            if (cur_walls[(usize)j] > cur_walls[(usize)src])
-                src = j;
-
-        if (!(cur_walls[(usize)src] > cg.W))
+        if (src < 0)
             return false;
 
-        std::vector<double> load((usize)k, 0.0);
-        std::vector<PartKey> out_parts;
-        std::vector<PartKey> any_parts;
-        f32 amax = 0.0f;
-        layout().placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-            amax = max_f(amax, inst->part(pi.part_id).area());
-        });
-        layout().placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
-            const int c = column_of(cg, pi.shape->centroid().x, k);
-            const f32 a = inst->part(pi.part_id).area();
-            load[(usize)c] += a;
-            if (c != src)
-                return;
-            if ((double)pi.shape->bbox.x_max - (double)c * cg.P > (double)cg.W)
-                out_parts.push_back(pk);
-            if (a < 0.3f * amax)
-                any_parts.push_back(pk);
-        });
-        const std::vector<PartKey>& from =
-            (!out_parts.empty() && (any_parts.empty() || rx->rng.gen_f32() < 0.7f)) ? out_parts
-                                                                                    : any_parts;
+        const std::optional<PartKey> leaving = part_to_unload(src);
 
-        if (from.empty())
+        if (!leaving)
             return false;
 
-        PartKey p = from[rx->rng.random_range_usize(0, from.size())];
-        const f32 pa = inst->part(layout().placed_parts[p].part_id).area();
-        double tot = 0.0;
-        std::vector<double> room((usize)k, 0.0);
+        const std::vector<double> room = free_areas(src, 0.0);
 
-        for (int j = 0; j < k; ++j)
-            if (j != src) {
-                room[(usize)j] = std::max(0.0, (double)cg.W * cg.H - load[(usize)j]);
-                tot += room[(usize)j];
-            }
-
-        if (!(tot > 0.0))
+        if (std::all_of(room.begin(), room.end(), [](double area) {
+                return area <= 0.0;
+            }))
             return false;
 
-        double r = (double)rx->rng.gen_f32() * tot;
-        int dst = -1;
+        const int dst = draw_column(room);
+        const std::optional<std::pair<RigidTransform, SampleEval>> place =
+            search_in(rx->ct, *leaving, dst);
 
-        for (int j = 0; j < k; ++j) {
-            if (j == src || room[(usize)j] <= 0.0)
-                continue;
-
-            dst = j;
-
-            if (r < room[(usize)j])
-                break;
-
-            r -= room[(usize)j];
-        }
-
-        if (dst < 0)
+        if (!place)
             return false;
 
-        usize ne = 0;
-        std::optional<std::pair<RigidTransform, SampleEval>> b = ms_search(
-            layout(),
-            rx->ct,
-            *inst,
-            p,
-            cg,
-            k,
-            walls,
-            mp,
-            rx->rng,
-            1,
-            mp.strong,
-            &ne,
-            dst
-        );
+        const PartKey moved = rx->relocate_part(*leaving, place->first);
 
-        if (!b) {
-            n_evals += ne;
-            return false;
-        }
+        if (rx->rng.gen_f32() < 0.5f)
+            send_back(moved, src);
 
-        p = rx->relocate_part(p, b->first);
-
-        if (rx->rng.gen_f32() < 0.5f) {
-            // the part of the receiving column that the newcomer lies on most, if smaller, goes the other way
-            PartKey q = p;
-            f32 ql = 0.0f;
-            layout().placed_parts.for_each([&](PartKey o, const PlacedPart& po) {
-                if (o == p || inst->part(po.part_id).area() >= 0.8f * pa)
-                    return;
-                const f32 l = rx->ct.get_pair_loss(p, o);
-                if (l > ql) {
-                    ql = l;
-                    q = o;
-                }
-            });
-
-            if (ql > 0.0f)
-                if (std::optional<std::pair<RigidTransform, SampleEval>> bq = ms_search(
-                        layout(),
-                        rx->ct,
-                        *inst,
-                        q,
-                        cg,
-                        k,
-                        walls,
-                        mp,
-                        rx->rng,
-                        1,
-                        mp.strong,
-                        &ne,
-                        src
-                    ))
-                    rx->relocate_part(q, bq->first);
-        }
-
-        n_evals += ne;
-        // what the giving column still needs
-        f32 need = cg.W;
-        layout().placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-            if (column_of(cg, pi.shape->centroid().x, k) != src)
-                return;
-            need = max_f(
-                need, (f32)((double)pi.shape->bbox.x_max - (double)src * cg.P) * 1.00001f +
-                          2.0f * cg.guard
-            );
-        });
-        std::vector<f32> nw = cur_walls;
-        nw[(usize)src] = std::min(nw[(usize)src], need);
-        set_walls(std::move(nw), -1);
-        const f32 before = (f32)([&]() {
-            double e = 0.0;
-            for (f32 w : cur_walls)
-                e += (double)w - (double)cg.W;
-            return e / (double)cg.W;
-        }());
+        std::vector<f32> tighter = cur_walls;
+        tighter[(usize)src] = std::min(tighter[(usize)src], needed_width(src));
+        set_walls(std::move(tighter), -1);
+        const f32 before = excess_of(cur_walls);
         ++n_load_try;
 
         if (!(excess() < before) || !attempt(std::max<usize>(1, mp.tries / 2), at_sheet()))
@@ -1785,16 +1649,168 @@ struct MsChain {
         cur_sol = rx->prob.save();
         cur_walls = walls;
         ++n_load_ok;
-
-        if (excess() < feas_x) {
-            feas_x = excess();
-            feas_sol = cur_sol;
-            feas_walls = walls;
-        }
-
+        keep_if_narrower(cur_sol);
         log_squeeze("load", src, before * cg.W - excess() * cg.W);
 
         return true;
+    }
+
+    void start_from(const StripSolution& sol, const std::vector<f32>& column_walls) {
+        rx->rollback(sol, nullptr);
+        walls = column_walls;
+        set_walls(std::vector<f32>(column_walls), -1);
+    }
+
+    // -1 when no column is wider than the sheet.
+    int widest_column(const std::vector<f32>& column_walls) const {
+        const int widest = (int)(std::max_element(column_walls.begin(), column_walls.begin() + k) -
+                                 column_walls.begin());
+
+        if (column_walls[(usize)widest] > cg.W)
+            return widest;
+
+        return -1;
+    }
+
+    // The free area of every column but `except`, at least `least`.
+    std::vector<double> free_areas(int except, double least) {
+        std::vector<double> load((usize)k, 0.0);
+        layout().placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
+            load[(usize)column_of(cg, pi.shape->centroid().x, k)] += inst->part(pi.part_id).area();
+        });
+        std::vector<double> room((usize)k, 0.0);
+
+        for (int j = 0; j < k; ++j)
+            if (j != except)
+                room[(usize)j] = std::max(least, (double)cg.W * cg.H - load[(usize)j]);
+
+        return room;
+    }
+
+    // A column with a chance as large as its weight, -1 when all weights are 0.
+    int draw_column(const std::vector<double>& weights) {
+        double total = 0.0;
+
+        for (double weight : weights)
+            total += weight;
+
+        double left = (double)rx->rng.gen_f32() * total;
+        int drawn = -1;
+
+        for (int j = 0; j < (int)weights.size(); ++j) {
+            if (weights[(usize)j] <= 0.0)
+                continue;
+
+            drawn = j;
+
+            if (left < weights[(usize)j])
+                break;
+
+            left -= weights[(usize)j];
+        }
+
+        return drawn;
+    }
+
+    // The place with the least overlap for the part in a column.
+    std::optional<std::pair<RigidTransform, SampleEval>> search_in(
+        const OverlapTracker& tracker, PartKey pk, int column
+    ) {
+        usize evaluated = 0;
+        std::optional<std::pair<RigidTransform, SampleEval>> place = ms_search(
+            layout(),
+            tracker,
+            *inst,
+            pk,
+            cg,
+            k,
+            walls,
+            mp,
+            rx->rng,
+            1,
+            mp.strong,
+            &evaluated,
+            column
+        );
+        n_evals += evaluated;
+
+        return place;
+    }
+
+    // One that stands out of the sheet, or a small one.
+    std::optional<PartKey> part_to_unload(int src) {
+        f32 largest = 0.0f;
+        layout().placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
+            largest = max_f(largest, inst->part(pi.part_id).area());
+        });
+        std::vector<PartKey> outside;
+        std::vector<PartKey> small;
+        layout().placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
+            if (column_of(cg, pi.shape->centroid().x, k) != src)
+                return;
+
+            if ((double)pi.shape->bbox.x_max - (double)src * cg.P > (double)cg.W)
+                outside.push_back(pk);
+
+            if (inst->part(pi.part_id).area() < 0.3f * largest)
+                small.push_back(pk);
+        });
+
+        if (!outside.empty() && (small.empty() || rx->rng.gen_f32() < 0.7f))
+            return outside[rx->rng.random_range_usize(0, outside.size())];
+
+        if (small.empty())
+            return std::nullopt;
+
+        return small[rx->rng.random_range_usize(0, small.size())];
+    }
+
+    // The part that the newcomer lies on most, if smaller, goes to column `src`.
+    void send_back(PartKey newcomer, int src) {
+        const f32 area = inst->part(layout().placed_parts[newcomer].part_id).area();
+        PartKey most = newcomer;
+        f32 most_loss = 0.0f;
+        layout().placed_parts.for_each([&](PartKey other, const PlacedPart& po) {
+            if (other == newcomer || inst->part(po.part_id).area() >= 0.8f * area)
+                return;
+
+            const f32 loss = rx->ct.get_pair_loss(newcomer, other);
+
+            if (loss > most_loss) {
+                most_loss = loss;
+                most = other;
+            }
+        });
+
+        if (most_loss <= 0.0f)
+            return;
+
+        if (const std::optional<std::pair<RigidTransform, SampleEval>> place =
+                search_in(rx->ct, most, src))
+            rx->relocate_part(most, place->first);
+    }
+
+    // What the parts of a column need, at least the width of the sheet.
+    f32 needed_width(int column) {
+        f32 need = cg.W;
+        layout().placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
+            if (column_of(cg, pi.shape->centroid().x, k) == column)
+                need = max_f(
+                    need, (f32)((double)pi.shape->bbox.x_max - (double)column * cg.P) * 1.00001f +
+                              2.0f * cg.guard
+                );
+        });
+
+        return need;
+    }
+
+    void keep_if_narrower(const StripSolution& sol) {
+        if (!(excess() < feas_x))
+            return;
+
+        feas_x = excess();
+        feas_sol = sol;
+        feas_walls = walls;
     }
 
     usize n_load_try = 0;
@@ -1807,166 +1823,30 @@ struct MsChain {
     // Kept when overlap-free with less summed overhang. A discrete re-pack: a different search from the
     // small shifts of the squeeze, for layouts that are rigid against the sheet edge.
     bool repack_move(StripSolution& cur_sol, std::vector<f32>& cur_walls) {
-        rx->rollback(cur_sol, nullptr);
-        walls = cur_walls;
-        set_walls(std::vector<f32>(cur_walls), -1);
-        int src = 0;
+        start_from(cur_sol, cur_walls);
+        const int src = widest_column(cur_walls);
 
-        for (int j = 1; j < k; ++j)
-            if (cur_walls[(usize)j] > cur_walls[(usize)src])
-                src = j;
-
-        if (!(cur_walls[(usize)src] > cg.W))
+        if (src < 0)
             return false;
 
-        std::vector<double> load((usize)k, 0.0);
-        layout().placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-            load[(usize)column_of(cg, pi.shape->centroid().x, k)] += inst->part(pi.part_id).area();
-        });
-        double tot = 0.0;
-        std::vector<double> room((usize)k, 0.0);
-
-        for (int j = 0; j < k; ++j)
-            if (j != src) {
-                room[(usize)j] = std::max(1e-9, (double)cg.W * cg.H - load[(usize)j]);
-                tot += room[(usize)j];
-            }
-
-        double r = (double)rx->rng.gen_f32() * tot;
-        int dst = -1;
-
-        for (int j = 0; j < k; ++j) {
-            if (j == src)
-                continue;
-
-            dst = j;
-
-            if (r < room[(usize)j])
-                break;
-
-            r -= room[(usize)j];
-        }
+        const int dst = draw_column(free_areas(src, 1e-9));
 
         if (dst < 0)
             return false;
 
-        std::vector<std::pair<f32, usize>> ids; // (sort key, part id)
-        std::vector<PartKey> out;
-        layout().placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
-            const int c = column_of(cg, pi.shape->centroid().x, k);
-            if (c == src || c == dst)
-                out.push_back(pk);
-        });
+        const double sheet_area = (double)cg.W * cg.H;
+        std::array<std::pair<int, double>, 2> columns{{{src, sheet_area}, {dst, sheet_area}}};
 
-        for (PartKey pk : out) {
-            const usize id = layout().placed_parts[pk].part_id;
-            ids.emplace_back(inst->part(id).area() * (0.7f + 0.6f * rx->rng.gen_f32()), id);
-            rx->prob.remove_item(pk);
-        }
+        for (usize part_id : take_out(src, dst))
+            put_back(part_id, columns, cur_walls[(usize)src]);
 
-        std::stable_sort(ids.begin(), ids.end(), [](const auto& a, const auto& b) {
-            return a.first > b.first;
-        });
-        double left[2] = {(double)cg.W * cg.H, (double)cg.W * cg.H};
-        const int cols[2] = {src, dst};
-        usize ne = 0;
-
-        for (const auto& e : ids) {
-            const Part& part = inst->part(e.second);
-            // more room first; the other column when the part cannot be sampled there
-            int first;
-
-            if (left[0] >= left[1])
-                first = 0;
-            else
-                first = 1;
-
-            bool done = false;
-
-            for (int t = 0; t < 2 && !done; ++t) {
-                int w;
-
-                if (t == 0)
-                    w = first;
-                else
-                    w = 1 - first;
-
-                const Rect col = ms_column_rect(cg, cols[w], cg.W);
-                std::optional<UniformBBoxSampler> cs = UniformBBoxSampler::make(col, part, col);
-
-                if (!cs)
-                    continue;
-
-                PartKey pk = rx->prob.place_item(Placement{e.second, cs->sample(rx->rng)});
-                OverlapTracker ct(layout());
-
-                if (std::optional<std::pair<RigidTransform, SampleEval>> b = ms_search(
-                        layout(),
-                        ct,
-                        *inst,
-                        pk,
-                        cg,
-                        k,
-                        walls,
-                        mp,
-                        rx->rng,
-                        1,
-                        mp.strong,
-                        &ne,
-                        cols[w]
-                    )) {
-                    rx->prob.remove_item(pk);
-                    rx->prob.place_item(Placement{e.second, b->first});
-                }
-
-                left[w] -= (double)part.area();
-                done = true;
-            }
-
-            if (!done) { // fits neither column at the sheet width: back to where the wide column can hold it
-                const Rect col = ms_column_rect(cg, src, cur_walls[(usize)src]);
-                RigidTransform park = convert_sample_to_closest_feasible(
-                    RigidTransform(0.0f, 0.5f * (col.x_min + col.x_max), 0.5f * cg.H), part
-                );
-
-                if (std::optional<UniformBBoxSampler> cs = UniformBBoxSampler::make(col, part, col))
-                    park = cs->sample(rx->rng);
-
-                rx->prob.place_item(Placement{e.second, park});
-            }
-        }
-
-        n_evals += ne;
         set_walls(std::vector<f32>(cur_walls), -1);
         ++n_repack_try;
 
         if (!attempt(mp.tries, false))
             return false;
 
-        // tighten both columns to what their parts need
-        std::vector<f32> need((usize)k, cg.W);
-        layout().placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-            const usize c = (usize)column_of(cg, pi.shape->centroid().x, k);
-            need[c] = max_f(
-                need[c],
-                (f32)((double)pi.shape->bbox.x_max - (double)c * cg.P) * 1.00001f + 2.0f * cg.guard
-            );
-        });
-        std::vector<f32> nw = walls;
-
-        for (int w = 0; w < 2; ++w)
-            nw[(usize)cols[w]] = std::min(nw[(usize)cols[w]], need[(usize)cols[w]]);
-
-        const StripSolution sep = rx->prob.save();
-        const std::vector<f32> sep_walls = walls;
-        set_walls(std::move(nw), -1);
-
-        if (rx->ct.get_total_loss() > 0.0f) {
-            rx->rollback(sep, nullptr);
-            walls = sep_walls;
-            set_walls(std::vector<f32>(sep_walls), -1);
-        }
-
+        tighten(src, dst);
         double before = 0.0;
 
         for (f32 w : cur_walls)
@@ -1978,51 +1858,103 @@ struct MsChain {
         cur_sol = rx->prob.save();
         cur_walls = walls;
         ++n_repack_ok;
-
-        if (excess() < feas_x) {
-            feas_x = excess();
-            feas_sol = cur_sol;
-            feas_walls = walls;
-        }
-
+        keep_if_narrower(cur_sol);
         log_squeeze("repack", src, (f32)before - excess() * cg.W);
 
         return true;
     }
 
+    // Empties two columns. The ids of their parts, about the largest first.
+    std::vector<usize> take_out(int a, int b) {
+        std::vector<PartKey> keys;
+        layout().placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
+            const int c = column_of(cg, pi.shape->centroid().x, k);
+
+            if (c == a || c == b)
+                keys.push_back(pk);
+        });
+        std::vector<std::pair<f32, usize>> by_area;
+
+        for (PartKey pk : keys) {
+            const usize part_id = layout().placed_parts[pk].part_id;
+            by_area.emplace_back(
+                inst->part(part_id).area() * (0.7f + 0.6f * rx->rng.gen_f32()), part_id
+            );
+            rx->prob.remove_item(pk);
+        }
+
+        std::stable_sort(
+            by_area.begin(), by_area.end(),
+            [](const std::pair<f32, usize>& x, const std::pair<f32, usize>& y) {
+                return x.first > y.first;
+            }
+        );
+        std::vector<usize> ids;
+
+        for (const std::pair<f32, usize>& entry : by_area)
+            ids.push_back(entry.second);
+
+        return ids;
+    }
+
+    // `columns`: two of them, with the area left in each. The one with more room comes first, the other
+    // when the part cannot be sampled there. A part that fits neither at the width of the sheet goes where
+    // the wide first column can hold it.
+    void put_back(usize part_id, std::array<std::pair<int, double>, 2>& columns, f32 wide_width) {
+        const Part& part = inst->part(part_id);
+        const usize first = columns[0].second >= columns[1].second ? 0 : 1;
+
+        for (usize at : {first, 1 - first}) {
+            const int column = columns[at].first;
+            const Rect box = ms_column_rect(cg, column, cg.W);
+            const std::optional<UniformBBoxSampler> sampler =
+                UniformBBoxSampler::make(box, part, box);
+
+            if (!sampler)
+                continue;
+
+            const PartKey pk = rx->prob.place_item(Placement{part_id, sampler->sample(rx->rng)});
+
+            if (const std::optional<std::pair<RigidTransform, SampleEval>> place =
+                    search_in(OverlapTracker(layout()), pk, column)) {
+                rx->prob.remove_item(pk);
+                rx->prob.place_item(Placement{part_id, place->first});
+            }
+
+            columns[at].second -= (double)part.area();
+
+            return;
+        }
+
+        const Rect box = ms_column_rect(cg, columns[0].first, wide_width);
+        RigidTransform place = convert_sample_to_closest_feasible(
+            RigidTransform(0.0f, 0.5f * (box.x_min + box.x_max), 0.5f * cg.H), part
+        );
+
+        if (const std::optional<UniformBBoxSampler> sampler =
+                UniformBBoxSampler::make(box, part, box))
+            place = sampler->sample(rx->rng);
+
+        rx->prob.place_item(Placement{part_id, place});
+    }
+
+    // Two columns to the width their parts need, unless that gives an overlap.
+    void tighten(int a, int b) {
+        const StripSolution loose = rx->prob.save();
+        const std::vector<f32> loose_walls = walls;
+        std::vector<f32> tighter = walls;
+
+        for (int c : {a, b})
+            tighter[(usize)c] = std::min(tighter[(usize)c], needed_width(c));
+
+        set_walls(std::move(tighter), -1);
+
+        if (rx->ct.get_total_loss() > 0.0f)
+            start_from(loose, loose_walls);
+    }
+
     usize n_repack_try = 0;
     usize n_repack_ok = 0;
-
-    // `p1` trades places with a look-alike (closest diameter and area) on another sheet.
-    void kick_swap(PartKey p1) {
-        const PlacedPart& pi1 = layout().placed_parts[p1];
-        const int c1 = column_of(cg, pi1.shape->centroid().x, k);
-        std::vector<std::pair<f32, PartKey>> cands;
-        layout().placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
-            if (column_of(cg, pi.shape->centroid().x, k) == c1)
-                return;
-            cands.emplace_back(
-                std::fabs(pi.shape->diameter - pi1.shape->diameter) / pi1.shape->diameter +
-                    std::fabs(pi.shape->area - pi1.shape->area) / pi1.shape->area,
-                pk
-            );
-        });
-
-        if (cands.empty())
-            return;
-
-        std::stable_sort(cands.begin(), cands.end(), [](const auto& a, const auto& b) {
-            return a.first < b.first;
-        });
-        const PartKey p2 =
-            cands[rx->rng.random_range_usize(0, std::min<usize>(4, cands.size()))].second;
-        const RigidTransform d1 = pi1.d_transf;
-        const RigidTransform d2 = layout().placed_parts[p2].d_transf;
-        const usize id1 = pi1.part_id;
-        const usize id2 = layout().placed_parts[p2].part_id;
-        rx->relocate_part(p1, convert_sample_to_closest_feasible(d2, inst->part(id1)));
-        rx->relocate_part(p2, convert_sample_to_closest_feasible(d1, inst->part(id2)));
-    }
 
     void run() {
         round0 = g_iter_count;
