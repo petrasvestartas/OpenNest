@@ -178,6 +178,49 @@ int nfp_capi::solve(
     );
 }
 
+namespace {
+// One call of a caller, with the calls within it. nfp_cancel holds for the whole call: searches
+// within it do not clear it. What a caller may poll is cleared here first, so it never sees the
+// layout of the call before.
+struct Call {
+    Call() {
+        if (g_depth++ != 0)
+            return;
+
+        g_cancel = false;
+        nest::NfpWorker::ClockEnded = false;
+        clearPolled();
+    }
+
+    ~Call() {
+        g_depth--;
+    }
+
+    const NfpStore::Keep keep; // the searches of the call share their no-fit polygons
+};
+
+// With workLimit every limit inside the call is work, and the time of the caller only the end by
+// the clock. The limits of the call around this one come back at its end.
+struct WorkLimit {
+    ~WorkLimit() {
+        g_hardEnd = before;
+        g_workBegan = began;
+    }
+
+    void start(double seconds) const {
+        g_hardEnd = 0;
+
+        if (seconds > 0)
+            g_hardEnd = clockMs() + static_cast<long long>(seconds * 1000.0);
+
+        g_workBegan = nest::NfpWorker::Work;
+    }
+
+    const long long before = g_hardEnd;
+    const long long began = g_workBegan;
+};
+} // namespace
+
 NFP_API int nfp_nest_ex(
     int part_count,
     const int* part_vertex_counts,
@@ -203,54 +246,19 @@ NFP_API int nfp_nest_ex(
     int* out_n_sheets,
     double* out_fitness
 ) {
-    // nfp_cancel holds for the whole call: searches within it do not clear it. What a caller may
-    // poll is cleared here first, so it never sees the layout of the call before.
     std::optional<EngineTurn>
         turn; // the calls within a call, and beside one of the same solve, belong to its turn
 
     if (g_depth == 0)
         turn.emplace(EngineTurn::nfp);
 
-    struct Call {
-        Call() {
-            if (g_depth++ != 0)
-                return;
-
-            g_cancel = false;
-            nest::NfpWorker::ClockEnded = false;
-            clearPolled();
-        }
-
-        ~Call() {
-            g_depth--;
-        }
-
-        const NfpStore::Keep keep; // the searches of the call share their no-fit polygons
-    } call;
-
-    // with workLimit every limit inside the call is work, and the time of the caller only the end
-    // by the clock
-    struct Counted {
-        long long before = g_hardEnd;
-        long long began = g_workBegan;
-
-        ~Counted() {
-            g_hardEnd = before;
-            g_workBegan = began;
-        }
-    } counted;
-
+    const Call call;
+    const WorkLimit limit;
     NfpParams limited;
 
     if (params && NFP_HAS_OPTION(options, workLimit) && options->workLimit > 0) {
         limited = *params;
-
-        if (params->timeBudgetSecs > 0)
-            g_hardEnd = clockMs() + static_cast<long long>(params->timeBudgetSecs * 1000.0);
-        else
-            g_hardEnd = 0;
-
-        g_workBegan = nest::NfpWorker::Work;
+        limit.start(params->timeBudgetSecs);
         limited.timeBudgetSecs = 1e-3 * options->workLimit;
         params = &limited;
     }
@@ -333,6 +341,90 @@ NFP_API int nfp_nest(
     );
 }
 
+namespace {
+struct PartExtent {
+    double minx = 0;
+    double miny = 0;
+    double maxx = 0;
+    double maxy = 0;
+};
+
+PartExtent extentOf(const double* xy, int vertices) {
+    PartExtent b;
+
+    for (int v = 0; v < vertices; v++) {
+        const double x = xy[2 * v];
+        const double y = xy[2 * v + 1];
+
+        if (v == 0)
+            b = {x,
+                y,
+                x,
+                y};
+
+        b.minx = std::min(b.minx, x);
+        b.maxx = std::max(b.maxx, x);
+        b.miny = std::min(b.miny, y);
+        b.maxy = std::max(b.maxy, y);
+    }
+
+    return b;
+}
+
+// Boxes in rows: a row ends after `columns` of them or, with a `maxWidth`, before the box that
+// would reach beyond it.
+class Rows {
+public:
+    Rows(
+        int columns,
+        double gapX,
+        double gapY,
+        double maxWidth
+    )
+        : columns_(std::max(1, columns)), gapX_(gapX), gapY_(gapY), maxWidth_(maxWidth) {
+    }
+
+    // The lower left corner of the next box.
+    void place(
+        double w,
+        double h,
+        double& x,
+        double& y
+    ) {
+        const bool byWidth = maxWidth_ > 0;
+
+        if (byWidth && col_ > 0 && x_ + w > maxWidth_)
+            newRow();
+
+        x = x_;
+        y = y_;
+        x_ += w + gapX_;
+        height_ = std::max(height_, h);
+        col_++;
+
+        if (!byWidth && col_ >= columns_)
+            newRow();
+    }
+
+private:
+    void newRow() {
+        col_ = 0;
+        x_ = 0;
+        y_ += height_ + gapY_;
+        height_ = 0;
+    }
+
+    const int columns_;
+    const double gapX_;
+    const double gapY_;
+    const double maxWidth_;
+    double x_ = 0;
+    double y_ = 0;
+    double height_ = 0; // of the row
+    int col_ = 0;
+};
+} // namespace
+
 NFP_API int nfp_pack(
     int part_count,
     const int* part_vertex_counts,
@@ -351,76 +443,35 @@ NFP_API int nfp_pack(
         !out_sheet_id)
         return -1;
 
-    if (columns < 1)
-        columns = 1;
-
-    const bool distanceMode = max_width > 0;
-
-    double x = 0;
-    double y = 0;
-    double rowH = 0;
-    int col = 0;
+    Rows rows(
+        columns,
+        gap_x,
+        gap_y,
+        max_width
+    );
     int k = 0;
-    size_t cur = 0;
 
     for (int i = 0; i < part_count; i++) {
-        const int nv = part_vertex_counts[i];
-        double minx = 0;
-        double miny = 0;
-        double maxx = 0;
-        double maxy = 0;
-
-        for (int v = 0; v < nv; v++) {
-            const double px = part_xy[cur + 2 * v];
-            const double py = part_xy[cur + 2 * v + 1];
-
-            if (v == 0) {
-                minx = maxx = px;
-                miny = maxy = py;
-            } else {
-                minx = std::min(minx, px);
-                maxx = std::max(maxx, px);
-                miny = std::min(miny, py);
-                maxy = std::max(maxy, py);
-            }
-        }
-
-        cur += static_cast<size_t>(nv) * 2;
-        const double w = maxx - minx;
-        const double h = maxy - miny;
-
-        int q;
+        const PartExtent box = extentOf(part_xy, part_vertex_counts[i]);
+        part_xy += static_cast<ptrdiff_t>(part_vertex_counts[i]) * 2;
+        int copies = 1;
 
         if (part_quantities && part_quantities[i] > 0)
-            q = part_quantities[i];
-        else
-            q = 1;
+            copies = part_quantities[i];
 
-        for (int c = 0; c < q; c++) {
-            // distance mode: wrap BEFORE placing if this part would overflow the row
-            if (distanceMode && col > 0 && (x + w) > max_width) {
-                col = 0;
-                x = 0;
-                y += rowH + gap_y;
-                rowH = 0;
-            }
-
-            out_tx[k] = x - minx; // land the part's min corner at (x, y)
-            out_ty[k] = y - miny;
+        for (int c = 0; c < copies; c++, k++) {
+            double x;
+            double y;
+            rows.place(
+                box.maxx - box.minx,
+                box.maxy - box.miny,
+                x,
+                y
+            );
+            out_tx[k] = x - box.minx;
+            out_ty[k] = y - box.miny;
             out_angle[k] = 0.0;
             out_sheet_id[k] = 0;
-            k++;
-            x += w + gap_x;
-            rowH = std::max(rowH, h);
-            col++;
-
-            // array mode: wrap AFTER a fixed number of columns
-            if (!distanceMode && col >= columns) {
-                col = 0;
-                x = 0;
-                y += rowH + gap_y;
-                rowH = 0;
-            }
         }
     }
 
@@ -439,20 +490,17 @@ NFP_API int nfp_offset_polygon(
         return -1;
 
     const double SCALE = 1e7;
+
+    if (vertex_count > 1 && xy[2 * vertex_count - 2] == xy[0] && xy[2 * vertex_count - 1] == xy[1])
+        vertex_count--; // the first point again
+
     Clipper2Lib::Path64 ring;
-    ring.reserve(vertex_count);
 
-    for (int i = 0; i < vertex_count; i++) {
-        // skip a duplicated closing vertex
-        if (i == vertex_count - 1 && vertex_count > 1 && xy[2 * i] == xy[0] &&
-            xy[2 * i + 1] == xy[1])
-            break;
-
+    for (int i = 0; i < vertex_count; i++)
         ring.emplace_back(
             static_cast<int64_t>(std::llround(xy[2 * i] * SCALE)),
             static_cast<int64_t>(std::llround(xy[2 * i + 1] * SCALE))
         );
-    }
 
     if (ring.size() < 3)
         return -1;
@@ -543,6 +591,58 @@ int eng_next_code(const char*& p) {
 
     return code;
 }
+
+using Stroke = std::vector<std::pair<double, double>>;
+
+// The strokes of a text, its first line on y = 0. `spacing` = gap between glyphs per height.
+std::vector<Stroke> eng_strokes(
+    const EngFont& f,
+    const char* text,
+    double height,
+    double spacing
+) {
+    const double lineHeight = 1.4;
+    const int fallback = eng_glyph_index(f, 0); // the empty box
+    std::vector<Stroke> strokes;
+    double x = 0;
+    double y = 0;
+
+    while (*text != '\0') {
+        const int code = eng_next_code(text);
+
+        if (code == '\n') {
+            x = 0;
+            y -= lineHeight * height;
+            continue;
+        }
+
+        int glyph = eng_glyph_index(f, code);
+
+        if (glyph < 0)
+            glyph = fallback;
+
+        if (glyph < 0) {
+            x += (0.5 + spacing) * height;
+            continue;
+        }
+
+        x -= f.g_start[glyph] * height; // left bearing
+
+        for (int s = f.g_s0[glyph]; s < f.g_s0[glyph] + f.g_ns[glyph]; ++s) {
+            const float* pts = f.pts + 2 * f.stroke_off[s];
+            Stroke stroke;
+
+            for (int k = 0; k < f.stroke_n[s]; ++k)
+                stroke.emplace_back(x + pts[2 * k] * height, y + pts[2 * k + 1] * height);
+
+            strokes.push_back(std::move(stroke));
+        }
+
+        x += f.g_end[glyph] * height + spacing * height;
+    }
+
+    return strokes;
+}
 } // namespace
 
 NFP_API int nfp_text_to_polylines(
@@ -562,86 +662,35 @@ NFP_API int nfp_text_to_polylines(
     if (!text)
         return 0;
 
-    const EngFont& f = (font == 1) ? eng_bold_font : eng_regular_font;
-    double H_SPACING;
-
     if (spacing < 0)
-        H_SPACING = 0.1;
-    else
-        H_SPACING = spacing;
+        spacing = 0.1;
 
-    const double V_SPACING = 1.4;
-    const int nul = eng_glyph_index(f, 0); // fallback glyph (NULL box)
+    const EngFont& f = (font == 1) ? eng_bold_font : eng_regular_font;
+    const std::vector<Stroke> strokes = eng_strokes(
+        f,
+        text,
+        height,
+        spacing
+    );
+    int points = 0;
 
-    // First pass: lay everything out into temp strokes (so we can size + then fill).
-    std::vector<std::vector<std::pair<double, double>>> strokes;
-    double x = 0;
-    double y = 0;
-
-    for (const char* p = text; *p != '\0';) {
-        const int code = eng_next_code(p);
-
-        if (code == '\n') {
-            x = 0;
-            y -= V_SPACING * height;
-            continue;
-        }
-
-        int gi = eng_glyph_index(f, code);
-
-        if (gi < 0)
-            gi = nul;
-
-        if (gi < 0) {
-            x += (0.5 + H_SPACING) * height;
-            continue;
-        }
-
-        x -= f.g_start[gi] * height; // left bearing
-        const int s0 = f.g_s0[gi];
-        const int ns = f.g_ns[gi];
-
-        for (int s = 0; s < ns; ++s) {
-            const int off = f.stroke_off[s0 + s];
-            const int np = f.stroke_n[s0 + s];
-            std::vector<std::pair<double, double>> poly;
-            poly.reserve(np);
-
-            for (int k = 0; k < np; ++k)
-                poly.emplace_back(
-                    x + f.pts[2 * (off + k)] * height, y + f.pts[2 * (off + k) + 1] * height
-                );
-
-            strokes.push_back(std::move(poly));
-        }
-
-        x += f.g_end[gi] * height + H_SPACING * height;
-    }
-
-    int total_points = 0;
-
-    for (std::vector<std::pair<double, double>>& s : strokes)
-        total_points += static_cast<int>(s.size());
-
-    if (out_total_points)
-        *out_total_points = total_points;
-
-    // Fill caller buffers with whatever fits (the example sizes them generously).
-    int written_xy = 0;
-
+    // The arrays of the caller take what fits.
     for (size_t s = 0; s < strokes.size(); ++s) {
         if (static_cast<int>(s) < max_strokes && out_stroke_vertex_counts)
             out_stroke_vertex_counts[s] = static_cast<int>(strokes[s].size());
 
-        for (std::pair<double, double>& pt : strokes[s]) {
-            if (written_xy < max_points && out_xy) {
-                out_xy[2 * written_xy] = pt.first;
-                out_xy[2 * written_xy + 1] = pt.second;
+        for (const std::pair<double, double>& p : strokes[s]) {
+            if (points < max_points && out_xy) {
+                out_xy[2 * points] = p.first;
+                out_xy[2 * points + 1] = p.second;
             }
 
-            ++written_xy;
+            ++points;
         }
     }
+
+    if (out_total_points)
+        *out_total_points = points;
 
     return static_cast<int>(strokes.size());
 }

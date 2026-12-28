@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 #include "Point.h"
@@ -74,12 +75,178 @@ inline double tolerance(const std::vector<Point>& pts, double jobCap) {
     return t;
 }
 
-inline std::vector<Point> simplify(const std::vector<Point>& input, double tol) {
-    std::vector<Point> P = input;
+/// The moves on one counter-clockwise outline.
+class Simplifier {
+public:
+    Simplifier(std::vector<Point> outline, double tol, double eps)
+        : P_(std::move(outline)), err_(P_.size(), 0.0), tol_(tol), eps_(eps) {
+    }
 
-    if (P.size() < 5 || !(tol > 0))
+    std::vector<Point> run() {
+        while (P_.size() > 4) {
+            const Move move = cheapest();
+
+            if (move.kind == Move::none)
+                break;
+
+            // the area added by the move must not swallow another vertex (keeps the outline simple)
+            if (isClear(move))
+                apply(move);
+            else // ruled out by charging the vertex; ends when nothing is admissible
+                err_[move.i] = tol_ * 2;
+        }
+
+        return std::move(P_);
+    }
+
+private:
+    struct Move {
+        enum Kind {
+            none,
+            fill,
+            collapse,
+        };
+
+        Kind kind = none;
+        size_t i = 0;
+        double err = 0;
+        Point corner; // collapse: the new corner
+    };
+
+    size_t next(size_t i) const {
+        return (i + 1) % P_.size();
+    }
+
+    size_t previous(size_t i) const {
+        return (i + P_.size() - 1) % P_.size();
+    }
+
+    Move cheapest() const {
+        Move best;
+        best.err = tol_;
+
+        for (size_t i = 0; i < P_.size(); i++) {
+            const Point& a = P_[previous(i)];
+            const Point& b = P_[i];
+            const Point& c = P_[next(i)];
+
+            if (cross(a, b, c) <= eps_) { // concave or straight: fill
+                const double e = distToLine(b, a, c) + err_[i];
+
+                if (e <= best.err) {
+                    best.kind = Move::fill;
+                    best.i = i;
+                    best.err = e;
+                }
+
+                continue;
+            }
+
+            Point X;
+
+            if (!meeting(i, X))
+                continue;
+
+            const double e = distToLine(X, b, c) + std::max(err_[i], err_[next(i)]);
+
+            if (e < best.err)
+                best = {Move::collapse,
+                    i,
+                    e,
+                    X};
+        }
+
+        return best;
+    }
+
+    // Where the neighbours of the edge from vertex i to the next meet, beyond both its ends. Vertex
+    // i is convex.
+    bool meeting(size_t i, Point& X) const {
+        const Point& a = P_[previous(i)];
+        const Point& b = P_[i];
+        const Point& c = P_[next(i)];
+        const Point& d = P_[next(next(i))];
+
+        if (cross(b, c, d) <= eps_)
+            return false;
+
+        const double rx = b.x - a.x;
+        const double ry = b.y - a.y;
+        const double sx = c.x - d.x;
+        const double sy = c.y - d.y;
+        const double den = rx * sy - ry * sx;
+
+        if (std::fabs(den) <=
+            1e-14 * (std::fabs(rx) + std::fabs(ry)) * (std::fabs(sx) + std::fabs(sy)))
+            return false;
+
+        const double t = ((d.x - a.x) * sy - (d.y - a.y) * sx) / den;
+        const double u = ((d.x - a.x) * ry - (d.y - a.y) * rx) / den;
+
+        if (t <= 1.0 || u <= 1.0)
+            return false;
+
+        X = Point(a.x + t * rx, a.y + t * ry);
+
+        return true;
+    }
+
+    // No vertex inside the triangle that the move adds?
+    bool isClear(const Move& move) const {
+        const size_t in = next(move.i);
+        size_t from = move.i;
+        Point tip = move.corner;
+        Point last = P_[in];
+
+        if (move.kind == Move::fill) {
+            from = previous(move.i);
+            tip = P_[in];
+            last = P_[move.i];
+        }
+
+        for (size_t k = 0; k < P_.size(); k++)
+            if (k != from && k != move.i && k != in &&
+                inTriangle(
+                    P_[k],
+                    P_[from],
+                    tip,
+                    last,
+                    eps_
+                ))
+                return false;
+
+        return true;
+    }
+
+    void apply(const Move& move) {
+        const size_t in = next(move.i);
+        size_t gone = in;
+
+        if (move.kind == Move::fill) {
+            const size_t ip = previous(move.i);
+            err_[ip] = std::max(err_[ip], move.err);
+            err_[in] = std::max(err_[in], move.err);
+            gone = move.i;
+        } else {
+            P_[move.i] = move.corner;
+            err_[move.i] = move.err;
+        }
+
+        P_.erase(P_.begin() + gone);
+        err_.erase(err_.begin() + gone);
+    }
+
+    std::vector<Point> P_;
+    std::vector<double> err_; // how far each vertex may already lie from the given outline
+    const double tol_;
+    const double eps_; // cross products up to here count as straight
+};
+
+inline std::vector<Point> simplify(const std::vector<Point>& input, double tol) {
+    if (input.size() < 5 || !(tol > 0))
         return input;
 
+    std::vector<Point> P = input;
     double area = 0;
 
     for (size_t i = 0, j = P.size() - 1; i < P.size(); j = i++)
@@ -90,128 +257,7 @@ inline std::vector<Point> simplify(const std::vector<Point>& input, double tol) 
     if (!ccw)
         std::reverse(P.begin(), P.end());
 
-    std::vector<double> err(P.size(), 0.0);
-    const double eps = 1e-12 * std::fabs(area);
-
-    for (;;) {
-        const size_t n = P.size();
-
-        if (n <= 4)
-            break;
-
-        // cheapest admissible move
-        int bestKind = 0;
-        size_t bestI = 0;
-        double bestErr = tol;
-        Point bestX;
-
-        for (size_t i = 0; i < n; i++) {
-            const size_t ip = (i + n - 1) % n;
-            const size_t in = (i + 1) % n;
-            const size_t inn = (i + 2) % n;
-            const Point& a = P[ip];
-            const Point& b = P[i];
-            const Point& c = P[in];
-            const Point& d = P[inn];
-            const double cb = cross(a, b, c);
-
-            if (cb <= eps) { // concave or straight: fill
-                const double e = distToLine(b, a, c) + err[i];
-
-                if (e <= bestErr) {
-                    bestKind = 1;
-                    bestI = i;
-                    bestErr = e;
-                }
-
-                continue;
-            }
-
-            if (cross(b, c, d) <= eps)
-                continue; // collapse needs two convex ends
-
-            // meeting point of line(a, b) and line(d, c), beyond b and beyond c
-            const double rx = b.x - a.x;
-            const double ry = b.y - a.y;
-            const double sx = c.x - d.x;
-            const double sy = c.y - d.y;
-            const double den = rx * sy - ry * sx;
-
-            if (std::fabs(den) <=
-                1e-14 * (std::fabs(rx) + std::fabs(ry)) * (std::fabs(sx) + std::fabs(sy)))
-                continue;
-
-            const double t = ((d.x - a.x) * sy - (d.y - a.y) * sx) / den;
-            const double u = ((d.x - a.x) * ry - (d.y - a.y) * rx) / den;
-
-            if (t <= 1.0 || u <= 1.0)
-                continue;
-
-            const Point X(a.x + t * rx, a.y + t * ry);
-            const double e = distToLine(X, b, c) + std::max(err[i], err[in]);
-
-            if (e < bestErr) {
-                bestKind = 2;
-                bestI = i;
-                bestErr = e;
-                bestX = X;
-            }
-        }
-
-        if (!bestKind)
-            break;
-
-        const size_t i = bestI;
-        const size_t ip = (i + n - 1) % n;
-        const size_t in = (i + 1) % n;
-        // the area added by the move must not swallow another vertex (keeps the outline simple)
-        bool clear = true;
-
-        if (bestKind == 1) {
-            for (size_t k = 0; k < n && clear; k++)
-                if (k != ip && k != i && k != in &&
-                    inTriangle(
-                        P[k],
-                        P[ip],
-                        P[in],
-                        P[i],
-                        eps
-                    ))
-                    clear = false;
-        } else {
-            for (size_t k = 0; k < n && clear; k++)
-                if (k != i && k != in &&
-                    inTriangle(
-                        P[k],
-                        P[i],
-                        bestX,
-                        P[in],
-                        eps
-                    ))
-                    clear = false;
-        }
-
-        if (!clear) {
-            // rule this move out by charging the vertex; the loop ends when nothing is admissible
-            err[i] = tol * 2;
-            continue;
-        }
-
-        if (bestKind == 1) {
-            err[ip] = std::max(err[ip], bestErr);
-            err[in] = std::max(err[in], bestErr);
-            P.erase(P.begin() + i);
-            err.erase(err.begin() + i);
-        } else {
-            P[i] = bestX;
-            err[i] = bestErr;
-            P.erase(P.begin() + in);
-            err.erase(err.begin() + in);
-        }
-    }
-
-    if (P.size() < 3)
-        return input;
+    P = Simplifier(std::move(P), tol, 1e-12 * std::fabs(area)).run();
 
     if (!ccw)
         std::reverse(P.begin(), P.end());

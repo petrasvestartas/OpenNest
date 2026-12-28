@@ -337,6 +337,37 @@ void NestingContext::ReorderSheets() {
     }
 }
 
+namespace {
+std::shared_ptr<NFP> outlineCopy(const NFP& given) {
+    std::shared_ptr<NFP> copy = std::make_shared<NFP>();
+    copy->Id = given.Id;
+    copy->source = given.source;
+    copy->Points = given.Points;
+    copy->exactFlags = given.exactFlags;
+
+    return copy;
+}
+
+std::shared_ptr<NFP> deepCopy(const NFP& given) {
+    std::shared_ptr<NFP> copy = outlineCopy(given);
+    copy->rotationCount = given.rotationCount;
+    copy->ownAngles = given.ownAngles;
+
+    for (const std::shared_ptr<NFP>& child : given.children)
+        copy->children.push_back(outlineCopy(*child));
+
+    return copy;
+}
+
+bool allPlaced(const NestingContext& context) {
+    for (const std::shared_ptr<NFP>& p : context.Polygons)
+        if (!p->fitted() || !p->sheet)
+            return false;
+
+    return true;
+}
+} // namespace
+
 NestingContext NestingContext::RunParallelSeeds(
     const std::vector<std::shared_ptr<NFP>>& polygons,
     const std::vector<std::shared_ptr<NFP>>& sheets,
@@ -349,136 +380,78 @@ NestingContext NestingContext::RunParallelSeeds(
 ) {
     // Set static Config once for offset tree helpers (all seeds share same base params)
     NestingEngine::Config = baseConfig;
-
     std::vector<std::unique_ptr<NestingContext>> contexts(numSeeds);
-    std::mutex progressMutex;
 
     // Initialize all contexts (serial — offset tree helpers use static Config)
     for (int s = 0; s < numSeeds; s++) {
         contexts[s] = std::make_unique<NestingContext>();
 
-        // Deep copy polygons
-        for (const std::shared_ptr<NFP>& p : polygons) {
-            std::shared_ptr<NFP> clone = std::make_shared<NFP>();
-            clone->Id = p->Id;
-            clone->source = p->source;
-            clone->Points = p->Points;
-            clone->exactFlags = p->exactFlags;
-            clone->rotationCount = p->rotationCount;
-            clone->ownAngles = p->ownAngles;
+        for (const std::shared_ptr<NFP>& p : polygons)
+            contexts[s]->Polygons.push_back(deepCopy(*p));
 
-            for (std::shared_ptr<NFP>& child : p->children) {
-                std::shared_ptr<NFP> cc = std::make_shared<NFP>();
-                cc->Id = child->Id;
-                cc->source = child->source;
-                cc->Points = child->Points;
-                cc->exactFlags = child->exactFlags;
-                clone->children.push_back(cc);
-            }
-
-            contexts[s]->Polygons.push_back(clone);
-        }
-
-        // Deep copy sheets
-        for (const std::shared_ptr<NFP>& sh : sheets) {
-            std::shared_ptr<NFP> clone = std::make_shared<NFP>();
-            clone->Id = sh->Id;
-            clone->source = sh->source;
-            clone->Points = sh->Points;
-            clone->exactFlags = sh->exactFlags;
-
-            for (std::shared_ptr<NFP>& child : sh->children) {
-                std::shared_ptr<NFP> cc = std::make_shared<NFP>();
-                cc->Id = child->Id;
-                cc->source = child->source;
-                cc->Points = child->Points;
-                cc->exactFlags = child->exactFlags;
-                clone->children.push_back(cc);
-            }
-
-            contexts[s]->Sheets.push_back(clone);
-        }
+        for (const std::shared_ptr<NFP>& sheet : sheets)
+            contexts[s]->Sheets.push_back(deepCopy(*sheet));
 
         contexts[s]->ReorderSheets();
-
-        // Per-seed config with unique seed
         contexts[s]->config = baseConfig;
         contexts[s]->config.seed = s * 1000 + 42;
-
         contexts[s]->StartNest();
     }
 
-    // Run all seeds in parallel
+    std::mutex progressMutex;
+    const auto runSeed = [&](int s) {
+        NestingEngine::Config = baseConfig;
+        NestingContext& context = *contexts[s];
+        double bestFit = std::numeric_limits<double>::infinity();
+        int stagnant = 0;
+
+        for (int i = 0; i < iterationsPerSeed; i++) {
+            if (shouldStop && shouldStop())
+                break;
+
+            context.NestIterate(iterationsPerSeed);
+
+            if (progressCallback) {
+                std::lock_guard<std::mutex> lock(progressMutex);
+                progressCallback(s, context.Iterations, context);
+            }
+
+            if (stagnationGens <= 0)
+                continue;
+
+            double f = bestFit;
+
+            if (context.HasCurrent())
+                f = context.Current().fitness.value_or(bestFit);
+
+            if (f + 1e-9 < bestFit) {
+                bestFit = f;
+                stagnant = 0;
+            } else {
+                ++stagnant;
+            }
+
+            if (stagnant >= stagnationGens && allPlaced(context))
+                break;
+        }
+    };
     std::vector<std::thread> threads;
 
-    for (int s = 0; s < numSeeds; s++) {
-        threads.emplace_back([&contexts, s, iterationsPerSeed, &progressCallback, &progressMutex,
-                                 &shouldStop, stagnationGens, &baseConfig]() {
-            NestingEngine::Config = baseConfig;
-            double bestFit = std::numeric_limits<double>::infinity();
-            int stagnant = 0;
-            const int total = static_cast<int>(contexts[s]->Polygons.size());
-            for (int i = 0; i < iterationsPerSeed; i++) {
-                if (shouldStop && shouldStop())
-                    break;
-                contexts[s]->NestIterate(iterationsPerSeed);
-                if (progressCallback) {
-                    std::lock_guard<std::mutex> lock(progressMutex);
-                    progressCallback(s, contexts[s]->Iterations, *contexts[s]);
-                }
-                if (stagnationGens > 0) {
-                    double f;
-
-                    if (contexts[s]->HasCurrent())
-                        f = contexts[s]->Current().fitness.value_or(bestFit);
-                    else
-                        f = bestFit;
-
-                    if (f + 1e-9 < bestFit) {
-                        bestFit = f;
-                        stagnant = 0;
-                    } else
-                        ++stagnant;
-                    int placed = 0;
-                    for (const std::shared_ptr<NFP>& p : contexts[s]->Polygons)
-                        if (p->fitted() && p->sheet)
-                            ++placed;
-                    if (stagnant >= stagnationGens && placed == total)
-                        break;
-                }
-            }
-        });
-    }
+    for (int s = 0; s < numSeeds; s++)
+        threads.emplace_back(runSeed, s);
 
     for (std::thread& t : threads)
         t.join();
 
-    // Find best context
-    int bestIdx = 0;
+    int best = 0;
 
-    for (int s = 1; s < numSeeds; s++) {
-        if (!contexts[s]->HasCurrent())
-            continue;
+    for (int s = 1; s < numSeeds; s++)
+        if (contexts[s]->HasCurrent() &&
+            (!contexts[best]->HasCurrent() ||
+                better(contexts[s]->Current(), contexts[best]->Current())))
+            best = s;
 
-        if (!contexts[bestIdx]->HasCurrent() ||
-            better(contexts[s]->Current(), contexts[bestIdx]->Current())) {
-            bestIdx = s;
-        }
-    }
-
-    // Return copy of best context
-    NestingContext result;
-    result.Polygons = std::move(contexts[bestIdx]->Polygons);
-    result.Sheets = std::move(contexts[bestIdx]->Sheets);
-    result.config = contexts[bestIdx]->config;
-    result.SheetsNotUsed = contexts[bestIdx]->SheetsNotUsed;
-    result.MaterialUtilization = contexts[bestIdx]->MaterialUtilization;
-    result.PlacedPartsCount = contexts[bestIdx]->PlacedPartsCount;
-    result.Iterations = contexts[bestIdx]->Iterations;
-    result.current = contexts[bestIdx]->Current();
-    result.hasCurrent = contexts[bestIdx]->HasCurrent();
-
-    return result;
+    return std::move(*contexts[best]);
 }
 
 } // namespace nest

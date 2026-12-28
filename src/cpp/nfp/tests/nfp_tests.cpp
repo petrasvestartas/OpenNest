@@ -503,8 +503,7 @@ static void test_outline_sums_are_those_of_clipper2() {
                 p.push_back(Point64(std::llround(r * std::cos(t)), std::llround(r * std::sin(t))));
             }
 
-        size_t lines = 0;
-        CHECK(clipfast::convolution(notched[0], notched[1], &lines).empty() && lines > 0);
+        CHECK(clipfast::Convolution(notched[0], notched[1]).dense());
         check(notched[0], notched[1], true);
     }
 

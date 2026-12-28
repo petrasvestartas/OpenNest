@@ -1979,7 +1979,7 @@ struct Geometry::Impl {
             for (Clipper2Lib::Path64 ring : ground) {
                 const bool outer = Area(ring) > 0;
                 std::reverse(ring.begin(), ring.end());
-                const Paths64 loops = nest::clipfast::convolution(ring, reflected);
+                const Paths64 loops = nest::clipfast::Convolution(ring, reflected).loops();
                 const Paths64 part = Union(loops, outer ? FillRule::Negative : FillRule::NonZero);
                 (outer ? inside : holes)
                     .insert((outer ? inside : holes).end(), part.begin(), part.end());

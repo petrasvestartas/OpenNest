@@ -135,126 +135,121 @@ std::vector<NFP> NestingEngine::polygonOffsetDeepNest(const NFP& polygon, double
     return result;
 }
 
-NFP NestingEngine::simplifyFunction(const NFP& polygon, bool inside, const NestConfig& config) {
-    // Vertex-reduction tolerance of the non-exact path. 4 x curveTolerance is an ABSOLUTE length
-    // (2.88 at the default), which fills the notches of small parts and of models drawn in metres,
-    // so it is capped by the outline's own size (0.5 % of its bounding-box diagonal) and by the
-    // job (NestConfig::simplifyCap: a fraction of the smallest part, so a notch that another part
-    // can enter stays open). Parts in millimetres with a diagonal above 576 are unchanged.
-    double tolerance = 4 * config.curveTolerance;
+namespace {
+// Vertex-reduction tolerance of the non-exact path. 4 x curveTolerance is an ABSOLUTE length (2.88
+// at the default), which fills the notches of small parts and of models drawn in metres, so it is
+// capped by the outline's own size (0.5 % of its bounding-box diagonal) and by the job
+// (NestConfig::simplifyCap: a fraction of the smallest part, so a notch that another part can enter
+// stays open). Parts in millimetres with a diagonal above 576 are unchanged.
+double reductionTolerance(const NFP& polygon, const NestConfig& config) {
+    const double tolerance = 4 * config.curveTolerance;
 
-    if (!config.absoluteSimplifyTolerance) {
-        PolygonBounds bb = GeometryUtil::getPolygonBounds(polygon);
-        const double diag = std::sqrt(bb.width * bb.width + bb.height * bb.height);
+    if (config.absoluteSimplifyTolerance)
+        return tolerance;
 
-        if (diag > 0)
-            tolerance = std::min(tolerance, 0.005 * diag);
+    double capped = tolerance;
+    const PolygonBounds bb = GeometryUtil::getPolygonBounds(polygon);
+    const double diag = std::sqrt(bb.width * bb.width + bb.height * bb.height);
 
-        if (config.simplifyCap > 0)
-            tolerance = std::min(tolerance, config.simplifyCap);
+    if (diag > 0)
+        capped = std::min(capped, 0.005 * diag);
+
+    if (config.simplifyCap > 0)
+        capped = std::min(capped, config.simplifyCap);
+
+    return capped;
+}
+
+// Douglas-Peucker on a closed outline; the ends of long edges stay.
+NFP fewerPoints(const NFP& outline, double tolerance) {
+    NFP copy;
+
+    for (int i = 0; i < outline.length(); i++)
+        copy.AddPoint(Point(outline[i].x, outline[i].y));
+
+    copy.push(copy[0]);
+    const double longEdge = 10 * tolerance * 10 * tolerance; // squared
+    std::vector<bool> keep(copy.length(), false);
+
+    for (int i = 0; i < copy.length() - 1; i++) {
+        const double dx = copy[i + 1].x - copy[i].x;
+        const double dy = copy[i + 1].y - copy[i].y;
+
+        if (dx * dx + dy * dy > longEdge) {
+            keep[i] = true;
+            keep[i + 1] = true;
+        }
     }
 
-    double fixedTolerance = 10 * tolerance * 10 * tolerance;
+    NFP simple = Simplify::simplify(
+        copy,
+        tolerance,
+        true,
+        keep
+    );
 
+    if (simple.length() > 0)
+        simple.Points.pop_back();
+
+    return simple;
+}
+
+// The outline with the largest area, empty when there is none.
+NFP largestOutline(const std::vector<NFP>& outlines) {
+    NFP best;
+    double bestArea = -1;
+
+    for (const NFP& o : outlines) {
+        const double a = std::fabs(GeometryUtil::polygonArea(o));
+
+        if (a > bestArea) {
+            bestArea = a;
+            best = o;
+        }
+    }
+
+    return best;
+}
+} // namespace
+
+NFP NestingEngine::simplifyFunction(const NFP& polygon, bool inside, const NestConfig& config) {
     // Whole-part convex hull: only when the caller asks for it explicitly (NestConfig::simplify).
     // Never set by a search option or a speed shortcut; the C API ignores its field of that name.
-    std::shared_ptr<NFP> hull;
-
-    if (config.simplify)
-        hull = NfpWorker::getHull(polygon);
-    else
-        hull = nullptr;
-
     if (config.simplify) {
-        if (hull && hull->length() > 0) {
+        const std::shared_ptr<NFP> hull = NfpWorker::getHull(polygon);
+
+        if (hull && hull->length() > 0)
             return *hull;
-        }
 
         return polygon;
     }
 
-    // The original aggressive path (Douglas-Peucker + polygonOffset + "selective reversal")
-    // corrupted concave parts (chopped chunks off, moved the reference vertex). We keep the
-    // shape-preserving part: clean + Douglas-Peucker vertex reduction (needed for speed — raw
-    // organic curves make NFPs slow), and SKIP the buggy reversal — but we MUST keep the
-    // CONSERVATIVE offset the C# engine relies on. Douglas-Peucker moves the outline INWARD by up
-    // to `tolerance`; without compensating, at spacing 0 the NFP is non-conservative and parts
-    // overlap by up to `tolerance`. So we dilate the simplified outline OUTWARD by `tolerance`
-    // (parts) / erode INWARD (sheets) so it ENCLOSES the real part — exactly like C#
-    // simplifyFunction (minus the optimization), giving no overlap at spacing 0. Exact NFP mode:
-    // nest the full-resolution part (no vertex reduction, no dilation). The NFP then guarantees
-    // non-collision directly and parts pack touching (no gap, tightest) — at higher cost.
-    if (config.exactNfp) {
-        NFP cleaned = cleanPolygon2(polygon, false);
+    // Exact NFP mode: nest the full-resolution part (no vertex reduction, no dilation). The NFP
+    // then guarantees non-collision directly and parts pack touching (no gap, tightest) — at higher
+    // cost.
+    const NFP cleaned = cleanPolygon2(polygon, !config.exactNfp);
 
-        if (cleaned.length() < 3)
-            return polygon;
+    if (cleaned.length() < 3)
+        return polygon;
 
+    if (config.exactNfp)
         return withoutSmallSteps(cleaned, inside, config.curveTolerance);
-    }
 
-    {
-        NFP cleanedEarly = cleanPolygon2(polygon);
+    // Raw organic curves make NFPs slow, so the outline gets fewer points. That moves it INWARD by
+    // up to `tolerance`; at spacing 0 parts would overlap by as much. So the reduced outline is
+    // dilated OUTWARD by `tolerance` (parts) or eroded INWARD (sheets) and ENCLOSES the real part.
+    const double tolerance = reductionTolerance(polygon, config);
+    const NFP simple = cleanPolygon2(fewerPoints(cleaned, tolerance));
 
-        if (cleanedEarly.length() < 3)
-            return polygon;
+    if (simple.length() < 3)
+        return cleaned;
 
-        NFP copy;
+    const NFP best = largestOutline(polygonOffsetDeepNest(simple, inside ? -tolerance : tolerance));
 
-        for (int i = 0; i < cleanedEarly.length(); i++)
-            copy.AddPoint(Point(cleanedEarly[i].x, cleanedEarly[i].y));
+    if (best.length() < 3)
+        return simple;
 
-        copy.push(copy[0]);
-
-        std::vector<bool> markedFlags(copy.length(), false);
-
-        for (int i = 0; i < copy.length() - 1; i++) {
-            double dx = copy[i + 1].x - copy[i].x;
-            double dy = copy[i + 1].y - copy[i].y;
-
-            if (dx * dx + dy * dy > fixedTolerance) {
-                markedFlags[i] = true;
-                markedFlags[i + 1] = true;
-            }
-        }
-
-        NFP simpleDP = Simplify::simplify(
-            copy,
-            tolerance,
-            true,
-            markedFlags
-        );
-
-        if (simpleDP.length() > 0)
-            simpleDP.Points.pop_back();
-
-        simpleDP = cleanPolygon2(simpleDP);
-
-        if (simpleDP.length() < 3)
-            return cleanedEarly;
-
-        // Conservative offset so the simplified outline encloses the original (no overlap at
-        // spacing 0).
-        std::vector<NFP> offsets = polygonOffsetDeepNest(simpleDP, inside ? -tolerance : tolerance);
-        NFP best;
-        double bestArea = -1;
-        bool hasBest = false;
-
-        for (NFP& o : offsets) {
-            double a = std::fabs(GeometryUtil::polygonArea(o));
-
-            if (a > bestArea) {
-                bestArea = a;
-                best = o;
-                hasBest = true;
-            }
-        }
-
-        if (!hasBest || best.length() < 3)
-            return simpleDP;
-
-        return best;
-    }
+    return best;
 }
 
 void NestingEngine::offsetTree(

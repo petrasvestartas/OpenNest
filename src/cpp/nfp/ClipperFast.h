@@ -33,50 +33,33 @@ using Clipper2Lib::Paths64;
 
 using Clipper2Lib::Point64;
 
-/// Drops repeated points and makes the outline counter-clockwise. False when it crosses or touches
-/// itself.
-inline bool simpleOutline(Path64& p, bool& convex) {
-    using Clipper2Lib::CrossProductSign;
+/// What the corners of a counter-clockwise outline say about it.
+enum class Turns {
+    back,  // it runs back over itself somewhere
+    once,  // convex and round once
+    other, // anything else
+};
 
-    p.erase(std::unique(p.begin(), p.end()), p.end());
-
-    while (p.size() > 1 && p.front() == p.back())
-        p.pop_back();
-
+inline Turns turnsOf(const Path64& p) {
     const size_t n = p.size();
-
-    if (n < 3)
-        return false;
-
-    if (Clipper2Lib::Area(p) < 0)
-        std::reverse(p.begin(), p.end());
-
     int way = 0;
     int first = 0;
     int changes = 0; // how often the outline turns from right to left or back
-    convex = true;
+    bool convex = true;
 
     for (size_t i = 0; i < n; i++) {
         const Point64& a = p[i];
         const Point64& b = p[(i + 1) % n];
         const Point64& c = p[(i + 2) % n];
-        const int s = CrossProductSign(a, b, c);
-        int x;
-
-        if (b.x > a.x)
-            x = 1;
-        else if (b.x < a.x)
-            x = -1;
-        else
-            x = 0;
+        const int s = Clipper2Lib::CrossProductSign(a, b, c);
+        const int x = (b.x > a.x) - (b.x < a.x);
 
         if (s < 0)
             convex = false;
 
-        if (s == 0 &&
-            ((b.x > a.x && c.x < b.x) || (b.x < a.x && c.x > b.x) || // turns back on itself
-                (b.y > a.y && c.y < b.y) || (b.y < a.y && c.y > b.y)))
-            return false;
+        if (s == 0 && ((b.x > a.x && c.x < b.x) || (b.x < a.x && c.x > b.x) ||
+                          (b.y > a.y && c.y < b.y) || (b.y < a.y && c.y > b.y)))
+            return Turns::back;
 
         if (x && way && x != way)
             changes++;
@@ -92,9 +75,14 @@ inline bool simpleOutline(Path64& p, bool& convex) {
         changes++;
 
     if (convex && changes == 2)
-        return true; // goes round once
+        return Turns::once;
 
-    convex = false;
+    return Turns::other;
+}
+
+/// Do two edges of the outline that are no neighbours meet?
+inline bool meetsItself(const Path64& p) {
+    using Clipper2Lib::CrossProductSign;
 
     struct Edge {
         int64_t x0;
@@ -104,6 +92,7 @@ inline bool simpleOutline(Path64& p, bool& convex) {
         size_t i;
     };
 
+    const size_t n = p.size();
     std::vector<Edge> e(n);
 
     for (size_t i = 0; i < n; i++) {
@@ -138,81 +127,194 @@ inline bool simpleOutline(Path64& p, bool& convex) {
 
             if (CrossProductSign(a, b, c) * CrossProductSign(a, b, d) <= 0 &&
                 CrossProductSign(c, d, a) * CrossProductSign(c, d, b) <= 0)
-                return false;
+                return true;
         }
 
-    return true;
+    return false;
 }
 
-/// The convolution of two outlines from simpleOutline, as closed lines. With `dense`: when a union
-/// of the lines would be slow, for outlines that are notches all over, only their number is put
-/// there and nothing returned.
-inline Paths64 convolution(const Path64& A, const Path64& B, size_t* dense = nullptr) {
-    const size_t n = A.size();
-    const size_t m = B.size();
-    // All edges in the order of their directions. Of equal directions those of A come second.
-    std::vector<Point64> dir(n + m);
+/// Drops repeated points and makes the outline counter-clockwise. False when it crosses or touches
+/// itself.
+inline bool simpleOutline(Path64& p, bool& convex) {
+    p.erase(std::unique(p.begin(), p.end()), p.end());
 
-    for (size_t i = 0; i < n; i++)
-        dir[i] = A[(i + 1) % n] - A[i];
+    while (p.size() > 1 && p.front() == p.back())
+        p.pop_back();
 
-    for (size_t j = 0; j < m; j++)
-        dir[n + j] = B[(j + 1) % m] - B[j];
+    if (p.size() < 3)
+        return false;
 
-    std::vector<uint32_t> order(n + m);
-    std::vector<uint32_t> rank(n + m);
-    std::vector<uint32_t> before[2];
-    std::iota(order.begin(), order.end(), 0u);
-    auto lower = [](const Point64& d) {
-        return d.y < 0 || (d.y == 0 && d.x < 0);
-    };
-    const Point64 zero(0, 0);
-    auto side = [&](const Point64& u, const Point64& v) {
-        return Clipper2Lib::CrossProductSign(zero, u, u + v);
-    };
-    std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
-        const Point64& u = dir[a];
-        const Point64& v = dir[b];
-        if (lower(u) != lower(v))
-            return lower(v);
-        const int s = side(u, v);
-        if (s)
-            return s > 0;
+    if (Clipper2Lib::Area(p) < 0)
+        std::reverse(p.begin(), p.end());
 
-        return a >= n && b < n;
-    });
-    std::vector<uint32_t> sorted[2];
+    const Turns turns = turnsOf(p);
+    convex = turns == Turns::once;
 
-    for (uint32_t k = 0; k < n + m; k++) {
-        rank[order[k]] = k;
+    if (turns == Turns::back)
+        return false;
 
-        for (int s : {0, 1})
-            before[s].push_back(static_cast<uint32_t>(sorted[s].size()));
+    return convex || !meetsItself(p);
+}
 
-        sorted[order[k] >= n].push_back(order[k]);
+/// The convolution of two outlines from simpleOutline, as closed lines.
+class Convolution {
+public:
+    Convolution(const Path64& A, const Path64& B) : A_(A), B_(B), n_(A.size()), m_(B.size()) {
+        sortEdges();
+        // vertices of B with edges of A, then the other way round
+        turns(
+            m_,
+            n_,
+            0, [&](size_t j, size_t i) {
+                return Line(i * m_ + j, (i + 1) % n_ * m_ + j);
+            }
+        );
+        turns(
+            n_,
+            0,
+            1, [&](size_t i, size_t e) {
+                return Line(i * m_ + (e - n_), i * m_ + (e - n_ + 1) % m_);
+            }
+        );
     }
 
-    // Lines from (vertex of A) * m + (vertex of B) to another such pair
+    size_t size() const {
+        return lines_.size();
+    }
+
+    /// Would a union of the lines be slow? So it is for outlines that are notches all over: the
+    /// union walks over all lines at a height for each of their ends.
+    bool dense() const {
+        double climb = 0;
+
+        for (const Line& l : lines_)
+            climb += std::fabs(
+                static_cast<double>(
+                    A_[l.first / m_].y + B_[l.first % m_].y - A_[l.second / m_].y -
+                    B_[l.second % m_].y
+                )
+            );
+
+        const double height = static_cast<double>(
+            Clipper2Lib::GetBounds(A_).Height() + Clipper2Lib::GetBounds(B_).Height()
+        );
+
+        return climb / height * static_cast<double>(lines_.size()) > 1e6;
+    }
+
+    /// As many lines leave a pair as arrive: follows them until each is used.
+    Paths64 loops() {
+        std::sort(lines_.begin(), lines_.end());
+        Paths64 out;
+        std::vector<char> used(lines_.size(), 0);
+
+        for (size_t s = 0; s < lines_.size(); s++) {
+            if (used[s])
+                continue;
+
+            Path64 loop;
+
+            for (size_t k = s;;) {
+                used[k] = 1;
+                loop.push_back(A_[lines_[k].first / m_] + B_[lines_[k].first % m_]);
+                const uint64_t to = lines_[k].second;
+
+                if (to == lines_[s].first)
+                    break;
+
+                k = static_cast<size_t>(
+                    std::lower_bound(lines_.begin(), lines_.end(), Line(to, 0)) - lines_.begin()
+                );
+
+                while (used[k])
+                    k++;
+            }
+
+            out.push_back(std::move(loop));
+        }
+
+        return out;
+    }
+
+private:
+    // From (vertex of A) * m + (vertex of B) to another such pair
     using Line = std::pair<uint64_t, uint64_t>;
-    std::vector<Line> lines;
-    auto turns = [&](size_t count,
-                     size_t first,
-                     int other,
-                     auto&& line) {
+
+    static bool lower(const Point64& d) {
+        return d.y < 0 || (d.y == 0 && d.x < 0);
+    }
+
+    static int side(const Point64& u, const Point64& v) {
+        return Clipper2Lib::CrossProductSign(Point64(0, 0), u, u + v);
+    }
+
+    // All edges in the order of their directions. Of equal directions those of A come second.
+    void sortEdges() {
+        dir_.resize(n_ + m_);
+
+        for (size_t i = 0; i < n_; i++)
+            dir_[i] = A_[(i + 1) % n_] - A_[i];
+
+        for (size_t j = 0; j < m_; j++)
+            dir_[n_ + j] = B_[(j + 1) % m_] - B_[j];
+
+        std::vector<uint32_t> order(n_ + m_);
+        std::iota(order.begin(), order.end(), 0u);
+        std::sort(order.begin(), order.end(), [&](uint32_t a, uint32_t b) {
+            const Point64& u = dir_[a];
+            const Point64& v = dir_[b];
+
+            if (lower(u) != lower(v))
+                return lower(v);
+
+            const int s = side(u, v);
+
+            if (s)
+                return s > 0;
+
+            return a >= n_ && b < n_;
+        });
+        rank_.resize(n_ + m_);
+
+        for (uint32_t k = 0; k < n_ + m_; k++) {
+            rank_[order[k]] = k;
+
+            for (int s : {0, 1})
+                before_[s].push_back(static_cast<uint32_t>(sorted_[s].size()));
+
+            sorted_[order[k] >= n_].push_back(order[k]);
+        }
+    }
+
+    // At every vertex of one outline, whose edges start at `first`, the edges of the `other` one
+    // that lie in its turn.
+    template <class MakeLine>
+    void turns(
+        size_t count,
+        size_t first,
+        int other,
+        const MakeLine& line
+    ) {
+        const std::vector<uint32_t>& list = sorted_[other];
+
         for (size_t v = 0; v < count; v++) {
-            const size_t in = first + (v + count - 1) % count;
-            const size_t out = first + v;
-            const int s = side(dir[in], dir[out]);
+            size_t from = first + (v + count - 1) % count;
+            size_t to = first + v;
+            const int s = side(dir_[from], dir_[to]);
 
             if (s == 0)
                 continue;
 
-            const std::vector<uint32_t>& list = sorted[other];
-            size_t k = before[other][rank[s > 0 ? in : out]];
-            const size_t end = before[other][rank[s > 0 ? out : in]];
-            const bool wraps = rank[s > 0 ? in : out] > rank[s > 0 ? out : in];
+            if (s < 0)
+                std::swap(from, to);
 
-            for (size_t left = wraps ? list.size() - k + end : end - k; left > 0; left--, k++) {
+            size_t k = before_[other][rank_[from]];
+            size_t left = before_[other][rank_[to]] - k;
+
+            if (rank_[from] > rank_[to])
+                left += list.size();
+
+            for (; left > 0; left--, k++) {
                 if (k == list.size())
                     k = 0;
 
@@ -221,207 +323,159 @@ inline Paths64 convolution(const Path64& A, const Path64& B, size_t* dense = nul
                 if (s < 0)
                     std::swap(l.first, l.second);
 
-                lines.push_back(l);
+                lines_.push_back(l);
             }
         }
-    };
-    turns(
-        m,
-        n,
-        0, [&](size_t j, size_t i) {
-            return Line(i * m + j, (i + 1) % n * m + j);
-        }
-    );
-    turns(
-        n,
-        0,
-        1, [&](size_t i, size_t e) {
-            return Line(i * m + (e - n), i * m + (e - n + 1) % m);
-        }
-    );
-
-    if (dense) { // the union walks over all lines at a height for each of their ends
-        double climb = 0;
-
-        for (const Line& l : lines)
-            climb += std::fabs(
-                static_cast<double>(
-                    A[l.first / m].y + B[l.first % m].y - A[l.second / m].y - B[l.second % m].y
-                )
-            );
-
-        const double height = static_cast<double>(
-            Clipper2Lib::GetBounds(A).Height() + Clipper2Lib::GetBounds(B).Height()
-        );
-
-        if (climb / height * static_cast<double>(lines.size()) > 1e6) {
-            *dense = lines.size();
-            return {};
-        }
     }
 
-    std::sort(lines.begin(), lines.end());
-    // As many lines leave a pair as arrive: follow them until each is used
-    Paths64 loops;
-    std::vector<char> used(lines.size(), 0);
+    const Path64& A_;
+    const Path64& B_;
+    const size_t n_;
+    const size_t m_;
+    std::vector<Point64> dir_;        // of the edges of A, then of B
+    std::vector<uint32_t> rank_;      // of each edge in the order of directions
+    std::vector<uint32_t> sorted_[2]; // the edges of A and of B in that order
+    std::vector<uint32_t> before_[2]; // how many of them come before a rank
+    std::vector<Line> lines_;
+};
 
-    for (size_t s = 0; s < lines.size(); s++) {
-        if (used[s])
-            continue;
-
-        Path64 loop;
-
-        for (size_t k = s;;) {
-            used[k] = 1;
-            loop.push_back(A[lines[k].first / m] + B[lines[k].first % m]);
-            const uint64_t to = lines[k].second;
-
-            if (to == lines[s].first)
-                break;
-
-            k = static_cast<size_t>(
-                std::lower_bound(lines.begin(), lines.end(), Line(to, 0)) - lines.begin()
-            );
-
-            while (used[k])
-                k++;
-        }
-
-        loops.push_back(std::move(loop));
+/// The solvers try only the vertices of the feasible region. Positions where two corners meet (a_i
+/// - b_j) can lie in the middle of a straight run and are missing from the sum of few edges. They
+/// are put back.
+class VertexSums {
+public:
+    explicit VertexSums(Paths64& loops) : loops_(loops) {
     }
 
-    return loops;
-}
+    void add(const Path64& A, const Path64& negB) {
+        if (A.empty() || negB.empty() || static_cast<double>(A.size()) * negB.size() > 4e6)
+            return;
 
-// The solvers try only the vertices of the feasible region. Positions where two corners meet (a_i -
-// b_j) can lie in the middle of a straight run and are missing from the sum of few edges. They are
-// put back.
-inline void addVertexSumsOnBoundary(Paths64& loops, const Path64& Ac, const Path64& negBc) {
-    if (loops.empty() || Ac.empty() || negBc.empty())
-        return;
+        if (!measure())
+            return;
 
-    if (static_cast<double>(Ac.size()) * negBc.size() > 4e6)
-        return;
+        fillGrid();
+        extra_.resize(loops_.size());
 
-    int64_t minx = INT64_MAX;
-    int64_t miny = INT64_MAX;
-    int64_t maxx = INT64_MIN;
-    int64_t maxy = INT64_MIN;
-    size_t edges = 0;
+        for (size_t li = 0; li < loops_.size(); li++)
+            extra_[li].resize(loops_[li].size());
 
-    for (Clipper2Lib::Path64& l : loops) {
-        edges += l.size();
+        for (const Point64& a : A)
+            for (const Point64& b : negB)
+                offer(Point64(a.x + b.x, a.y + b.y));
 
-        for (Clipper2Lib::Point64& p : l) {
-            minx = std::min(minx, p.x);
-            miny = std::min(miny, p.y);
-            maxx = std::max(maxx, p.x);
-            maxy = std::max(maxy, p.y);
-        }
+        if (any_)
+            for (size_t li = 0; li < loops_.size(); li++)
+                insert(loops_[li], extra_[li]);
     }
 
-    if (edges == 0 || maxx <= minx || maxy <= miny)
-        return;
-
-    const int G =
-        std::max(1, std::min(256, static_cast<int>(std::sqrt(static_cast<double>(edges)))));
-    const double cw = static_cast<double>(maxx - minx) / G;
-    const double ch = static_cast<double>(maxy - miny) / G;
-    auto cellX = [&](int64_t x) {
-        return std::max(0, std::min(G - 1, static_cast<int>((x - minx) / cw)));
-    };
-    auto cellY = [&](int64_t y) {
-        return std::max(0, std::min(G - 1, static_cast<int>((y - miny) / ch)));
-    };
-
+private:
     struct EdgeRef {
         int loop;
         int idx;
     };
 
-    std::vector<std::vector<EdgeRef>> grid(static_cast<size_t>(G) * G);
+    // The bounds and the cells of the grid, false when there is nothing to do.
+    bool measure() {
+        size_t edges = 0;
 
-    for (size_t li = 0; li < loops.size(); li++) {
-        Clipper2Lib::Path64& l = loops[li];
+        for (const Path64& l : loops_) {
+            edges += l.size();
 
-        for (size_t i = 0; i < l.size(); i++) {
-            const Point64& p = l[i];
-            const Point64& q = l[(i + 1) % l.size()];
-            const int x0 = cellX(std::min(p.x, q.x));
-            const int x1 = cellX(std::max(p.x, q.x));
-            const int y0 = cellY(std::min(p.y, q.y));
-            const int y1 = cellY(std::max(p.y, q.y));
-
-            if (static_cast<long long>(x1 - x0 + 1) * (y1 - y0 + 1) > 4 * (G + 1))
-                continue; // long diagonal: skip
-
-            for (int gy = y0; gy <= y1; gy++)
-                for (int gx = x0; gx <= x1; gx++)
-                    grid[static_cast<size_t>(gy) * G + gx].push_back(
-                        {static_cast<int>(li), static_cast<int>(i)}
-                    );
+            for (const Point64& p : l) {
+                minx_ = std::min(minx_, p.x);
+                miny_ = std::min(miny_, p.y);
+                maxx_ = std::max(maxx_, p.x);
+                maxy_ = std::max(maxy_, p.y);
+            }
         }
+
+        if (edges == 0 || maxx_ <= minx_ || maxy_ <= miny_)
+            return false;
+
+        cells_ =
+            std::max(1, std::min(256, static_cast<int>(std::sqrt(static_cast<double>(edges)))));
+        cellWidth_ = static_cast<double>(maxx_ - minx_) / cells_;
+        cellHeight_ = static_cast<double>(maxy_ - miny_) / cells_;
+
+        return true;
     }
 
-    // extra points per edge, keyed by (loop, edge index)
-    std::vector<std::vector<std::vector<Point64>>> extra(loops.size());
+    int cellX(int64_t x) const {
+        return std::max(0, std::min(cells_ - 1, static_cast<int>((x - minx_) / cellWidth_)));
+    }
 
-    for (size_t li = 0; li < loops.size(); li++)
-        extra[li].resize(loops[li].size());
+    int cellY(int64_t y) const {
+        return std::max(0, std::min(cells_ - 1, static_cast<int>((y - miny_) / cellHeight_)));
+    }
 
-    bool any = false;
+    void fillGrid() {
+        grid_.resize(static_cast<size_t>(cells_) * cells_);
 
-    for (const Clipper2Lib::Point64& a : Ac) {
-        for (const Clipper2Lib::Point64& b : negBc) {
-            const Point64 s(a.x + b.x, a.y + b.y);
+        for (size_t li = 0; li < loops_.size(); li++) {
+            const Path64& l = loops_[li];
 
-            if (s.x < minx || s.x > maxx || s.y < miny || s.y > maxy)
-                continue;
+            for (size_t i = 0; i < l.size(); i++) {
+                const Point64& p = l[i];
+                const Point64& q = l[(i + 1) % l.size()];
+                const int x0 = cellX(std::min(p.x, q.x));
+                const int x1 = cellX(std::max(p.x, q.x));
+                const int y0 = cellY(std::min(p.y, q.y));
+                const int y1 = cellY(std::max(p.y, q.y));
 
-            for (EdgeRef& e : grid[static_cast<size_t>(cellY(s.y)) * G + cellX(s.x)]) {
-                Clipper2Lib::Path64& l = loops[e.loop];
-                const Point64& p = l[e.idx];
-                const Point64& q = l[(e.idx + 1) % l.size()];
+                if (static_cast<long long>(x1 - x0 + 1) * (y1 - y0 + 1) > 4 * (cells_ + 1))
+                    continue; // long diagonal: skip
 
-                if (s.x < std::min(p.x, q.x) || s.x > std::max(p.x, q.x) ||
-                    s.y < std::min(p.y, q.y) || s.y > std::max(p.y, q.y))
-                    continue;
-
-                if ((s.x == p.x && s.y == p.y) || (s.x == q.x && s.y == q.y))
-                    continue;
-
-                // not on the edge
-                if (!Clipper2Lib::ProductsAreEqual(
-                        q.x - p.x,
-                        s.y - p.y,
-                        q.y - p.y,
-                        s.x - p.x
-                    ))
-                    continue;
-
-                extra[e.loop][e.idx].push_back(s);
-                any = true;
-                break;
+                for (int gy = y0; gy <= y1; gy++)
+                    for (int gx = x0; gx <= x1; gx++)
+                        grid_[static_cast<size_t>(gy) * cells_ + gx].push_back(
+                            {static_cast<int>(li), static_cast<int>(i)}
+                        );
             }
         }
     }
 
-    if (!any)
-        return;
+    // Is s on the edge from p to q, but at neither end?
+    static bool within(const Point64& s, const Point64& p, const Point64& q) {
+        if (s.x < std::min(p.x, q.x) || s.x > std::max(p.x, q.x) || s.y < std::min(p.y, q.y) ||
+            s.y > std::max(p.y, q.y))
+            return false;
 
-    for (size_t li = 0; li < loops.size(); li++) {
-        Clipper2Lib::Path64& l = loops[li];
+        if ((s.x == p.x && s.y == p.y) || (s.x == q.x && s.y == q.y))
+            return false;
+
+        return Clipper2Lib::ProductsAreEqual(
+            q.x - p.x,
+            s.y - p.y,
+            q.y - p.y,
+            s.x - p.x
+        );
+    }
+
+    // Notes the point at the first edge it lies on.
+    void offer(const Point64& s) {
+        if (s.x < minx_ || s.x > maxx_ || s.y < miny_ || s.y > maxy_)
+            return;
+
+        for (const EdgeRef& e : grid_[static_cast<size_t>(cellY(s.y)) * cells_ + cellX(s.x)]) {
+            const Path64& l = loops_[e.loop];
+
+            if (within(s, l[e.idx], l[(e.idx + 1) % l.size()])) {
+                extra_[e.loop][e.idx].push_back(s);
+                any_ = true;
+                return;
+            }
+        }
+    }
+
+    static void insert(Path64& loop, std::vector<Path64>& extra) {
         Path64 out;
-        out.reserve(l.size() + 8);
+        out.reserve(loop.size() + 8);
 
-        for (size_t i = 0; i < l.size(); i++) {
-            out.push_back(l[i]);
-            Clipper2Lib::Path64& ex = extra[li][i];
-
-            if (ex.empty())
-                continue;
-
-            const Point64 p = l[i];
+        for (size_t i = 0; i < loop.size(); i++) {
+            const Point64 p = loop[i];
+            Path64& ex = extra[i];
+            out.push_back(p);
             std::sort(ex.begin(), ex.end(), [&p](const Point64& u, const Point64& v) {
                 return std::llabs(u.x - p.x) + std::llabs(u.y - p.y) <
                        std::llabs(v.x - p.x) + std::llabs(v.y - p.y);
@@ -432,51 +486,66 @@ inline void addVertexSumsOnBoundary(Paths64& loops, const Path64& Ac, const Path
                     out.push_back(ex[k]);
         }
 
-        l.swap(out);
+        loop.swap(out);
     }
+
+    Paths64& loops_;
+    int64_t minx_ = INT64_MAX;
+    int64_t miny_ = INT64_MAX;
+    int64_t maxx_ = INT64_MIN;
+    int64_t maxy_ = INT64_MIN;
+    int cells_ = 1; // in each direction
+    double cellWidth_ = 0;
+    double cellHeight_ = 0;
+    std::vector<std::vector<EdgeRef>> grid_;
+    std::vector<std::vector<Path64>> extra_; // points to add, per loop and edge
+    bool any_ = false;
+};
+
+/// The sums of convex pieces are rounded in every step: they work on a grid this much finer.
+constexpr int64_t FINE = 16;
+
+/// The outline in convex pieces on the fine grid, measured from its first point: the tolerance of
+/// decompose grows with the distance. `points` = corners of all pieces.
+inline bool convexPieces(const Path64& ring, std::vector<Path64>& pieces, size_t& points) {
+    std::vector<Point> outline;
+    std::vector<std::vector<int>> parts;
+
+    for (const Point64& p : ring)
+        outline.push_back(
+            {static_cast<double>(p.x - ring[0].x), static_cast<double>(p.y - ring[0].y)}
+        );
+
+    if (!convexdecomp::decompose(outline, parts))
+        return false;
+
+    for (const std::vector<int>& part : parts) {
+        Path64 q;
+
+        for (int i : part)
+            q.push_back(Point64((ring[i].x - ring[0].x) * FINE, (ring[i].y - ring[0].y) * FINE));
+
+        pieces.push_back(convexdecomp::hull(std::move(q)));
+        points += part.size();
+    }
+
+    return true;
 }
 
 /// The same sum from the sums of convex pieces. They are united in two steps, one piece of A with
-/// all of B first: all at once they cross each other too often. Every step rounds, so it works on a
-/// grid 16 times as fine. False when the pieces have more than four edges per edge of the
-/// convolution.
+/// all of B first: all at once they cross each other too often. False when the pieces have more
+/// than four edges per edge of the convolution.
 inline bool sumOfPieces(
     const Path64& A,
     const Path64& B,
     size_t lines,
     Paths64& sum
 ) {
-    static constexpr int64_t FINE =
-        16; // static: MSVC does not let the lambda below read it otherwise
     std::vector<Path64> pieces[2];
     size_t points[2] = {0, 0};
 
-    for (int s : {0, 1}) {
-        const Path64& ring = s ? B : A;
-        std::vector<Point>
-            outline; // from its first point, the tolerance of decompose grows with the distance
-        std::vector<std::vector<int>> parts;
-
-        for (const Point64& p : ring)
-            outline.push_back(
-                {static_cast<double>(p.x - ring[0].x), static_cast<double>(p.y - ring[0].y)}
-            );
-
-        if (!convexdecomp::decompose(outline, parts))
-            return false;
-
-        for (const std::vector<int>& part : parts) {
-            Path64 q;
-
-            for (int i : part)
-                q.push_back(
-                    Point64((ring[i].x - ring[0].x) * FINE, (ring[i].y - ring[0].y) * FINE)
-                );
-
-            pieces[s].push_back(convexdecomp::hull(std::move(q)));
-            points[s] += part.size();
-        }
-    }
+    if (!convexPieces(A, pieces[0], points[0]) || !convexPieces(B, pieces[1], points[1]))
+        return false;
 
     if (points[0] * pieces[1].size() + points[1] * pieces[0].size() > 4 * lines)
         return false;
@@ -522,25 +591,23 @@ inline bool minkowskiFilled(Path64 A, Path64 B, Paths64& sum) {
 
     if (convexA && convexB) {
         sum = {convexdecomp::minkowskiConvex(A, B)};
-        addVertexSumsOnBoundary(sum, A, B);
+        VertexSums(sum).add(A, B);
 
         return true;
     }
 
-    size_t dense = 0;
-    Paths64 out = convolution(A, B, &dense);
+    Convolution lines(A, B);
+    Paths64 out;
 
-    if (dense == 0)
-        out = Clipper2Lib::Union(out, Clipper2Lib::FillRule::NonZero);
-    else if (!sumOfPieces(
-                 A,
-                 B,
-                 dense,
-                 out
-             ))
-        out = Clipper2Lib::Union(convolution(A, B), Clipper2Lib::FillRule::NonZero);
+    if (!lines.dense() || !sumOfPieces(
+                              A,
+                              B,
+                              lines.size(),
+                              out
+                          ))
+        out = Clipper2Lib::Union(lines.loops(), Clipper2Lib::FillRule::NonZero);
 
-    addVertexSumsOnBoundary(out, A, B);
+    VertexSums(out).add(A, B);
     sum = std::move(out);
 
     return true;
@@ -564,13 +631,13 @@ inline bool minkowskiInside(Path64 A, Path64 B, Paths64& fit) {
     if (b.Width() <= a.Width() && b.Height() <= a.Height()) {
         std::reverse(A.begin(), A.end());
         Clipper2Lib::Clipper64 c;
-        c.AddSubject(convolution(A, B));
+        c.AddSubject(Convolution(A, B).loops());
 
         if (!c.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::Negative, out))
             return false;
     }
 
-    addVertexSumsOnBoundary(out, A, B);
+    VertexSums(out).add(A, B);
     fit = std::move(out);
 
     return true;
