@@ -7,7 +7,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.113.0.0] - 2026-12-28
 - OpenNestCollision: a sheet the search did without stays empty. Before, small parts were spread over it at the end. This saves
   sheets when their sizes differ.
 - OpenNestCollision, Fit 3 (group & fill) with parts in holes: parts that are left over go into the holes of the placed ones.
