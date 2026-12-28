@@ -4,6 +4,7 @@ python tools/api_test/examples_test.py NFP_NEST NEST_PHYSICS NEST_CONSTRUCTIVE N
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -31,6 +32,8 @@ SAYS = {
 
 def main():
     net = dotnet()
+    # as a user runs them: run_tests.py lets Collision make fewer attempts
+    env = {k: v for k, v in os.environ.items() if k != "NP_WORKERS"}
     source, shared = (
         ROOT / "examples/downloads/csharp",
         ROOT / "examples/downloads/csharp/_shared/example.csproj",
@@ -87,6 +90,7 @@ def main():
                 encoding="utf-8",
                 timeout=300,
                 cwd=work,
+                env=env,
             )
 
             if p.returncode or SAYS.get(example.name, "") not in p.stdout or not p.stdout:
