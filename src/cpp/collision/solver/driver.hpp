@@ -446,13 +446,99 @@ struct CutRankListener : SolutionListener {
     }
 };
 
-// Multi-pass WARM-RESTART strip pack: pass 0 is a cold optimize(); each later pass feeds the best
-// layout back as optimize()'s initial_solution, resuming the width shrink from the plateau instead
-// of cold-rebuilding. Different seed per pass for basin diversity. Stops early once width<=limit,
-// unless all_passes. `holes` (optional) are forbidden interior regions in container coords
-// [0,perp_limit]x[0,height].
+// What the exploration of one strip run aims at. The switches go back to their values at the end.
+struct StripTarget {
+    const f32 saved_target = g_expl_target;
+    const f32 saved_coarse = g_coarse_above;
+    const bool saved_stop = g_stop_at_fit;
+
+    StripTarget(f32 target, bool stop_at_fit, f32 coarse_above) {
+        g_expl_target = target;
+        g_stop_at_fit = stop_at_fit;
+        g_coarse_above = coarse_above;
+    }
+
+    ~StripTarget() {
+        g_expl_target = saved_target;
+        g_stop_at_fit = saved_stop;
+        g_coarse_above = saved_coarse;
+    }
+
+    StripTarget(const StripTarget&) = delete;
+    StripTarget& operator=(const StripTarget&) = delete;
+};
+
+// A part that fits the height only exactly would have to TOUCH both edges of the strip, and the
+// collision engine counts touching as a collision: such a strip gets a hair more (4e-6 of its
+// height, 1/25 of bounds_tol).
+inline f32 height_with_headroom(const std::vector<std::pair<Part, usize>>& parts, f32 height) {
+    if (g_exact_fit)
+        for (const std::pair<Part, usize>& item : parts)
+            if (!fits_strip_height(item.first, height, 2e-6f * height) &&
+                fits_strip_height(item.first, height))
+                return height * (1.0f + 4e-6f);
+
+    return height;
+}
+
+inline StripSolution strip_from_placements(
+    const StripInstance& inst, const std::vector<Placement>& placements, f32 width
+) {
+    StripProblem problem(inst);
+
+    if (width <= 0.0f)
+        width = problem.strip_width();
+
+    problem.change_strip_width(width);
+
+    for (const Placement& p : placements)
+        problem.place_item(p);
+
+    return problem.save();
+}
+
+inline SolverConfig strip_pass_config(double budget, unsigned attempts) {
+    SolverConfig config = default_solver_config();
+    config.expl_cfg.time_limit_secs = budget * 0.8;
+    config.cmpr_cfg.time_limit_secs = budget * 0.2;
+    config.expl_cfg.max_conseq_failed_attempts = std::nullopt; // the budget ends it
+
+    if (g_expl_strikes)
+        config.expl_cfg.separator_config.strike_limit = g_expl_strikes;
+
+    if (g_expl_noimpr)
+        config.expl_cfg.separator_config.iter_no_imprv_limit = g_expl_noimpr;
+
+    config.expl_cfg.separator_config.n_workers = attempts;
+    config.cmpr_cfg.separator_config.n_workers = attempts;
+
+    return config;
+}
+
+inline void trace_strip_pass(
+    int pass,
+    int n_passes,
+    f32 width,
+    f32 best,
+    f32 limit
+) {
+    std::cerr << "[TRACE] run_strip pass " << pass + 1 << "/" << n_passes << " -> width "
+              << std::fixed << std::setprecision(3) << width << " (best " << best << ") limit "
+              << std::setprecision(1) << limit << " round=" << (unsigned long long)g_iter_count
+              << "\n";
+}
+
+// Packs the parts into a strip of the given height, as short as possible, in several passes: each
+// goes on from the best layout so far with another seed, instead of building a new one. Ends early
+// when the strip is no longer than `perp_limit`, the width of the sheet.
+//   holes        keep-outs in the frame of the strip
+//   rank_cut_w   > 0: the feasible layout that keeps most when cut there (cut_score), if it is
+//                better than the shortest one
+//   warm         the first pass starts from these poses on a strip of warm_width
+//   stop_at_fit  the search aims at perp_limit and ends with the first layout that short
+//   all_passes   goes on when the layout fits the sheet: a shorter one leaves a larger rest
 inline StripResult run_strip(
-    const std::vector<std::pair<Part, usize>>& items_master,
+    const std::vector<std::pair<Part, usize>>& parts,
     const CollisionConfig& collision_cfg,
     f32 fixed_height,
     f32 perp_limit,
@@ -467,100 +553,49 @@ inline StripResult run_strip(
     bool stop_at_fit = false,
     bool all_passes = false
 ) {
-    // E1 extras (both default off => the original code path byte for byte):
-    //   rank_cut_w > 0  return the best FEASIBLE layout by cut_score at that cut (CutRankListener) when it
-    //                   beats the narrowest one by cut_better; the passes themselves are unchanged.
-    //   warm            pass 0 starts from these placements (subset ids) on a strip of warm_width instead
-    //                   of a cold LBF build (the fit-1 eviction retry resumes the previous layout).
-    //   stop_at_fit     the search aims at perp_limit and ends with the first layout that narrow.
-    //   all_passes      the passes go on when the layout fits the sheet: a shorter one leaves a larger rest.
-    std::vector<std::pair<Part, usize>> parts = items_master;
     f32 total_area = 0.0f;
 
-    for (auto& pr : parts)
-        total_area += pr.first.area() * (f32)pr.second;
+    for (const std::pair<Part, usize>& item : parts)
+        total_area += item.first.area() * (f32)item.second;
 
-    f32 init_width = total_area / fixed_height; // 100%-density width
-
-    // A part that fits the height only exactly would have to TOUCH both strip edges, and the
-    // collision engine counts touching as a collision: give such a strip a hair of headroom (4e-6
-    // of its height, 1/25 of bounds_tol). Strips without an exact-fit part are not changed.
-    if (g_exact_fit) {
-        const f32 h = fixed_height;
-
-        for (const auto& pr : parts)
-            if (!fits_strip_height(pr.first, h, 2e-6f * h) && fits_strip_height(pr.first, h)) {
-                fixed_height = h * (1.0f + 4e-6f);
-                break;
-            }
-    }
-
+    const f32 full_width = total_area / fixed_height; // at a density of 100 %
+    fixed_height = height_with_headroom(parts, fixed_height);
     Strip strip(
         fixed_height,
         collision_cfg,
         part_modify(),
-        init_width
+        full_width
     );
 
     if (holes && !holes->empty())
         strip.set_holes(*holes);
 
     StripInstance inst(parts, strip);
+    DummySolListener silent;
+    SolutionListener* listener = &silent;
 
-    if (n_passes < 1)
-        n_passes = 1;
+    if (ext_listener)
+        listener = ext_listener;
 
-    double per = budget / (double)n_passes;
-    DummySolListener dummy;
-    SolutionListener& base_listener =
-        ext_listener ? *ext_listener : static_cast<SolutionListener&>(dummy);
     CutRankListener rank;
-    rank.fwd = &base_listener;
+    rank.fwd = listener;
     rank.cut_w = rank_cut_w;
-    SolutionListener& listener =
-        (rank_cut_w > 0.0f) ? static_cast<SolutionListener&>(rank) : base_listener;
-    StripSolution warm_sol;
-    const StripSolution* warm_init = nullptr;
 
-    if (warm && !warm->empty()) {
-        StripProblem wp(inst);
-        wp.change_strip_width(warm_width > 0.0f ? warm_width : wp.strip_width());
+    if (rank_cut_w > 0.0f)
+        listener = &rank;
 
-        for (const Placement& pl : *warm)
-            wp.place_item(pl);
+    BasicTerminator by_time;
+    IterationTerminator by_rounds;
+    Terminator* terminator = &by_time;
 
-        warm_sol = wp.save();
-        warm_init = &warm_sol;
-    }
+    if (g_iter_mode)
+        terminator = &by_rounds;
 
-    BasicTerminator bterm;
-    IterationTerminator iterm;
-    Terminator& term =
-        g_iter_mode ? static_cast<Terminator&>(iterm) : static_cast<Terminator&>(bterm);
+    std::optional<StripSolution> best;
+    std::optional<StripSolution> start;
 
-    StripSolution best;
-    bool have = false;
-
-    // NP_EXPL_TARGET: expose perp_limit to exploration for this strip only (restored on every exit
-    // path).
-    struct TargetScope {
-        f32 saved;
-        f32 saved_coarse;
-        bool saved_stop;
-
-        TargetScope(f32 t, bool stop, f32 coarse)
-            : saved(g_expl_target), saved_coarse(g_coarse_above), saved_stop(g_stop_at_fit) {
-            g_expl_target = t;
-            g_stop_at_fit = stop;
-            g_coarse_above = coarse;
-        }
-
-        ~TargetScope() {
-            g_expl_target = saved;
-            g_stop_at_fit = saved_stop;
-            g_coarse_above = saved_coarse;
-        }
-    };
+    if (warm && !warm->empty())
+        start = strip_from_placements(inst, *warm, warm_width);
 
     const bool one_sheet = g_near_fit && may_fit_one_sheet(
                                              total_area,
@@ -568,77 +603,64 @@ inline StripResult run_strip(
                                              fixed_height,
                                              holes
                                          );
-    TargetScope target_scope(
-        g_expl_target_on || stop_at_fit ? perp_limit : 0.0f, stop_at_fit,
-        one_sheet ? perp_limit : 0.0f
-    );
+    f32 aim = 0.0f;
+    f32 coarse_above = 0.0f;
+
+    if (g_expl_target_on || stop_at_fit)
+        aim = perp_limit;
+
+    if (one_sheet)
+        coarse_above = perp_limit;
+
+    const StripTarget target(aim, stop_at_fit, coarse_above);
+    n_passes = std::max(n_passes, 1);
 
     for (int pass = 0; pass < n_passes; ++pass) {
-        SolverConfig cfg = default_solver_config();
-        cfg.expl_cfg.time_limit_secs = per * 0.8;
-        cfg.cmpr_cfg.time_limit_secs = per * 0.2;
-        cfg.expl_cfg.max_conseq_failed_attempts = std::nullopt; // run to the clock
+        unsigned attempts = STRIP_ATTEMPTS;
 
-        // NP_EXPL_STRIKES / NP_EXPL_NOIMPR: cheaper failed widths in the strip exploration (0 =
-        // keep 3 / 200).
-        if (g_expl_strikes)
-            cfg.expl_cfg.separator_config.strike_limit = g_expl_strikes;
+        if (one_sheet && (stop_at_fit || (best && best->strip_width() > perp_limit)))
+            attempts = ONE_SHEET_ATTEMPTS;
+        else if (rank_cut_w > 0.0f)
+            attempts = ROUND_ATTEMPTS;
 
-        if (g_expl_noimpr)
-            cfg.expl_cfg.separator_config.iter_no_imprv_limit = g_expl_noimpr;
-
-        const unsigned nw = resolve_n_workers(
-            one_sheet && (stop_at_fit || (have && best.strip_width() > perp_limit))
-                ? ONE_SHEET_ATTEMPTS
-            : rank_cut_w > 0.0f ? ROUND_ATTEMPTS
-                                : STRIP_ATTEMPTS
-        );
-        cfg.expl_cfg.separator_config.n_workers = nw;
-        cfg.cmpr_cfg.separator_config.n_workers = nw;
+        const SolverConfig config =
+            strip_pass_config(budget / (double)n_passes, resolve_n_workers(attempts));
         Rng rng(seed + (uint64_t)pass);
-        // warm-restart: deepen the best basin
-        const StripSolution* init;
-
-        if (have)
-            init = &best;
-        else
-            init = warm_init;
-
-        StripSolution sol = optimize(
+        StripSolution found = optimize(
             inst,
             rng,
-            listener,
-            term,
-            cfg.expl_cfg,
-            cfg.cmpr_cfg,
-            init
+            *listener,
+            *terminator,
+            config.expl_cfg,
+            config.cmpr_cfg,
+            start ? &*start : nullptr
         );
+        const f32 width = found.strip_width();
 
-        if (g_expl_trace)
-            std::cerr << "[TRACE] run_strip pass " << pass + 1 << "/" << n_passes << " -> width "
-                      << std::fixed << std::setprecision(3) << sol.strip_width() << " (best "
-                      << std::fixed << std::setprecision(3)
-                      << (have ? best.strip_width() : sol.strip_width()) << ") limit " << std::fixed
-                      << std::setprecision(1) << perp_limit
-                      << " round=" << (unsigned long long)g_iter_count << "\n";
-
-        if (!have || sol.strip_width() < best.strip_width()) {
-            best = sol;
-            have = true;
+        if (!best || width < best->strip_width()) {
+            best = found;
+            start = std::move(found);
         }
 
-        if (best.strip_width() <= perp_limit && !all_passes && !g_strip_full_budget)
-            break; // already fits one sheet -> stop early
+        if (g_expl_trace)
+            trace_strip_pass(
+                pass,
+                n_passes,
+                width,
+                best->strip_width(),
+                perp_limit
+            );
+
+        if (best->strip_width() <= perp_limit && !all_passes && !g_strip_full_budget)
+            break;
     }
 
-    // E1: a wider feasible layout whose cut keeps more (mandatory first, then area) replaces the
-    // narrowest.
     if (rank_cut_w > 0.0f && rank.have &&
         cut_better(
             rank.best_s, cut_score(
-                             best.layout_snapshot,
+                             best->layout_snapshot,
                              inst,
-                             best.strip_width(),
+                             best->strip_width(),
                              rank_cut_w
                          )
         ))
@@ -646,11 +668,11 @@ inline StripResult run_strip(
 
     StripResult r;
     r.fixed_height = fixed_height;
-    r.width = best.strip_width();
+    r.width = best->strip_width();
     r.used_area = r.width * fixed_height;
-    r.density = best.density(inst);
-    r.fits = (r.width <= perp_limit);
-    r.sol = std::move(best);
+    r.density = best->density(inst);
+    r.fits = r.width <= perp_limit;
+    r.sol = std::move(*best);
     r.inst = std::move(inst);
 
     return r;
@@ -2289,8 +2311,248 @@ inline Sheets prio_fill_one(
         .run(std::move(offered), deferred);
 }
 
-// Explicit external warm repair. All demand is placed feasibly before optimize: its
-// exploration phase assumes that the initial snapshot is complete and feasible.
+// One call of warm_repair_one: a strip with all parts on it, those without a place to the right of
+// the sheet, that is then packed onto the sheet.
+class WarmRepair {
+    const std::vector<std::pair<Part, usize>>& parts;
+    const CollisionConfig& engine;
+    const f32 sheet_w;
+    const f32 sheet_h;
+    const std::vector<Polygon>* const holes;
+    const uint64_t seed;
+    StripInstance instance;
+    StripProblem problem;
+    std::vector<Placement> placed;
+
+public:
+    WarmRepair(
+        const std::vector<std::pair<Part, usize>>& all_parts,
+        const CollisionConfig& config,
+        std::pair<f32, f32> sheet_size,
+        const std::vector<Polygon>* sheet_holes,
+        uint64_t random_seed
+    )
+        : parts(all_parts),
+          engine(config),
+          sheet_w(sheet_size.first),
+          sheet_h(sheet_size.second),
+          holes(sheet_holes),
+          seed(random_seed),
+          instance(all_parts, sheet_strip()),
+          problem(instance) {
+    }
+
+    // Empty when not every part got a place.
+    Sheets run(const std::vector<Placement>& incumbent, double budget) {
+        if (!place_incumbent(incumbent) || !append_missing() || !clear_overlaps(budget) ||
+            g_cancel.load())
+            return {};
+
+        const StripResult strip = run_strip(
+            parts,
+            engine,
+            sheet_h,
+            sheet_w,
+            budget,
+            seed,
+            3,
+            holes,
+            nullptr,
+            0.0f,
+            &placed,
+            problem.strip_width()
+        );
+
+        if (!strip.fits) {
+            std::cerr << "[np-warm] no fit: width " << strip.width << " target " << sheet_w << "\n";
+            return {};
+        }
+
+        Sheets out;
+        strip.sol.layout_snapshot.placed_parts.for_each([&](PartKey, const PlacedPart& p) {
+            out.placements.push_back(
+                {p.shape->vertices,
+                    p.part_id,
+                    0,
+                    p.d_transf}
+            );
+        });
+
+        if (out.placements.size() != parts.size())
+            return {};
+
+        out.n_sheets = 1;
+        out.counts.push_back(parts.size());
+        out.widths.push_back(strip.width);
+
+        return out;
+    }
+
+private:
+    Strip sheet_strip() const {
+        Strip strip(
+            sheet_h,
+            engine,
+            part_modify(),
+            sheet_w
+        );
+
+        if (holes && !holes->empty())
+            strip.set_holes(*holes);
+
+        return strip;
+    }
+
+    // False for an unknown part, one that comes twice or lies off the sheet.
+    bool place_incumbent(const std::vector<Placement>& incumbent) {
+        std::vector<bool> seen(parts.size(), false);
+
+        for (const Placement& p : incumbent) {
+            if (p.part_id >= parts.size() || seen[p.part_id])
+                return false;
+
+            seen[p.part_id] = true;
+            const Polygon outline = outline_at(p.part_id, p.d_transf);
+
+            if (outline.bbox.x_min < -PACKER_SLACK || outline.bbox.y_min < -PACKER_SLACK ||
+                outline.bbox.x_max > sheet_w + PACKER_SLACK ||
+                outline.bbox.y_max > sheet_h + PACKER_SLACK) {
+                std::cerr << "[np-warm] seed " << p.part_id << " out of bounds\n";
+                return false;
+            }
+
+            place(p);
+        }
+
+        return true;
+    }
+
+    // The missing parts in a row to the right of the sheet, each at its narrowest angle.
+    bool append_missing() {
+        const f32 gap = std::max(0.001f, std::max(sheet_w, sheet_h) * 0.0001f);
+        f32 right = sheet_w + gap;
+        std::vector<bool> missing(parts.size(), true);
+
+        for (const Placement& p : placed)
+            missing[p.part_id] = false;
+
+        for (usize id = 0; id < parts.size(); ++id) {
+            if (!missing[id])
+                continue;
+
+            if (g_cancel.load())
+                return false;
+
+            const std::optional<f32> angle = narrowest_angle(id);
+
+            if (!angle) {
+                std::cerr << "[np-warm] cannot append part " << id << " at height " << sheet_h
+                          << "\n";
+                return false;
+            }
+
+            const Rect box = outline_at(id, RigidTransform(*angle, 0, 0)).bbox;
+            const f32 left = right;
+            right += box.x_max - box.x_min + gap;
+            problem.change_strip_width(right);
+            place(
+                {id, RigidTransform(
+                         *angle, left - box.x_min,
+                         0.5f * (sheet_h - (box.y_max - box.y_min)) - box.y_min
+                     )}
+            );
+        }
+
+        return true;
+    }
+
+    // Nothing when the part is too high for the sheet at every allowed angle.
+    std::optional<f32> narrowest_angle(usize id) const {
+        const RotationRange& allowed = parts[id].first.allowed_rotation;
+        std::vector<f32> angles = allowed.discrete;
+
+        if (allowed.kind == RotationKind::Continuous)
+            for (int degree = 0; degree < 180; ++degree)
+                angles.push_back((f32)degree * PI_F / 180.0f);
+
+        if (angles.empty())
+            angles.push_back(0.0f);
+
+        std::optional<f32> best;
+        f32 least = std::numeric_limits<f32>::infinity();
+
+        for (f32 angle : angles) {
+            const Rect box = outline_at(id, RigidTransform(angle, 0, 0)).bbox;
+            const f32 width = box.x_max - box.x_min;
+
+            if (box.y_max - box.y_min > sheet_h || width >= least)
+                continue;
+
+            least = width;
+            best = angle;
+        }
+
+        return best;
+    }
+
+    // Poses given in double precision can touch once they are rounded, and the search must start
+    // without overlap. Takes a tenth of the budget when there is something to clear.
+    bool clear_overlaps(double& budget) {
+        const f32 loss = OverlapTracker(problem.layout).get_total_loss();
+
+        if (loss == 0.0f)
+            return true;
+
+        std::cerr << "[np-warm] sanitize complete seed loss " << loss << "\n";
+        RelaxConfig config = default_solver_config().expl_cfg.separator_config;
+        config.n_workers = resolve_n_workers();
+        BasicTerminator by_time;
+        IterationTerminator by_rounds;
+        Terminator* terminator = &by_time;
+
+        if (g_iter_mode)
+            terminator = &by_rounds;
+
+        const double share = budget * 0.1;
+        budget -= share;
+        terminator->new_timeout(share);
+        DummySolListener silent;
+        Relaxer relaxer(
+            instance,
+            problem,
+            Rng(seed),
+            config
+        );
+        const std::pair<StripSolution, OverlapSnapshot> cleared =
+            relaxer.relax(*terminator, silent);
+
+        if (cleared.second.get_total_loss() != 0.0f) {
+            std::cerr << "[np-warm] could not sanitize loss " << cleared.second.get_total_loss()
+                      << "\n";
+            return false;
+        }
+
+        problem.restore(cleared.first);
+        placed.clear();
+        problem.layout.placed_parts.for_each([&](PartKey, const PlacedPart& p) {
+            placed.push_back({p.part_id, p.d_transf});
+        });
+
+        return placed.size() == parts.size();
+    }
+
+    Polygon outline_at(usize id, const RigidTransform& pose) const {
+        return parts[id].first.collision_shape->transform_clone(pose.compose());
+    }
+
+    void place(const Placement& p) {
+        problem.place_item(p);
+        placed.push_back(p);
+    }
+};
+
+// Puts the missing parts between those that lie on the sheet; these may move. Empty when not every
+// part got a place.
 inline Sheets warm_repair_one(
     const std::vector<std::pair<Part, usize>>& parts,
     const CollisionConfig& engine,
@@ -2301,192 +2563,13 @@ inline Sheets warm_repair_one(
     const std::vector<Placement>& incumbent,
     const std::vector<Polygon>* holes
 ) {
-    Sheets failure;
-    Strip strip(
-        h,
-        engine,
-        part_modify(),
-        w
-    );
-
-    if (holes && !holes->empty())
-        strip.set_holes(*holes);
-
-    StripInstance inst(parts, strip);
-    StripProblem prob(inst);
-    std::vector<Placement> complete;
-    std::vector<bool> seen(parts.size(), false);
-
-    for (const Placement& pl : incumbent) {
-        if (pl.part_id >= parts.size() || seen[pl.part_id])
-            return failure;
-
-        seen[pl.part_id] = true;
-        const Part& part = parts[pl.part_id].first;
-        Polygon poly = part.collision_shape->transform_clone(pl.d_transf.compose());
-
-        if (poly.bbox.x_min < -PACKER_SLACK || poly.bbox.y_min < -PACKER_SLACK ||
-            poly.bbox.x_max > w + PACKER_SLACK || poly.bbox.y_max > h + PACKER_SLACK) {
-            std::cerr << "[np-warm] seed " << pl.part_id << " out of bounds\n";
-            return failure;
-        }
-
-        prob.place_item(pl);
-        complete.push_back(pl);
-    }
-
-    const f32 gap = std::max(0.001f, std::max(w, h) * 0.0001f);
-    f32 right = w + gap;
-
-    for (usize id = 0; id < parts.size(); ++id) {
-        if (seen[id])
-            continue;
-
-        if (g_cancel.load())
-            return failure;
-
-        const Part& part = parts[id].first;
-        std::vector<f32> angles = part.allowed_rotation.discrete;
-
-        if (part.allowed_rotation.kind == RotationKind::Continuous)
-            for (int k = 0; k < 180; ++k)
-                angles.push_back((f32)k * 3.14159265358979323846f / 180.0f);
-
-        if (angles.empty())
-            angles.push_back(0.0f);
-
-        bool placed = false;
-        f32 best_width = std::numeric_limits<f32>::infinity();
-        Placement best_append{id, RigidTransform(0, 0, 0)};
-
-        for (f32 a : angles) {
-            Polygon poly = part.collision_shape->transform_clone(RigidTransform(a, 0, 0).compose());
-
-            if (poly.bbox.y_max - poly.bbox.y_min > h)
-                continue;
-
-            const f32 append_width = poly.bbox.x_max - poly.bbox.x_min;
-
-            if (append_width >= best_width)
-                continue;
-
-            best_width = append_width;
-            best_append = {
-                id, RigidTransform(
-                        a, right - poly.bbox.x_min,
-                        0.5f * (h - (poly.bbox.y_max - poly.bbox.y_min)) - poly.bbox.y_min
-                    )};
-            placed = true;
-        }
-
-        if (placed) {
-            right += best_width + gap;
-            prob.change_strip_width(right);
-            prob.place_item(best_append);
-            complete.push_back(best_append);
-        }
-
-        if (!placed) {
-            std::cerr << "[np-warm] cannot append part " << id << " at height " << std::defaultfloat
-                      << std::setprecision(9) << (double)h << "\n";
-            return failure;
-        }
-    }
-
-    if (complete.size() != parts.size())
-        return failure;
-
-    for (usize demand : prob.part_demand_qtys)
-        if (demand != 0)
-            return failure;
-
-    OverlapTracker complete_check(prob.layout);
-    double remaining_budget = budget;
-
-    if (complete_check.get_total_loss() != 0.0f) {
-        // External double-precision incumbents may touch after float conversion or
-        // conservative outline modification. Repair in the complete expanded strip,
-        // never label an overlapping seed feasible or pass it to optimize.
-        std::cerr << "[np-warm] sanitize complete seed loss " << std::defaultfloat
-                  << std::setprecision(9) << complete_check.get_total_loss() << "\n";
-        RelaxConfig cfg = default_solver_config().expl_cfg.separator_config;
-        cfg.n_workers = resolve_n_workers();
-        BasicTerminator bt;
-        IterationTerminator it;
-        Terminator& term =
-            g_iter_mode ? static_cast<Terminator&>(it) : static_cast<Terminator&>(bt);
-        const double sanitize_budget = budget * 0.1;
-        remaining_budget -= sanitize_budget;
-        term.new_timeout(sanitize_budget);
-        DummySolListener listener;
-        Relaxer relaxer(
-            inst,
-            prob,
-            Rng(seed),
-            cfg
-        );
-        std::pair<StripSolution, OverlapSnapshot> fixed = relaxer.relax(term, listener);
-
-        if (fixed.second.get_total_loss() != 0.0f) {
-            std::cerr << "[np-warm] could not sanitize loss " << std::defaultfloat
-                      << std::setprecision(9) << fixed.second.get_total_loss() << "\n";
-            return failure;
-        }
-
-        prob.restore(fixed.first);
-        complete.clear();
-        prob.layout.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-            complete.push_back({pi.part_id, pi.d_transf});
-        });
-
-        if (complete.size() != parts.size())
-            return failure;
-    }
-
-    if (g_cancel.load())
-        return failure;
-
-    StripResult result = run_strip(
+    return WarmRepair(
         parts,
-        engine,
-        h,
-        w,
-        remaining_budget,
-        seed,
-        3,
+        engine, {w, h},
         holes,
-        nullptr,
-        0.0f,
-        &complete,
-        prob.strip_width()
-    );
-
-    if (!result.fits) {
-        std::cerr << "[np-warm] no fit: width " << std::defaultfloat << std::setprecision(9)
-                  << (double)result.width << " target " << std::defaultfloat << std::setprecision(9)
-                  << (double)w << "\n";
-        return failure;
-    }
-
-    Sheets out;
-    Layout final_layout = Layout::from_snapshot(result.sol.layout_snapshot);
-    final_layout.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-        out.placements.push_back(
-            {pi.shape->vertices,
-                pi.part_id,
-                0,
-                pi.d_transf}
-        );
-    });
-
-    if (out.placements.size() != parts.size())
-        return failure;
-
-    out.n_sheets = 1;
-    out.counts.push_back(parts.size());
-    out.widths.push_back(result.width);
-
-    return out;
+        seed
+    )
+        .run(incumbent, budget);
 }
 
 } // namespace nest_physics
