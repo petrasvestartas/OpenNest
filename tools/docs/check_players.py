@@ -27,12 +27,13 @@ NAMES = {
 GRAIN = {
     "GrainInputs.Add(this);": ("Grain", "Not Opposite"),
     "GrainInputs.AddSheet(this);": ("Sheet Grain",),
+    "PartsComponent.AddGrain(inputs);": ("Grain", "Not Opposite"),
 }
 
 
 # Inputs that are newer than the photos of the examples. New photos need Rhino: python
-# tools/docs/players/photos.py, then empty this list.
-NO_PHOTO_YET = {"Grain", "Not Opposite", "Sheet Grain", "Kerf"}
+# tools/docs/players/photos.py, then empty this set.
+NO_PHOTO_YET = set()
 
 
 def read(file):
@@ -113,7 +114,7 @@ class Source:
         if not order:
             body = re.sub(r"if \(keepOrder\)[^;]*;", "", body)
 
-        for call, names in GRAIN.items():  # GrainInputs of Grasshopper 1 adds these at its place
+        for call, names in GRAIN.items():  # shared methods add these at their place
             body = body.replace(call, "".join(f'inputs.AddNumber("{n}", "{n}");' for n in names))
 
         for m in re.finditer(
