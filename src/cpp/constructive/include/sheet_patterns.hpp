@@ -1,6 +1,8 @@
 #pragma once
 #include "constructive.hpp"
 #include <algorithm>
+#include <array>
+#include <functional>
 #include <map>
 #include <numeric>
 #include <set>
@@ -81,49 +83,17 @@ public:
 
         patterns_.push_back(std::move(p));
 
-        if (patterns_.size() > capacity_) {
-            const std::vector<int> frequency = frequencies();
-            const auto dense = std::max_element(
-                patterns_.begin(), patterns_.end(),
-                [](const SheetPattern& a, const SheetPattern& b) {
-                    return a.area < b.area;
-                }
-            );
-            const double maxarea = std::max(1e-12, dense->area);
-            std::size_t remove = patterns_.size() - 1;
-            double worst = 1e300;
+        if (patterns_.size() <= capacity_)
+            return true;
 
-            for (std::size_t j = 0; j < patterns_.size(); ++j) {
-                if (&patterns_[j] == &*dense && capacity_ > 1)
-                    continue;
+        const std::size_t remove = least_useful();
+        const bool retained = remove + 1 != patterns_.size();
+        patterns_.erase(patterns_.begin() + remove);
 
-                double rare = 0;
-                double sum = 0;
-
-                for (std::size_t i = 0; i < demand_.size(); ++i)
-                    if (patterns_[j].used[i]) {
-                        const double r = 1. / frequency[i];
-                        rare = std::max(rare, r);
-                        sum += r;
-                    }
-
-                const double value = 2 * rare + .1 * sum + patterns_[j].area / maxarea;
-
-                if (value <= worst) {
-                    worst = value;
-                    remove = j;
-                }
-            }
-
-            const bool retained = remove + 1 != patterns_.size();
-            patterns_.erase(patterns_.begin() + remove);
-
-            return retained;
-        }
-
-        return true;
+        return retained;
     }
 
+    // Beam search over the patterns that fit the demand together, one sheet more at each depth.
     PatternCombinations combine(
         int max_sheets,
         const Stop& stop,
@@ -140,120 +110,19 @@ public:
         std::vector<SheetCombination> beam(1);
         beam[0].used.assign(demand_.size(), 0);
 
-        for (int depth = 0; depth < std::min(32, max_sheets); ++depth) {
-            std::map<std::vector<int>, SheetCombination> distinct;
+        for (int depth = 0; depth < std::min(32, max_sheets) && !result.stopped; ++depth) {
+            std::vector<SheetCombination> options = one_sheet_more(
+                beam,
+                frequency,
+                stop,
+                attempt_limit,
+                result
+            );
 
-            for (const SheetCombination& node : beam) {
-                int begin;
-
-                if (node.patterns.empty())
-                    begin = 0;
-                else
-                    begin = node.patterns.back();
-
-                for (int pi = begin; pi < static_cast<int>(patterns_.size()); ++pi) {
-                    if ((stop && stop()) || result.attempts >= attempt_limit) {
-                        result.stopped = true;
-                        break;
-                    }
-
-                    ++result.attempts;
-                    const constructive::detail::SheetPattern& p = patterns_[pi];
-                    bool fits = true;
-
-                    for (std::size_t i = 0; i < demand_.size(); ++i)
-                        if (node.used[i] + p.used[i] > demand_[i]) {
-                            fits = false;
-                            break;
-                        }
-
-                    if (!fits)
-                        continue;
-
-                    SheetCombination next = node;
-                    next.patterns.push_back(pi);
-                    next.count += p.count;
-                    next.area += p.area;
-                    next.difficulty += p.difficulty;
-
-                    for (std::size_t i = 0; i < demand_.size(); ++i) {
-                        next.used[i] += p.used[i];
-
-                        if (p.used[i])
-                            next.rarity += double(p.used[i]) / std::max(1, frequency[i]);
-                    }
-
-                    // Equal residual demand gives the same untouched-sheet problem.
-                    auto it = distinct.find(next.used);
-
-                    if (it == distinct.end() || next.patterns.back() < it->second.patterns.back())
-                        distinct[next.used] = std::move(next);
-                }
-
-                if (result.stopped)
-                    break;
-            }
-
-            if (distinct.empty())
+            if (options.empty())
                 break;
 
-            std::vector<SheetCombination> options;
-            options.reserve(distinct.size());
-
-            for (std::pair<const std::vector<int>, SheetCombination>& item : distinct)
-                options.push_back(std::move(item.second));
-
-            std::vector<std::size_t> ids(options.size());
-            std::iota(ids.begin(), ids.end(), 0);
-            std::set<std::size_t> chosen;
-
-            for (int axis = 0; axis < 4; ++axis) {
-                auto value = [&](std::size_t i) {
-                    const constructive::detail::SheetCombination& n = options[i];
-
-                    if (axis == 0)
-                        return double(n.count);
-
-                    if (axis == 1)
-                        return n.area;
-
-                    if (axis == 2)
-                        return n.difficulty;
-
-                    return n.rarity;
-                };
-                std::stable_sort(ids.begin(), ids.end(), [&](auto a, auto b) {
-                    if (value(a) != value(b))
-                        return value(a) > value(b);
-                    return options[a].area > options[b].area;
-                });
-
-                for (std::size_t k = 0;
-                    k < std::min(options.size(), std::max<std::size_t>(1, beam_width / 4)); ++k)
-                    chosen.insert(ids[k]);
-
-                // One representative per objective/depth is offered for tail construction.
-                result.candidates.push_back(options[ids.front()]);
-            }
-
-            for (std::size_t i : ids) {
-                if (chosen.size() >= beam_width)
-                    break;
-
-                chosen.insert(i);
-            }
-
-            beam.clear();
-
-            for (std::size_t i : chosen) {
-                if (beam.size() == beam_width)
-                    break;
-
-                beam.push_back(std::move(options[i]));
-            }
-
-            if (result.stopped)
-                break;
+            beam = best_of(std::move(options), beam_width, result.candidates);
         }
 
         return result;
@@ -283,6 +152,182 @@ public:
     }
 
 private:
+    using Distinct = std::map<std::vector<int>, SheetCombination>; // by the parts used
+
+    // The pattern to give up: it has no rare parts and little area. The densest one stays.
+    std::size_t least_useful() const {
+        const std::vector<int> frequency = frequencies();
+        const auto dense = std::max_element(
+            patterns_.begin(), patterns_.end(), [](const SheetPattern& a, const SheetPattern& b) {
+                return a.area < b.area;
+            }
+        );
+        const double max_area = std::max(1e-12, dense->area);
+        std::size_t least = patterns_.size() - 1;
+        double worst = 1e300;
+
+        for (std::size_t j = 0; j < patterns_.size(); ++j) {
+            const SheetPattern& p = patterns_[j];
+
+            if (&p == &*dense && capacity_ > 1)
+                continue;
+
+            double rare = 0;
+            double sum = 0;
+
+            for (std::size_t i = 0; i < demand_.size(); ++i)
+                if (p.used[i]) {
+                    const double r = 1. / frequency[i];
+                    rare = std::max(rare, r);
+                    sum += r;
+                }
+
+            const double value = 2 * rare + .1 * sum + p.area / max_area;
+
+            if (value <= worst) {
+                worst = value;
+                least = j;
+            }
+        }
+
+        return least;
+    }
+
+    bool fits(const SheetCombination& node, const SheetPattern& p) const {
+        for (std::size_t i = 0; i < demand_.size(); ++i)
+            if (node.used[i] + p.used[i] > demand_[i])
+                return false;
+
+        return true;
+    }
+
+    SheetCombination joined(
+        const SheetCombination& node, int pattern, const std::vector<int>& frequency
+    ) const {
+        const SheetPattern& p = patterns_[pattern];
+        SheetCombination next = node;
+        next.patterns.push_back(pattern);
+        next.count += p.count;
+        next.area += p.area;
+        next.difficulty += p.difficulty;
+
+        for (std::size_t i = 0; i < demand_.size(); ++i) {
+            next.used[i] += p.used[i];
+
+            if (p.used[i])
+                next.rarity += double(p.used[i]) / std::max(1, frequency[i]);
+        }
+
+        return next;
+    }
+
+    // Every node of the beam with every pattern that still fits. `result` counts the attempts and
+    // is told when they or the time are used up.
+    std::vector<SheetCombination> one_sheet_more(
+        const std::vector<SheetCombination>& beam,
+        const std::vector<int>& frequency,
+        const Stop& stop,
+        std::size_t attempt_limit,
+        PatternCombinations& result
+    ) const {
+        Distinct distinct;
+
+        for (const SheetCombination& node : beam) {
+            const int first = node.patterns.empty() ? 0 : node.patterns.back();
+
+            for (int pi = first; pi < static_cast<int>(patterns_.size()); ++pi) {
+                if ((stop && stop()) || result.attempts >= attempt_limit) {
+                    result.stopped = true;
+                    return listed(std::move(distinct));
+                }
+
+                ++result.attempts;
+
+                if (!fits(node, patterns_[pi]))
+                    continue;
+
+                SheetCombination next = joined(node, pi, frequency);
+                // Equal residual demand gives the same untouched-sheet problem.
+                const auto it = distinct.find(next.used);
+
+                if (it == distinct.end() || pi < it->second.patterns.back())
+                    distinct[next.used] = std::move(next);
+            }
+        }
+
+        return listed(std::move(distinct));
+    }
+
+    static std::vector<SheetCombination> listed(Distinct distinct) {
+        std::vector<SheetCombination> out;
+        out.reserve(distinct.size());
+
+        for (Distinct::value_type& item : distinct)
+            out.push_back(std::move(item.second));
+
+        return out;
+    }
+
+    // The next beam: the best by count, by area, by difficulty and by rarity, a quarter each. The
+    // very best of each goes to `candidates`: one representative per objective and depth is offered
+    // for tail construction.
+    static std::vector<SheetCombination> best_of(
+        std::vector<SheetCombination> options, std::size_t beam_width,
+        std::vector<SheetCombination>& candidates
+    ) {
+        const std::array<std::function<double(const SheetCombination&)>, 4> objectives{
+            [](const SheetCombination& n) {
+                return double(n.count);
+            },
+            [](const SheetCombination& n) {
+                return n.area;
+            },
+            [](const SheetCombination& n) {
+                return n.difficulty;
+            },
+            [](const SheetCombination& n) {
+                return n.rarity;
+            },
+        };
+        const std::size_t quarter =
+            std::min(options.size(), std::max<std::size_t>(1, beam_width / 4));
+        std::vector<std::size_t> ids(options.size());
+        std::iota(ids.begin(), ids.end(), 0);
+        std::set<std::size_t> chosen;
+
+        for (const auto& value : objectives) {
+            std::stable_sort(ids.begin(), ids.end(), [&](std::size_t a, std::size_t b) {
+                const double va = value(options[a]);
+                const double vb = value(options[b]);
+
+                if (va != vb)
+                    return va > vb;
+
+                return options[a].area > options[b].area;
+            });
+            chosen.insert(ids.begin(), ids.begin() + quarter);
+            candidates.push_back(options[ids.front()]);
+        }
+
+        for (std::size_t i : ids) {
+            if (chosen.size() >= beam_width)
+                break;
+
+            chosen.insert(i);
+        }
+
+        std::vector<SheetCombination> beam;
+
+        for (std::size_t i : chosen) {
+            if (beam.size() == beam_width)
+                break;
+
+            beam.push_back(std::move(options[i]));
+        }
+
+        return beam;
+    }
+
     std::vector<int> frequencies() const {
         std::vector<int> result(demand_.size(), 0);
 

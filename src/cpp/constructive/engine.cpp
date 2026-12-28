@@ -119,6 +119,55 @@ int threads_for(const Config& config) {
     return std::max(1, std::min({config.workers, 32, cores}));
 }
 
+Result result_of(
+    const State& best,
+    const Job& job,
+    const SolveClock& clock,
+    const BestLayouts& found,
+    const Restarts& restarts,
+    const HolePass& holes,
+    const std::optional<LayoutPhase>& layouts
+) {
+    Result result;
+    result.placements = verified_layout(best.placed, job);
+    result.requested = job.requested;
+    result.sheets = sheets_of(best.placed);
+    result.iterations = found.iterations.load();
+    result.tail_rebuilds = restarts.tail_rebuilds.load();
+    result.retained_sheets = restarts.retained_sheets.load();
+    result.refill_added = restarts.refill_added.load();
+    result.hole_reserve = 0;
+
+    if (clock.reserved() > 0)
+        result.hole_reserve = job.config.time_limit - clock.search_limit();
+
+    result.hole_moves = holes.moves;
+    result.hole_added = holes.added;
+
+    if (layouts) {
+        result.layout_moves = layouts->moves.load();
+        result.layout_improvements = layouts->improvements.load();
+        result.layout_entries = layouts->entries.load();
+        result.large_requested = layouts->large_requested.load();
+        result.large_placed = layouts->large_placed.load();
+    }
+
+    result.cancelled = clock.over();
+    result.elapsed = clock.elapsed();
+    result.geometry = job.geometry.stats();
+
+    return result;
+}
+
+void trace_result(const Result& result) {
+    std::cerr << "[nc] final best=" << result.placements.size() << "/" << result.requested
+              << " sheets=" << result.sheets << " iterations=" << result.iterations
+              << " tail_rebuilds=" << result.tail_rebuilds
+              << " retained_sheets=" << result.retained_sheets
+              << " refill_added=" << result.refill_added << " elapsed=" << std::fixed
+              << std::setprecision(3) << result.elapsed << "\n";
+}
+
 }
 
 Result solve(
@@ -193,42 +242,18 @@ Result solve(
             new_best(best.placed, geometry);
     }
 
-    Result result;
-    result.placements = verified_layout(best.placed, job);
-    result.requested = job.requested;
-    result.sheets = sheets_of(best.placed);
-    result.iterations = found.iterations.load();
-    result.tail_rebuilds = restarts.tail_rebuilds.load();
-    result.retained_sheets = restarts.retained_sheets.load();
-    result.refill_added = restarts.refill_added.load();
-
-    if (clock.reserved() > 0)
-        result.hole_reserve = config.time_limit - clock.search_limit();
-    else
-        result.hole_reserve = 0;
-
-    result.hole_moves = holes.moves;
-    result.hole_added = holes.added;
-
-    if (layouts) {
-        result.layout_moves = layouts->moves.load();
-        result.layout_improvements = layouts->improvements.load();
-        result.layout_entries = layouts->entries.load();
-        result.large_requested = layouts->large_requested.load();
-        result.large_placed = layouts->large_placed.load();
-    }
-
-    result.cancelled = clock.over();
-    result.elapsed = clock.elapsed();
-    result.geometry = geometry.stats();
+    const Result result = result_of(
+        best,
+        job,
+        clock,
+        found,
+        restarts,
+        holes,
+        layouts
+    );
 
     if (trace)
-        std::cerr << "[nc] final best=" << result.placements.size() << "/" << job.requested
-                  << " sheets=" << result.sheets << " iterations=" << result.iterations
-                  << " tail_rebuilds=" << result.tail_rebuilds
-                  << " retained_sheets=" << result.retained_sheets
-                  << " refill_added=" << result.refill_added << " elapsed=" << std::fixed
-                  << std::setprecision(3) << result.elapsed << "\n";
+        trace_result(result);
 
     return result;
 }
