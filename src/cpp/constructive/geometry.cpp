@@ -258,140 +258,132 @@ Path64 hull(Path64 p) {
     return h;
 }
 
+// The union of two pieces, when it is convex and adds no material.
+bool convex_union(const Path64& a, const Path64& b, Path64& joined) {
+    Path64 vertices = a;
+    vertices.insert(vertices.end(), b.begin(), b.end());
+    joined = hull(std::move(vertices));
+    const long double expected = twice_area(a) + twice_area(b);
+
+    // Floating area is only a cheap rejection. Integer Boolean difference proves no material was
+    // added before accepting a convex merge.
+    if (std::abs(twice_area(joined) - expected) >
+        std::max<long double>(1, std::abs(expected) * 1e-14L))
+        return false;
+
+    return !has_area(Difference(Paths64{joined}, Paths64{a, b}, FillRule::NonZero));
+}
+
+// Joins every piece with at most one neighbour. False when none was joined.
+bool merge_neighbours(Paths64& pieces) {
+    std::map<std::pair<I, I>, std::vector<size_t>> vertex_owners;
+
+    for (size_t i = 0; i < pieces.size(); ++i)
+        for (const Point64& p : pieces[i])
+            vertex_owners[{p.x, p.y}].push_back(i);
+
+    std::vector<bool> used(pieces.size(), false);
+    Paths64 next;
+
+    for (size_t i = 0; i < pieces.size(); ++i) {
+        if (used[i])
+            continue;
+
+        used[i] = true;
+        std::set<size_t> neighbours;
+
+        for (const Point64& p : pieces[i])
+            for (size_t j : vertex_owners[{p.x, p.y}])
+                if (!used[j])
+                    neighbours.insert(j);
+
+        Path64 joined;
+        const auto partner = std::find_if(neighbours.begin(), neighbours.end(), [&](size_t j) {
+            return convex_union(pieces[i], pieces[j], joined);
+        });
+
+        if (partner == neighbours.end()) {
+            next.push_back(std::move(pieces[i]));
+        } else {
+            used[*partner] = true;
+            next.push_back(std::move(joined));
+        }
+    }
+
+    const bool merged = next.size() < pieces.size();
+    pieces = std::move(next);
+
+    return merged;
+}
+
 Paths64 merge_convex(Paths64 pieces) {
-    for (int round = 0; round < 32; ++round) {
-        std::map<std::pair<I, I>, std::vector<size_t>> vertex_owners;
-
-        for (size_t i = 0; i < pieces.size(); ++i)
-            for (Clipper2Lib::Point64 p : pieces[i])
-                vertex_owners[{p.x, p.y}].push_back(i);
-
-        std::vector<bool> used(pieces.size(), false);
-        Paths64 next;
-        size_t merged = 0;
-
-        for (size_t i = 0; i < pieces.size(); ++i)
-            if (!used[i]) {
-                std::set<size_t> neighbors;
-
-                for (Clipper2Lib::Point64 p : pieces[i])
-                    for (std::size_t j : vertex_owners[{p.x, p.y}])
-                        if (j != i && !used[j])
-                            neighbors.insert(j);
-
-                Path64 joined;
-                size_t chosen = pieces.size();
-
-                for (std::size_t j : neighbors) {
-                    Path64 vertices = pieces[i];
-                    vertices.insert(vertices.end(), pieces[j].begin(), pieces[j].end());
-                    Path64 h = hull(std::move(vertices));
-                    long double expected = twice_area(pieces[i]) + twice_area(pieces[j]);
-
-                    // Floating area is only a cheap rejection. Integer Boolean difference
-                    // proves no material was added before accepting a convex merge.
-                    if (std::abs(twice_area(h) - expected) >
-                        std::max<long double>(1, std::abs(expected) * 1e-14L))
-                        continue;
-
-                    if (has_area(
-                            Difference(Paths64{h}, Paths64{pieces[i], pieces[j]}, FillRule::NonZero)
-                        ))
-                        continue;
-
-                    joined = std::move(h);
-                    chosen = j;
-                    break;
-                }
-
-                used[i] = true;
-
-                if (chosen < pieces.size()) {
-                    used[chosen] = true;
-                    ++merged;
-                    next.push_back(std::move(joined));
-                } else
-                    next.push_back(std::move(pieces[i]));
-            }
-
-        pieces = std::move(next);
-
-        if (!merged)
-            break;
+    for (int round = 0; round < 32 && merge_neighbours(pieces); ++round) {
     }
 
     return pieces;
 }
 
+// Turn at vertex i of a ring: positive to the left, 0 straight.
+int turn_at(const Path64& ring, size_t i) {
+    const size_t n = ring.size();
+
+    return orient(ring[(i + n - 1) % n], ring[i], ring[(i + 1) % n]);
+}
+
+// Can the triangle at vertex i be cut off: is it convex, with no other vertex in it?
+bool is_ear(const Path64& ring, size_t i) {
+    if (turn_at(ring, i) <= 0)
+        return false;
+
+    const size_t before = (i + ring.size() - 1) % ring.size();
+    const size_t after = (i + 1) % ring.size();
+    const Point64 a = ring[before];
+    const Point64 b = ring[i];
+    const Point64 c = ring[after];
+    const Rect64 box = GetBounds(Path64{a, b, c});
+
+    for (size_t j = 0; j < ring.size(); ++j) {
+        if (j == before || j == i || j == after)
+            continue;
+
+        const Point64 q = ring[j];
+
+        if (q.x < box.left || q.x > box.right || q.y < box.top || q.y > box.bottom)
+            continue;
+
+        if (orient(a, b, q) >= 0 && orient(b, c, q) >= 0 && orient(c, a, q) >= 0)
+            return false;
+    }
+
+    return true;
+}
+
+// Triangles between the vertices of a ring: rounding, as at the seams of trapezoids, never moves
+// one. Empty when the ring cannot be cut up.
 Paths64 triangulate_simple(Path64 ring) {
-    // Preserve source vertices rather than rounding intersections at trapezoid seams.
-    bool removed = true;
-
-    while (removed && ring.size() > 3) {
-        removed = false;
-
-        for (size_t i = 0; i < ring.size(); ++i)
-            if (orient(
-                    ring[(i + ring.size() - 1) % ring.size()], ring[i], ring[(i + 1) % ring.size()]
-                ) == 0) {
-                ring.erase(ring.begin() + i);
-                removed = true;
-                break;
-            }
+    for (size_t i = 0; i < ring.size() && ring.size() > 3;) {
+        if (turn_at(ring, i) == 0) {
+            ring.erase(ring.begin() + i);
+            i = 0; // the corners beside it have changed
+        } else {
+            ++i;
+        }
     }
 
     Paths64 triangles;
 
     while (ring.size() > 3) {
-        bool ear = false;
+        size_t i = 0;
 
-        for (size_t i = 0; i < ring.size(); ++i) {
-            size_t before = (i + ring.size() - 1) % ring.size();
-            size_t after = (i + 1) % ring.size();
-            Clipper2Lib::Point64 a = ring[before];
-            Clipper2Lib::Point64 b = ring[i];
-            Clipper2Lib::Point64 c = ring[after];
+        while (i < ring.size() && !is_ear(ring, i))
+            ++i;
 
-            if (orient(a, b, c) <= 0)
-                continue;
-
-            bool contains = false;
-
-            for (size_t j = 0; j < ring.size(); ++j)
-                if (j != before && j != i && j != after) {
-                    Clipper2Lib::Point64 q = ring[j];
-
-                    if (q.x < std::min(
-                                  {a.x,
-                                      b.x,
-                                      c.x}
-                              ) ||
-                        q.x > std::max({a.x, b.x, c.x}) ||
-                        q.y < std::min(
-                                  {a.y,
-                                      b.y,
-                                      c.y}
-                              ) ||
-                        q.y > std::max({a.y, b.y, c.y}))
-                        continue;
-
-                    if (orient(a, b, q) >= 0 && orient(b, c, q) >= 0 && orient(c, a, q) >= 0) {
-                        contains = true;
-                        break;
-                    }
-                }
-
-            if (contains)
-                continue;
-
-            triangles.push_back({a, b, c});
-            ring.erase(ring.begin() + i);
-            ear = true;
-            break;
-        }
-
-        if (!ear)
+        if (i == ring.size())
             return {};
+
+        const size_t n = ring.size();
+        triangles.push_back({ring[(i + n - 1) % n], ring[i], ring[(i + 1) % n]});
+        ring.erase(ring.begin() + i);
     }
 
     if (ring.size() == 3)
@@ -1342,6 +1334,41 @@ std::vector<std::vector<std::pair<I, I>>> ring_set(const Paths64& paths) {
 }
 }
 
+namespace {
+// Size of the box around an outline with one side along the direction (dx, dy).
+struct BoxAlong {
+    long double along = 0;
+    long double across = 0;
+
+    BoxAlong(
+        const Path64& outline,
+        Point64 a,
+        long double dx,
+        long double dy
+    ) {
+        const long double length = std::sqrt(dx * dx + dy * dy);
+        long double lo_u = std::numeric_limits<long double>::infinity();
+        long double hi_u = -lo_u;
+        long double lo_v = lo_u;
+        long double hi_v = hi_u;
+
+        for (const Point64& p : outline) {
+            const long double x = static_cast<long double>(p.x - a.x);
+            const long double y = static_cast<long double>(p.y - a.y);
+            const long double u = (x * dx + y * dy) / length;
+            const long double v = (y * dx - x * dy) / length;
+            lo_u = std::min(lo_u, u);
+            hi_u = std::max(hi_u, u);
+            lo_v = std::min(lo_v, v);
+            hi_v = std::max(hi_v, v);
+        }
+
+        along = hi_u - lo_u;
+        across = hi_v - lo_v;
+    }
+};
+}
+
 // Rotation that makes the minimum-area bounding rectangle of a convex hull axis-parallel. Such a
 // rectangle has a side on a hull edge, so every edge direction is tried. Among equal rectangles the
 // smallest turn wins. With one or two rotations the longer side is laid along the longer sheet
@@ -1357,62 +1384,34 @@ double aligned_angle(const Path64& outline, int rotations, bool sheet_long_x) {
     bool best_wide = true;
 
     for (size_t i = 0; i < outline.size(); ++i) {
-        const Clipper2Lib::Point64 a = outline[i];
-        const Clipper2Lib::Point64 b = outline[(i + 1) % outline.size()];
-        const long double dx = static_cast<long double>(b.x - a.x);
-        const long double dy = static_cast<long double>(b.y - a.y);
-        const long double length = std::sqrt(dx * dx + dy * dy);
+        const Point64 a = outline[i];
+        const Point64 b = outline[(i + 1) % outline.size()];
 
-        if (!(length > 0))
+        if (a == b)
             continue;
 
-        long double lo_u = 0;
-        long double hi_u = 0;
-        long double lo_v = 0;
-        long double hi_v = 0;
-
-        for (size_t k = 0; k < outline.size(); ++k) {
-            const long double x = static_cast<long double>(outline[k].x - a.x);
-            const long double y = static_cast<long double>(outline[k].y - a.y);
-            const long double u = (x * dx + y * dy) / length;
-            const long double v = (y * dx - x * dy) / length;
-
-            if (k == 0) {
-                lo_u = hi_u = u;
-                lo_v = hi_v = v;
-            }
-
-            lo_u = std::min(lo_u, u);
-            hi_u = std::max(hi_u, u);
-            lo_v = std::min(lo_v, v);
-            hi_v = std::max(hi_v, v);
-        }
-
-        const long double w = hi_u - lo_u;
-        const long double h = hi_v - lo_v;
-        const long double area = w * h;
+        const BoxAlong box(
+            outline,
+            a,
+            static_cast<long double>(b.x - a.x),
+            static_cast<long double>(b.y - a.y)
+        );
+        const long double area = box.along * box.across;
         // The turn that lays this edge along x, reduced to a quarter turn around zero.
-        const double turn =
-            std::remainder(-std::atan2(static_cast<double>(dy), static_cast<double>(dx)), tau / 4);
-        const bool flipped =
-            std::abs(
-                std::remainder(
-                    -std::atan2(static_cast<double>(dy), static_cast<double>(dx)) - turn, tau / 2
-                )
-            ) > 1e-9;
-        // is the box wider than tall after `turn`
-        bool wide;
-
-        if (flipped)
-            wide = h >= w;
-        else
-            wide = w >= h;
+        const double full =
+            -std::atan2(static_cast<double>(b.y - a.y), static_cast<double>(b.x - a.x));
+        const double turn = std::remainder(full, tau / 4);
+        const bool upright = std::abs(std::remainder(full - turn, tau / 2)) > 1e-9;
 
         if (area < best_area * (1 - 1e-12L) ||
             (area <= best_area * (1 + 1e-12L) && std::abs(turn) < std::abs(best) - 1e-12)) {
             best_area = std::min(best_area, area);
             best = turn;
-            best_wide = wide;
+
+            if (upright)
+                best_wide = box.across >= box.along;
+            else
+                best_wide = box.along >= box.across;
         }
     }
 
@@ -1884,51 +1883,56 @@ struct Geometry::Impl {
         for (size_t d = variants.size(); d < shapes.size(); ++d)
             pieces.insert(pieces.end(), shapes[d]->material.begin(), shapes[d]->material.end());
 
-        const Paths64 exact = Difference(
-            Paths64{Rect64(
-                0,
-                0,
-                width,
-                height
-            )
-                    .AsPath()},
-            pieces, FillRule::NonZero
-        );
+        const Paths64 sheet{Rect64(
+            0,
+            0,
+            width,
+            height
+        )
+                .AsPath()};
+        const Paths64 exact = Difference(sheet, pieces, FillRule::NonZero);
         std::vector<std::pair<I, I>> curved;
 
-        for (const Clipper2Lib::Path64& ring : exact)
+        for (const Path64& ring : exact)
             smooth_points(RamerDouglasPeucker(ring, 2.0), curved);
 
         if (curved.size() < FINE_OUTLINE)
             return;
 
-        // The largest tolerance that costs less than a ten thousandth of the sheet.
-        const double area = Area(exact);
+        for (; tolerance >= 2 && ground.empty(); tolerance /= 2)
+            ground = simpler_ground(exact, tolerance);
 
-        for (; tolerance >= 2 && ground.empty(); tolerance /= 2) {
-            Paths64 simple;
+        find_islands(exact);
+    }
+
+    // The outline of the sheet with fewer points. Empty when that costs more than a ten thousandth
+    // of the sheet or reaches beyond it.
+    static Paths64 simpler_ground(const Paths64& exact, double tolerance) {
+        Paths64 simple;
+
+        for (const Path64& ring : exact) {
+            simple.push_back(simplify_inward(ring, tolerance));
+            Path64 checked = simple.back();
             bool convex;
 
-            for (const Clipper2Lib::Path64& ring : exact) {
-                simple.push_back(simplify_inward(ring, tolerance));
-                Clipper2Lib::Path64 checked = simple.back();
-
-                if (!nest::clipfast::simpleOutline(checked, convex)) {
-                    simple.clear();
-                    break;
-                }
-            }
-
-            if (!simple.empty() && Area(simple) >= area * (1 - 1e-4) &&
-                !has_area(Difference(simple, exact, FillRule::NonZero)))
-                ground = std::move(simple);
+            if (!nest::clipfast::simpleOutline(checked, convex))
+                return {};
         }
 
-        const I rim = std::max(width, height) /
-                      100000; // the outside of the outline ends this near to the box, or on it
+        if (Area(simple) < Area(exact) * (1 - 1e-4) ||
+            has_area(Difference(simple, exact, FillRule::NonZero)))
+            return {};
 
-        for (const Clipper2Lib::Path64& ring : exact) {
-            const auto box = GetBounds(ring);
+        return simple;
+    }
+
+    // The keep-outs that lie apart from the rim of the sheet.
+    void find_islands(const Paths64& exact) {
+        // the outside of the outline ends this near to the box, or on it
+        const I rim = std::max(width, height) / 100000;
+
+        for (const Path64& ring : exact) {
+            const Rect64 box = GetBounds(ring);
 
             if (Area(ring) > 0 || box.left < rim || box.top < rim || box.right > width - rim ||
                 box.bottom > height - rim)
@@ -1951,71 +1955,30 @@ struct Geometry::Impl {
                 return i->second;
         }
         const Paths64& bulk = shapes[moving]->bulk;
-        const bool joined = !ground.empty() && bulk.size() == 1;
         StockRegion result;
-        Paths64& region = result.region;
 
-        if (joined)
+        if (!ground.empty() && bulk.size() == 1) {
             result.covered = stock_count();
-        else if (stock_count() >= 2 * GROUP)
-            result.covered = stock_count() / GROUP * GROUP;
-        else
-            result.covered = 0;
+            result.region = outside_ground(bulk.front());
 
-        if (joined) {
-            // The convolution of the outline, walked backwards, with the turned shape winds -1
-            // times round the positions where the shape lies inside the outline, and round a hole
-            // of the sheet once or more where it meets the hole.
-            Path64 reflected = bulk.front();
-
-            for (Clipper2Lib::Point64& p : reflected) {
-                p.x = -p.x;
-                p.y = -p.y;
-            }
-
-            Paths64 inside;
-            Paths64 holes;
-
-            for (Clipper2Lib::Path64 ring : ground) {
-                const bool outer = Area(ring) > 0;
-                std::reverse(ring.begin(), ring.end());
-                const Paths64 loops = nest::clipfast::Convolution(ring, reflected).loops();
-                const Paths64 part = Union(loops, outer ? FillRule::Negative : FillRule::NonZero);
-                (outer ? inside : holes)
-                    .insert((outer ? inside : holes).end(), part.begin(), part.end());
-            }
-
-            region = Difference(
-                Paths64{Rect64(
-                    -2 * width,
-                    -2 * height,
-                    3 * width,
-                    3 * height
-                )
-                        .AsPath()},
-                inside, FillRule::NonZero
-            );
-            region.insert(region.end(), holes.begin(), holes.end());
-            region = Union(region, FillRule::NonZero);
-
-            for (const Clipper2Lib::Path64& ring : region)
+            for (const Path64& ring : result.region)
                 smooth_points(ring, result.smooth);
 
             std::sort(result.smooth.begin(), result.smooth.end());
-        } else
-            for (size_t i = 0; i < result.covered;) {
-                for (const size_t end = i + GROUP; i < end; ++i) {
-                    std::shared_ptr<const Paths64> pair =
-                        nfp(static_cast<int>(variants.size() + i), moving, stop);
+        } else {
+            result.covered = 0;
 
-                    if (!pair)
-                        return {};
+            if (stock_count() >= 2 * GROUP)
+                result.covered = stock_count() / GROUP * GROUP;
 
-                    region.insert(region.end(), pair->begin(), pair->end());
-                }
-
-                region = Union(region, FillRule::NonZero);
-            }
+            if (!unite_stock(
+                    moving,
+                    result.covered,
+                    stop,
+                    result.region
+                ))
+                return {};
+        }
 
         if (stopped(stop))
             return {};
@@ -2024,6 +1987,66 @@ struct Geometry::Impl {
 
         return stock_regions.emplace(moving, std::make_shared<const StockRegion>(std::move(result)))
             .first->second;
+    }
+
+    // Positions at which a shape without holes leaves the joined outline of the sheet. The
+    // convolution of the outline, walked backwards, with the turned shape winds -1 times round the
+    // positions where the shape lies inside the outline, and round a hole of the sheet once or more
+    // where it meets the hole.
+    Paths64 outside_ground(Path64 reflected) const {
+        for (Point64& p : reflected) {
+            p.x = -p.x;
+            p.y = -p.y;
+        }
+
+        Paths64 inside;
+        Paths64 holes;
+
+        for (Path64 ring : ground) {
+            const bool outer = Area(ring) > 0;
+            std::reverse(ring.begin(), ring.end());
+            const Paths64 loops = nest::clipfast::Convolution(ring, reflected).loops();
+            const Paths64 part = Union(loops, outer ? FillRule::Negative : FillRule::NonZero);
+            Paths64& target = outer ? inside : holes;
+            target.insert(target.end(), part.begin(), part.end());
+        }
+
+        const Paths64 around{Rect64(
+            -2 * width,
+            -2 * height,
+            3 * width,
+            3 * height
+        )
+                .AsPath()};
+        Paths64 region = Difference(around, inside, FillRule::NonZero);
+        region.insert(region.end(), holes.begin(), holes.end());
+
+        return Union(region, FillRule::NonZero);
+    }
+
+    // Positions at which the shape meets one of the first `count` keep-outs, a whole number of
+    // groups. False when stopped.
+    bool unite_stock(
+        int moving,
+        size_t count,
+        const Stop& stop,
+        Paths64& region
+    ) {
+        for (size_t i = 0; i < count;) {
+            for (const size_t end = i + GROUP; i < end; ++i) {
+                const std::shared_ptr<const Paths64> pair =
+                    nfp(static_cast<int>(variants.size() + i), moving, stop);
+
+                if (!pair)
+                    return false;
+
+                region.insert(region.end(), pair->begin(), pair->end());
+            }
+
+            region = Union(region, FillRule::NonZero);
+        }
+
+        return true;
     }
 
     // Whether the moving shape fits a hole of the fixed one.
@@ -2197,10 +2220,51 @@ struct Geometry::Impl {
         std::unordered_map<std::uint64_t, Paths64> kept;
         size_t points = 0;
         Overlaps overlaps;
+
+        void keep(std::uint64_t key, const Paths64& region) {
+            for (const Path64& ring : region)
+                points += ring.size();
+
+            if (points > KEPT_POINTS) {
+                kept.clear();
+                points = 0;
+            }
+
+            kept.emplace(key, region);
+        }
     };
 
     mutable std::map<std::thread::id, Regions>
         regions; // guarded by mutex; the entry of a thread is used by that thread only
+
+    Regions& own_regions() const {
+        std::lock_guard<std::mutex> lock(mutex);
+
+        return regions[std::this_thread::get_id()];
+    }
+
+    // The keys of the first GROUP, 2 GROUP, ... obstacles.
+    static std::vector<std::uint64_t> group_keys(
+        int moving, const std::vector<std::pair<int, Point64>>& obstacles
+    ) {
+        std::vector<std::uint64_t> keys;
+        std::uint64_t key = static_cast<std::uint64_t>(moving) + 1;
+        const auto mix = [&](std::uint64_t v) {
+            key = (key ^ v) * 0x9e3779b97f4a7c15ULL;
+            key ^= key >> 32;
+        };
+
+        for (size_t i = 0; i < obstacles.size(); ++i) {
+            mix(static_cast<std::uint64_t>(obstacles[i].first));
+            mix(static_cast<std::uint64_t>(obstacles[i].second.x));
+            mix(static_cast<std::uint64_t>(obstacles[i].second.y));
+
+            if ((i + 1) % GROUP == 0)
+                keys.push_back(key);
+        }
+
+        return keys;
+    }
 
     bool forbidden(
         int moving,
@@ -2208,45 +2272,32 @@ struct Geometry::Impl {
         Paths64& region,
         const Stop& stop
     ) {
-        const bool alone = region.empty() && obstacles.size() < 2 * GROUP;
-        Regions* mine;
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            mine = &regions[std::this_thread::get_id()];
-        }
-        std::uint64_t key = static_cast<std::uint64_t>(moving) + 1;
-        auto mix = [&](std::uint64_t v) {
-            key = (key ^ v) * 0x9e3779b97f4a7c15ULL;
-            key ^= key >> 32;
-        };
-        std::vector<std::uint64_t> keys; // of the first GROUP, 2 GROUP, ... obstacles
+        Regions& mine = own_regions();
+        std::vector<std::uint64_t> keys;
 
-        for (size_t i = 0; i < obstacles.size(); ++i) {
-            mix(static_cast<std::uint64_t>(obstacles[i].first));
-            mix(static_cast<std::uint64_t>(obstacles[i].second.x));
-            mix(static_cast<std::uint64_t>(obstacles[i].second.y));
-
-            if ((i + 1) % GROUP == 0 && !alone)
-                keys.push_back(key); // a few are united at once
-        }
+        if (!region.empty() || obstacles.size() >= 2 * GROUP) // a few are united at once
+            keys = group_keys(moving, obstacles);
 
         size_t done = keys.size();
 
-        while (done > 0 && !mine->kept.count(keys[done - 1]))
+        while (done > 0 && !mine.kept.count(keys[done - 1]))
             --done;
 
         if (done > 0)
-            region = mine->kept.find(keys[done - 1])->second;
+            region = mine.kept.find(keys[done - 1])->second;
 
         for (size_t i = done * GROUP; i < obstacles.size();) {
-            for (const size_t end = i / GROUP < keys.size() ? i + GROUP : obstacles.size(); i < end;
-                ++i) {
-                std::shared_ptr<const Paths64> pair = nfp(obstacles[i].first, moving, stop);
+            const bool whole = i / GROUP < keys.size();
+            const size_t end = whole ? i + GROUP : obstacles.size();
+
+            for (; i < end; ++i) {
+                const auto& [fixed, at] = obstacles[i];
+                const std::shared_ptr<const Paths64> pair = nfp(fixed, moving, stop);
 
                 if (!pair)
                     return false;
 
-                Paths64 shifted = translate(*pair, obstacles[i].second.x, obstacles[i].second.y);
+                const Paths64 shifted = translate(*pair, at.x, at.y);
                 region.insert(region.end(), shifted.begin(), shifted.end());
             }
 
@@ -2257,20 +2308,111 @@ struct Geometry::Impl {
             // vertex is proposed.
             region = Union(region, FillRule::NonZero);
 
-            if (i % GROUP == 0 && i / GROUP <= keys.size()) {
-                for (const Clipper2Lib::Path64& ring : region)
-                    mine->points += ring.size();
-
-                if (mine->points > KEPT_POINTS) {
-                    mine->kept.clear();
-                    mine->points = 0;
-                }
-
-                mine->kept.emplace(keys[i / GROUP - 1], region);
-            }
+            if (whole)
+                mine.keep(keys[i / GROUP - 1], region);
         }
 
         return true;
+    }
+
+    // A shape at a position to test.
+    struct Candidate {
+        int variant;
+        const IntegerShape& shape;
+        I x;
+        I y;
+        Paths64 moved; // its material there, made when first asked for
+
+        const Paths64& material() {
+            if (moved.empty())
+                moved = translate(shape.material, x, y);
+
+            return moved;
+        }
+
+        bool meets(const Paths64& other) {
+            return has_area(Intersect(material(), other, FillRule::NonZero));
+        }
+
+        bool beside(
+            I min_x,
+            I min_y,
+            I max_x,
+            I max_y
+        ) const {
+            return shape.max_x + x <= min_x || shape.min_x + x >= max_x ||
+                   shape.max_y + y <= min_y || shape.min_y + y >= max_y;
+        }
+    };
+
+    bool on_sheet(const Candidate& c) const {
+        const Bounds& bounds = variants[c.variant].bounds;
+        const double dx = c.x / config.scale;
+        const double dy = c.y / config.scale;
+
+        if (bounds.min_x + dx < -1e-10 || bounds.min_y + dy < -1e-10 ||
+            bounds.max_x + dx > source_width + 1e-10 || bounds.max_y + dy > source_height + 1e-10)
+            return false;
+
+        return c.shape.min_x + c.x >= 0 && c.shape.min_y + c.y >= 0 &&
+               c.shape.max_x + c.x <= width && c.shape.max_y + c.y <= height;
+    }
+
+    bool collides(
+        Candidate& c,
+        int other,
+        I ox,
+        I oy,
+        Overlaps& known
+    ) const {
+        const IntegerShape& obstacle = *shapes.at(other);
+
+        if (c.beside(
+                obstacle.min_x + ox,
+                obstacle.min_y + oy,
+                obstacle.max_x + ox,
+                obstacle.max_y + oy
+            ))
+            return false;
+
+        const std::array<I, 4> at{c.x,
+            c.y,
+            ox,
+            oy};
+        auto& entry = known.slot(c.variant, other, at);
+
+        if (entry.moving != c.variant || entry.other != other || entry.at != at)
+            entry = {at,
+                c.variant,
+                other,
+                c.meets(translate(obstacle.material, ox, oy))};
+
+        return entry.overlap;
+    }
+
+    bool meets_stock(Candidate& c) const {
+        Paths64 touched; // of a fine outline many pieces are near: all at once
+
+        for (size_t d = 0; d < stock_boxes.size(); ++d) {
+            const auto& box = stock_boxes[d];
+
+            if (c.beside(
+                    box[0],
+                    box[1],
+                    box[2],
+                    box[3]
+                ))
+                continue;
+
+            const Paths64& piece = shapes[variants.size() + d]->material;
+
+            if (!ground.empty())
+                touched.insert(touched.end(), piece.begin(), piece.end());
+            else if (c.meets(piece))
+                return true;
+        }
+
+        return !touched.empty() && c.meets(touched);
     }
 
     bool valid(
@@ -2283,78 +2425,27 @@ struct Geometry::Impl {
         if (moving < 0 || static_cast<size_t>(moving) >= variants.size())
             return false;
 
-        const auto& shape = *shapes[moving];
-        const Bounds& bounds = variants[moving].bounds;
-        const double dx = x / config.scale;
-        const double dy = y / config.scale;
+        Candidate c{moving,
+            *shapes[moving],
+            x,
+            y, {}};
 
-        if (bounds.min_x + dx < -1e-10 || bounds.min_y + dy < -1e-10 ||
-            bounds.max_x + dx > source_width + 1e-10 || bounds.max_y + dy > source_height + 1e-10)
+        if (!on_sheet(c))
             return false;
 
-        if (shape.min_x + x < 0 || shape.min_y + y < 0 || shape.max_x + x > width ||
-            shape.max_y + y > height)
-            return false;
-
-        Overlaps* known;
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            known = &regions[std::this_thread::get_id()].overlaps;
-        }
-        Paths64 moved;
-        auto candidate = [&]() -> const Paths64& {
-            if (moved.empty())
-                moved = translate(shape.material, x, y);
-
-            return moved;
-        };
-        auto collides = [&](int other, I ox, I oy) {
-            const auto& obstacle = *shapes.at(other);
-
-            if (shape.max_x + x <= obstacle.min_x + ox || shape.min_x + x >= obstacle.max_x + ox ||
-                shape.max_y + y <= obstacle.min_y + oy || shape.min_y + y >= obstacle.max_y + oy)
-                return false;
-
-            const std::array<I, 4> at{x,
-                y,
-                ox,
-                oy};
-            auto& entry = known->slot(moving, other, at);
-
-            if (entry.moving != moving || entry.other != other || entry.at != at)
-                entry = {at,
-                    moving,
-                    other,
-                    has_area(Intersect(
-                        candidate(), translate(obstacle.material, ox, oy), FillRule::NonZero
-                    ))};
-
-            return entry.overlap;
-        };
+        Overlaps& known = own_regions().overlaps;
 
         for (const Placement& p : placed)
-            if (p.sheet == sheet &&
-                collides(p.variant, quantize(p.x, config.scale), quantize(p.y, config.scale)))
+            if (p.sheet == sheet && collides(
+                                        c,
+                                        p.variant,
+                                        quantize(p.x, config.scale),
+                                        quantize(p.y, config.scale),
+                                        known
+                                    ))
                 return false;
 
-        Paths64 touched; // of a fine outline many pieces are near: all at once
-
-        for (size_t d = 0; d < stock_boxes.size(); ++d) {
-            const auto& box = stock_boxes[d];
-
-            if (shape.max_x + x <= box[0] || shape.min_x + x >= box[2] ||
-                shape.max_y + y <= box[1] || shape.min_y + y >= box[3])
-                continue;
-
-            const Paths64& piece = shapes[variants.size() + d]->material;
-
-            if (!ground.empty())
-                touched.insert(touched.end(), piece.begin(), piece.end());
-            else if (has_area(Intersect(candidate(), piece, FillRule::NonZero)))
-                return false;
-        }
-
-        return touched.empty() || !has_area(Intersect(candidate(), touched, FillRule::NonZero));
+        return !meets_stock(c);
     }
 };
 
@@ -2405,39 +2496,34 @@ void propose_corners(const Paths64& forbidden, Proposals& out) {
         }
 }
 
-// Vertices of the free and of the forbidden region, and the points where scan rows meet their
-// boundaries. The rows are the heights of all vertices but the `smooth` ones and an even grid of
-// `step`. False when stopped.
-bool propose_scan_rows(
-    const Paths64& feasible,
-    const Paths64& forbidden,
+// Heights of the scan rows: all vertices but the `smooth` ones, which are proposed as well, and an
+// even grid of `step`.
+std::vector<I> scan_rows(
+    const std::array<const Paths64*, 2>& regions,
     I step,
     const std::vector<std::pair<I, I>>& smooth,
-    const Stop& stop,
     Proposals& out
 ) {
-    const I bottom = out.bottom;
-    const I top = out.top;
     // Closed-set contacts survive even when feasible polygon area is zero.
-    std::vector<I> rows{bottom, top};
+    std::vector<I> rows{out.bottom, out.top};
 
-    for (const Clipper2Lib::Paths64* paths : {&feasible, &forbidden})
-        for (const Clipper2Lib::Path64& ring : *paths)
-            for (Clipper2Lib::Point64 v : ring) {
+    for (const Paths64* region : regions)
+        for (const Path64& ring : *region)
+            for (const Point64& v : ring) {
                 if (!smooth.empty() &&
                     std::binary_search(smooth.begin(), smooth.end(), std::make_pair(v.x, v.y)))
                     continue;
 
                 out.add(v.x, v.y);
 
-                if (v.y >= bottom && v.y <= top)
+                if (v.y >= out.bottom && v.y <= out.top)
                     rows.push_back(v.y);
             }
 
     // Bound scan work independently of coordinate scale; critical boundary rows remain included.
-    step = std::max<I>(step, (top - bottom) / MAX_GRID_ROWS + 1);
+    step = std::max<I>(step, (out.top - out.bottom) / MAX_GRID_ROWS + 1);
 
-    for (I y = bottom; y < top; y += step)
+    for (I y = out.bottom; y < out.top; y += step)
         rows.push_back(y);
 
     std::sort(rows.begin(), rows.end());
@@ -2446,40 +2532,72 @@ bool propose_scan_rows(
     if (rows.size() > MAX_SCAN_ROWS)
         rows.resize(MAX_SCAN_ROWS);
 
+    return rows;
+}
+
+// The points where an edge meets the rows. It only meets those between its ends, so it visits those
+// alone.
+void propose_crossings(
+    Point64 a,
+    Point64 b,
+    const std::vector<I>& rows,
+    Proposals& out
+) {
+    if (a.y == b.y) {
+        if (std::binary_search(rows.begin(), rows.end(), a.y)) {
+            out.add(a.x, a.y);
+            out.add(b.x, a.y);
+        }
+
+        return;
+    }
+
+    const auto last = std::upper_bound(rows.begin(), rows.end(), std::max(a.y, b.y));
+
+    for (auto row = std::lower_bound(rows.begin(), rows.end(), std::min(a.y, b.y)); row != last;
+        ++row) {
+        const long double x =
+            a.x + static_cast<long double>(*row - a.y) * (b.x - a.x) / (b.y - a.y);
+        out.add(static_cast<I>(std::floor(x)), *row);
+        out.add(static_cast<I>(std::ceil(x)), *row);
+    }
+}
+
+// Vertices of the free and of the forbidden region, and the points where scan rows meet their
+// boundaries. False when stopped.
+bool propose_scan_rows(
+    const Paths64& feasible,
+    const Paths64& forbidden,
+    I step,
+    const std::vector<std::pair<I, I>>& smooth,
+    const Stop& stop,
+    Proposals& out
+) {
+    const std::array<const Paths64*, 2> regions{&feasible, &forbidden};
+    const std::vector<I> rows = scan_rows(
+        regions,
+        step,
+        smooth,
+        out
+    );
+
     for (I y : rows) {
         out.add(out.left, y);
         out.add(out.right, y);
     }
 
-    // An edge only meets the rows between its ends, so it visits those alone.
-    for (const Clipper2Lib::Paths64* paths : {&feasible, &forbidden})
-        for (const Clipper2Lib::Path64& ring : *paths) {
+    for (const Paths64* region : regions)
+        for (const Path64& ring : *region) {
             if (stopped(stop))
                 return false;
 
-            for (size_t i = 0, j = ring.size() - 1; i < ring.size(); j = i++) {
-                const Clipper2Lib::Point64 a = ring[j];
-                const Clipper2Lib::Point64 b = ring[i];
-
-                if (a.y == b.y) {
-                    if (std::binary_search(rows.begin(), rows.end(), a.y)) {
-                        out.add(a.x, a.y);
-                        out.add(b.x, a.y);
-                    }
-
-                    continue;
-                }
-
-                const auto last = std::upper_bound(rows.begin(), rows.end(), std::max(a.y, b.y));
-
-                for (auto row = std::lower_bound(rows.begin(), rows.end(), std::min(a.y, b.y));
-                    row != last; ++row) {
-                    const long double x =
-                        a.x + static_cast<long double>(*row - a.y) * (b.x - a.x) / (b.y - a.y);
-                    out.add(static_cast<I>(std::floor(x)), *row);
-                    out.add(static_cast<I>(std::ceil(x)), *row);
-                }
-            }
+            for (size_t i = 0, j = ring.size() - 1; i < ring.size(); j = i++)
+                propose_crossings(
+                    ring[j],
+                    ring[i],
+                    rows,
+                    out
+                );
         }
 
     return true;
