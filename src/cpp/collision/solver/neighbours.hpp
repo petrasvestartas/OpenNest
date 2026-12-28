@@ -515,48 +515,31 @@ struct Neighbours {
         }
     }
 
-    // `loss_of(okey, entity, too_much)` returns the weighted loss against one obstacle, as in the
-    // full evaluation.
-    template <class LossOf>
-    Answer evaluate(
-        const Polygon& part,
-        const std::vector<usize>& edge_order,
-        f32 loss_bound,
-        LossOf loss_of,
-        f32& loss,
-        usize& n_collisions
-    ) {
-        const f32 bound = loss_bound * SUM_ROUNDING;
-        find_near(part.bbox);
-        part_edges.ready = false;
-        const Contact wall = container_contact(part.bbox);
+    // The sum of the losses while a position is judged. `open`: lower bounds of the certain collisions
+    // whose loss is not known yet.
+    struct Sum {
+        const f32 bound;
+        f32 known = 0.0f;
+        f32 open = 0.0f;
+    };
 
-        loss = 0.0f;
-        n_collisions = 0;
-        bool unsure = wall == Contact::Unsure;
+    // Adds a certain collision. True when the position is worse than the bound with it.
+    bool too_bad_with(const Near& q, Sum& sum) {
+        sum.open += q.at_least;
 
-        if (wall == Contact::Certain) {
-            loss = loss_of(layout->engine_ref().okey_exterior, ObstacleRef::exterior(), [](f32) {
-                return false;
-            });
-            ++n_collisions;
+        if (!(sum.known + sum.open > sum.bound))
+            return false;
 
-            if (loss > bound)
-                return Answer::TooBad;
-        }
+        last_cut = obst[q.i].okey;
+        NP_COUNT(evals_ahead);
 
-        // 1. which obstacles collide, and is the sum of the lower bounds already too much?
+        return true;
+    }
+
+    // The collisions that the circles within the shapes prove. True when they are already too many.
+    bool circles_too_bad(const Polygon& part, Sum& sum) {
         Circles c;
         const bool circles = g_area_loss && take_circles(part, c);
-        f32 open = 0.0f; // lower bounds of the certain collisions whose loss is not yet known
-        auto too_much = [&](const Obst& o) {
-            if (loss + open > bound) {
-                last_cut = o.okey;
-                return true;
-            }
-
-            return false;
-        };
 
         for (Near& q : near) {
             Obst& o = obst[q.i];
@@ -578,69 +561,113 @@ struct Neighbours {
                 continue;
 
             q.contact = Contact::Certain;
-            open += q.at_least;
 
-            if (too_much(o)) {
-                NP_COUNT(evals_ahead);
-                return Answer::TooBad;
-            }
+            if (too_bad_with(q, sum))
+                return true;
         }
 
-        for (Near& q : near) { // outline against outline, then one inside the other
-            if (q.contact == Contact::Certain)
-                continue;
+        return false;
+    }
 
-            const Obst& o = obst[q.i];
+    // Outline against outline, then one inside the other.
+    Contact exact_contact(
+        const Polygon& part, const std::vector<usize>& edge_order, const Obst& o
+    ) {
+        if (!part_edges.ready)
+            take_edges(part, edge_order);
 
-            if (!part_edges.ready)
-                take_edges(part, edge_order);
+        Contact contact = Contact::Unsure;
 
-            if (o.whole)
-                q.contact = outlines_cross(*details[(usize)o.detail].outline, o.box);
-            else
-                q.contact = Contact::Unsure;
+        if (o.whole)
+            contact = outlines_cross(*details[(usize)o.detail].outline, o.box);
 
-            if (q.contact == Contact::None && layout->engine_ref().detect_containment_collision(
-                                                  part, *o.obstacle->shape, o.obstacle->entity
-                                              ))
-                q.contact = Contact::Certain;
+        if (contact == Contact::None && layout->engine_ref().detect_containment_collision(
+                                            part, *o.obstacle->shape, o.obstacle->entity
+                                        ))
+            return Contact::Certain;
 
-            if (q.contact == Contact::Unsure)
-                unsure = true;
+        return contact;
+    }
 
-            if (q.contact != Contact::Certain)
-                continue;
-
-            open += q.at_least;
-
-            if (too_much(o)) {
-                NP_COUNT(evals_ahead);
-                return Answer::TooBad;
-            }
-        }
-
-        // 2. the exact losses
+    // The exact losses, one after the other. True when they get larger than the bound.
+    template <class LossOf>
+    bool losses_too_bad(LossOf& loss_of, Sum& sum, usize& n_collisions) {
         for (const Near& q : near) {
             if (q.contact != Contact::Certain)
                 continue;
 
             const Obst& o = obst[q.i];
-            open -= q.at_least;
+            sum.open -= q.at_least;
 
-            if (!(open > 0.0f))
-                open = 0.0f;
+            if (!(sum.open > 0.0f))
+                sum.open = 0.0f;
 
-            const f32 others = loss + 0.9999f * open;
-            loss += loss_of(o.okey, o.obstacle->entity, [&](f32 weighted) {
+            const f32 others = sum.known + 0.9999f * sum.open;
+            const f32 bound = sum.bound;
+            sum.known += loss_of(o.okey, o.obstacle->entity, [&](f32 weighted) {
                 return others + weighted > bound;
             });
             ++n_collisions;
 
-            if (loss + 0.9999f * open > bound) {
+            if (sum.known + 0.9999f * sum.open > bound) {
                 last_cut = o.okey;
-                return Answer::TooBad;
+                return true;
             }
         }
+
+        return false;
+    }
+
+    // `loss_of(okey, entity, too_much)` returns the weighted loss against one obstacle, as in the
+    // full evaluation.
+    template <class LossOf>
+    Answer evaluate(
+        const Polygon& part,
+        const std::vector<usize>& edge_order,
+        f32 loss_bound,
+        LossOf loss_of,
+        f32& loss,
+        usize& n_collisions
+    ) {
+        Sum sum{loss_bound * SUM_ROUNDING};
+        find_near(part.bbox);
+        part_edges.ready = false;
+        const Contact wall = container_contact(part.bbox);
+        bool unsure = wall == Contact::Unsure;
+        loss = 0.0f;
+        n_collisions = 0;
+
+        if (wall == Contact::Certain) {
+            loss = loss_of(layout->engine_ref().okey_exterior, ObstacleRef::exterior(), [](f32) {
+                return false;
+            });
+            sum.known = loss;
+            ++n_collisions;
+
+            if (loss > sum.bound)
+                return Answer::TooBad;
+        }
+
+        if (circles_too_bad(part, sum))
+            return Answer::TooBad;
+
+        for (Near& q : near) {
+            if (q.contact == Contact::Certain)
+                continue;
+
+            q.contact = exact_contact(part, edge_order, obst[q.i]);
+
+            if (q.contact == Contact::Unsure)
+                unsure = true;
+            else if (q.contact == Contact::Certain && too_bad_with(q, sum))
+                return Answer::TooBad;
+        }
+
+        const bool too_bad = losses_too_bad(loss_of, sum, n_collisions);
+        loss = sum.known;
+
+        if (too_bad)
+            return Answer::TooBad;
 
         if (!unsure && n_collisions <= 2)
             return Answer::Loss;
