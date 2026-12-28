@@ -152,6 +152,10 @@ std::vector<int> sheets_of_rings(const PartRings& rings) {
             if (around[i].size() % 2 == 1 && around[k].size() + 1 == around[i].size())
                 sheet[i] = sheet[k];
 
+    for (int& s : sheet) // where outlines overlap a ring may lie in none that has a sheet
+        if (s < 0)
+            s = count++;
+
     return sheet;
 }
 

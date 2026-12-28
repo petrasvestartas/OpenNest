@@ -403,6 +403,17 @@ check(
     and sheets_of([]) == (0, []),
     "sheets side by side",
 )
+check(
+    sheets_of(
+        [
+            square(0, 100),
+            [(60, 20), (70, 20), (150, 20), (150, 90), (60, 90)],
+            [(110, 40), (130, 40), (130, 60), (110, 60)],
+        ]
+    )
+    == (2, [0, 0, 1]),
+    "every ring gets a sheet where outlines overlap",
+)
 
 # Texts.
 names = ["Side, left", 'A "b"', "Küche", "3"]

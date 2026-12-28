@@ -309,6 +309,14 @@ def finished(outline, holes, kerf):
     return part
 
 
+def overlapping(lib):
+    big = [(0, 0), (100, 0), (100, 100), (0, 100)]
+    across = [(60, 20), (70, 20), (150, 20), (150, 90), (60, 90)]
+    inside = [(110, 40), (130, 40), (130, 60), (110, 60)]
+    lines = kerf_lines(lib, [closed(ring) for ring in (big, across, inside)], 2)[0]
+    check("outlines that overlap", len(lines) > 0)
+
+
 def single(lib):
     for name, (outline, holes, states) in SHAPES.items():
         for angle in (0, 33):
@@ -1045,6 +1053,7 @@ def main():
         if "--only-before" not in sys.argv:
             room(lib)
             single(lib)
+            overlapping(lib)
             together(lib)
             nests(lib)
             few_parts(lib)
