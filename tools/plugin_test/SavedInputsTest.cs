@@ -17,13 +17,13 @@ internal static class SavedInputsTest
 {
     private static readonly Guid GeometrySrf = new Guid("D5A5685A-5BF3-45A2-1C32-1A54A0D1A10E");
 
-    public static bool Run(string root)
+    public static bool Run(string root, string older_files)
     {
         int components = 0;
         int changedByFile = 0;
         int wrong = 0;
 
-        foreach (string path in Directory.GetFiles(root, "*.ghx", SearchOption.AllDirectories))
+        foreach (string path in Files(root, older_files))
         {
             GH_Archive archive = new GH_Archive();
 
@@ -96,11 +96,7 @@ internal static class SavedInputsTest
         int older = 0;
         int wrong = 0;
 
-        foreach (
-            string path in Directory
-                .GetFiles(root, "*.ghx", SearchOption.AllDirectories)
-                .Concat(Directory.GetFiles(older_files, "*.ghx"))
-        )
+        foreach (string path in Files(root, older_files))
         {
             GH_Archive archive = new GH_Archive();
 
@@ -154,6 +150,14 @@ internal static class SavedInputsTest
         Console.WriteLine(older + " older Nest Report components read, wrong " + wrong);
 
         return wrong == 0 && older > 0; // without an older file the test would prove nothing
+    }
+
+    // The examples get every new input, so the older files are kept beside the test.
+    private static IEnumerable<string> Files(string root, string older_files)
+    {
+        return Directory
+            .GetFiles(root, "*.ghx", SearchOption.AllDirectories)
+            .Concat(Directory.GetFiles(older_files, "*.ghx"));
     }
 
     private static IEnumerable<IGH_Param> Inputs(GH_IReader container)

@@ -67,7 +67,7 @@ internal static class Program
             if (!ok)
                 failed++;
         }
-        Test("inputs of older definitions", () => SavedInputsTest.Run(examples));
+        Test("inputs of older definitions", () => SavedInputsTest.Run(examples, older));
         Test(
             "Nest Report of older definitions: opens without messages, with the new inputs and output",
             () => SavedInputsTest.NestReport(examples, older)
