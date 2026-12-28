@@ -24,6 +24,7 @@
 #include <atomic>
 #include <mutex>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 #include <cstring>
@@ -874,14 +875,17 @@ private:
             area += sheet(groups[(usize)number].type).usable;
         }
 
-        for (int t : types)
-            for (int n = used[(usize)t]; area < needed_area && n < env.type_count[(usize)t] &&
-                                         (int)(chosen.size() + p.extra_types.size()) < most_sheets;
-                ++n) {
+        for (int t : types) {
+            int n = used[(usize)t];
+
+            while (area < needed_area && n < env.type_count[(usize)t] &&
+                   (int)(chosen.size() + p.extra_types.size()) < most_sheets) {
+                ++n;
                 p.extra_types.push_back(t);
                 p.score += (double)sheet(t).usable;
                 area += sheet(t).usable;
             }
+        }
 
         if (area < needed_area)
             return;
@@ -936,261 +940,275 @@ inline std::vector<GfPartition> gf_covers(
 }
 
 // ---- parts in holes
-// Puts waiting parts into holes of placed ones (part_holes_mode >= 1), largest first: 36 angles, 24
-// x 24 places. A part must lie wholly inside the hole and clear of what is in it.
+// The angles tried in a hole: all allowed ones, at most 36, or 36 even ones when any is allowed.
+inline std::vector<f32> gf_hole_angles(const Part& part) {
+    const usize most = 36;
+    std::vector<f32> angles = part.allowed_rotation.discrete;
+
+    if (part.allowed_rotation.kind == RotationKind::None)
+        return {0.0f};
+
+    if (part.allowed_rotation.kind == RotationKind::Continuous) {
+        angles.clear();
+
+        for (usize i = 0; i < most; ++i)
+            angles.push_back(6.28318530718f * (f32)i / (f32)most);
+    }
+
+    angles.resize(std::min(angles.size(), most));
+
+    return angles;
+}
+
+struct GfCavity {
+    usize sheet;
+    Polygon outline;
+    std::vector<Polygon> occupied; // the parts in it
+
+    bool takes(const Polygon& shape) const {
+        for (const Point& corner : shape.vertices)
+            if (!collides(outline, corner))
+                return false;
+
+        for (usize a = 0; a < shape.n_vertices(); ++a)
+            for (usize b = 0; b < outline.n_vertices(); ++b)
+                if (collides(shape.edge(a), outline.edge(b)))
+                    return false;
+
+        for (const Polygon& other : occupied)
+            if (bbox_overlap(other.bbox, shape.bbox) && brute_overlap(shape, other))
+                return false;
+
+        return true;
+    }
+
+    // Tries 25 x 25 places at every angle. True when the part was put on its sheet.
+    bool seat(const GfEnv& env, usize gid, std::vector<GfPlaced>& placed) {
+        const int steps = 24;
+        const Polygon& shape = *env.part(gid).collision_shape;
+
+        if (shape.area >= outline.area)
+            return false;
+
+        for (f32 angle : gf_hole_angles(env.part(gid))) {
+            const Polygon turned =
+                shape.transform_clone(RigidTransform(angle, 0.0f, 0.0f).compose());
+            const f32 room_x = outline.bbox.width() - turned.bbox.width();
+            const f32 room_y = outline.bbox.height() - turned.bbox.height();
+
+            if (room_x < 0.0f || room_y < 0.0f)
+                continue;
+
+            for (int place = 0; place < (steps + 1) * (steps + 1); ++place) {
+                const int ix = place % (steps + 1);
+                const int iy = place / (steps + 1);
+                const f32 x =
+                    outline.bbox.x_min - turned.bbox.x_min + room_x * (f32)ix / (f32)steps;
+                const f32 y =
+                    outline.bbox.y_min - turned.bbox.y_min + room_y * (f32)iy / (f32)steps;
+                Polygon moved = turned.transform_clone(AffineTransform::from_translation(x, y));
+
+                if (!takes(moved))
+                    continue;
+
+                placed.push_back({gid, RigidTransform(angle, x, y), moved.vertices});
+                occupied.push_back(std::move(moved));
+
+                return true;
+            }
+        }
+
+        return false;
+    }
+};
+
+// The holes of all placed parts, the largest first.
+inline std::vector<GfCavity> gf_cavities(const GfEnv& env, const std::vector<GfSheet>& sheets) {
+    std::vector<GfCavity> cavities;
+
+    for (usize s = 0; s < sheets.size(); ++s) {
+        const std::vector<Polygon> shapes = gf_polys(sheets[s].parts);
+
+        for (const GfPlaced& p : sheets[s].parts) {
+            if (p.gid >= env.part_holes->size())
+                continue;
+
+            for (const Polygon& hole : (*env.part_holes)[p.gid]) {
+                GfCavity cavity{s, hole.transform_clone(p.dt.compose()), {}};
+
+                for (const Polygon& shape : shapes)
+                    if (bbox_overlap(shape.bbox, cavity.outline.bbox) &&
+                        brute_overlap(shape, cavity.outline))
+                        cavity.occupied.push_back(shape);
+
+                cavities.push_back(std::move(cavity));
+            }
+        }
+    }
+
+    std::stable_sort(cavities.begin(), cavities.end(), [](const GfCavity& a, const GfCavity& b) {
+        return a.outline.area > b.outline.area;
+    });
+
+    return cavities;
+}
+
+// Puts waiting parts into holes of placed ones (part_holes_mode >= 1), the largest first. Returns
+// those that found no place.
 inline std::vector<usize> gf_seat_in_holes(
     const GfEnv& env, std::vector<GfSheet>& sheets, const std::vector<usize>& left
 ) {
     if (!env.part_holes || left.empty())
         return left;
 
-    struct Cav {
-        usize sheet;
-        Polygon poly;
-        std::vector<Polygon> occ;
-    };
+    std::vector<GfCavity> cavities = gf_cavities(env, sheets);
 
-    std::vector<Cav> cavs;
-
-    for (usize si = 0; si < sheets.size(); ++si) {
-        std::vector<Polygon> placed = gf_polys(sheets[si].parts);
-
-        for (const GfPlaced& p : sheets[si].parts) {
-            if (p.gid >= env.part_holes->size())
-                continue;
-
-            for (const Polygon& h : (*env.part_holes)[p.gid]) {
-                Cav c{si, h.transform_clone(p.dt.compose()), {}};
-
-                for (const Polygon& q : placed)
-                    if (bbox_overlap(q.bbox, c.poly.bbox) && brute_overlap(q, c.poly))
-                        c.occ.push_back(q);
-
-                cavs.push_back(std::move(c));
-            }
-        }
-    }
-
-    if (cavs.empty())
+    if (cavities.empty())
         return left;
 
-    std::stable_sort(cavs.begin(), cavs.end(), [](const Cav& a, const Cav& b) {
-        return a.poly.area > b.poly.area;
-    });
     std::vector<usize> order = left;
     std::stable_sort(order.begin(), order.end(), [&](usize a, usize b) {
         return env.area[a] > env.area[b];
     });
     std::vector<usize> rest;
-    const f32 TWO_PI = 6.28318530718f;
-    const int NROT = 36;
-    const int G = 24;
 
-    for (usize g : order) {
-        const Polygon& shp = *env.part(g).collision_shape;
-        bool done = false;
+    for (usize gid : order) {
+        const bool seated = std::any_of(cavities.begin(), cavities.end(), [&](GfCavity& cavity) {
+            return cavity.seat(env, gid, sheets[cavity.sheet].parts);
+        });
 
-        for (Cav& cv : cavs) {
-            if (done)
-                break;
-
-            if (shp.area >= cv.poly.area)
-                continue;
-
-            for (int r = 0; r < NROT && !done; ++r) {
-                f32 ang = TWO_PI * (f32)r / (f32)NROT;
-
-                if (env.part(g).allowed_rotation.kind != RotationKind::Continuous) {
-                    const std::vector<f32>& d = env.part(g).allowed_rotation.discrete;
-
-                    if (env.part(g).allowed_rotation.kind == RotationKind::None) {
-                        if (r)
-                            break;
-
-                        ang = 0.0f;
-                    } else {
-                        if ((usize)r >= d.size())
-                            break;
-
-                        ang = d[(usize)r];
-                    }
-                }
-
-                Polygon srot = shp.transform_clone(RigidTransform(ang, 0.0f, 0.0f).compose());
-
-                if (srot.bbox.width() > cv.poly.bbox.width() ||
-                    srot.bbox.height() > cv.poly.bbox.height())
-                    continue;
-
-                f32 sx = cv.poly.bbox.width() - srot.bbox.width();
-                f32 sy = cv.poly.bbox.height() - srot.bbox.height();
-
-                for (int iy = 0; iy <= G && !done; ++iy)
-                    for (int ix = 0; ix <= G && !done; ++ix) {
-                        f32 tx = cv.poly.bbox.x_min - srot.bbox.x_min + sx * (f32)ix / (f32)G;
-                        f32 ty = cv.poly.bbox.y_min - srot.bbox.y_min + sy * (f32)iy / (f32)G;
-                        Polygon cand =
-                            srot.transform_clone(AffineTransform::from_translation(tx, ty));
-                        bool ok = true;
-
-                        for (const Point& v : cand.vertices)
-                            if (!collides(cv.poly, v)) {
-                                ok = false;
-                                break;
-                            }
-
-                        if (!ok)
-                            continue;
-
-                        for (usize a = 0; a < cand.n_vertices() && ok; ++a)
-                            for (usize b = 0; b < cv.poly.n_vertices(); ++b)
-                                if (collides(cand.edge(a), cv.poly.edge(b))) {
-                                    ok = false;
-                                    break;
-                                }
-
-                        if (!ok)
-                            continue;
-
-                        for (const Polygon& o : cv.occ)
-                            if (bbox_overlap(o.bbox, cand.bbox) && brute_overlap(cand, o)) {
-                                ok = false;
-                                break;
-                            }
-
-                        if (!ok)
-                            continue;
-
-                        sheets[cv.sheet].parts.push_back(
-                            {g, RigidTransform(ang, tx, ty), cand.vertices}
-                        );
-                        cv.occ.push_back(std::move(cand));
-                        done = true;
-                    }
-            }
-        }
-
-        if (!done)
-            rest.push_back(g);
+        if (!seated)
+            rest.push_back(gid);
     }
 
     return rest;
 }
 
 // ---- the rest of a sheet
-// Packs the parts of one sheet into the smallest rectangle at its origin: tries lower heights, the
-// part of the sheet above as a keep-out, and keeps the least width x height.
+// Width times height, from the origin, of what the parts take.
+inline double gf_used_rectangle(const std::vector<GfPlaced>& parts) {
+    f32 x = 0.0f;
+    f32 y = 0.0f;
+
+    for (const GfPlaced& p : parts)
+        for (const Point& corner : p.verts) {
+            x = max_f(x, corner.x);
+            y = max_f(y, corner.y);
+        }
+
+    return (double)x * (double)y;
+}
+
+// The parts `ids` in a band of the sheet, `holes` with the part above it. Empty when they do not
+// fit there, nullopt when lower bands cannot work either.
+inline std::optional<std::vector<GfPlaced>> gf_pack_band(
+    const GfEnv& env,
+    const GfSlot& stock,
+    const std::vector<usize>& ids,
+    const std::vector<Polygon>& holes,
+    uint64_t seed
+) {
+    StripResult strip;
+
+    try {
+        strip = run_strip(
+            subset_items(*env.parts, ids),
+            *env.engine,
+            stock.H,
+            stock.W,
+            env.pack_budget(0.35),
+            seed,
+            2,
+            &holes,
+            nullptr
+        );
+    }
+    // a part does not fit the band at its allowed angles
+    catch (const std::exception&) {
+        return std::nullopt;
+    }
+
+    if (!strip.fits)
+        return std::nullopt;
+
+    Layout layout = Layout::from_snapshot(strip.sol.layout_snapshot);
+    compact_left(layout, stock.H, &holes);
+    std::vector<GfPlaced> placed;
+    layout.placed_parts.for_each([&](PartKey, const PlacedPart& p) {
+        placed.push_back({ids[p.part_id], p.d_transf, p.shape->vertices});
+    });
+
+    if (placed.size() == ids.size())
+        placed = gf_clean(
+            env,
+            stock,
+            std::move(placed), {}
+        );
+
+    if (placed.size() != ids.size())
+        placed.clear();
+
+    return placed;
+}
+
+// Packs the parts of one sheet into the smallest rectangle at its origin: tries lower and lower
+// bands and keeps the least width x height.
 inline GfSheet gf_remnant(const GfEnv& env, const GfSheet& sh, uint64_t seed) {
-    if (sh.parts.empty() || env.out_of_time())
+    if (sh.parts.empty())
         return sh;
 
     const GfSlot& stock = env.slots[(usize)sh.slot];
-    auto bbox_of = [](const std::vector<GfPlaced>& ps) {
-        f32 x = 0.0f;
-        f32 y = 0.0f;
-
-        for (const GfPlaced& p : ps)
-            for (const Point& v : p.verts) {
-                x = max_f(x, v.x);
-                y = max_f(y, v.y);
-            }
-
-        return std::make_pair(x, y);
-    };
-    auto [x0, y0] = bbox_of(sh.parts);
-    double best = (double)x0 * (double)y0;
     GfSheet out = sh;
+    double best = gf_used_rectangle(sh.parts);
     std::vector<usize> ids;
-    double A = 0.0;
-    f32 hmin = 0.0f;
+    double area = 0.0;
+    f32 least_height = 0.0f;
 
     for (const GfPlaced& p : sh.parts) {
         ids.push_back(p.gid);
-        A += env.area[p.gid];
-        hmin = max_f(hmin, min_bounding_height(*env.part(p.gid).collision_shape, 90));
+        area += env.area[p.gid];
+        least_height =
+            max_f(least_height, min_bounding_height(*env.part(p.gid).collision_shape, 90));
     }
 
-    const double fr[] = {0.875, 0.75, 0.625, 0.5, 0.4375, 0.375, 0.3125, 0.25,
-        0.1875, 0.125};
-    int k = 0;
+    uint64_t tries = 0;
 
-    for (double f : fr) {
+    for (double share : {0.875, 0.75, 0.625, 0.5, 0.4375, 0.375, 0.3125, 0.25,
+             0.1875, 0.125}) {
         if (env.out_of_time())
             break;
 
-        f32 h = (f32)(f * stock.H);
+        const f32 h = (f32)(share * stock.H);
 
-        if (h < hmin * 1.001f || (double)h * stock.W < A)
+        if (h < least_height * 1.001f || (double)h * stock.W < area)
             continue;
 
-        if ((double)h * std::max((double)hmin, A / (double)h) >= best)
+        if ((double)h * std::max((double)least_height, area / (double)h) >= best)
             continue;
 
-        ++k;
-        std::vector<std::pair<Part, usize>> sub = subset_items(*env.parts, ids);
+        ++tries;
         std::vector<Polygon> holes = stock.holes;
-
-        try {
-            holes.push_back(
-                Polygon::create(
-                    {Point(-1.0f, h),
-                        Point(stock.W + 1.0f, h),
-                        Point(stock.W + 1.0f, stock.H + 1.0f),
-                        Point(-1.0f, stock.H + 1.0f)}
-                )
-            );
-        } catch (...) {
-            continue;
-        }
-
-        StripResult strip;
-
-        try {
-            strip = run_strip(
-                sub,
-                *env.engine,
-                stock.H,
-                stock.W,
-                env.pack_budget(0.35),
-                seed + 31ull * (uint64_t)k,
-                2,
-                &holes,
-                nullptr
-            );
-        }
-        // a part does not fit the band at its allowed angles
-        catch (const std::exception&) {
-            break;
-        }
-
-        if (!strip.fits)
-            break; // a lower band will not fit either
-
-        Layout live = Layout::from_snapshot(strip.sol.layout_snapshot);
-        compact_left(live, stock.H, &holes);
-        std::vector<GfPlaced> ps;
-        live.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-            ps.push_back({ids[pi.part_id], pi.d_transf, pi.shape->vertices});
-        });
-
-        if (ps.size() != ids.size())
-            continue;
-
-        ps = gf_clean(
+        const Rect above{-1.0f,
+            h,
+            stock.W + 1.0f,
+            stock.H + 1.0f};
+        holes.push_back(Polygon::from_rect(above));
+        std::optional<std::vector<GfPlaced>> placed = gf_pack_band(
             env,
             stock,
-            std::move(ps), {}
+            ids,
+            holes,
+            seed + 31ull * tries
         );
 
-        if (ps.size() != ids.size())
+        if (!placed)
+            break;
+
+        if (placed->empty() || gf_used_rectangle(*placed) >= best)
             continue;
 
-        auto [x, y] = bbox_of(ps);
-
-        if ((double)x * (double)y < best) {
-            best = (double)x * (double)y;
-            out.parts = std::move(ps);
-        }
+        best = gf_used_rectangle(*placed);
+        out.parts = std::move(*placed);
     }
 
     return out;
