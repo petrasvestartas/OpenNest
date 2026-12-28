@@ -113,6 +113,8 @@ set(ON_CORE_SOURCES
     ${ON_CORE_DIR}/pack_together.cpp
     ${ON_CORE_DIR}/tidy_layout.cpp
     ${ON_CORE_DIR}/tool_path.cpp
+    ${ON_CORE_DIR}/tool_path_capi.cpp
+    ${ON_CORE_DIR}/tool_room.cpp
     ${ON_CORE_DIR}/nurbs_surface.cpp
     ${ON_CORE_DIR}/surface_develop.cpp
     ${ON_CORE_DIR}/unroll.cpp

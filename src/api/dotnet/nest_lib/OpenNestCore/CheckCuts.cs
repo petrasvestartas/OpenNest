@@ -173,6 +173,29 @@ namespace OpenNestCore
             Require(CoreNative.on_check_part_above(_check, part, Join(open), thickness));
         }
 
+        // The same for a part that was nested with the room of its ToolPath: both faces of the plate
+        // take the place of its rings.
+        public void Faces(int part, Polygon below, Polygon above, double thickness)
+        {
+            int[] sizes = ToolPath.Sizes(below);
+
+            if (part < 0 || part >= _points.Count || !sizes.SequenceEqual(ToolPath.Sizes(above)))
+                throw new ArgumentException("Both faces need the same number of points.");
+
+            _points[part] = sizes;
+            Require(
+                CoreNative.on_check_part_faces(
+                    _check,
+                    part,
+                    sizes.Length,
+                    sizes,
+                    ToolPath.Join(below),
+                    ToolPath.Join(above),
+                    thickness
+                )
+            );
+        }
+
         // One copy: x' = m00 x + m01 y + tx, y' = m10 x + m11 y + ty. sheet: a number, LEFT_OUT or
         // FIND.
         public void Place(int part, int sheet, CoreNative.Placement at)

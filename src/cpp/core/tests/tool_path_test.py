@@ -1,9 +1,10 @@
 """The way of a round tool around plates (tool_path.h): cases known by hand, random plates tested point by point, and real plates
 against an independent prototype (tools/validation/tool_room.py) and in the cutting simulation.
 
-    python src/cpp/core/tests/tool_path_test.py TOOL_PATH_RUN [--quick]        # needs numpy, shapely
+    python src/cpp/core/tests/tool_path_test.py TOOL_PATH_RUN NFP_NEST [--quick]        # needs numpy, shapely
 """
 
+import ctypes
 import json
 import math
 import subprocess
@@ -32,7 +33,7 @@ from tool_room import footprint  # noqa: E402
 from tool_room import leaning  # noqa: E402
 from tool_room import swept  # noqa: E402
 
-RUN, QUICK = "", "--quick" in sys.argv
+RUN, NFP, QUICK = "", "", "--quick" in sys.argv
 EDGE, CORNER, LINK = range(3)
 ROUND, MISSED, NOT_ROUND, TWIST = range(4)
 
@@ -430,11 +431,11 @@ class Random(unittest.TestCase):
 
 
 def read(name):
-    """The plates of the example Timber plates: number -> (rings below, rings above) in the model."""
+    """Timber plates in the model: number -> (rings below, rings above) in the model."""
     out, lines = (
         {},
         iter(
-            (ROOT / "examples/downloads/_data" / (name + ".txt"))
+            (Path(__file__).parent / (name + ".txt"))
             .read_text(encoding="utf-8")
             .splitlines()
         ),
@@ -494,6 +495,103 @@ def placed(name, layout):
         )
 
     return out, float(job["thickness"]), float(job["tool"]), job["sheet"]
+
+
+class CFunctions(unittest.TestCase):
+    """on_tool_path_... in on_core_capi.h give what the C++ functions give."""
+
+    def setUp(self):
+        self.core = ctypes.CDLL(NFP)
+        self.core.on_tool_path_create.restype = ctypes.c_void_p
+        self.core.on_tool_path_error.restype = ctypes.c_char_p
+        self.core.on_check_create.restype = ctypes.c_void_p
+
+    def create(self, part, thickness, d):
+        def flat(rings):
+            xy = np.concatenate(rings).ravel()
+            return (ctypes.c_double * len(xy))(*xy)
+
+        sizes = (ctypes.c_int * len(part.low))(*map(len, part.low))
+        self.rings = (len(sizes), sizes, flat(part.low), flat(part.high))
+        numbers = [ctypes.c_double(v) for v in (thickness, d, 0.1, 0)]  # as ways()
+
+        return ctypes.c_void_p(self.core.on_tool_path_create(*self.rings, *numbers))
+
+    def test_path_and_room(self):
+        parts, thickness, d, _ = placed("annen", "gap = tool")
+        turn = np.array([[0.6, -0.8], [0.8, 0.6]])
+        at = (ctypes.c_double * 7)(*turn.ravel(), 1000, -200, 3)
+
+        for _, part in parts[:3] if QUICK else parts:
+            want = ways([(part.low, part.high, thickness)], d)[0]
+            path = self.create(part, thickness, d)
+            self.assertEqual(self.core.on_tool_path_error(path), b"")
+            counts = (ctypes.c_int * 4)()
+            self.core.on_tool_path_counts(path, counts)
+            moves, poses, rings, points = counts
+            ring_of, joined, sizes = [(ctypes.c_int * moves)() for _ in range(3)]
+            drawn, moved = [(ctypes.c_double * (6 * poses))() for _ in range(2)]
+            self.core.on_tool_path_moves(path, None, ring_of, joined, sizes, drawn)
+            self.core.on_tool_path_moves(path, at, None, None, None, moved)
+            self.assertEqual(list(ring_of), [m[1] for m in want.moves])
+            self.assertEqual(list(joined), [int(m[5]) for m in want.moves])
+            self.assertEqual(list(sizes), [len(m[6]) for m in want.moves])
+            drawn, moved = np.reshape(drawn, (-1, 6)), np.reshape(moved, (-1, 6))
+            np.testing.assert_allclose(drawn, np.concatenate([m[6] for m in want.moves]))
+            np.testing.assert_allclose(moved[:, :2], drawn[:, :2] @ turn.T + (1000, -200))
+            np.testing.assert_allclose(moved[:, 2], drawn[:, 2] + 3)
+            np.testing.assert_allclose(moved[:, 3:5], drawn[:, 3:5] @ turn.T, atol=1e-12)
+            np.testing.assert_allclose(moved[:, 5], drawn[:, 5])
+            room_sizes, xy = (ctypes.c_int * rings)(), (ctypes.c_double * (2 * points))()
+            self.core.on_tool_path_room(path, room_sizes, xy)
+            self.assertEqual(list(room_sizes), [len(r) for _, r in want.room])
+            np.testing.assert_allclose(
+                np.reshape(xy, (-1, 2)), np.concatenate([r for _, r in want.room])
+            )
+            self.core.on_tool_path_destroy(path)
+
+    def test_wrong_input(self):
+        part = placed("annen", "gap = tool")[0][0][1]
+        path = self.create(part, 0, 16)
+        self.assertNotEqual(self.core.on_tool_path_error(path), b"")
+        self.assertLess(self.core.on_tool_path_counts(path, (ctypes.c_int * 4)()), 0)
+        self.core.on_tool_path_destroy(path)
+
+    def test_faces_in_the_check(self):
+        """A part nested by its room is checked by its two faces."""
+        parts, thickness, d, _ = placed("annen", "gap = tool")
+        found = []
+
+        for by_faces in (False, True):
+            check = ctypes.c_void_p(
+                self.core.on_check_create(ctypes.c_double(d), ctypes.c_double(0), 0)
+            )
+            same = (ctypes.c_double * 7)(1, 0, 0, 1, 0, 0, 0)
+
+            for sheet, part in parts:
+                if sheet:
+                    continue
+
+                path = self.create(part, thickness, d)
+                count, sizes, low, high = self.rings
+                t = ctypes.c_double(thickness)
+
+                if by_faces:
+                    square = (ctypes.c_double * 8)(0, 0, 1, 0, 1, 1, 0, 1)
+                    n = self.core.on_check_add_part(check, 1, (ctypes.c_int * 1)(4), square, 1)
+                    self.core.on_check_part_faces(check, n, count, sizes, low, high, t)
+                else:
+                    n = self.core.on_check_add_part(check, count, sizes, low, 1)
+                    self.core.on_check_part_above(check, n, high, t)
+
+                self.core.on_check_place(check, n, -1 - 1, same)
+                self.core.on_tool_path_destroy(path)
+
+            found.append(self.core.on_check_run(check))
+            self.core.on_check_destroy(check)
+
+        self.assertGreater(found[0], 0)
+        self.assertEqual(*found)
 
 
 class RealPlates(unittest.TestCase):
@@ -626,5 +724,5 @@ class RealPlates(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    RUN = next(a for a in sys.argv[1:] if not a.startswith("-"))
-    unittest.main(argv=[sys.argv[0]] + [a for a in sys.argv[1:] if a not in (RUN, "--quick")])
+    RUN, NFP = [a for a in sys.argv[1:] if not a.startswith("-")]
+    unittest.main(argv=[sys.argv[0]] + [a for a in sys.argv[1:] if a not in (RUN, NFP, "--quick")])

@@ -63,7 +63,7 @@ CurvePoint wrap(on_curve_point at, void* user) {
 } // namespace
 
 ON_API int on_core_version(void) {
-    return 28;
+    return 29;
 }
 
 ON_API double on_ring_area(int n, const double* xy) {
@@ -3763,6 +3763,32 @@ ON_API int on_check_part_above(
         }
         to.thickness = thickness;
         return 0;
+    });
+}
+
+ON_API int on_check_part_faces(
+    on_check* check,
+    int part,
+    int ring_count,
+    const int* ring_sizes,
+    const double* below_xy,
+    const double* above_xy,
+    double thickness
+) {
+    return checked(check, [&] {
+        PartRings rings = on_check::rings(ring_count, ring_sizes, below_xy);
+        if (rings.empty())
+            throw std::invalid_argument("A part needs an outline.");
+        check->part(part).rings = std::move(rings);
+        const int code = on_check_part_above(
+            check,
+            part,
+            above_xy,
+            thickness
+        );
+        if (code < 0)
+            throw std::invalid_argument(check->error);
+        return code;
     });
 }
 

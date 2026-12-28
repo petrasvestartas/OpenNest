@@ -16,11 +16,7 @@ SOURCES = {"cpp": "main.cpp", "csharp": "Program.cs"}
 PAGES = {
     "18_fabrication": (
         "Kerf and fabrication",
-        "The timber plates of the Annen arch: room for the tool, its path and a check before cutting.",
-    ),
-    "17_timber_plates": (
-        "Timber plates",
-        "An arch and a folding: the plates laid flat, nested, and back in their places.",
+        "Timber plates with slanted edges: room for a leaning tool, its path and a check before cutting.",
     ),
     "14_all_solvers": (
         "All solvers with one class",
@@ -41,22 +37,12 @@ PAGES = {
 PICTURES = {
     "18_fabrication": """<figure class="shot pair" markdown>
 [![Drawing: an arch of timber plates, 16 of them black](../img/timber_arch_model.webp)](../img/timber_arch_model.webp){ target=_blank }
-[![Drawing of the nest: 16 black plates on two sheets, the path of the tool in pink](../img/fabrication.svg)](../img/fabrication.svg){ target=_blank }
+[![Drawing of the nest: 16 black plates on two sheets, both edges of every slanted face in white, the path of the tool in pink](../img/fabrication.svg)](../img/fabrication.svg){ target=_blank }
 </figure>
 
-The tool is 16 mm wide and cuts upright, around the widest outline of a plate. The slanted edges are a second cut.
+The tool is 16 mm wide and leans along the slanted edges. The pink path is its tip; the file also has its direction, for a machine with five axes.
 
-The path is the middle of the cut: set the kerf offset of your cutting software to 0. The [check](../../components/check.md) names the inside corners that a round tool cannot reach. It is geometry only, so make a test cut first.
-
-Research: IBOIS, EPFL ([Annen](https://www.epfl.ch/labs/ibois/techtransfers/ongoing-projects/annen-head-office/)).
-""",
-    "17_timber_plates": """<figure class="shot pair" markdown>
-[![Drawing: an arch of timber plates, 16 of them black](../img/timber_arch_model.webp)](../img/timber_arch_model.webp){ target=_blank }
-[![The nest that the example writes: 16 plates on two sheets](../img/timber_arch_nest.webp)](../img/timber_arch_nest.webp){ target=_blank }
-[![The nest that the example writes: 20 plates of the folding on two sheets](../img/timber_folding_nest.webp)](../img/timber_folding_nest.webp){ target=_blank }
-</figure>
-
-The edges are slanted by up to 58 degrees. Cut upright along the outline they are too large; a tool that leans needs more spacing.
+The [check](../../components/check.md) names the inside corners that a round tool cannot reach. It is geometry only, so make a test cut first.
 
 Research: IBOIS, EPFL ([Annen](https://www.epfl.ch/labs/ibois/techtransfers/ongoing-projects/annen-head-office/)).
 """,

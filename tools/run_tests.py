@@ -111,6 +111,7 @@ def tests(full, base):
                 *PY,
                 "src/cpp/core/tests/tool_path_test.py",
                 str(built("nfp", "tool_path_run" + EXE)),
+                nfp,
                 *quick,
             ]
         ],

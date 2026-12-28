@@ -1537,6 +1537,12 @@ struct finding {
     std::string text;
 };
 
+struct polygon {
+    std::string name; // of its object in the file, may be empty
+    Ring outline;
+    std::vector<Ring> holes;
+};
+
 // A nest before it is cut: what would go wrong, in plain words. nesting_result::check fills one
 // with a nest. Geometry only: speed, clamps, tabs and the limits of a machine are not in it. No
 // finding never means that all is fine, so show summary() too.
@@ -1623,6 +1629,36 @@ public:
             "on_check_part_above",
             part,
             l.xy.data(),
+            thickness
+        );
+    }
+
+    // The same for a part that was nested with the room of its tool_path: both faces of the plate
+    // take the place of its rings.
+    void faces(
+        int part,
+        const polygon& below,
+        const polygon& above,
+        double thickness
+    ) {
+        std::vector<Ring> rings = {below.outline};
+        rings.insert(rings.end(), below.holes.begin(), below.holes.end());
+        std::vector<Ring> upper = {above.outline};
+        upper.insert(upper.end(), above.holes.begin(), above.holes.end());
+        const lines_of l(rings, true);
+        const lines_of u(upper, true);
+
+        if (l.sizes != u.sizes)
+            throw std::invalid_argument("Both faces need the same number of points.");
+
+        points_.at((size_t)part) = l.sizes;
+        call(
+            "on_check_part_faces",
+            part,
+            l.count(),
+            l.sizes.data(),
+            l.xy.data(),
+            u.xy.data(),
             thickness
         );
     }
@@ -2207,12 +2243,6 @@ private:
     }
 };
 
-struct polygon {
-    std::string name; // of its object in the file, may be empty
-    Ring outline;
-    std::vector<Ring> holes;
-};
-
 // Outlines with holes from an OBJ, PLY or JSON file, for add_sheet and add_part. path: UTF-8. Flat
 // objects keep their place, solids are laid on their largest flat side. tolerance: a length, 0 =
 // 1/100000 of the size of the file. Throws std::runtime_error with the reason.
@@ -2262,5 +2292,157 @@ inline std::vector<polygon> read_polygons(const std::string& path, double tolera
 
     return out;
 }
+
+// Where a round tool stands: the middle of its flat end, and the unit vector towards the holder.
+struct tool_pose {
+    double x, y, z;
+    double ax, ay, az;
+};
+
+struct tool_move {
+    int ring = 0;        // of the plate, 0 = the outline
+    bool joined = false; // starts where the move before it ends
+    std::vector<tool_pose> poses;
+};
+
+// The way of a leaning tool around a flat plate with slanted edges, for a machine with five axes.
+// Geometry only: no feeds, entries, tabs or limits of a machine.
+class tool_path {
+public:
+    // Both faces seen from above, the lower one on z = 0. Point i below and point i above are the
+    // ends of one corner line. through: so far below the sheet the highest point of the flat end
+    // of the tool is. tolerance: 0 = a thousandth of the diameter. Throws std::invalid_argument
+    // with the reason.
+    tool_path(
+        const polygon& below,
+        const polygon& above,
+        double thickness,
+        double diameter,
+        double through = 0,
+        double tolerance = 0
+    ) {
+        std::vector<int> sizes;
+        std::vector<int> sizes_above;
+        const std::vector<double> xy = flat(below, sizes);
+        const std::vector<double> xy_above = flat(above, sizes_above);
+
+        if (sizes != sizes_above)
+            throw std::invalid_argument("Both faces need the same number of points.");
+
+        path_ = std::shared_ptr<void>(
+            detail::nfp_sym<void* (*)(
+                int,
+                const int*,
+                const double*,
+                const double*,
+                double,
+                double,
+                double,
+                double
+            )>("on_tool_path_create")(
+                (int)sizes.size(),
+                sizes.data(),
+                xy.data(),
+                xy_above.data(),
+                thickness,
+                diameter,
+                through,
+                tolerance
+            ),
+            detail::nfp_sym<void (*)(void*)>("on_tool_path_destroy")
+        );
+        const std::string error =
+            detail::nfp_sym<const char* (*)(const void*)>("on_tool_path_error")(path_.get());
+
+        if (!error.empty())
+            throw std::invalid_argument(error);
+
+        detail::nfp_sym<int (*)(const void*, int*)>("on_tool_path_counts")(path_.get(), counts_);
+    }
+
+    // What to nest in place of the plate, with a spacing and a margin of one diameter: the plate
+    // seen from above, larger where the leaning tool goes further away from it.
+    polygon room() const {
+        std::vector<int> sizes((size_t)counts_[2]);
+        std::vector<double> xy(2 * (size_t)counts_[3]);
+        detail::nfp_sym<int (*)(
+            const void*,
+            int*,
+            double*
+        )>("on_tool_path_room")(path_.get(), sizes.data(), xy.data());
+        std::vector<Ring> rings;
+        size_t at = 0;
+
+        for (int size : sizes) {
+            rings.emplace_back();
+
+            for (int i = 0; i < size; ++i, at += 2)
+                rings.back().push_back({xy[at], xy[at + 1]});
+        }
+
+        return {"", rings.front(), {rings.begin() + 1, rings.end()}};
+    }
+
+    // The openings first, the plate on the left of the tool. Where this copy lies on its sheet;
+    // nested_part() = as drawn.
+    std::vector<tool_move> moves(const nested_part& p) const {
+        const detail::on_placement at{p.m00,
+            p.m01,
+            p.m10,
+            p.m11,
+            p.x,
+            p.y,
+            0};
+        std::vector<int> rings((size_t)counts_[0]);
+        std::vector<int> joined(rings.size());
+        std::vector<int> sizes(rings.size());
+        std::vector<tool_pose> poses((size_t)counts_[1]);
+        detail::nfp_sym<int (*)(
+            const void*,
+            const detail::on_placement*,
+            int*,
+            int*,
+            int*,
+            tool_pose*
+        )>("on_tool_path_moves")(
+            path_.get(),
+            &at,
+            rings.data(),
+            joined.data(),
+            sizes.data(),
+            poses.data()
+        );
+        std::vector<tool_move> out;
+        std::vector<tool_pose>::const_iterator from = poses.begin();
+
+        for (size_t i = 0; i < rings.size(); ++i) {
+            out.push_back({rings[i], joined[i] != 0, {from, from + sizes[i]}});
+            from += sizes[i];
+        }
+
+        return out;
+    }
+
+private:
+    static std::vector<double> flat(const polygon& face, std::vector<int>& sizes) {
+        std::vector<Ring> rings = {face.outline};
+        rings.insert(rings.end(), face.holes.begin(), face.holes.end());
+        std::vector<double> xy;
+
+        for (const Ring& ring : rings) {
+            sizes.push_back((int)ring.size());
+
+            for (const Point& point : ring) {
+                xy.push_back(point.x);
+                xy.push_back(point.y);
+            }
+        }
+
+        return xy;
+    }
+
+    std::shared_ptr<void> path_;
+    int counts_[4] = {}; // moves, poses, rings and points of the room
+};
 
 } // namespace opennest

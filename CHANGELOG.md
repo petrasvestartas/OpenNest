@@ -12,6 +12,8 @@ GitHub Releases. Each entry describes what the release actually changed.
   sheets when their sizes differ.
 - OpenNestCollision, Fit 3 (group & fill) with parts in holes: parts that are left over go into the holes of the placed ones.
 - Cut Lines with a kerf no longer ends the program when outlines overlap.
+- C++, C# and Python: the path of a leaning tool along slanted edges (`tool_path`, `ToolPath`) and the room it needs on the sheet. Example
+  "Kerf and fabrication" with the timber plates of the Annen arch.
 
 ## [2.112.3.0] - 2026-12-28
 - The live preview of OpenNest never shows parts of the nest before.

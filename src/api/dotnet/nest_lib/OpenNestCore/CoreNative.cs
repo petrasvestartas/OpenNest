@@ -738,6 +738,63 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern IntPtr on_polygons_name(PolygonsHandle polygons, int i);
 
+        // ---- the path of a leaning tool, see ToolPath ----
+
+        public sealed class ToolPathHandle : SafeHandle
+        {
+            private ToolPathHandle()
+                : base(IntPtr.Zero, true) { }
+
+            public override bool IsInvalid
+            {
+                get { return handle == IntPtr.Zero; }
+            }
+
+            protected override bool ReleaseHandle()
+            {
+                on_tool_path_destroy(handle);
+                return true;
+            }
+        }
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern ToolPathHandle on_tool_path_create(
+            int ring_count,
+            int[] ring_sizes,
+            double[] below_xy,
+            double[] above_xy,
+            double thickness,
+            double diameter,
+            double through,
+            double tolerance
+        );
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        private static extern void on_tool_path_destroy(IntPtr path);
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern IntPtr on_tool_path_error(ToolPathHandle path);
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_tool_path_counts(ToolPathHandle path, [Out] int[] out4);
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_tool_path_moves(
+            ToolPathHandle path,
+            ref Placement at,
+            [Out] int[] rings,
+            [Out] int[] joined,
+            [Out] int[] pose_counts,
+            [Out] double[] poses
+        );
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_tool_path_room(
+            ToolPathHandle path,
+            [Out] int[] ring_sizes,
+            [Out] double[] xy
+        );
+
         // ---- unrolling curved faces, see Unroll ----
 
         public sealed class UnrollHandle : SafeHandle
@@ -1592,6 +1649,17 @@ namespace OpenNestCore
         public static extern int on_check_part_above(
             CheckHandle check,
             int part,
+            double[] above_xy,
+            double thickness
+        );
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_check_part_faces(
+            CheckHandle check,
+            int part,
+            int ring_count,
+            int[] ring_sizes,
+            double[] below_xy,
             double[] above_xy,
             double thickness
         );

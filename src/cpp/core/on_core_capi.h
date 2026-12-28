@@ -1867,6 +1867,17 @@ ON_API int on_check_part_above(
     const double* above_xy,
     double thickness
 );
+// The same for a part that was nested with the room of on_tool_path_room: both faces take the place
+// of its rings (since version 29).
+ON_API int on_check_part_faces(
+    on_check* check,
+    int part,
+    int ring_count,
+    const int* ring_sizes,
+    const double* below_xy,
+    const double* above_xy,
+    double thickness
+);
 // One copy. sheet: a number, ON_CHECK_NO_SHEET or ON_CHECK_FIND. at may be null for a copy that was
 // left out.
 ON_API int on_check_place(
@@ -1891,6 +1902,45 @@ ON_API int on_check_finding(
 ON_API const char* on_check_summary(
     on_check* check
 ); // where nothing was found, and what was not looked at and why. UTF-8
+
+// ---- the path of a leaning tool -----------------------------------------------------------------
+// The way of a round tool around a flat plate with slanted edges, for a machine with five axes
+// (since version 29). Rings: the outline first, then the openings; point i below and point i above
+// are the ends of one corner line. The lower face lies on z = 0. through: so far below the sheet
+// the highest point of the flat end of the tool is. tolerance: 0 = a thousandth of the diameter.
+// Never null; look at on_tool_path_error first. Geometry only: no feeds, entries, tabs or limits of
+// a machine. Not in Grasshopper, the Rhino command and MCP: they have no input for both faces.
+typedef struct on_tool_path on_tool_path;
+ON_API on_tool_path* on_tool_path_create(
+    int ring_count,
+    const int* ring_sizes,
+    const double* below_xy,
+    const double* above_xy,
+    double thickness,
+    double diameter,
+    double through,
+    double tolerance
+);
+ON_API void on_tool_path_destroy(on_tool_path* path);
+ON_API const char* on_tool_path_error(const on_tool_path* path); // UTF-8, empty = fine
+// Counts: moves, poses of all moves, rings of the room, points of these rings.
+ON_API int on_tool_path_counts(const on_tool_path* path, int* out4);
+// The openings first, the part on the left of the tool. at: where the plate lies on its sheet, null
+// = as drawn. Per move its ring, 1 when it starts where the move before it ends, and its number of
+// poses; per pose x, y, z of the middle of the flat end, then the unit vector towards the holder.
+// Null = not wanted.
+ON_API int on_tool_path_moves(
+    const on_tool_path* path,
+    const on_placement* at,
+    int* out_rings,
+    int* out_joined,
+    int* out_pose_counts,
+    double* out_poses
+);
+// The outline to nest, then the openings another part may lie in: the plate seen from above, larger
+// where the leaning tool goes further away from it. Nest it with a spacing and a margin of one
+// diameter.
+ON_API int on_tool_path_room(const on_tool_path* path, int* out_ring_sizes, double* out_xy);
 
 // ---- outlines out of files ----------------------------------------------------------------------
 // Reads outlines with holes from an OBJ, PLY or JSON file (since version 28). path: UTF-8, its

@@ -29,7 +29,7 @@ from tool_room import leaning  # noqa: E402
 from tool_room import room  # noqa: E402
 from tool_room import swept  # noqa: E402
 
-PLATES = HERE.parents[1] / "examples" / "downloads" / "_data"
+PLATES = HERE.parents[1] / "src" / "cpp" / "core" / "tests"
 UP = (0.0, 0.0, 1.0)
 QUICK = "--quick" in sys.argv
 

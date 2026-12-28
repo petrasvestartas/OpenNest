@@ -12,9 +12,8 @@ One header, [`opennest.hpp`](https://github.com/petrasvestartas/OpenNest/blob/ma
 
 | | |
 | --- | --- |
-| [Kerf and fabrication](18_fabrication.md) | Annen timber plates: room for the tool, its path and a check |
+| [Kerf and fabrication](18_fabrication.md) | Timber plates with slanted edges: the path of a leaning tool |
 | [Files](files.md) | SVG, DXF, JSON and OBJ |
-| [Timber plates](17_timber_plates.md) | From 3D plates to sheets and back |
 | [Live animation](03_live.md) | See the layout while the solver runs |
 | [3D nesting](11_nest_3d.md) | Meshes in a box |
 

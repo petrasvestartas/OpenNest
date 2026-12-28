@@ -16,14 +16,12 @@ SLUGS = [
     "11_nest_3d",
     "14_all_solvers",
     "16_offcuts",
-    "17_timber_plates",
     "18_fabrication",
 ]  # those with a page, see gen_example_docs.py
 
 # files an example reads, from examples/downloads/_data
 DATA = {
-    "17_timber_plates": ["annen.txt", "folding.txt"],
-    "18_fabrication": ["annen_plates.json"],
+    "18_fabrication": ["annen_below.json", "annen_above.json"],
 }
 
 # language -> (example source filename, shared scaffolding files — same on every OS)

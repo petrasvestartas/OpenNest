@@ -121,7 +121,6 @@ nav:
           - api/cpp/index.md
           - "Kerf and fabrication": api/cpp/18_fabrication.md
           - "Files: SVG, DXF, JSON, OBJ": api/cpp/files.md
-          - "Timber plates": api/cpp/17_timber_plates.md
           - "Live animation": api/cpp/03_live.md
           - "3D nesting": api/cpp/11_nest_3d.md
       - "Python": api/python/index.md
@@ -130,7 +129,6 @@ nav:
           - "Kerf and fabrication": api/csharp/18_fabrication.md
           - "All solvers with one class": api/csharp/14_all_solvers.md
           - "Offcuts, rest and report": api/csharp/16_offcuts.md
-          - "Timber plates": api/csharp/17_timber_plates.md
           - "Live animation": api/csharp/03_live.md
           - "3D nesting": api/csharp/11_nest_3d.md
       - "C API reference": api/reference.md
