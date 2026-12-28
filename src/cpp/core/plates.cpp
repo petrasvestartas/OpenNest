@@ -624,6 +624,398 @@ bool same_outline(
     return false;
 }
 
+struct PlateSettings {
+    double tolerance;
+    double equal;
+    bool turn;
+    double gap;
+};
+
+// One call of find_plates.
+class PlateFinder {
+    struct Found { // a part, like out.parts
+        Outline outline;
+        int first = 0;
+    };
+
+    struct Laid {
+        Turn turn;
+        double width;
+        double height;
+    };
+
+    const std::vector<PlateSolid>& solids;
+    const int* kinds;
+    const PlateSettings set;
+    const BodyOptions* options;
+    const int n;
+    Plates out;
+    std::vector<Shape> shapes;
+    std::vector<int> order; // the plates, thinnest first
+    std::vector<Found> found;
+    std::vector<Turn> to_part; // per solid, onto the outline of its part
+    std::vector<char> over;    // per solid: lies turned over
+
+public:
+    PlateFinder(
+        const std::vector<PlateSolid>& bodies,
+        const int* kind_of_each,
+        const PlateSettings& settings,
+        const BodyOptions* body_options
+    )
+        : solids(bodies),
+          kinds(kind_of_each),
+          set(settings),
+          options(body_options),
+          n(static_cast<int>(bodies.size())),
+          shapes(n),
+          to_part(n),
+          over(n, 0) {
+        out.state.resize(n);
+        out.thickness.assign(n, 0);
+        out.move.assign(
+            n, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
+        );
+    }
+
+    Plates run(double x, double y) {
+        read_solids();
+        const std::vector<std::vector<int>> groups = groups_by_thickness();
+
+        for (size_t g = 0; g < groups.size(); g++)
+            find_parts(groups[g], static_cast<int>(g));
+
+        if (options)
+            write_sides();
+
+        std::vector<Laid> laid;
+
+        for (const Found& f : found)
+            laid.push_back(lay_long_side_along_x(shapes[f.first]));
+
+        put_in_rows(laid, x, y);
+
+        for (size_t p = 0; p < laid.size(); p++) {
+            write_outline(out.parts[p], shapes[found[p].first], laid[p].turn);
+            write_moves(out.parts[p], shapes[found[p].first], laid[p].turn);
+        }
+
+        return std::move(out);
+    }
+
+private:
+    void read_solids() {
+        if (options)
+            in_parallel(n, [&](int i) {
+                shapes[i] = read_body(
+                    solids[i], (*options->bodies)[i],
+                    set.tolerance,
+                    options->face_outline
+                );
+            });
+
+        for (int i = 0; i < n; i++) {
+            if (!options)
+                shapes[i] = read_plate(solids[i], set.tolerance);
+
+            out.state[i] = shapes[i].state;
+
+            if (!is_plate(shapes[i].state))
+                continue;
+
+            out.thickness[i] = shapes[i].thickness;
+            order.push_back(i);
+        }
+
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+            return out.thickness[a] < out.thickness[b];
+        });
+    }
+
+    // No group is wider than `equal`. Bodies with a side of their own come first: the ones that may
+    // be turned over follow them.
+    std::vector<std::vector<int>> groups_by_thickness() {
+        std::vector<std::vector<int>> groups;
+
+        for (int i : order) {
+            if (groups.empty() || out.thickness[i] - out.thickness[groups.back()[0]] > set.equal)
+                groups.emplace_back();
+
+            groups.back().push_back(i);
+        }
+
+        for (std::vector<int>& group : groups) {
+            double sum = 0;
+
+            for (int i : group)
+                sum += out.thickness[i];
+
+            out.groups.push_back(sum / group.size());
+            std::sort(group.begin(), group.end(), [&](int a, int b) {
+                if (shapes[a].two_sided != shapes[b].two_sided)
+                    return !shapes[a].two_sided;
+
+                return a < b;
+            });
+        }
+
+        return groups;
+    }
+
+    void find_parts(const std::vector<int>& group, int number) {
+        const size_t begin = found.size();
+
+        for (int i : group) {
+            const Shape& s = shapes[i];
+            Outline mine = outline_of(s.rings, set.equal, body_of(s));
+            size_t part = equal_part(i, mine, begin);
+            bool twin = false;
+
+            if (part == found.size())
+                part = part_turned_over(i, begin, twin);
+
+            if (part == found.size()) {
+                found.push_back({std::move(mine), i});
+                to_part[i] = {};
+                out.parts.emplace_back();
+                out.parts.back().group = number;
+                out.parts.back().turned_twin = twin;
+            }
+
+            out.parts[part].solids.push_back(i);
+        }
+    }
+
+    static const Shape* body_of(const Shape& s) {
+        if (s.state == PLATE_BODY)
+            return &s;
+
+        return nullptr;
+    }
+
+    bool alike(const Found& f, int i) const {
+        const Shape& s = shapes[i];
+        const Shape& o = shapes[f.first];
+
+        return (!kinds || kinds[f.first] == kinds[i]) && o.state == s.state && !s.drawing &&
+               o.slanted_planar == s.slanted_planar && o.slanted_curved == s.slanted_curved;
+    }
+
+    // The first part from `begin` on with this outline, found.size() when there is none.
+    size_t equal_part(int i, Outline& mine, size_t begin) {
+        for (size_t p = begin; p < found.size(); p++)
+            if (alike(found[p], i) && same_outline(
+                                          found[p].outline,
+                                          mine,
+                                          set.equal,
+                                          to_part[i]
+                                      ))
+                return p;
+
+        return found.size();
+    }
+
+    // The same for the body turned over. twin: there is one, also when the body may not be turned.
+    size_t part_turned_over(int i, size_t begin, bool& twin) {
+        size_t q = begin;
+
+        while (q < found.size() && !alike(found[q], i))
+            q++;
+
+        if (q == found.size())
+            return q;
+
+        // Seen from the other side front and back change places.
+        const Shape& s = shapes[i];
+        const Rings other[3] = {
+            turned_over(s.rings[0]), turned_over(s.rings[2]), turned_over(s.rings[1])};
+        Shape s_over;
+
+        if (s.state == PLATE_BODY) {
+            s_over = s;
+            turn_over(s_over);
+        }
+
+        Outline mine = outline_of(other, set.equal, body_of(s_over));
+
+        for (; q < found.size(); q++) {
+            Turn t;
+
+            if (!alike(found[q], i) || !same_outline(
+                                           found[q].outline,
+                                           mine,
+                                           set.equal,
+                                           t
+                                       ))
+                continue;
+
+            twin = true;
+
+            if (!set.turn && !s.two_sided)
+                return found.size();
+
+            to_part[i] = t;
+            over[i] = 1;
+
+            return q;
+        }
+
+        return found.size();
+    }
+
+    // The side of every body that lies up, back in the model.
+    void write_sides() {
+        out.sides.resize(n);
+
+        for (int i : order) {
+            const Shape& s = shapes[i];
+            const int k = over[i];
+            BodySide& side = out.sides[i];
+            side.flags = s.flags;
+            side.slant = s.slant;
+
+            for (int c = 0; c < 3; c++)
+                side.normal[c] = k ? -s.z[c] : s.z[c];
+
+            for (const Ring& r : s.side[k]) {
+                side.loops.emplace_back();
+
+                for (const Pt& p : r)
+                    side.loops.back().push_back(in_model(s, p, s.side_z[k]));
+            }
+        }
+    }
+
+    static Point3a in_model(const Shape& s, const Pt& p, double z) {
+        Point3a q;
+
+        for (int c = 0; c < 3; c++)
+            q[c] = s.origin[c] + p[0] * s.x[c] + p[1] * s.y[c] + z * s.z[c];
+
+        return q;
+    }
+
+    // Its upper left corner at the origin.
+    static Laid lay_long_side_along_x(const Shape& s) {
+        const Ring& outer = s.rings[0][0];
+        Pt along;
+        least_width(outer, along);
+
+        if (s.drawing)
+            along = {1, 0};
+
+        Laid l{{along[0],
+                   -along[1],
+                   0,
+                   0},
+            0, 0};
+        Pt lo{BIG, BIG};
+        Pt hi{-BIG, -BIG};
+
+        for (const Pt& p : outer) {
+            const Pt q = l.turn(p);
+
+            for (int k = 0; k < 2; k++) {
+                lo[k] = std::min(lo[k], q[k]);
+                hi[k] = std::max(hi[k], q[k]);
+            }
+        }
+
+        l.turn.dx = -lo[0];
+        l.turn.dy = -hi[1];
+        l.width = hi[0] - lo[0];
+        l.height = hi[1] - lo[1];
+
+        return l;
+    }
+
+    // Rows from x, y to the right and down, a new one for every thickness.
+    void put_in_rows(std::vector<Laid>& laid, double x, double y) const {
+        double widest = 0;
+        double boxes = 0;
+
+        for (const Laid& l : laid) {
+            widest = std::max(widest, l.width);
+            boxes += (l.width + set.gap) * (l.height + set.gap);
+        }
+
+        const double limit = std::max(widest, 1.3 * std::sqrt(boxes)) * (1 + 1e-9);
+        double right = 0;
+        double down = 0;
+        double row = 0;
+
+        for (size_t p = 0; p < laid.size(); p++) {
+            if (p > 0 &&
+                (out.parts[p].group != out.parts[p - 1].group || right + laid[p].width > limit)) {
+                down += row + set.gap;
+                right = 0;
+                row = 0;
+            }
+
+            laid[p].turn.dx += x + right;
+            laid[p].turn.dy += y - down;
+            right += laid[p].width + set.gap;
+            row = std::max(row, laid[p].height);
+        }
+    }
+
+    static void write_outline(PlatePart& part, const Shape& s, const Turn& place) {
+        for (size_t r = 0; r < s.rings[0].size(); r++) {
+            PlateRing ring;
+
+            for (const Pt& q : s.rings[0][r])
+                ring.points.push_back(place(q));
+
+            ring.face = s.source[r][0];
+            ring.loop = s.source[r][1];
+            part.rings.push_back(std::move(ring));
+        }
+
+        for (const Shape::Line& l : s.marks) {
+            part.marks.push_back({{}, l.edge});
+
+            for (const Pt& q : l.points)
+                part.marks.back().points.push_back(place(q));
+        }
+    }
+
+    // From the model to the place of the part, for each of its solids. first: gave the outline.
+    void write_moves(const PlatePart& part, const Shape& first, const Turn& place) {
+        for (int i : part.solids) {
+            const Shape& o = shapes[i];
+
+            if (options && o.two_sided && (o.turned != (over[i] != 0)) != first.turned)
+                out.sides[i].flags |= BODY_TURNED;
+
+            const Turn& a = to_part[i];
+            const Turn t{place.c * a.c - place.s * a.s,
+                place.s * a.c + place.c * a.s,
+                place.c * a.dx - place.s * a.dy + place.dx,
+                place.s * a.dx + place.c * a.dy + place.dy};
+            // Turned over: the back is up, x runs the other way.
+            double flip = 1;
+            double lift = o.thickness;
+
+            if (over[i]) {
+                flip = -1;
+                lift = 0;
+            }
+
+            std::array<double, 16>& m = out.move[i];
+
+            for (int k = 0; k < 3; k++) {
+                m[k] = t.c * flip * o.x[k] - t.s * o.y[k];
+                m[4 + k] = t.s * flip * o.x[k] + t.c * o.y[k];
+                m[8 + k] = flip * o.z[k];
+            }
+
+            m[3] = t.dx - (m[0] * o.origin[0] + m[1] * o.origin[1] + m[2] * o.origin[2]);
+            m[7] = t.dy - (m[4] * o.origin[0] + m[5] * o.origin[1] + m[6] * o.origin[2]);
+            m[11] = lift - (m[8] * o.origin[0] + m[9] * o.origin[1] + m[10] * o.origin[2]);
+        }
+    }
+};
+
 } // namespace
 
 Plates find_plates(
@@ -637,308 +1029,16 @@ Plates find_plates(
     double gap,
     const BodyOptions* options
 ) {
-    const int n = static_cast<int>(solids.size());
-    Plates out;
-    out.state.resize(n);
-    out.thickness.assign(n, 0);
-    out.move.assign(
-        n, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
-    );
-    std::vector<Shape> shapes(n);
-    std::vector<int> order;
-
-    if (options)
-        in_parallel(n, [&](int i) {
-            shapes[i] = read_body(
-                solids[i], (*options->bodies)[i],
-                tolerance,
-                options->face_outline
-            );
-        });
-
-    for (int i = 0; i < n; i++) {
-        if (!options)
-            shapes[i] = read_plate(solids[i], tolerance);
-
-        out.state[i] = shapes[i].state;
-
-        if (!is_plate(shapes[i].state))
-            continue;
-
-        out.thickness[i] = shapes[i].thickness;
-        order.push_back(i);
-    }
-
-    // Groups of one thickness: none is wider than `equal`.
-    std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
-        return out.thickness[a] < out.thickness[b];
-    });
-    std::vector<std::vector<int>> groups;
-
-    for (int i : order) {
-        if (groups.empty() || out.thickness[i] - out.thickness[groups.back()[0]] > equal)
-            groups.emplace_back();
-
-        groups.back().push_back(i);
-    }
-
-    struct Found {
-        Outline outline;
-        int first = 0;
-    };
-
-    std::vector<Found> found; // like out.parts
-    std::vector<Turn> to_part(n);
-    std::vector<char> over(n, 0);
-
-    for (size_t g = 0; g < groups.size(); g++) {
-        double sum = 0;
-
-        for (int i : groups[g])
-            sum += out.thickness[i];
-
-        out.groups.push_back(sum / groups[g].size());
-        // Bodies with a side of their own come first: the ones that may be turned over follow them.
-        std::sort(groups[g].begin(), groups[g].end(), [&](int a, int b) {
-            if (shapes[a].two_sided != shapes[b].two_sided)
-                return !shapes[a].two_sided;
-
-            return a < b;
-        });
-        const size_t begin = found.size();
-
-        for (int i : groups[g]) {
-            const Shape& s = shapes[i];
-            Shape s_over;
-            Outline mine = outline_of(s.rings, equal, s.state == PLATE_BODY ? &s : nullptr);
-            Outline mine_over;
-            bool has_over = false;
-            const auto alike = [&](const Found& f) {
-                const Shape& o = shapes[f.first];
-                return (!kinds || kinds[f.first] == kinds[i]) && o.state == s.state && !s.drawing &&
-                       o.slanted_planar == s.slanted_planar && o.slanted_curved == s.slanted_curved;
-            };
-            size_t p = begin;
-
-            while (p < found.size() && !(alike(found[p]) && same_outline(
-                                                                found[p].outline,
-                                                                mine,
-                                                                equal,
-                                                                to_part[i]
-                                                            )))
-                p++;
-
-            bool twin = false;
-
-            if (p == found.size()) {
-                for (size_t q = begin; q < found.size() && !twin; q++) {
-                    if (!alike(found[q]))
-                        continue;
-
-                    if (!has_over) {
-                        // Seen from the other side front and back change places.
-                        const Rings other[3] = {turned_over(s.rings[0]), turned_over(s.rings[2]),
-                            turned_over(s.rings[1])};
-
-                        if (s.state == PLATE_BODY) {
-                            s_over = s;
-                            turn_over(s_over);
-                        }
-
-                        mine_over =
-                            outline_of(other, equal, s.state == PLATE_BODY ? &s_over : nullptr);
-                        has_over = true;
-                    }
-
-                    Turn t;
-
-                    if (!same_outline(
-                            found[q].outline,
-                            mine_over,
-                            equal,
-                            t
-                        ))
-                        continue;
-
-                    twin = true;
-
-                    if (turn || s.two_sided) {
-                        p = q;
-                        to_part[i] = t;
-                        over[i] = 1;
-                    }
-                }
-            }
-
-            if (p == found.size()) {
-                found.push_back({});
-                found.back().outline = std::move(mine);
-                found.back().first = i;
-                to_part[i] = {};
-                out.parts.emplace_back();
-                out.parts.back().group = static_cast<int>(g);
-                out.parts.back().turned_twin = twin;
-            }
-
-            out.parts[p].solids.push_back(i);
-        }
-    }
-
-    // The side of every body that lies up, back in the model.
-    if (options)
-        out.sides.resize(n);
-
-    for (int i : options ? order : std::vector<int>()) {
-        const Shape& s = shapes[i];
-        const int k = over[i];
-        BodySide& side = out.sides[i];
-        side.flags = s.flags;
-        side.slant = s.slant;
-        const double z = s.side_z[k];
-
-        for (int c = 0; c < 3; c++)
-            side.normal[c] = k ? -s.z[c] : s.z[c];
-
-        for (const Ring& r : s.side[k]) {
-            side.loops.emplace_back();
-
-            for (const Pt& p : r) {
-                Point3a q;
-
-                for (int c = 0; c < 3; c++)
-                    q[c] = s.origin[c] + p[0] * s.x[c] + p[1] * s.y[c] + z * s.z[c];
-
-                side.loops.back().push_back(q);
-            }
-        }
-    }
-
-    // The parts in rows.
-    struct Laid {
-        Turn turn;
-        double width;
-        double height;
-    };
-
-    std::vector<Laid> laid;
-    double widest = 0;
-    double boxes = 0;
-
-    for (const Found& f : found) {
-        Pt along;
-        const Rings& rings = shapes[f.first].rings[0];
-        least_width(rings[0], along);
-
-        if (shapes[f.first].drawing)
-            along = {1, 0};
-
-        Laid l{{along[0],
-                   -along[1],
-                   0,
-                   0},
-            0, 0};
-        Pt lo{BIG, BIG};
-        Pt hi{-BIG, -BIG};
-
-        for (const Pt& p : rings[0]) {
-            const Pt q = l.turn(p);
-
-            for (int k = 0; k < 2; k++) {
-                lo[k] = std::min(lo[k], q[k]);
-                hi[k] = std::max(hi[k], q[k]);
-            }
-        }
-
-        l.turn.dx = -lo[0];
-        l.turn.dy = -hi[1];
-        l.width = hi[0] - lo[0];
-        l.height = hi[1] - lo[1];
-        widest = std::max(widest, l.width);
-        boxes += (l.width + gap) * (l.height + gap);
-        laid.push_back(l);
-    }
-
-    const double limit = std::max(widest, 1.3 * std::sqrt(boxes)) * (1 + 1e-9);
-    double right = 0;
-    double down = 0;
-    double row = 0;
-
-    for (size_t p = 0; p < laid.size(); p++) {
-        if (p > 0 &&
-            (out.parts[p].group != out.parts[p - 1].group || right + laid[p].width > limit)) {
-            down += row + gap;
-            right = 0;
-            row = 0;
-        }
-
-        laid[p].turn.dx += x + right;
-        laid[p].turn.dy += y - down;
-        right += laid[p].width + gap;
-        row = std::max(row, laid[p].height);
-
-        PlatePart& part = out.parts[p];
-        const Shape& s = shapes[found[p].first];
-
-        for (size_t r = 0; r < s.rings[0].size(); r++) {
-            PlateRing ring;
-
-            for (const Pt& q : s.rings[0][r])
-                ring.points.push_back(laid[p].turn(q));
-
-            ring.face = s.source[r][0];
-            ring.loop = s.source[r][1];
-            part.rings.push_back(std::move(ring));
-        }
-
-        for (const Shape::Line& l : s.marks) {
-            part.marks.push_back({{}, l.edge});
-
-            for (const Pt& q : l.points)
-                part.marks.back().points.push_back(laid[p].turn(q));
-        }
-
-        for (int i : part.solids) {
-            const Shape& o = shapes[i];
-
-            if (options && o.two_sided && (o.turned != (over[i] != 0)) != s.turned)
-                out.sides[i].flags |= BODY_TURNED;
-
-            const Turn& a = to_part[i];
-            const Turn& b = laid[p].turn;
-            // Turned over: the back is up, x runs the other way.
-            double flip;
-
-            if (over[i])
-                flip = -1;
-            else
-                flip = 1;
-
-            const Turn t{b.c * a.c - b.s * a.s,
-                b.s * a.c + b.c * a.s,
-                b.c * a.dx - b.s * a.dy + b.dx,
-                b.s * a.dx + b.c * a.dy + b.dy};
-            std::array<double, 16>& m = out.move[i];
-
-            for (int k = 0; k < 3; k++) {
-                m[k] = t.c * flip * o.x[k] - t.s * o.y[k];
-                m[4 + k] = t.s * flip * o.x[k] + t.c * o.y[k];
-                m[8 + k] = flip * o.z[k];
-            }
-
-            double lift;
-
-            if (over[i])
-                lift = 0;
-            else
-                lift = o.thickness;
-
-            m[3] = t.dx - (m[0] * o.origin[0] + m[1] * o.origin[1] + m[2] * o.origin[2]);
-            m[7] = t.dy - (m[4] * o.origin[0] + m[5] * o.origin[1] + m[6] * o.origin[2]);
-            m[11] = lift - (m[8] * o.origin[0] + m[9] * o.origin[1] + m[10] * o.origin[2]);
-        }
-    }
-
-    return out;
+    return PlateFinder(
+        solids,
+        kinds,
+        {tolerance,
+            equal,
+            turn,
+            gap},
+        options
+    )
+        .run(x, y);
 }
 
 } // namespace on_core
