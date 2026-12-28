@@ -11,6 +11,7 @@
 #include <limits>
 #include <map>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <thread>
@@ -1271,6 +1272,9 @@ double aligned_angle(const Path64& outline, int rotations, bool sheet_long_x) {
 }
 
 struct Geometry::Impl {
+    struct PositionSearch;
+    struct SpreadOrders;
+
     Config config;
     I width;
     I height;
@@ -2436,6 +2440,486 @@ struct EdgeRows {
         return 0;
     }
 };
+
+using GridPoint = std::pair<I, I>;
+
+struct GridBox {
+    I left = 0;
+    I bottom = 0;
+    I right = 0;
+    I top = 0;
+
+    I width() const {
+        return right - left;
+    }
+
+    I height() const {
+        return top - bottom;
+    }
+
+    bool contains(I x, I y) const {
+        return x >= left && x <= right && y >= bottom && y <= top;
+    }
+
+    Point64 center() const {
+        return Point64((left + right) / 2, (bottom + top) / 2);
+    }
+};
+
+GridBox box_of(const Path64& ring) {
+    GridBox box{ring.front().x,
+        ring.front().y,
+        ring.front().x,
+        ring.front().y};
+
+    for (const Point64& p : ring) {
+        box.left = std::min(box.left, p.x);
+        box.bottom = std::min(box.bottom, p.y);
+        box.right = std::max(box.right, p.x);
+        box.top = std::max(box.top, p.y);
+    }
+
+    return box;
+}
+
+// What the number `direction` of Geometry::positions asks for.
+struct ScanDirection {
+    bool holes_only = false;   // value 16: positions inside holes of placed parts only
+    bool corners_only = false; // bit 3 with limit 1: the first position, from the corners of the
+                               // free region without scan rows (the query of the layout search)
+    bool by_columns = false;   // bit 2: nearest column first, otherwise nearest row first
+    bool from_right = false;   // bit 0
+    bool from_top = false;     // bit 1
+
+    ScanDirection(int direction, int limit) {
+        holes_only = direction >= 16 && (direction & 16) != 0;
+
+        if (holes_only)
+            direction -= 16;
+
+        const int bits = ((direction % 16) + 16) % 16;
+        corners_only = (bits & 8) != 0 && limit == 1;
+        by_columns = (bits & 4) != 0;
+        from_right = (bits & 1) != 0;
+        from_top = (bits & 2) != 0;
+    }
+
+    // The point as seen from the corner the scan starts at: smaller comes first.
+    GridPoint key(GridPoint p) const {
+        if (from_right)
+            p.first = -p.first;
+
+        if (from_top)
+            p.second = -p.second;
+
+        if (!by_columns)
+            std::swap(p.first, p.second);
+
+        return p;
+    }
+
+    GridPoint point(GridPoint key) const {
+        if (!by_columns)
+            std::swap(key.first, key.second);
+
+        if (from_right)
+            key.first = -key.first;
+
+        if (from_top)
+            key.second = -key.second;
+
+        return key;
+    }
+
+    void sort(std::vector<GridPoint>& points) const {
+        for (GridPoint& p : points)
+            p = key(p);
+
+        std::sort(points.begin(), points.end());
+
+        for (GridPoint& p : points)
+            p = point(p);
+
+        points.erase(std::unique(points.begin(), points.end()), points.end());
+    }
+};
+
+// Open holes of the placed parts that the moving shape fits by its box, the smallest first. A
+// position inside one of them comes before every position on open ground: no larger part can use
+// that room.
+class HoleRooms {
+    struct Room {
+        const Path64* ring;
+        Point64 offset;
+        GridBox box;
+        long double area;
+    };
+
+    const IntegerShape& moving;
+    std::vector<Room> rooms;
+    std::vector<size_t> ranks;
+    Point64 probe{0, 0}; // a vertex of the moving shape
+
+public:
+    explicit HoleRooms(const IntegerShape& shape) : moving(shape) {
+        for (size_t i = 0; i < shape.material.size(); ++i)
+            if (shape.ring_sign[i] > 0) {
+                probe = shape.material[i].front();
+                break;
+            }
+    }
+
+    bool empty() const {
+        return rooms.empty();
+    }
+
+    void add_holes(const IntegerShape& holder, Point64 offset) {
+        for (size_t k = 0; k < holder.open_holes.size(); ++k) {
+            const std::array<I, 4>& box = holder.open_boxes[k];
+
+            if (moving.max_x - moving.min_x > box[2] - box[0] ||
+                moving.max_y - moving.min_y > box[3] - box[1])
+                continue;
+
+            const Path64& ring = holder.material[holder.open_holes[k]];
+            const GridBox placed{box[0] + offset.x,
+                box[1] + offset.y,
+                box[2] + offset.x,
+                box[3] + offset.y};
+            rooms.push_back(
+                {&ring,
+                    offset,
+                    placed,
+                    -static_cast<long double>(twice_area(ring))}
+            );
+        }
+    }
+
+    // Holes of practically the same size share a rank: among them the scan direction decides, as
+    // on open ground.
+    void sort_by_size() {
+        std::stable_sort(rooms.begin(), rooms.end(), [](const Room& a, const Room& b) {
+            return a.area < b.area;
+        });
+        ranks.assign(rooms.size() + 1, rooms.size());
+
+        for (size_t i = 0, current = 0; i < rooms.size(); ++i) {
+            if (i > 0 && rooms[i].area > rooms[current].area * 1.01L)
+                current = i;
+
+            ranks[i] = current;
+        }
+    }
+
+    // Rank of the hole a valid position lies in, the number of rooms on open ground. Exact for
+    // valid positions: the box is inside the hole's box, one vertex is inside the hole and nothing
+    // overlaps the holder.
+    size_t rank(GridPoint p) const {
+        for (size_t i = 0; i < rooms.size(); ++i) {
+            const Room& room = rooms[i];
+
+            if (moving.min_x + p.first < room.box.left || moving.max_x + p.first > room.box.right ||
+                moving.min_y + p.second < room.box.bottom || moving.max_y + p.second > room.box.top)
+                continue;
+
+            const Point64 vertex(
+                probe.x + p.first - room.offset.x, probe.y + p.second - room.offset.y
+            );
+
+            if (PointInPolygon(vertex, *room.ring) != PointInPolygonResult::IsOutside)
+                return ranks[i];
+        }
+
+        return ranks[rooms.size()];
+    }
+
+    // Positions in holes first, by the rank of the hole; the order inside a rank and on open
+    // ground stays.
+    void sort_holes_first(std::vector<GridPoint>& points, bool holes_only) const {
+        if (rooms.empty())
+            return;
+
+        std::vector<std::vector<GridPoint>> by_rank(rooms.size() + 1);
+
+        for (const GridPoint& p : points)
+            by_rank[rank(p)].push_back(p);
+
+        if (holes_only)
+            by_rank[rooms.size()].clear();
+
+        points.clear();
+
+        for (const std::vector<GridPoint>& part : by_rank)
+            points.insert(points.end(), part.begin(), part.end());
+    }
+};
+
+// An outline that goes into a hole: the moving one into a hole of a fixed shape (`inner_moves`), or
+// a fixed one into a hole of the moving shape.
+struct CavityTask {
+    const Path64* fixed;
+    const Path64* moving;
+    Point64 offset; // of the fixed shape
+    GridBox range;  // of the moving shape, by the boxes
+    bool inner_moves;
+    // The hole is cut out of the no-fit polygon and the inner shape has play in it, so the free
+    // region already yields its places; a few alignments remain as a net for shapes that fit
+    // without play.
+    bool covered;
+
+    const Path64& inner() const {
+        if (inner_moves)
+            return *moving;
+
+        return *fixed;
+    }
+
+    const Path64& hole() const {
+        if (inner_moves)
+            return *fixed;
+
+        return *moving;
+    }
+
+    // From the inner outline to the frame of the hole, with the moving shape at (x, y).
+    Point64 shift(I x, I y) const {
+        if (inner_moves)
+            return Point64(x - offset.x, y - offset.y);
+
+        return Point64(offset.x - x, offset.y - y);
+    }
+};
+
+// Indices of the vertices that lie farthest in the eight main directions.
+std::array<size_t, 8> extreme_vertices(const Path64& ring) {
+    std::array<size_t, 8> extreme{};
+    std::array<I, 8> best{};
+
+    for (size_t i = 0; i < ring.size(); ++i) {
+        const Point64 q = ring[i];
+        const std::array<I, 8> value{q.x,
+            -q.x,
+            q.y,
+            -q.y,
+            q.x + q.y,
+            -q.x - q.y,
+            q.x - q.y,
+            q.y - q.x};
+
+        for (size_t k = 0; k < 8; ++k)
+            if (i == 0 || value[k] > best[k]) {
+                best[k] = value[k];
+                extreme[k] = i;
+            }
+    }
+
+    return extreme;
+}
+
+// Positions that bring a vertex of one outline onto a vertex of the other, for zero-width cavities
+// that boolean polygon output cannot represent. Every proposal is checked independently.
+class CavitySearch {
+    const IntegerShape& moving;
+    std::vector<CavityTask> tasks;
+
+    // Whether the hole has more room for the shape than rounding and the stand-in of the hole take
+    // away; the stand-in is smaller by up to the tolerance on every side.
+    bool has_play(const IntegerShape& holder, const GridBox& hole) const {
+        const I slack = static_cast<I>(4 * holder.hole_tolerance);
+        const I play_x = hole.width() - (moving.max_x - moving.min_x);
+        const I play_y = hole.height() - (moving.max_y - moving.min_y);
+
+        return play_x > hole.width() / 1000 + 4 + slack &&
+               play_y > hole.height() / 1000 + 4 + slack;
+    }
+
+    template <class Add>
+    void sample(const CavityTask& task, size_t budget, Add add) const {
+        const Path64& inner = task.inner();
+        const Path64& hole = task.hole();
+        const std::array<size_t, 8> extreme = extreme_vertices(inner);
+        auto propose = [&](I x, I y) {
+            if (!task.range.contains(x, y))
+                return;
+
+            // Cheap necessary condition before the exact material test.
+            const Point64 shift = task.shift(x, y);
+
+            for (size_t index : extreme)
+                if (PointInPolygon(
+                        Point64(inner[index].x + shift.x, inner[index].y + shift.y), hole
+                    ) == PointInPolygonResult::IsOutside)
+                    return;
+
+            add(x, y);
+        };
+        const Point64 fixed_center = box_of(*task.fixed).center();
+        const Point64 moving_center = box_of(*task.moving).center();
+        propose(
+            fixed_center.x + task.offset.x - moving_center.x,
+            fixed_center.y + task.offset.y - moving_center.y
+        );
+        const size_t combinations = task.fixed->size() * task.moving->size();
+        budget = std::min(budget, combinations);
+
+        if (task.covered)
+            budget = std::min<size_t>(budget, 64);
+
+        // Evenly spread over all pairs, so that late edges of a contour get their share.
+        for (size_t i = 0; i < budget; ++i) {
+            const size_t index =
+                static_cast<size_t>(static_cast<long double>(i) * combinations / budget);
+            const Point64 a = (*task.fixed)[index / task.moving->size()];
+            const Point64 b = (*task.moving)[index % task.moving->size()];
+            propose(a.x + task.offset.x - b.x, a.y + task.offset.y - b.y);
+        }
+    }
+
+public:
+    explicit CavitySearch(const IntegerShape& shape) : moving(shape) {
+    }
+
+    // The moving shape into the holes of a fixed one.
+    void add_holes_of(const IntegerShape& holder, Point64 offset) {
+        for (size_t i = 0; i < holder.material.size(); ++i) {
+            if (holder.ring_sign[i] >= 0)
+                continue;
+
+            const Path64& hole = holder.material[i];
+            const GridBox box = box_of(hole);
+
+            if (moving.max_x - moving.min_x > box.width() ||
+                moving.max_y - moving.min_y > box.height())
+                continue;
+
+            const bool open = std::find(holder.open_holes.begin(), holder.open_holes.end(), i) !=
+                              holder.open_holes.end();
+            const bool covered = open && has_play(holder, box);
+            const GridBox range{box.left + offset.x - moving.min_x,
+                box.bottom + offset.y - moving.min_y,
+                box.right + offset.x - moving.max_x,
+                box.top + offset.y - moving.max_y};
+
+            for (size_t k = 0; k < moving.material.size(); ++k)
+                if (moving.ring_sign[k] > 0)
+                    tasks.push_back(
+                        {&hole,
+                            &moving.material[k],
+                            offset,
+                            range,
+                            true,
+                            covered}
+                    );
+        }
+    }
+
+    // A fixed shape into the holes of the moving one.
+    void add_holes_around(const IntegerShape& fixed, Point64 offset) {
+        for (size_t i = 0; i < moving.material.size(); ++i) {
+            if (moving.ring_sign[i] >= 0)
+                continue;
+
+            const Path64& hole = moving.material[i];
+            const GridBox box = box_of(hole);
+
+            if (fixed.max_x - fixed.min_x > box.width() || fixed.max_y - fixed.min_y > box.height())
+                continue;
+
+            const GridBox range{fixed.max_x + offset.x - box.right,
+                fixed.max_y + offset.y - box.top,
+                fixed.min_x + offset.x - box.left,
+                fixed.min_y + offset.y - box.bottom};
+
+            for (size_t k = 0; k < fixed.material.size(); ++k)
+                if (fixed.ring_sign[k] > 0)
+                    tasks.push_back(
+                        {&fixed.material[k],
+                            &hole,
+                            offset,
+                            range,
+                            false,
+                            false}
+                    );
+        }
+    }
+
+    // Every cavity gets its share of the samples before one of them gets more. False when stopped.
+    template <class Add>
+    bool propose(const Stop& stop, Add add) const {
+        for (size_t i = 0; i < tasks.size(); ++i) {
+            if (stopped(stop))
+                return false;
+
+            size_t budget = CAVITY_SAMPLES / tasks.size();
+
+            if (i < CAVITY_SAMPLES % tasks.size())
+                ++budget;
+
+            sample(tasks[i], budget, add);
+        }
+
+        return true;
+    }
+};
+
+// Whether points lie inside a region: ring by ring for the first few, then with EdgeRows.
+class RegionTest {
+    const Paths64& region;
+    std::vector<int> signs;
+    std::vector<GridBox> boxes;
+    EdgeRows edge_rows;
+
+    bool inside_by_rings(GridPoint p) const {
+        int winding = 0;
+
+        for (size_t i = 0; i < region.size(); ++i) {
+            // Outside the box is outside the ring: the many small rings around free pockets cost
+            // nothing.
+            if (!boxes[i].contains(p.first, p.second))
+                continue;
+
+            const PointInPolygonResult location =
+                PointInPolygon(Point64(p.first, p.second), region[i]);
+
+            if (location == PointInPolygonResult::IsOn)
+                return false;
+
+            if (location == PointInPolygonResult::IsInside)
+                winding += signs[i];
+        }
+
+        return winding != 0;
+    }
+
+public:
+    explicit RegionTest(const Paths64& paths) : region(paths) {
+        for (const Path64& ring : region) {
+            if (twice_area(ring) > 0)
+                signs.push_back(1);
+            else
+                signs.push_back(-1);
+
+            boxes.push_back(box_of(ring));
+        }
+    }
+
+    // On the boundary is not inside.
+    bool inside(GridPoint p) {
+        if (++edge_rows.tested <= LOCATE_BY_ROWS_AFTER)
+            return inside_by_rings(p);
+
+        if (edge_rows.bands == 0)
+            edge_rows.build(region);
+
+        return edge_rows.locate(p.first, p.second) < 0;
+    }
+};
+
+enum class Search {
+    FOUND,
+    NOTHING,
+    STOPPED
+};
 }
 
 Geometry::Geometry(const Problem& p, const Config& c) : impl_(std::make_unique<Impl>(p, c)) {
@@ -2520,6 +3004,436 @@ bool Geometry::in_hole(
     return false;
 }
 
+// One call of Geometry::positions.
+struct Geometry::Impl::PositionSearch {
+    Impl& g;
+    const int moving;
+    const std::vector<Placement>& placed;
+    const int sheet;
+    const int limit;
+    const Stop& stop;
+    const ScanDirection scan;
+    const IntegerShape& shape;
+    const Bounds& bounds;
+    const GridBox range; // of the positions, by the box of the shape
+    std::vector<std::pair<int, Point64>> obstacles;
+    HoleRooms rooms;
+    std::shared_ptr<const StockRegion> stock;
+    Paths64 forbidden;
+    std::set<GridPoint> cavity_points;
+    std::vector<GridPoint> candidates; // in the order of the scan
+    std::optional<RegionTest> forbidden_test;
+    std::map<GridPoint, bool> validity;
+    PacedStop paced;
+    std::vector<GridPoint> selected;
+
+    PositionSearch(
+        Impl& geometry,
+        int moving,
+        const std::vector<Placement>& placed,
+        int sheet,
+        int direction,
+        int limit,
+        const Stop& stop
+    )
+        : g(geometry),
+          moving(moving),
+          placed(placed),
+          sheet(sheet),
+          limit(limit),
+          stop(stop),
+          scan(direction, limit),
+          shape(*geometry.shapes.at(moving)),
+          bounds(geometry.variants.at(moving).bounds),
+          range(position_range()),
+          rooms(shape),
+          paced{stop} {
+    }
+
+    std::vector<Point> run() {
+        if (range.left > range.right || range.bottom > range.top)
+            return {};
+
+        collect_obstacles();
+
+        if (scan.holes_only && rooms.empty())
+            return {};
+
+        if (!find_forbidden() || !propose())
+            return {};
+
+        scan.sort(candidates);
+        rooms.sort_holes_first(candidates, scan.holes_only);
+        forbidden_test.emplace(forbidden);
+
+        if (scan.corners_only)
+            select_corner();
+        else if (select_first() && limit > 1)
+            select_more();
+
+        return result();
+    }
+
+private:
+    GridBox position_range() const {
+        const double scale = g.config.scale;
+        GridBox box;
+        box.left = std::max(-shape.min_x, static_cast<I>(std::ceil(-bounds.min_x * scale - 1e-5)));
+        box.right = std::min(
+            g.width - shape.max_x,
+            static_cast<I>(std::floor((g.source_width - bounds.max_x) * scale + 1e-5))
+        );
+        box.bottom =
+            std::max(-shape.min_y, static_cast<I>(std::ceil(-bounds.min_y * scale - 1e-5)));
+        box.top = std::min(
+            g.height - shape.max_y,
+            static_cast<I>(std::floor((g.source_height - bounds.max_y) * scale + 1e-5))
+        );
+
+        return box;
+    }
+
+    void collect_obstacles() {
+        for (const Placement& p : placed)
+            if (p.sheet == sheet)
+                obstacles.push_back(
+                    {p.variant, {quantize(p.x, g.config.scale), quantize(p.y, g.config.scale)}}
+                );
+
+        for (const std::pair<int, Point64>& obstacle : obstacles)
+            rooms.add_holes(*g.shapes[obstacle.first], obstacle.second);
+
+        rooms.sort_by_size();
+    }
+
+    // The region the reference point must stay out of. Adds the keep-outs of the sheet to the
+    // obstacles. False when stopped.
+    bool find_forbidden() {
+        stock = g.stock_region(moving, stop);
+
+        if (!stock)
+            return false;
+
+        forbidden = stock->region;
+        std::vector<std::pair<int, Point64>> fixed;
+
+        for (size_t d = g.variants.size() + stock->covered; d < g.shapes.size(); ++d)
+            fixed.push_back({static_cast<int>(d), {0, 0}});
+
+        fixed.insert(fixed.end(), obstacles.begin(), obstacles.end());
+
+        if (!g.ground.empty()) {
+            for (size_t d : g.islands)
+                obstacles.push_back({static_cast<int>(d), {0, 0}});
+        } else {
+            for (size_t d = g.variants.size(); d < g.shapes.size(); ++d)
+                obstacles.push_back({static_cast<int>(d), {0, 0}});
+        }
+
+        return g.forbidden(
+                   moving,
+                   fixed,
+                   forbidden,
+                   stop
+               ) &&
+               !stopped(stop);
+    }
+
+    // Fills `candidates`, unsorted. False when stopped.
+    bool propose() {
+        Proposals proposals{range.left,
+            range.right,
+            range.bottom,
+            range.top, {}};
+        proposals.add(range.left, range.bottom);
+        proposals.add(range.right, range.bottom);
+        proposals.add(range.left, range.top);
+        proposals.add(range.right, range.top);
+
+        if (scan.corners_only)
+            propose_corners(forbidden, proposals);
+        else if (!propose_rows(proposals))
+            return false;
+
+        if (!propose_cavities(proposals))
+            return false;
+
+        candidates = std::move(proposals.points);
+
+        return true;
+    }
+
+    bool propose_rows(Proposals& proposals) const {
+        const Path64 box{{range.left, range.bottom}, {range.right, range.bottom},
+            {range.right, range.top}, {range.left, range.top}};
+        const Paths64 feasible = Difference(Paths64{box}, forbidden, FillRule::NonZero);
+        const double step = std::max(g.config.scan_step, 1 / g.config.scale);
+
+        return propose_scan_rows(
+            feasible,
+            forbidden,
+            std::max<I>(1, quantize(step, g.config.scale)),
+            stock->smooth,
+            stop,
+            proposals
+        );
+    }
+
+    bool propose_cavities(Proposals& proposals) {
+        CavitySearch cavities(shape);
+
+        for (const std::pair<int, Point64>& obstacle : obstacles) {
+            if (stopped(stop))
+                return false;
+
+            cavities.add_holes_of(*g.shapes[obstacle.first], obstacle.second);
+        }
+
+        for (const std::pair<int, Point64>& obstacle : obstacles) {
+            if (stopped(stop))
+                return false;
+
+            cavities.add_holes_around(*g.shapes[obstacle.first], obstacle.second);
+        }
+
+        return cavities.propose(stop, [&](I x, I y) {
+            if (range.contains(x, y)) {
+                cavity_points.emplace(x, y);
+                proposals.add(x, y);
+            }
+        });
+    }
+
+    bool valid(GridPoint p) {
+        const std::map<GridPoint, bool>::const_iterator known = validity.find(p);
+
+        if (known != validity.end())
+            return known->second;
+
+        // The forbidden region does not know cavities without width.
+        const bool allowed = cavity_points.count(p) || !forbidden_test->inside(p);
+        const bool answer = allowed && g.valid(
+                                           moving,
+                                           p.first,
+                                           p.second,
+                                           placed,
+                                           sheet
+                                       );
+        validity.emplace(p, answer);
+
+        return answer;
+    }
+
+    // A corner that came out of a rounded intersection can overlap by a grid unit; its eight grid
+    // neighbours repair that.
+    bool select_neighbour(GridPoint p) {
+        for (I dy = -1; dy <= 1; ++dy)
+            for (I dx = -1; dx <= 1; ++dx) {
+                const GridPoint q{p.first + dx, p.second + dy};
+
+                if ((dx || dy) && range.contains(q.first, q.second) && valid(q)) {
+                    selected.push_back(q);
+                    return true;
+                }
+            }
+
+        return false;
+    }
+
+    void select_corner() {
+        for (const GridPoint& p : candidates) {
+            if (paced())
+                return;
+
+            if (valid(p)) {
+                selected.push_back(p);
+                return;
+            }
+
+            if (!cavity_points.count(p) && select_neighbour(p))
+                return;
+        }
+    }
+
+    // The first valid candidate of the scan. False without one.
+    bool select_first() {
+        for (const GridPoint& p : candidates) {
+            if (paced())
+                return false;
+
+            if (valid(p)) {
+                selected.push_back(p);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    void select_more();
+
+    std::vector<Point> result() const {
+        std::vector<Point> points;
+
+        for (const GridPoint& p : selected)
+            points.push_back({p.first / g.config.scale, p.second / g.config.scale});
+
+        return points;
+    }
+};
+
+// More positions after the first, by four orders in turn: the scan, the scan by columns, the least
+// growth of the used box, and the farthest from the chosen ones. Only the first few of each order
+// are looked at, so it is made on demand.
+struct Geometry::Impl::SpreadOrders {
+    enum Order {
+        SCAN,
+        COLUMNS,
+        ENVELOPE,
+        FARTHEST
+    };
+
+    const PositionSearch& search;
+    const std::vector<GridPoint>& candidates;
+    OnDemand<std::tuple<size_t, I, I>> columns;
+    OnDemand<long double> envelope;
+    OnDemand<long double> farthest;
+    long double used_x = 0;
+    long double used_y = 0;
+    // Squared distance of every candidate to the nearest chosen position.
+    std::vector<long double> closest;
+    size_t measured = 0;
+
+    explicit SpreadOrders(const PositionSearch& positions)
+        : search(positions),
+          candidates(positions.candidates),
+          closest(positions.candidates.size(), std::numeric_limits<long double>::max()) {
+        const Impl& g = search.g;
+
+        for (const Placement& p : search.placed) {
+            if (p.sheet != search.sheet)
+                continue;
+
+            const Bounds& box = g.variants[p.variant].bounds;
+            used_x = std::max(used_x, static_cast<long double>((p.x + box.max_x) * g.config.scale));
+            used_y = std::max(used_y, static_cast<long double>((p.y + box.max_y) * g.config.scale));
+        }
+    }
+
+    // Brings the distances up to date with the chosen positions and prepares the order.
+    void prepare(Order order) {
+        measure();
+        const size_t count = candidates.size();
+
+        if (order == COLUMNS && columns.empty())
+            columns.fill(count, [&](size_t i) {
+                return column_key(candidates[i]);
+            });
+
+        if (order == ENVELOPE && envelope.empty())
+            envelope.fill(count, [&](size_t i) {
+                return envelope_area(candidates[i]);
+            });
+
+        if (order == FARTHEST)
+            farthest.fill(count, [&](size_t i) {
+                return -closest[i];
+            });
+    }
+
+    // Index of the i-th candidate in this order.
+    size_t at(Order order, size_t i) {
+        switch (order) {
+            case COLUMNS:
+                return columns.at(i);
+            case ENVELOPE:
+                return envelope.at(i);
+            case FARTHEST:
+                return farthest.at(i);
+            default:
+                return i;
+        }
+    }
+
+private:
+    void measure() {
+        for (; measured < search.selected.size(); ++measured) {
+            const GridPoint q = search.selected[measured];
+
+            for (size_t i = 0; i < candidates.size(); ++i) {
+                const long double x = static_cast<long double>(candidates[i].first - q.first);
+                const long double y = static_cast<long double>(candidates[i].second - q.second);
+                closest[i] = std::min(closest[i], x * x + y * y);
+            }
+        }
+    }
+
+    // Crosswise to the scan: its columns if the scan goes by rows.
+    std::tuple<size_t, I, I> column_key(GridPoint p) const {
+        const GridPoint key = search.scan.key(p);
+        size_t rank = 0;
+
+        if (!search.rooms.empty())
+            rank = search.rooms.rank(p);
+
+        return std::make_tuple(rank, key.second, key.first);
+    }
+
+    long double envelope_area(GridPoint p) const {
+        const double scale = search.g.config.scale;
+        const long double right = static_cast<long double>(p.first) + search.bounds.max_x * scale;
+        const long double top = static_cast<long double>(p.second) + search.bounds.max_y * scale;
+
+        return std::max(used_x, right) * std::max(used_y, top);
+    }
+};
+
+void Geometry::Impl::PositionSearch::select_more() {
+    SpreadOrders orders(*this);
+    const long double separation = std::max<long double>(
+        1, std::min(shape.max_x - shape.min_x, shape.max_y - shape.min_y) * .05L
+    );
+
+    // The first candidate of the order that is valid and new. `apart`: at some distance from the
+    // chosen positions.
+    auto select_next = [&](SpreadOrders::Order order, bool apart) {
+        for (size_t i = 0; i < candidates.size(); ++i) {
+            if (paced())
+                return Search::STOPPED;
+
+            const size_t k = orders.at(order, i);
+            const GridPoint p = candidates[k];
+
+            if (apart && orders.closest[k] < separation * separation) {
+                if (order == SpreadOrders::FARTHEST)
+                    break; // the others are nearer still
+
+                continue;
+            }
+
+            if (std::find(selected.begin(), selected.end(), p) == selected.end() && valid(p)) {
+                selected.push_back(p);
+                return Search::FOUND;
+            }
+        }
+
+        return Search::NOTHING;
+    };
+
+    for (int slot = 1; slot < limit && !stopped(stop); ++slot) {
+        const SpreadOrders::Order order = static_cast<SpreadOrders::Order>(slot % 4);
+        orders.prepare(order);
+        // The distance is a preference, never a reason to lose narrow fits.
+        Search found = select_next(order, true);
+
+        if (found == Search::NOTHING)
+            found = select_next(order, false);
+
+        if (found != Search::FOUND)
+            return;
+    }
+}
+
 std::vector<Point> Geometry::positions(
     int moving,
     const std::vector<Placement>& placed,
@@ -2528,732 +3442,18 @@ std::vector<Point> Geometry::positions(
     int limit,
     const Stop& stop
 ) {
-    Impl& g = *impl_;
-
     if (limit <= 0 || stopped(stop))
         return {};
 
-    // Value 16 of the direction asks for positions inside holes of placed parts only.
-    const bool holes_only = direction >= 16 && (direction & 16) != 0;
-
-    if (holes_only)
-        direction -= 16;
-
-    // Bit 3 of the direction asks for the first position alone, taken from the corners of the free
-    // region without scan rows (the query of the layout search).
-    const bool corners_only = (((direction % 16) + 16) % 16 & 8) != 0 && limit == 1;
-    const auto& shape = *g.shapes.at(moving);
-    const Bounds& bounds = g.variants.at(moving).bounds;
-    const I left =
-        std::max(-shape.min_x, static_cast<I>(std::ceil(-bounds.min_x * g.config.scale - 1e-5)));
-    const I right = std::min(
-        g.width - shape.max_x,
-        static_cast<I>(std::floor((g.source_width - bounds.max_x) * g.config.scale + 1e-5))
-    );
-    const I bottom =
-        std::max(-shape.min_y, static_cast<I>(std::ceil(-bounds.min_y * g.config.scale - 1e-5)));
-    const I top = std::min(
-        g.height - shape.max_y,
-        static_cast<I>(std::floor((g.source_height - bounds.max_y) * g.config.scale + 1e-5))
-    );
-
-    if (left > right || bottom > top)
-        return {};
-
-    Paths64 forbidden;
-    std::vector<std::pair<int, Point64>> obstacles;
-
-    for (const Placement& p : placed)
-        if (p.sheet == sheet)
-            obstacles.push_back(
-                {p.variant, {quantize(p.x, g.config.scale), quantize(p.y, g.config.scale)}}
-            );
-
-    // Open holes of the placed parts that the moving shape fits by its box, the smallest first. A
-    // position inside one of them comes before every position on open ground: no larger part can
-    // use that room.
-    struct Room {
-        const Path64* ring;
-        Point64 offset;
-        I left;
-        I bottom;
-        I right;
-        I top;
-        long double area;
-    };
-
-    std::vector<Room> rooms;
-
-    for (const std::pair<int, Clipper2Lib::Point64>& obstacle : obstacles) {
-        const auto& holder = *g.shapes[obstacle.first];
-
-        for (size_t k = 0; k < holder.open_holes.size(); ++k) {
-            const auto& box = holder.open_boxes[k];
-
-            if (shape.max_x - shape.min_x > box[2] - box[0] ||
-                shape.max_y - shape.min_y > box[3] - box[1])
-                continue;
-
-            const Clipper2Lib::Path64& ring = holder.material[holder.open_holes[k]];
-            rooms.push_back(
-                {&ring,
-                    obstacle.second,
-                    box[0] + obstacle.second.x,
-                    box[1] + obstacle.second.y,
-                    box[2] + obstacle.second.x,
-                    box[3] + obstacle.second.y,
-                    -static_cast<long double>(twice_area(ring))}
-            );
-        }
-    }
-
-    if (holes_only && rooms.empty())
-        return {};
-
-    std::stable_sort(rooms.begin(), rooms.end(), [](const Room& a, const Room& b) {
-        return a.area < b.area;
-    });
-    // Holes of practically the same size share a rank: among them the scan direction decides, as on
-    // open ground.
-    std::vector<size_t> rank(rooms.size() + 1, rooms.size());
-
-    for (size_t i = 0, current = 0; i < rooms.size(); ++i) {
-        if (i > 0 && rooms[i].area > rooms[current].area * 1.01L)
-            current = i;
-
-        rank[i] = current;
-    }
-
-    Point64 probe(0, 0);
-
-    for (size_t mi = 0; mi < shape.material.size(); ++mi)
-        if (shape.ring_sign[mi] > 0) {
-            probe = shape.material[mi].front();
-            break;
-        }
-
-    // Index of the room a position lies in, rooms.size() on open ground. Exact for valid positions:
-    // the box is inside the hole's box, one vertex is inside the hole and nothing overlaps the
-    // holder.
-    auto room_of = [&](I x, I y) {
-        for (size_t i = 0; i < rooms.size(); ++i) {
-            const Room& r = rooms[i];
-
-            if (shape.min_x + x < r.left || shape.max_x + x > r.right ||
-                shape.min_y + y < r.bottom || shape.max_y + y > r.top)
-                continue;
-
-            if (PointInPolygon(
-                    Point64(probe.x + x - r.offset.x, probe.y + y - r.offset.y), *r.ring
-                ) != PointInPolygonResult::IsOutside)
-                return i;
-        }
-
-        return rooms.size();
-    };
-    const auto stock = g.stock_region(moving, stop);
-
-    if (!stock)
-        return {};
-
-    forbidden = stock->region;
-    std::vector<std::pair<int, Point64>> fixed_first;
-
-    for (size_t d = g.variants.size() + stock->covered; d < g.shapes.size(); ++d)
-        fixed_first.push_back({static_cast<int>(d), {0, 0}});
-
-    fixed_first.insert(fixed_first.end(), obstacles.begin(), obstacles.end());
-
-    if (!g.ground.empty())
-        for (size_t d : g.islands)
-            obstacles.push_back({static_cast<int>(d), {0, 0}});
-    else
-        for (size_t d = g.variants.size(); d < g.shapes.size(); ++d)
-            obstacles.push_back({static_cast<int>(d), {0, 0}});
-
-    if (!g.forbidden(
-            moving,
-            fixed_first,
-            forbidden,
-            stop
-        ))
-        return {};
-
-    if (stopped(stop))
-        return {};
-
-    Proposals proposals{left,
-        right,
-        bottom,
-        top, {}};
-    auto add = [&](I x, I y) {
-        proposals.add(x, y);
-    };
-    add(left, bottom);
-    add(right, bottom);
-    add(left, top);
-    add(right, top);
-
-    if (corners_only)
-        propose_corners(forbidden, proposals);
-    else {
-        const Paths64 feasible = Difference(
-            Paths64{{{left, bottom}, {right, bottom}, {right, top}, {left, top}}}, forbidden,
-            FillRule::NonZero
-        );
-        const I step = std::max<I>(
-            1, quantize(std::max(g.config.scan_step, 1 / g.config.scale), g.config.scale)
-        );
-
-        if (!propose_scan_rows(
-                feasible,
-                forbidden,
-                step,
-                stock->smooth,
-                stop,
-                proposals
-            ))
-            return {};
-    }
-
-    // Include alignment with material-hole vertices for zero-width cavities that
-    // boolean polygon output cannot represent. Every proposal is independently checked.
-    std::set<std::pair<I, I>> cavity_candidates;
-    auto add_cavity = [&](I x, I y) {
-        if (x >= left && x <= right && y >= bottom && y <= top) {
-            cavity_candidates.emplace(x, y);
-            add(x, y);
-        }
-    };
-    auto fits_box = [](const Path64& ring, I w, I h) {
-        I lx = ring.front().x;
-        I rx = lx;
-        I by = ring.front().y;
-        I ty = by;
-
-        for (Clipper2Lib::Point64 p : ring) {
-            lx = std::min(lx, p.x);
-            rx = std::max(rx, p.x);
-            by = std::min(by, p.y);
-            ty = std::max(ty, p.y);
-        }
-
-        return w <= rx - lx && h <= ty - by;
-    };
-    auto ring_box = [](const Path64& ring) {
-        std::array<I, 4> box{ring.front().x,
-            ring.front().y,
-            ring.front().x,
-            ring.front().y};
-
-        for (Clipper2Lib::Point64 p : ring) {
-            box[0] = std::min(box[0], p.x);
-            box[1] = std::min(box[1], p.y);
-            box[2] = std::max(box[2], p.x);
-            box[3] = std::max(box[3], p.y);
-        }
-
-        return box;
-    };
-
-    // `inner_moves`: the moving outline goes into a hole of a fixed shape; otherwise a
-    // fixed outline goes into a hole of the moving shape.
-    // `covered`: the hole is cut out of the no-fit polygon and the inner shape has play in it, so
-    // the free
-    // region already yields its places; a few alignments remain as a net for shapes that fit without play.
-    struct CavityTask {
-        const Path64* fixed;
-        const Path64* moving;
-        Point64 offset;
-        I left;
-        I bottom;
-        I right;
-        I top;
-        bool inner_moves;
-        bool covered;
-    };
-
-    std::vector<CavityTask> cavity_tasks;
-
-    for (std::pair<int, Clipper2Lib::Point64> obstacle : obstacles) {
-        if (stopped(stop))
-            return {};
-
-        const auto& holder = *g.shapes[obstacle.first];
-
-        for (size_t ri = 0; ri < holder.material.size(); ++ri)
-            if (holder.ring_sign[ri] < 0) {
-                const Clipper2Lib::Path64& r = holder.material[ri];
-
-                if (!fits_box(r, shape.max_x - shape.min_x, shape.max_y - shape.min_y))
-                    continue;
-
-                std::array<I, 4> box = ring_box(r);
-                const I play_x = box[2] - box[0] - (shape.max_x - shape.min_x);
-                const I play_y = box[3] - box[1] - (shape.max_y - shape.min_y);
-                const I slack = static_cast<I>(
-                    4 * holder.hole_tolerance
-                ); // the stand-in of the hole is smaller by up to the tolerance on every side
-                const bool covered =
-                    std::find(holder.open_holes.begin(), holder.open_holes.end(), ri) !=
-                        holder.open_holes.end() &&
-                    play_x > (box[2] - box[0]) / 1000 + 4 + slack &&
-                    play_y > (box[3] - box[1]) / 1000 + 4 + slack;
-
-                for (size_t mi = 0; mi < shape.material.size(); ++mi)
-                    if (shape.ring_sign[mi] > 0)
-                        cavity_tasks.push_back(
-                            {&r,
-                                &shape.material[mi],
-                                obstacle.second,
-                                box[0] + obstacle.second.x - shape.min_x,
-                                box[1] + obstacle.second.y - shape.min_y,
-                                box[2] + obstacle.second.x - shape.max_x,
-                                box[3] + obstacle.second.y - shape.max_y,
-                                true,
-                                covered}
-                        );
-            }
-    }
-
-    for (std::pair<int, Clipper2Lib::Point64> obstacle : obstacles) {
-        if (stopped(stop))
-            return {};
-
-        const auto& fixed = *g.shapes[obstacle.first];
-
-        for (size_t ci = 0; ci < shape.material.size(); ++ci)
-            if (shape.ring_sign[ci] < 0) {
-                const Clipper2Lib::Path64& cavity = shape.material[ci];
-
-                if (!fits_box(cavity, fixed.max_x - fixed.min_x, fixed.max_y - fixed.min_y))
-                    continue;
-
-                std::array<I, 4> box = ring_box(cavity);
-
-                for (size_t ri = 0; ri < fixed.material.size(); ++ri)
-                    if (fixed.ring_sign[ri] > 0) {
-                        const Clipper2Lib::Path64& r = fixed.material[ri];
-                        cavity_tasks.push_back(
-                            {&r,
-                                &cavity,
-                                obstacle.second,
-                                fixed.max_x + obstacle.second.x - box[2],
-                                fixed.max_y + obstacle.second.y - box[3],
-                                fixed.min_x + obstacle.second.x - box[0],
-                                fixed.min_y + obstacle.second.y - box[1],
-                                false,
-                                false}
-                        );
-                    }
-            }
-    }
-
-    // Give every eligible cavity a share before sampling more vertices from any
-    // one cavity. Uniform pair-index sampling avoids starving late contour edges.
-    const size_t total_budget = CAVITY_SAMPLES;
-
-    for (size_t task = 0; task < cavity_tasks.size(); ++task) {
-        if (stopped(stop))
-            return {};
-
-        const CavityTask& t = cavity_tasks[task];
-        // Cheap necessary condition before the exact material test: the extreme vertices
-        // of the inner outline must not lie outside the hole that is to contain it.
-        const Path64& inner = t.inner_moves ? *t.moving : *t.fixed;
-        const Path64& hole = t.inner_moves ? *t.fixed : *t.moving;
-        std::array<size_t, 8> extreme{};
-        {
-            std::array<I, 8> best{};
-
-            for (size_t i = 0; i < inner.size(); ++i) {
-                const Clipper2Lib::Point64 q = inner[i];
-                const std::array<I, 8> value{q.x,
-                    -q.x,
-                    q.y,
-                    -q.y,
-                    q.x + q.y,
-                    -q.x - q.y,
-                    q.x - q.y,
-                    q.y - q.x};
-
-                for (size_t k = 0; k < 8; ++k)
-                    if (i == 0 || value[k] > best[k]) {
-                        best[k] = value[k];
-                        extreme[k] = i;
-                    }
-            }
-        }
-        auto inside_hole = [&](I x, I y) {
-            // Inner vertex in the hole's own frame: moving shapes sit at (x,y), fixed ones at the
-            // offset.
-            I dx;
-
-            if (t.inner_moves)
-                dx = x - t.offset.x;
-            else
-                dx = t.offset.x - x;
-
-            I dy;
-
-            if (t.inner_moves)
-                dy = y - t.offset.y;
-            else
-                dy = t.offset.y - y;
-
-            for (size_t index : extreme)
-                if (PointInPolygon(Point64(inner[index].x + dx, inner[index].y + dy), hole) ==
-                    PointInPolygonResult::IsOutside)
-                    return false;
-
-            return true;
-        };
-        auto add_task = [&](I x, I y) {
-            if (x >= t.left && x <= t.right && y >= t.bottom && y <= t.top && inside_hole(x, y))
-                add_cavity(x, y);
-        };
-        auto center = [](const Path64& ring) {
-            I lx = ring.front().x;
-            I rx = lx;
-            I by = ring.front().y;
-            I ty = by;
-
-            for (Clipper2Lib::Point64 p : ring) {
-                lx = std::min(lx, p.x);
-                rx = std::max(rx, p.x);
-                by = std::min(by, p.y);
-                ty = std::max(ty, p.y);
-            }
-
-            return Point64((lx + rx) / 2, (by + ty) / 2);
-        };
-        Point64 fc = center(*t.fixed);
-        Point64 mc = center(*t.moving);
-        add_task(fc.x + t.offset.x - mc.x, fc.y + t.offset.y - mc.y);
-        size_t budget = total_budget / cavity_tasks.size() +
-                        (task < total_budget % cavity_tasks.size() ? 1 : 0);
-        const size_t combinations = t.fixed->size() * t.moving->size();
-        budget = std::min(budget, combinations);
-
-        if (t.covered)
-            budget = std::min<size_t>(budget, 64);
-
-        for (size_t i = 0; i < budget; ++i) {
-            size_t index = static_cast<size_t>(static_cast<long double>(i) * combinations / budget);
-            Clipper2Lib::Point64 a = (*t.fixed)[index / t.moving->size()];
-            Clipper2Lib::Point64 b = (*t.moving)[index % t.moving->size()];
-            add_task(a.x + t.offset.x - b.x, a.y + t.offset.y - b.y);
-        }
-    }
-
-    std::vector<std::pair<I, I>> ordered = std::move(proposals.points);
-    // Bit 2 selects column-major order (nearest column first); the default is row-major.
-    const bool column_major = (((direction % 8) + 8) % 8 & 4) != 0;
-    direction = ((direction % 4) + 4) % 4;
-    // Turned to (row, column) as seen from the corner the scan starts at, sorted, and turned back.
-    auto turn = [&](bool back) {
-        for (auto& p : ordered) {
-            if (back && !column_major)
-                std::swap(p.first, p.second);
-
-            if (direction & 1)
-                p.first = -p.first;
-
-            if (direction & 2)
-                p.second = -p.second;
-
-            if (!back && !column_major)
-                std::swap(p.first, p.second);
-        }
-    };
-    turn(false);
-    std::sort(ordered.begin(), ordered.end());
-    turn(true);
-    ordered.erase(std::unique(ordered.begin(), ordered.end()), ordered.end());
-    using Key = std::pair<I, I>;
-    // Positions in holes first, by the rank of the hole; the order inside a rank and on open ground
-    // stays.
-    auto hole_first = [&](std::vector<Key>& list) {
-        if (rooms.empty())
-            return;
-
-        std::vector<std::vector<Key>> by_rank(rooms.size() + 1);
-
-        for (auto p : list)
-            by_rank[rank[room_of(p.first, p.second)]].push_back(p);
-
-        if (holes_only)
-            by_rank[rooms.size()].clear();
-
-        list.clear();
-
-        for (const auto& part : by_rank)
-            list.insert(list.end(), part.begin(), part.end());
-    };
-    hole_first(ordered);
-    std::vector<int> forbidden_sign;
-
-    for (const Clipper2Lib::Path64& ring : forbidden)
-        forbidden_sign.push_back(twice_area(ring) > 0 ? 1 : -1);
-
-    // A point outside the box of a ring is outside the ring: the many small rings around free
-    // pockets cost nothing.
-    std::vector<std::array<I, 4>> forbidden_box;
-
-    for (const Clipper2Lib::Path64& ring : forbidden)
-        forbidden_box.push_back(ring_box(ring));
-
-    EdgeRows edge_rows;
-    std::map<Key, bool> validity;
-    auto valid_candidate = [&](Key p) {
-        auto known = validity.find(p);
-
-        if (known != validity.end())
-            return known->second;
-
-        bool allowed = true;
-
-        if (!cavity_candidates.count(p) && ++edge_rows.tested > LOCATE_BY_ROWS_AFTER) {
-            if (edge_rows.bands == 0)
-                edge_rows.build(forbidden);
-
-            allowed = edge_rows.locate(p.first, p.second) >= 0;
-        } else if (!cavity_candidates.count(p)) {
-            int winding = 0;
-            bool boundary = false;
-
-            for (size_t ring_index = 0; ring_index < forbidden.size(); ++ring_index) {
-                const auto& box = forbidden_box[ring_index];
-
-                if (p.first < box[0] || p.first > box[2] || p.second < box[1] || p.second > box[3])
-                    continue;
-
-                PointInPolygonResult location =
-                    PointInPolygon(Point64(p.first, p.second), forbidden[ring_index]);
-
-                if (location == PointInPolygonResult::IsOn) {
-                    boundary = true;
-                    break;
-                }
-
-                if (location == PointInPolygonResult::IsInside)
-                    winding += forbidden_sign[ring_index];
-            }
-
-            if (!boundary && winding != 0)
-                allowed = false;
-        }
-
-        bool valid = allowed && g.valid(
-                                    moving,
-                                    p.first,
-                                    p.second,
-                                    placed,
-                                    sheet
-                                );
-        validity.emplace(p, valid);
-
-        return valid;
-    };
-    std::vector<Point> result;
-    std::vector<Key> selected;
-    PacedStop paced{stop};
-    auto accept = [&](Key p) {
-        selected.push_back(p);
-        result.push_back({p.first / g.config.scale, p.second / g.config.scale});
-    };
-
-    if (corners_only) {
-        // A corner that came out of a rounded intersection can overlap by a grid unit; its eight
-        // grid neighbours repair that.
-        for (auto p : ordered) {
-            if (paced())
-                return result;
-
-            if (valid_candidate(p)) {
-                accept(p);
-                return result;
-            }
-
-            if (cavity_candidates.count(p))
-                continue;
-
-            for (I dy = -1; dy <= 1; ++dy)
-                for (I dx = -1; dx <= 1; ++dx) {
-                    const Key q{p.first + dx, p.second + dy};
-
-                    if ((dx || dy) && q.first >= left && q.first <= right && q.second >= bottom &&
-                        q.second <= top && valid_candidate(q)) {
-                        accept(q);
-                        return result;
-                    }
-                }
-        }
-
-        return result;
-    }
-
-    // The first candidate (and limit=1 behavior) remains the directional scan.
-    for (auto p : ordered) {
-        if (paced())
-            return result;
-
-        if (valid_candidate(p)) {
-            accept(p);
-            break;
-        }
-    }
-
-    if (result.empty() || limit == 1)
-        return result;
-
-    // More positions by three policies in turn: the first by columns, the one that lets the used
-    // box grow least, and the farthest from the chosen ones. Only the first few of each order are
-    // looked at, so it is made on demand.
-    const size_t count = ordered.size();
-    auto by_column = [&](Key p) {
-        I x;
-
-        if (direction & 1)
-            x = -p.first;
-        else
-            x = p.first;
-
-        I y;
-
-        if (direction & 2)
-            y = -p.second;
-        else
-            y = p.second;
-
-        if (column_major)
-            return std::make_pair(y, x);
-
-        return std::make_pair(x, y);
-    };
-    OnDemand<std::tuple<size_t, I, I>> columns;
-    OnDemand<long double> envelope;
-    OnDemand<long double> farther;
-    long double existing_x = 0;
-    long double existing_y = 0;
-
-    for (const Placement& p : placed)
-        if (p.sheet == sheet) {
-            existing_x = std::max(
-                existing_x, static_cast<long double>(
-                                (p.x + g.variants[p.variant].bounds.max_x) * g.config.scale
-                            )
-            );
-            existing_y = std::max(
-                existing_y, static_cast<long double>(
-                                (p.y + g.variants[p.variant].bounds.max_y) * g.config.scale
-                            )
-            );
-        }
-
-    auto envelope_area = [&](Key p) {
-        return std::max(
-                   existing_x, static_cast<long double>(p.first) + bounds.max_x * g.config.scale
-               ) *
-               std::max(
-                   existing_y, static_cast<long double>(p.second) + bounds.max_y * g.config.scale
-               );
-    };
-    const long double separation = std::max<long double>(
-        1, std::min(shape.max_x - shape.min_x, shape.max_y - shape.min_y) * .05L
-    );
-    // Squared distance of every candidate to the nearest chosen position, brought up to date with
-    // each new one.
-    std::vector<long double> closest(count, std::numeric_limits<long double>::max());
-    size_t measured = 0;
-    auto measure = [&] {
-        for (; measured < selected.size(); ++measured) {
-            const Key q = selected[measured];
-
-            for (size_t i = 0; i < count; ++i) {
-                const long double x = static_cast<long double>(ordered[i].first - q.first);
-                const long double y = static_cast<long double>(ordered[i].second - q.second);
-                closest[i] = std::min(closest[i], x * x + y * y);
-            }
-        }
-    };
-
-    for (int slot = 1; slot < limit && !stopped(stop); ++slot) {
-        measure();
-        std::function<size_t(size_t)> at = [](size_t i) {
-            return i;
-        };
-
-        switch (slot % 4) {
-            case 1:
-                if (columns.empty())
-                    columns.fill(count, [&](size_t i) {
-                        const auto k = by_column(ordered[i]);
-                        return std::make_tuple(
-                            rooms.empty() ? size_t{0}
-                                          : rank[room_of(ordered[i].first, ordered[i].second)],
-                            k.first, k.second
-                        );
-                    });
-
-                at = [&](size_t i) {
-                    return columns.at(i);
-                };
-                break;
-            case 2:
-                if (envelope.empty())
-                    envelope.fill(count, [&](size_t i) {
-                        return envelope_area(ordered[i]);
-                    });
-
-                at = [&](size_t i) {
-                    return envelope.at(i);
-                };
-                break;
-            case 3:
-                farther.fill(count, [&](size_t i) {
-                    return -closest[i];
-                });
-                at = [&](size_t i) {
-                    return farther.at(i);
-                };
-                break;
-        }
-
-        bool found = false;
-
-        // First at some distance from the chosen positions. That is a preference, never a reason to
-        // lose narrow fits.
-        for (const bool apart : {true, false}) {
-            for (size_t i = 0; i < count && !found; ++i) {
-                if (paced())
-                    return result;
-
-                const size_t k = at(i);
-                const Key p = ordered[k];
-
-                if (apart && closest[k] < separation * separation) {
-                    if (slot % 4 == 3)
-                        break; // the others are nearer still
-
-                    continue;
-                }
-
-                if (std::find(selected.begin(), selected.end(), p) == selected.end() &&
-                    valid_candidate(p)) {
-                    accept(p);
-                    found = true;
-                }
-            }
-
-            if (found)
-                break;
-        }
-
-        if (!found)
-            break;
-    }
-
-    return result;
+    return Impl::PositionSearch(
+        *impl_,
+        moving,
+        placed,
+        sheet,
+        direction,
+        limit,
+        stop
+    )
+        .run();
 }
 }
