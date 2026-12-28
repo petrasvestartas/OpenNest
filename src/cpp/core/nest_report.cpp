@@ -185,20 +185,21 @@ void free_rectangle(
 
 namespace {
 
-// The largest piece of a simple ring where the coordinate `axis` times `side` is above `cut`.
-std::vector<double> largest_piece(
+// A stretch of a ring that stays above a line; where along the line it starts and ends.
+struct Chain {
+    std::vector<double> xy;
+    double in;
+    double out;
+};
+
+// axis, side, cut: above means that the coordinate `axis` times `side` is above `cut`. Empty when
+// the whole ring is.
+std::vector<Chain> chains_above(
     const std::vector<double>& ring,
     int axis,
     double side,
     double cut
 ) {
-    // stays above the line; where along the line it starts and ends
-    struct Chain {
-        std::vector<double> xy;
-        double in;
-        double out;
-    };
-
     const int n = static_cast<int>(ring.size() / 2);
     const auto height = [&](int i) {
         return side * ring[2 * i + axis] - cut;
@@ -208,12 +209,9 @@ std::vector<double> largest_piece(
     while (below < n && height(below) > 0)
         below++;
 
-    if (below == n)
-        return ring;
-
     std::vector<Chain> chains;
 
-    for (int k = 0; k < n; k++) {
+    for (int k = 0; k < n && below < n; k++) {
         const int i = (below + k) % n;
         const int j = (i + 1) % n;
         const double a = height(i);
@@ -237,8 +235,12 @@ std::vector<double> largest_piece(
             chains.back().xy.insert(chains.back().xy.end(), {ring[2 * j], ring[2 * j + 1]});
     }
 
-    // Along the line the ring is inside between the 1st and 2nd crossing, the 3rd and 4th, and so
-    // on.
+    return chains;
+}
+
+// The chain that goes on where each one ends, -1 where the ring crosses itself. Along the line the
+// ring is inside between the 1st and 2nd crossing, the 3rd and 4th, and so on.
+std::vector<int> next_chains(const std::vector<Chain>& chains) {
     struct End {
         double along;
         int chain;
@@ -258,17 +260,40 @@ std::vector<double> largest_piece(
     std::vector<int> next(chains.size(), -1);
 
     for (size_t e = 0; e + 1 < ends.size(); e += 2) {
-        if (ends[e].in == ends[e + 1].in)
-            continue; // the ring crosses itself
+        const End& p = ends[e];
+        const End& q = ends[e + 1];
 
-        const End& out = ends[e].in ? ends[e + 1] : ends[e];
-
-        if (ends[e].in)
-            next[out.chain] = ends[e].chain;
-        else
-            next[out.chain] = ends[e + 1].chain;
+        if (p.in && !q.in)
+            next[q.chain] = p.chain;
+        else if (q.in && !p.in)
+            next[p.chain] = q.chain;
     }
 
+    return next;
+}
+
+// The largest piece of a simple ring above the line.
+std::vector<double> largest_piece(
+    const std::vector<double>& ring,
+    int axis,
+    double side,
+    double cut
+) {
+    const std::vector<Chain> chains = chains_above(
+        ring,
+        axis,
+        side,
+        cut
+    );
+
+    if (chains.empty()) {
+        if (!ring.empty() && side * ring[axis] - cut > 0)
+            return ring;
+
+        return {};
+    }
+
+    const std::vector<int> next = next_chains(chains);
     std::vector<double> best;
     double most = 0;
     std::vector<char> seen(chains.size());
@@ -349,6 +374,24 @@ std::vector<double> plain_ring(const std::vector<double>& ring, double size) {
 
 } // namespace
 
+namespace {
+
+double size_of(const std::vector<double>& ring) {
+    return std::abs(ring_area(view(ring)));
+}
+
+// Whether a rest is worth keeping. The mean width counts too: a sharp tip is no use.
+bool wide_enough(const std::vector<double>& piece, double smallest) {
+    Box b;
+    b.add(piece);
+    const double across = std::min(b.x1 - b.x0, b.y1 - b.y0);
+    const double along = std::max(b.x1 - b.x0, b.y1 - b.y0);
+
+    return !(std::min(across, size_of(piece) / along) < smallest * (1 - 1e-9));
+}
+
+} // namespace
+
 std::vector<double> sheet_rest(
     const PartRings& sheet,
     const std::vector<const PartRings*>& parts,
@@ -359,12 +402,9 @@ std::vector<double> sheet_rest(
         return {};
 
     size_t outer = 0;
-    const auto area = [](const std::vector<double>& r) {
-        return std::abs(ring_area(view(r)));
-    };
 
     for (size_t r = 1; r < sheet.size(); r++)
-        if (area(sheet[r]) > area(sheet[outer]))
+        if (size_of(sheet[r]) > size_of(sheet[outer]))
             outer = r;
 
     Box stock;
@@ -387,37 +427,31 @@ std::vector<double> sheet_rest(
     if (!(smallest > 0))
         smallest = 0.1 * std::min(w, h);
 
+    struct Cut {
+        int axis;
+        double side;
+        double at;
+    };
+
     std::vector<double> best;
     double most = 0;
 
-    const struct {
-        int axis;
-        double side;
-        double cut;
-    } cuts[4] = {{0, 1, taken.x1}, {1, 1, taken.y1}, {0, -1, -taken.x0}, {1, -1, -taken.y0}};
-
-    for (const auto& c : cuts) {
+    for (const Cut& c : {Cut{0, 1, taken.x1},
+             Cut{1, 1, taken.y1},
+             Cut{0, -1, -taken.x0},
+             Cut{1, -1, -taken.y0}}) {
         const std::vector<double> piece = largest_piece(
             sheet[outer],
             c.axis,
             c.side,
-            c.cut + std::max(0.0, gap)
+            c.at + std::max(0.0, gap)
         );
 
-        if (piece.size() < 6)
+        if (piece.size() < 6 || !wide_enough(piece, smallest) ||
+            size_of(piece) <= most * (1 + 1e-9))
             continue;
 
-        Box b;
-        b.add(piece);
-        const double a = area(piece);
-        const double across = std::min(b.x1 - b.x0, b.y1 - b.y0);
-        const double along = std::max(b.x1 - b.x0, b.y1 - b.y0);
-
-        // The mean width counts too: a sharp tip is no use.
-        if (std::min(across, a / along) < smallest * (1 - 1e-9) || a <= most * (1 + 1e-9))
-            continue;
-
-        most = a;
+        most = size_of(piece);
         best = piece;
     }
 

@@ -34,6 +34,143 @@ std::vector<std::vector<double>> flat_rings(const std::vector<std::vector<Point3
     return out;
 }
 
+using CutRing = NestJob::CutRing;
+using Message = NestJob::Message;
+
+struct PlacedParts { // as drawn, moved to their places
+    std::vector<KerfPart> parts;
+    std::vector<CutRing> of; // part, copy and sheet of every one of them
+    std::vector<double> heights;
+};
+
+PlacedParts placed_parts(
+    const std::vector<Instance>& placed, const std::vector<GroupEntry>& drawn
+) {
+    PlacedParts out;
+    int copy = 0;
+
+    for (size_t i = 0; i < placed.size(); i++) {
+        if (i > 0 && placed[i].group == placed[i - 1].group)
+            copy++;
+        else
+            copy = 0;
+
+        if (placed[i].sheet < 0)
+            continue;
+
+        const on_placement& m = placed[i].at;
+        const std::vector<std::vector<Point3>>& rings = drawn[placed[i].group].rings;
+        out.parts.push_back({flat_rings(rings), placed[i].sheet});
+
+        for (std::vector<double>& ring : out.parts.back().rings)
+            for (size_t k = 0; k + 1 < ring.size(); k += 2) {
+                const double x = ring[k];
+                const double y = ring[k + 1];
+                ring[k] = m.m00 * x + m.m01 * y + m.tx;
+                ring[k + 1] = m.m10 * x + m.m11 * y + m.ty;
+            }
+
+        out.of.push_back(
+            {placed[i].group,
+                copy,
+                placed[i].sheet,
+                false, {}}
+        );
+        out.heights.push_back(rings[0][0].z + m.tz);
+    }
+
+    return out;
+}
+
+// Without a kerf the tool follows the outlines.
+std::vector<KerfLoop> outlines_of(const std::vector<KerfPart>& parts) {
+    std::vector<KerfLoop> loops;
+
+    for (size_t p = 0; p < parts.size(); p++)
+        for (size_t r = 0; r < parts[p].rings.size(); r++)
+            loops.push_back(
+                {parts[p].rings[r],
+                    static_cast<int>(p),
+                    static_cast<int>(r),
+                    r > 0}
+            );
+
+    return loops;
+}
+
+// What the tool cannot cut in a part as drawn.
+void tell_narrow(
+    int part,
+    const PartRings& rings,
+    double kerf,
+    std::vector<Message>& messages
+) {
+    int closed = 0;
+    int narrow = 0;
+
+    for (size_t r = 0; r < rings.size(); r++) {
+        const int places = narrow_places(rings[r], r > 0, kerf);
+
+        if (places < 0)
+            closed++;
+        else
+            narrow += places;
+    }
+
+    const std::string name = "Part " + std::to_string(part) + ": ";
+
+    if (closed) {
+        std::string text = " holes are not cut: they are";
+
+        if (closed == 1)
+            text = " hole is not cut: it is";
+
+        messages.push_back(
+            {ON_MESSAGE_KERF_HOLE,
+                part,
+                closed,
+                name + std::to_string(closed) + text + " narrower than the kerf."}
+        );
+    }
+
+    if (narrow) {
+        std::string text = " notches or inside corners that are";
+
+        if (narrow == 1)
+            text = " notch or inside corner that is";
+
+        messages.push_back(
+            {ON_MESSAGE_KERF_NARROW,
+                part,
+                narrow,
+                name + "material stays in " + std::to_string(narrow) + text +
+                    " too narrow for the kerf."}
+        );
+    }
+}
+
+std::string label(const CutRing& ring) {
+    return std::to_string(ring.part) + ", copy " + std::to_string(ring.copy);
+}
+
+void tell_near(const PlacedParts& placed, double kerf, std::vector<Message>& messages) {
+    for (const KerfGap& gap : kerf_gaps(placed.parts, kerf)) {
+        if (!gap.tight(kerf))
+            continue;
+
+        const CutRing& a = placed.of[gap.a];
+        const CutRing& b = placed.of[gap.b];
+        messages.push_back(
+            {ON_MESSAGE_KERF_NEAR,
+                a.part,
+                b.part,
+                "Part " + label(a) + ", and part " + label(b) + ", are " + number(gap.width) +
+                    " apart at " + number(gap.x) + ", " + number(gap.y) +
+                    ": that is less than the kerf, and one of them is damaged by the cut."}
+        );
+    }
+}
+
 } // namespace
 
 int kerf_room(
@@ -92,20 +229,17 @@ on_nest_options NestJob::with_kerf(const on_nest_options& options) {
         o.margin,
         text
     );
-    size_t first;
+    size_t first = 0;
 
-    if (raised & 1)
+    if (raised & 1) {
         first = std::min(text.find('\n'), text.size());
-    else
-        first = 0;
-
-    if (raised & 1)
         kerf_messages.push_back(
             {ON_MESSAGE_KERF_ROOM,
                 -1,
                 1,
                 text.substr(0, first)}
         );
+    }
 
     if (raised & 2)
         kerf_messages.push_back(
@@ -122,62 +256,20 @@ void NestJob::make_cuts() {
     if (!drawn())
         return;
 
-    const std::vector<Instance> placed = drawn_result().parts;
-    std::vector<KerfPart> parts;
-    std::vector<CutRing> of; // part, copy and sheet of every one of them
-    std::vector<double> heights;
-    int copy = 0;
-
-    for (size_t i = 0; i < placed.size(); i++) {
-        if (i > 0 && placed[i].group == placed[i - 1].group)
-            copy = copy + 1;
-        else
-            copy = 0;
-
-        if (placed[i].sheet < 0)
-            continue;
-
-        const on_placement& m = placed[i].at;
-        const std::vector<std::vector<Point3>>& rings = drawn_parts[placed[i].group].rings;
-        parts.push_back({flat_rings(rings), placed[i].sheet});
-
-        for (std::vector<double>& ring : parts.back().rings)
-            for (size_t k = 0; k + 1 < ring.size(); k += 2) {
-                const double x = ring[k];
-                const double y = ring[k + 1];
-                ring[k] = m.m00 * x + m.m01 * y + m.tx;
-                ring[k + 1] = m.m10 * x + m.m11 * y + m.ty;
-            }
-
-        of.push_back(
-            {placed[i].group,
-                copy,
-                placed[i].sheet,
-                false, {}}
-        );
-        heights.push_back(rings[0][0].z + m.tz);
-    }
-
+    const PlacedParts placed = placed_parts(drawn_result().parts, drawn_parts);
     std::vector<KerfLoop> loops;
 
     if (kerf > 0)
-        loops = kerf_loops(parts, kerf);
+        loops = kerf_loops(placed.parts, kerf);
     else
-        for (size_t p = 0; p < parts.size(); p++)
-            for (size_t r = 0; r < parts[p].rings.size(); r++)
-                loops.push_back(
-                    {parts[p].rings[r],
-                        static_cast<int>(p),
-                        static_cast<int>(r),
-                        r > 0}
-                );
+        loops = outlines_of(placed.parts);
 
     for (const KerfLoop& loop : loops) {
-        CutRing ring = of[loop.part];
+        CutRing ring = placed.of[loop.part];
         ring.hole = loop.hole;
 
         for (size_t k = 0; k + 1 < loop.xy.size(); k += 2)
-            ring.points.push_back({loop.xy[k], loop.xy[k + 1], heights[loop.part]});
+            ring.points.push_back({loop.xy[k], loop.xy[k + 1], placed.heights[loop.part]});
 
         cuts.push_back(std::move(ring));
     }
@@ -185,62 +277,15 @@ void NestJob::make_cuts() {
     if (kerf == 0)
         return;
 
-    for (size_t p = 0; p < drawn_parts.size(); p++) {
-        int closed = 0;
-        int narrow = 0;
-        const std::vector<std::vector<double>> rings = flat_rings(drawn_parts[p].rings);
-
-        for (size_t r = 0; r < rings.size(); r++) {
-            const int places = narrow_places(rings[r], r > 0, kerf);
-
-            if (places < 0)
-                closed++;
-            else
-                narrow += places;
-        }
-
-        const std::string part = "Part " + std::to_string(p) + ": ";
-        const int at = static_cast<int>(p);
-
-        if (closed)
-            kerf_messages.push_back(
-                {ON_MESSAGE_KERF_HOLE,
-                    at,
-                    closed,
-                    part + std::to_string(closed) +
-                        (closed == 1 ? " hole is not cut: it is" : " holes are not cut: they are") +
-                        " narrower than the kerf."}
-            );
-
-        if (narrow)
-            kerf_messages.push_back(
-                {ON_MESSAGE_KERF_NARROW,
-                    at,
-                    narrow,
-                    part + "material stays in " + std::to_string(narrow) +
-                        (narrow == 1 ? " notch or inside corner that is"
-                                     : " notches or inside corners that are") +
-                        " too narrow for the kerf."}
-            );
-    }
-
-    for (const KerfGap& gap : kerf_gaps(parts, kerf)) {
-        if (!gap.tight(kerf))
-            continue;
-
-        const CutRing& a = of[gap.a];
-        const CutRing& b = of[gap.b];
-        kerf_messages.push_back(
-            {ON_MESSAGE_KERF_NEAR,
-                a.part,
-                b.part,
-                "Part " + std::to_string(a.part) + ", copy " + std::to_string(a.copy) +
-                    ", and part " + std::to_string(b.part) + ", copy " + std::to_string(b.copy) +
-                    ", are " + number(gap.width) + " apart at " + number(gap.x) + ", " +
-                    number(gap.y) +
-                    ": that is less than the kerf, and one of them is damaged by the cut."}
+    for (size_t p = 0; p < drawn_parts.size(); p++)
+        tell_narrow(
+            static_cast<int>(p),
+            flat_rings(drawn_parts[p].rings),
+            kerf,
+            kerf_messages
         );
-    }
+
+    tell_near(placed, kerf, kerf_messages);
 }
 
 } // namespace on_core

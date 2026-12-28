@@ -269,80 +269,130 @@ bool step_nearer(
     return false;
 }
 
+// Of half the squared distance from p to a point of the surface.
+struct Slopes {
+    Slopes(const SurfacePoint& q, const V3& p) {
+        const V3 r = q.s - p;
+        u = dot(r, q.su);
+        v = dot(r, q.sv);
+        a = dot(q.su, q.su);
+        b = dot(q.su, q.sv);
+        c = dot(q.sv, q.sv);
+        an = a + dot(r, q.suu);
+        bn = b + dot(r, q.suv);
+        cn = c + dot(r, q.svv);
+    }
+
+    double u;
+    double v;
+    double a; // second derivatives without the curvature terms
+    double b;
+    double c;
+    double an; // and with them
+    double bn;
+    double cn;
+};
+
+bool step_along_border(
+    const NurbsSurface& surface,
+    const V3& p,
+    const Slopes& f,
+    bool stay_u,
+    bool stay_v,
+    Seed& seed
+) {
+    if (stay_u && stay_v)
+        return false;
+
+    double du = 0;
+    double dv = 0;
+
+    if (!stay_u)
+        du = f.u / (f.an > 0 ? f.an : f.a);
+
+    if (!stay_v)
+        dv = f.v / (f.cn > 0 ? f.cn : f.c);
+
+    return step_nearer(
+        surface,
+        p,
+        du,
+        dv,
+        seed
+    );
+}
+
+bool step_inside(
+    const NurbsSurface& surface,
+    const V3& p,
+    const SurfacePoint& q,
+    const Slopes& f,
+    Seed& seed
+) {
+    const double newton = f.an * f.cn - f.bn * f.bn;
+    const double gauss = f.a * f.c - f.b * f.b;
+
+    if (newton > 0 && f.an > 0) {
+        const double du = (f.cn * f.u - f.bn * f.v) / newton;
+        const double dv = (f.an * f.v - f.bn * f.u) / newton;
+
+        // a step below the last digits of the coordinates: p is reached
+        if (norm(q.su * du + q.sv * dv) <= 1e-15 * (norm(q.s) + norm(p)))
+            return false;
+
+        if (step_nearer(
+                surface,
+                p,
+                du,
+                dv,
+                seed
+            ))
+            return true;
+    }
+
+    return gauss > 0 && step_nearer(
+                            surface,
+                            p, (f.c * f.u - f.b * f.v) / gauss, (f.a * f.v - f.b * f.u) / gauss,
+                            seed
+                        );
+}
+
 // Newton steps on (S - p) . Su = 0 and (S - p) . Sv = 0. Where the full second derivative is no
 // minimum, or its step does not come nearer, the step without the curvature terms (Gauss-Newton),
 // which always points downhill.
 Seed polish(const NurbsSurface& surface, const V3& p, Seed seed) {
-    const int MAX_STEPS =
-        60; // Newton doubles the digits per step; the rest is for damped steps far away
+    // Newton doubles the digits per step; the rest is for damped steps far away
+    const int MAX_STEPS = 60;
 
     for (int step = 0; step < MAX_STEPS; step++) {
         const SurfacePoint q = surface.at(seed.u, seed.v);
-        const V3 r = q.s - p;
-        const double fu = dot(r, q.su);
-        const double fv = dot(r, q.sv);
-        const double a = dot(q.su, q.su);
-        const double b = dot(q.su, q.sv);
-        const double c = dot(q.sv, q.sv);
-        const double an = a + dot(r, q.suu);
-        const double bn = b + dot(r, q.suv);
-        const double cn = c + dot(r, q.svv);
+        const Slopes f(q, p);
         // On the border with the way down leading out of the surface: along the border only.
         const bool stay_u =
-            (seed.u <= surface.u0() && fu > 0) || (seed.u >= surface.u1() && fu < 0) || a == 0;
+            (seed.u <= surface.u0() && f.u > 0) || (seed.u >= surface.u1() && f.u < 0) || f.a == 0;
         const bool stay_v =
-            (seed.v <= surface.v0() && fv > 0) || (seed.v >= surface.v1() && fv < 0) || c == 0;
+            (seed.v <= surface.v0() && f.v > 0) || (seed.v >= surface.v1() && f.v < 0) || f.c == 0;
+        bool nearer;
 
-        if (stay_u || stay_v) {
-            double du;
-
-            if (stay_u)
-                du = 0;
-            else
-                du = fu / (an > 0 ? an : a);
-
-            double dv;
-
-            if (stay_v)
-                dv = 0;
-            else
-                dv = fv / (cn > 0 ? cn : c);
-
-            if ((stay_u && stay_v) || !step_nearer(
-                                          surface,
-                                          p,
-                                          du,
-                                          dv,
-                                          seed
-                                      ))
-                break;
-
-            continue;
-        }
-
-        const double newton = an * cn - bn * bn;
-        const double gauss = a * c - b * b;
-        const double DIGITS =
-            1e-15; // a step below the last digits of the coordinates: p is reached
-
-        if (newton > 0 && an > 0 &&
-            norm(q.su * ((cn * fu - bn * fv) / newton) + q.sv * ((an * fv - bn * fu) / newton)) <=
-                DIGITS * (norm(q.s) + norm(p)))
-            break;
-
-        if (newton > 0 && an > 0 &&
-            step_nearer(
+        if (stay_u || stay_v)
+            nearer = step_along_border(
                 surface,
-                p, (cn * fu - bn * fv) / newton, (an * fv - bn * fu) / newton,
+                p,
+                f,
+                stay_u,
+                stay_v,
                 seed
-            ))
-            continue;
+            );
+        else
+            nearer = step_inside(
+                surface,
+                p,
+                q,
+                f,
+                seed
+            );
 
-        if (!(gauss > 0) || !step_nearer(
-                                surface,
-                                p, (c * fu - b * fv) / gauss, (a * fv - b * fu) / gauss,
-                                seed
-                            ))
+        if (!nearer)
             break;
     }
 

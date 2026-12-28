@@ -1,6 +1,8 @@
 #include "part_labels.h"
 
 #include <algorithm>
+#include <numeric>
+#include <functional>
 #include <cmath>
 #include <limits>
 #include <queue>
@@ -115,6 +117,75 @@ double box_distance(const Segment& s, double px, double py) {
     return best;
 }
 
+// Looks at squares, the most promising first, for the point with the most room.
+class Search {
+public:
+    explicit Search(std::function<double(double, double)> room) : room_(std::move(room)) {
+        best.room = -std::numeric_limits<double>::infinity();
+    }
+
+    // A place nearer to the middle, looked at first, stays unless another one is clearly better.
+    void look(double x, double y, double half) {
+        const double room = room_(x, y);
+
+        if (room > best.room + (best.room > 0 ? kPrecision * best.room : 0))
+            best = {x, y, room};
+
+        if (half > 0)
+            cells_.push(
+                {x,
+                    y,
+                    half,
+                    room,
+                    number_++}
+            );
+    }
+
+    // Stops where no square can hold more than `enough`.
+    void refine(double enough) {
+        while (!cells_.empty()) {
+            const Cell cell = cells_.top();
+            cells_.pop();
+            const double limit = cell.room + cell.half;
+
+            if (limit <= enough || limit <= best.room * (1 + kPrecision) || limit <= 0 ||
+                number_ > 20000)
+                break;
+
+            const double q = cell.half / 2;
+            look(cell.x - q, cell.y - q, q);
+            look(cell.x + q, cell.y - q, q);
+            look(cell.x - q, cell.y + q, q);
+            look(cell.x + q, cell.y + q, q);
+        }
+    }
+
+    Spot best;
+
+private:
+    struct Cell {
+        double x;
+        double y;
+        double half;
+        double room;
+        int number;
+
+        bool operator<(const Cell& other) const {
+            const double u = room + half;
+            const double v = other.room + other.half;
+
+            if (u != v)
+                return u < v;
+
+            return number > other.number;
+        }
+    };
+
+    std::function<double(double, double)> room_;
+    std::priority_queue<Cell> cells_;
+    int number_ = 0;
+};
+
 // The largest text in one direction. The plane is turned to that direction and stretched so that
 // the text box is a square; then this is the search for the point furthest from all edges, measured
 // with squares instead of circles.
@@ -152,86 +223,33 @@ public:
     // enough: a direction in which less than this fits is of no interest, so the search may stop
     // early.
     Spot find(double enough) const {
-        struct Cell {
-            double x;
-            double y;
-            double half;
-            double room;
-            int number;
-        };
-
-        const auto less = [](const Cell& a, const Cell& b) {
-            const double u = a.room + a.half;
-            const double v = b.room + b.half;
-
-            if (u != v)
-                return u < v;
-
-            return a.number > b.number;
-        };
-        std::priority_queue<Cell, std::vector<Cell>, decltype(less)> cells(less);
-        int number = 0;
-        Spot best;
-        best.room = -std::numeric_limits<double>::infinity();
-        const auto look = [&](double x, double y, double half) {
-            const double room = room_at(x, y);
-
-            // A place nearer to the middle, looked at first, stays unless another one is clearly
-            // better.
-            if (room > best.room + (best.room > 0 ? kPrecision * best.room : 0))
-                best = {x, y, room};
-
-            if (half > 0)
-                cells.push(
-                    {x,
-                        y,
-                        half,
-                        room,
-                        number++}
-                );
-        };
-
+        Search search([this](double x, double y) {
+            return room_at(x, y);
+        });
         const double w = box_.width();
         const double h = box_.height();
 
         if (!(w > 0) || !(h > 0))
-            return best;
+            return search.best;
 
         double x = 0;
         double y = 0;
 
         if (centroid(x, y))
-            look(x, y, 0);
+            search.look(x, y, 0);
 
-        look(box_.x0 + w / 2, box_.y0 + h / 2, 0);
+        search.look(box_.x0 + w / 2, box_.y0 + h / 2, 0);
         const double size = std::max(std::min(w, h), std::max(w, h) / 64);
 
         for (double cx = box_.x0; cx < box_.x1; cx += size)
             for (double cy = box_.y0; cy < box_.y1; cy += size)
-                look(cx + size / 2, cy + size / 2, size / 2);
+                search.look(cx + size / 2, cy + size / 2, size / 2);
 
-        while (!cells.empty()) {
-            const Cell cell = cells.top();
-            cells.pop();
-            const double limit = cell.room + cell.half;
+        search.refine(enough);
+        const double u = search.best.x * hw_;
+        const double v = search.best.y * hh_;
 
-            if (limit <= enough || limit <= best.room * (1 + kPrecision) || limit <= 0 ||
-                number > 20000)
-                break;
-
-            const double q = cell.half / 2;
-            look(cell.x - q, cell.y - q, q);
-            look(cell.x + q, cell.y - q, q);
-            look(cell.x - q, cell.y + q, q);
-            look(cell.x + q, cell.y + q, q);
-        }
-
-        const double u = best.x * hw_;
-        const double v = best.y * hh_;
-        best.x = u * c_ - v * s_;
-        best.y = u * s_ + v * c_;
-
-        return best;
+        return {u * c_ - v * s_, u * s_ + v * c_, search.best.room};
     }
 
 private:
@@ -353,9 +371,8 @@ double readable(double angle) {
     return angle;
 }
 
-// Directions to try: along the longest edges and every 15 degrees, the least tilted first. 0 is not
-// in the list.
-std::vector<double> directions(const std::vector<Segment>& part) {
+// The eight directions with the most edge length; sides: those with more than a tenth of all.
+std::vector<double> edge_directions(const std::vector<Segment>& part, std::vector<double>& sides) {
     constexpr int kBins = 180;
     std::vector<double> length(kBins);
     std::vector<double> angle(kBins);
@@ -378,15 +395,11 @@ std::vector<double> directions(const std::vector<Segment>& part) {
     }
 
     std::vector<int> order(kBins);
-
-    for (int i = 0; i < kBins; i++)
-        order[i] = i;
-
+    std::iota(order.begin(), order.end(), 0);
     std::stable_sort(order.begin(), order.end(), [&](int i, int j) {
         return length[i] > length[j];
     });
     std::vector<double> out;
-    std::vector<double> sides;
 
     for (int k = 0; k < 8 && length[order[k]] > 0; k++) {
         out.push_back(angle[order[k]]);
@@ -394,6 +407,15 @@ std::vector<double> directions(const std::vector<Segment>& part) {
         if (length[order[k]] > 0.1 * total)
             sides.push_back(out.back());
     }
+
+    return out;
+}
+
+// Directions to try: along the longest edges and every 15 degrees, the least tilted first. 0 is not
+// in the list.
+std::vector<double> directions(const std::vector<Segment>& part) {
+    std::vector<double> sides;
+    std::vector<double> out = edge_directions(part, sides);
 
     // Next to a long side only the side itself: a text two degrees off looks wrong.
     for (int k = -5; k <= 6; k++) {
@@ -599,6 +621,118 @@ Label move_label(
     return out; // the box is symmetric, so a mirrored part keeps it in the same place
 }
 
+namespace {
+
+// The places around a part that no other part and no label takes.
+class Around {
+public:
+    Around(
+        const std::vector<LabelPart>& placed,
+        TextBox text,
+        double height,
+        const std::vector<Label>& taken,
+        const std::vector<TextBox>& taken_boxes
+    )
+        : placed_(placed),
+          boxes_(placed.size()),
+          lines_(placed.size()),
+          hw_((text.width / 2 + kMargin) * height),
+          hh_((text.height / 2 + kMargin) * height) {
+        for (size_t i = 0; i < placed.size(); i++)
+            for (const std::vector<double>& r : placed[i].rings)
+                for (size_t k = 0; k + 1 < r.size(); k += 2)
+                    boxes_[i].add(r[k], r[k + 1]);
+
+        for (size_t i = 0; i < taken.size(); i++) {
+            const Corners c = corners(taken[i], taken_boxes[i], 0);
+            Bounds b;
+
+            for (int k = 0; k < 4; k++)
+                b.add(c.x[k], c.y[k]);
+
+            taken_.push_back(b);
+        }
+    }
+
+    // Right side first, then further out. False when there is no place.
+    bool find(size_t own, double& x, double& y) {
+        const Bounds& at = boxes_[own];
+
+        if (!(at.width() >= 0))
+            return false;
+
+        for (int away = 0; away < 4; away++) {
+            const double rx = at.width() / 2 + hw_ * (1 + 0.5 * away);
+            const double ry = at.height() / 2 + hh_ * (1 + 0.5 * away);
+
+            for (int k = 0; k < 16; k++) {
+                const double a = (k % 2 ? -1 : 1) * ((k + 1) / 2) * kPi / 8;
+                const double c = std::cos(a);
+                const double s = std::sin(a);
+                // on the rectangle, not on the ellipse in it
+                const double scale = 1 / std::max(std::abs(c), std::abs(s));
+                x = (at.x0 + at.x1) / 2 + rx * c * scale;
+                y = (at.y0 + at.y1) / 2 + ry * s * scale;
+
+                if (free(x, y))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+private:
+    bool free(double x, double y) {
+        for (size_t i = 0; i < placed_.size(); i++)
+            if (meets(boxes_[i], x, y) && covers(i, x, y))
+                return false;
+
+        return std::none_of(taken_.begin(), taken_.end(), [&](const Bounds& b) {
+            return meets(b, x, y);
+        });
+    }
+
+    bool meets(const Bounds& b, double x, double y) const {
+        return b.x0 < x + hw_ && b.x1 > x - hw_ && b.y0 < y + hh_ && b.y1 > y - hh_;
+    }
+
+    // Whether a part lies on the text at x, y.
+    bool covers(size_t part, double x, double y) {
+        if (lines_[part].empty())
+            lines_[part] = segments(
+                placed_[part],
+                false,
+                0,
+                0
+            );
+
+        bool inside = false;
+
+        for (const Segment& s : lines_[part]) {
+            const Segment t{(s.ax - x) / hw_, (s.ay - y) / hh_, (s.bx - x) / hw_, (s.by - y) / hh_,
+                true};
+
+            if (box_distance(t, 0, 0) < 1)
+                return true;
+
+            if ((t.ay > 0) != (t.by > 0) && 0 < (t.bx - t.ax) * -t.ay / (t.by - t.ay) + t.ax)
+                inside = !inside;
+        }
+
+        return inside;
+    }
+
+    const std::vector<LabelPart>& placed_;
+    std::vector<Bounds> boxes_;
+    std::vector<std::vector<Segment>> lines_; // read when needed
+    std::vector<Bounds> taken_;
+    double hw_;
+    double hh_;
+};
+
+} // namespace
+
 Label label_beside(
     const std::vector<LabelPart>& placed,
     size_t own,
@@ -609,94 +743,26 @@ Label label_beside(
 ) {
     Label label;
     label.height = height;
-    std::vector<Bounds> boxes(placed.size());
 
-    for (size_t i = 0; i < placed.size(); i++)
-        for (const std::vector<double>& r : placed[i].rings)
-            for (size_t k = 0; k + 1 < r.size(); k += 2)
-                boxes[i].add(r[k], r[k + 1]);
-
-    const Bounds& at = boxes[own];
-
-    if (!(at.width() >= 0) || !(height > 0))
+    if (!(height > 0))
         return label;
 
-    std::vector<std::vector<Segment>> lines(placed.size());
-    const double hw = (text.width / 2 + kMargin) * height;
-    const double hh = (text.height / 2 + kMargin) * height;
-    const auto free = [&](double x, double y) {
-        for (size_t i = 0; i < placed.size(); i++) {
-            const Bounds& b = boxes[i];
+    Around around(
+        placed,
+        text,
+        height,
+        taken,
+        taken_boxes
+    );
+    double x = 0;
+    double y = 0;
 
-            if (!(b.x0 < x + hw && b.x1 > x - hw && b.y0 < y + hh && b.y1 > y - hh))
-                continue;
+    if (!around.find(own, x, y))
+        return label;
 
-            if (lines[i].empty())
-                lines[i] = segments(
-                    placed[i],
-                    false,
-                    0,
-                    0
-                );
-
-            bool inside = false;
-
-            for (const Segment& s : lines[i]) {
-                const Segment t{(s.ax - x) / hw, (s.ay - y) / hh, (s.bx - x) / hw, (s.by - y) / hh,
-                    true};
-
-                if (box_distance(t, 0, 0) < 1)
-                    return false;
-
-                if ((t.ay > 0) != (t.by > 0) && 0 < (t.bx - t.ax) * -t.ay / (t.by - t.ay) + t.ax)
-                    inside = !inside;
-            }
-
-            if (inside)
-                return false;
-        }
-
-        for (size_t i = 0; i < taken.size(); i++) {
-            const Corners c = corners(taken[i], taken_boxes[i], 0);
-            Bounds b;
-
-            for (int k = 0; k < 4; k++)
-                b.add(c.x[k], c.y[k]);
-
-            if (b.x0 < x + hw && b.x1 > x - hw && b.y0 < y + hh && b.y1 > y - hh)
-                return false;
-        }
-
-        return true;
-    };
-    // Around the part, right side first, then further out.
-    const double cx = (at.x0 + at.x1) / 2;
-    const double cy = (at.y0 + at.y1) / 2;
-
-    for (int away = 0; away < 4; away++) {
-        const double rx = at.width() / 2 + hw * (1 + 0.5 * away);
-        const double ry = at.height() / 2 + hh * (1 + 0.5 * away);
-
-        for (int k = 0; k < 16; k++) {
-            const double a = (k % 2 ? -1 : 1) * ((k + 1) / 2) * kPi / 8;
-            const double c = std::cos(a);
-            const double s = std::sin(a);
-            const double scale =
-                1 /
-                std::max(std::abs(c), std::abs(s)); // on the rectangle, not on the ellipse in it
-            const double x = cx + rx * c * scale;
-            const double y = cy + ry * s * scale;
-
-            if (!free(x, y))
-                continue;
-
-            label.x = x;
-            label.y = y;
-            label.state = LabelState::Beside;
-
-            return label;
-        }
-    }
+    label.x = x;
+    label.y = y;
+    label.state = LabelState::Beside;
 
     return label;
 }

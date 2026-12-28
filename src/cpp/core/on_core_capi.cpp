@@ -1978,6 +1978,60 @@ SheetReport from_c(const on_sheet_report& s) {
         s.starts};
 }
 
+// The given one, or else the one around the part; -1 = none.
+int sheet_of(
+    int part,
+    const int* part_sheets,
+    const std::vector<PartRings>& sheets,
+    const std::vector<PartRings>& parts
+) {
+    if (part_sheets)
+        return std::max(-1, part_sheets[part]);
+
+    return sheet_around(sheets, parts[part]);
+}
+
+void add_cut(const std::vector<double>& line, SheetReport& report) {
+    report.cut_length += line_length(line);
+    report.starts++;
+}
+
+// The part's own outlines as lines to cut.
+void add_outlines(const PartRings& part, SheetReport& report) {
+    for (std::vector<double> ring : part) {
+        if (ring.size() < 4)
+            continue;
+
+        ring.insert(ring.end(), {ring[0], ring[1]});
+        add_cut(ring, report);
+    }
+}
+
+void measure_sheet(
+    const PartRings& sheet, const std::vector<const PartRings*>& parts, SheetReport& report
+) {
+    double x0 = INFINITY;
+    double y0 = INFINITY;
+    double x1 = -INFINITY;
+    double y1 = -INFINITY;
+
+    for (const std::vector<double>& ring : sheet)
+        for (size_t i = 0; i + 1 < ring.size(); i += 2) {
+            x0 = std::min(x0, ring[i]);
+            x1 = std::max(x1, ring[i]);
+            y0 = std::min(y0, ring[i + 1]);
+            y1 = std::max(y1, ring[i + 1]);
+        }
+
+    if (x1 > x0) {
+        report.width = x1 - x0;
+        report.height = y1 - y0;
+    }
+
+    report.area = material_area(sheet);
+    free_rectangle(sheet, parts, report);
+}
+
 } // namespace
 
 ON_API int on_sheets_of_rings(
@@ -2065,12 +2119,12 @@ ON_API int on_nest_report(
     int placed = 0;
 
     for (int i = 0; i < part_count; i++) {
-        int s;
-
-        if (part_sheets)
-            s = std::max(-1, part_sheets[i]);
-        else
-            s = sheet_around(sheets, parts[i]);
+        const int s = sheet_of(
+            i,
+            part_sheets,
+            sheets,
+            parts
+        );
 
         if (s >= sheet_count)
             return ON_ERR_INPUT;
@@ -2086,50 +2140,19 @@ ON_API int on_nest_report(
         reports[s].parts++;
         reports[s].part_area += material_area(parts[i]);
 
-        if (cut_count >= 0)
-            continue;
-
-        for (std::vector<double> ring : parts[i]) {
-            if (ring.size() < 4)
-                continue;
-
-            ring.insert(ring.end(), {ring[0], ring[1]});
-            reports[s].cut_length += line_length(ring);
-            reports[s].starts++;
-        }
+        if (cut_count < 0)
+            add_outlines(parts[i], reports[s]);
     }
 
     for (const PartRings& cut : cuts) {
         const int s = sheet_around(sheets, cut);
 
-        if (s < 0 || cut[0].size() < 4)
-            continue;
-
-        reports[s].cut_length += line_length(cut[0]);
-        reports[s].starts++;
+        if (s >= 0 && cut[0].size() >= 4)
+            add_cut(cut[0], reports[s]);
     }
 
     for (int s = 0; s < sheet_count; s++) {
-        double x0 = INFINITY;
-        double y0 = INFINITY;
-        double x1 = -INFINITY;
-        double y1 = -INFINITY;
-
-        for (const std::vector<double>& ring : sheets[s])
-            for (size_t i = 0; i + 1 < ring.size(); i += 2) {
-                x0 = std::min(x0, ring[i]);
-                x1 = std::max(x1, ring[i]);
-                y0 = std::min(y0, ring[i + 1]);
-                y1 = std::max(y1, ring[i + 1]);
-            }
-
-        if (x1 > x0) {
-            reports[s].width = x1 - x0;
-            reports[s].height = y1 - y0;
-        }
-
-        reports[s].area = material_area(sheets[s]);
-        free_rectangle(sheets[s], on[s], reports[s]);
+        measure_sheet(sheets[s], on[s], reports[s]);
         out[s] = to_c(reports[s]);
     }
 
@@ -2180,12 +2203,12 @@ ON_API int on_sheet_rest(
     std::vector<std::vector<const PartRings*>> on(sheet_count);
 
     for (int i = 0; i < part_count; i++) {
-        int s;
-
-        if (part_sheets)
-            s = std::max(-1, part_sheets[i]);
-        else
-            s = sheet_around(sheets, parts[i]);
+        const int s = sheet_of(
+            i,
+            part_sheets,
+            sheets,
+            parts
+        );
 
         if (s >= sheet_count)
             return ON_ERR_INPUT;
@@ -2880,6 +2903,46 @@ ON_API int on_drawing_result(
 
 // ---- tidy layouts -------------------------------------------------------------------------------
 
+namespace {
+
+// The rings of `count` owners, one after the other.
+std::vector<PartRings> read_rings(
+    int count,
+    const int* ring_counts,
+    const int* sizes,
+    const double* at
+) {
+    std::vector<PartRings> out(count);
+
+    for (int k = 0; k < count; k++)
+        for (int r = 0; r < ring_counts[k]; r++) {
+            const int size = *sizes++;
+
+            if (size < 0)
+                throw std::invalid_argument("ring size");
+
+            out[k].emplace_back(at, at + 2 * size);
+            at += 2 * size;
+        }
+
+    return out;
+}
+
+TidySettings from_c(const on_tidy_settings& settings) {
+    TidySettings s;
+    s.gap = settings.gap;
+    s.edge_gap = settings.edge_gap;
+    s.tolerance = settings.tolerance;
+    s.passes = settings.passes;
+    s.pairs = settings.pairs != 0;
+    s.work = settings.work;
+    s.solid_parts = (settings.reserved & 1) != 0;
+
+    return s;
+}
+
+} // namespace
+
 ON_API int on_tidy_layout(
     int group_count,
     const int* group_ring_counts,
@@ -2907,41 +2970,24 @@ ON_API int on_tidy_layout(
         (copy_count > 0 && (!copy_groups || !copy_sheets || !angle || !tx || !ty)))
         return ON_ERR_INPUT;
 
-    // rings of `count` owners, one after the other
-    const auto read = [](int count,
-                          const int* ring_counts,
-                          const int*& sizes,
-                          const double*& at) {
-        std::vector<std::vector<std::vector<double>>> out(count);
-
-        for (int k = 0; k < count; k++)
-            for (int r = 0; r < ring_counts[k]; r++, at += 2 * *sizes++) {
-                if (*sizes < 0)
-                    throw std::invalid_argument("ring size");
-
-                out[k].emplace_back(at, at + 2 * *sizes);
-            }
-
-        return out;
-    };
-    std::vector<TidyGroup> groups(group_count);
-    std::vector<TidySheet> sheets(sheet_count);
-    std::vector<std::vector<std::vector<double>>> rings = read(
+    std::vector<PartRings> rings = read_rings(
         group_count,
         group_ring_counts,
         ring_sizes,
         xy
     );
+    std::vector<TidyGroup> groups(group_count);
 
     for (int g = 0; g < group_count; g++)
         groups[g] = {std::move(rings[g]), group_rotations ? group_rotations[g] : 0};
 
-    rings = read(
+    rings = read_rings(
         sheet_count,
         sheet_ring_counts,
         sheet_ring_sizes,
         sheet_xy
     );
+    std::vector<TidySheet> sheets(sheet_count);
 
     for (int s = 0; s < sheet_count; s++)
         sheets[s].rings = std::move(rings[s]);
@@ -2960,19 +3006,11 @@ ON_API int on_tidy_layout(
             ty[k]};
     }
 
-    TidySettings s;
-    s.gap = settings->gap;
-    s.edge_gap = settings->edge_gap;
-    s.tolerance = settings->tolerance;
-    s.passes = settings->passes;
-    s.pairs = settings->pairs != 0;
-    s.work = settings->work;
-    s.solid_parts = (settings->reserved & 1) != 0;
     const TidyReport r = tidy_layout(
         groups,
         sheets,
         copies,
-        s
+        from_c(*settings)
     );
 
     for (int k = 0; k < copy_count; k++) {
@@ -3166,6 +3204,27 @@ UnrollFace read_unroll_face(
 
 } // namespace
 
+namespace {
+
+bool usable(const on_unroll_settings& s) {
+    return s.struct_size == static_cast<int>(sizeof(on_unroll_settings)) &&
+           std::isfinite(s.tolerance + s.join_tolerance + s.curvature_limit + s.gap);
+}
+
+UnrollSettings from_c(const on_unroll_settings& settings) {
+    UnrollSettings s;
+    s.tolerance = settings.tolerance;
+    s.join_tolerance = settings.join_tolerance;
+    s.curvature_limit = settings.curvature_limit;
+    s.gap = settings.gap;
+    s.separate = settings.separate != 0;
+    s.rulings = settings.rulings;
+
+    return s;
+}
+
+} // namespace
+
 ON_API on_unroll* on_unroll_create(
     int face_count,
     const int* degrees,
@@ -3186,13 +3245,7 @@ ON_API on_unroll* on_unroll_create(
     if (face_count < 0 || joint_count < 0 || carried_count < 0)
         return nullptr;
 
-    if (!settings || settings->struct_size != static_cast<int>(sizeof(on_unroll_settings)))
-        return nullptr;
-
-    if (!std::isfinite(
-            settings->tolerance + settings->join_tolerance + settings->curvature_limit +
-            settings->gap
-        ))
+    if (!settings || !usable(*settings))
         return nullptr;
 
     if (face_count > 0 && (!degrees || !counts || !loop_counts || !loop_sizes || !loop_points))
@@ -3240,19 +3293,11 @@ ON_API on_unroll* on_unroll_create(
         carried[k].points = read_points(carried_sizes[k], carried_xyz);
     }
 
-    UnrollSettings s;
-    s.tolerance = settings->tolerance;
-    s.join_tolerance = settings->join_tolerance;
-    s.curvature_limit = settings->curvature_limit;
-    s.gap = settings->gap;
-    s.separate = settings->separate != 0;
-    s.rulings = settings->rulings;
-
     return new on_unroll{unroll(
         faces,
         joined,
         carried,
-        s
+        from_c(*settings)
     )};
 } catch (...) {
     return nullptr;
@@ -3450,6 +3495,40 @@ ON_API int on_kerf_room(
     return ON_ERR_SOLVE;
 }
 
+namespace {
+
+void put_report(
+    on_kerf_report& out,
+    const KerfReport& r,
+    double kerf,
+    int lines,
+    int points
+) {
+    out = {out.struct_size,
+        0,
+        r.tolerance,
+        lines,
+        points,
+        2 * kerf,
+        0, 0, -1, -1, 0,
+        r.cores};
+
+    for (const KerfGap& gap : r.gaps) {
+        out.gaps += gap.tight(kerf);
+
+        if (gap.width >= out.smallest_gap)
+            continue;
+
+        out.smallest_gap = gap.width;
+        out.gap_x = gap.x;
+        out.gap_y = gap.y;
+        out.gap_a = gap.a;
+        out.gap_b = gap.b;
+    }
+}
+
+} // namespace
+
 ON_API int on_kerf_lines(
     int count,
     const int* sizes,
@@ -3487,27 +3566,13 @@ ON_API int on_kerf_lines(
     for (const KerfPolyline& line : lines)
         points += static_cast<int>(line.xy.size() / 2);
 
-    *report = {report->struct_size,
-        0,
-        r.tolerance,
+    put_report(
+        *report,
+        r,
+        kerf,
         n,
-        points,
-        2 * kerf,
-        0, 0, -1, -1, 0,
-        r.cores};
-
-    for (const KerfGap& gap : r.gaps) {
-        report->gaps += gap.tight(kerf);
-
-        if (gap.width >= report->smallest_gap)
-            continue;
-
-        report->smallest_gap = gap.width;
-        report->gap_x = gap.x;
-        report->gap_y = gap.y;
-        report->gap_a = gap.a;
-        report->gap_b = gap.b;
-    }
+        points
+    );
 
     if (n > max_lines || points > max_points)
         return -n;

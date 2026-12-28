@@ -2459,16 +2459,13 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
     const std::vector<TidyGroup> shapes = tidy_groups(rotations);
     // parts left out may also go to sheets that are still free; those stay hidden if they remain
     // empty
-    const bool one = batches <= 1 && settings.free_sheets &&
-                     std::any_of(instances.begin(), instances.end(), [](const Instance& i) {
-                         return i.sheet < 0;
-                     });
+    const bool free_sheets = batches <= 1 && settings.free_sheets &&
+                             std::any_of(instances.begin(), instances.end(), [](const Instance& i) {
+                                 return i.sheet < 0;
+                             });
 
-    for (int s = 0; one && s < static_cast<int>(sheets_of_batch(0).size()); s++)
-        if (std::none_of(used.begin(), used.end(), [&](const SheetRef& u) {
-                return u.index == s;
-            }))
-            used.push_back({0, s, 0});
+    if (free_sheets)
+        use_free_sheets();
 
     // the sheets of the result, each from its lowest corner
     std::vector<TidySheet> on(used.size());
@@ -2484,6 +2481,44 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
         corner[u].y += move.y;
     }
 
+    std::vector<TidyCopy> copies = tidy_copies(corner);
+    const std::vector<TidyCopy> before = copies;
+    TidySettings with_stop = settings;
+    with_stop.stopped = [this] {
+        return static_cast<bool>(stop_requested);
+    }; // on_nest_stop ends the finish too
+    TidyReport report;
+
+    if (!stop_requested)
+        report = tidy_layout(
+            shapes,
+            on,
+            copies,
+            with_stop
+        );
+
+    for (size_t k = 0; k < copies.size(); k++)
+        move_to(
+            instances[k],
+            copies[k],
+            before[k],
+            corner
+        );
+
+    drop_empty_sheets(before, free_sheets);
+
+    return report;
+}
+
+void NestJob::use_free_sheets() {
+    for (int s = 0; s < static_cast<int>(sheets_of_batch(0).size()); s++)
+        if (std::none_of(used.begin(), used.end(), [&](const SheetRef& u) {
+                return u.index == s;
+            }))
+            used.push_back({0, s, 0});
+}
+
+std::vector<TidyCopy> NestJob::tidy_copies(const std::vector<Point3>& corner) const {
     std::vector<TidyCopy> copies(instances.size());
 
     for (size_t k = 0; k < instances.size(); k++) {
@@ -2500,59 +2535,48 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
             copies[k].angle = allowed_angles[0]; // turned from there
     }
 
-    const std::vector<TidyCopy> before = copies;
-    TidySettings with_stop = settings;
-    with_stop.stopped = [this] {
-        return static_cast<bool>(stop_requested);
-    }; // on_nest_stop ends the finish too
-    TidyReport report;
+    return copies;
+}
 
-    if (stop_requested)
-        report = TidyReport{};
-    else
-        report = tidy_layout(
-            shapes,
-            on,
-            copies,
-            with_stop
-        );
+// A part that did not move keeps its placement to the last digit.
+void NestJob::move_to(
+    Instance& i,
+    const TidyCopy& now,
+    const TidyCopy& before,
+    const std::vector<Point3>& corner
+) const {
+    const bool same_sheet = now.sheet == before.sheet;
 
-    for (size_t k = 0; k < copies.size(); k++) {
-        const TidyCopy& c = copies[k];
-        const TidyCopy& b = before[k];
+    if (now.sheet < 0 ||
+        (same_sheet && now.angle == before.angle && now.tx == before.tx && now.ty == before.ty))
+        return;
 
-        if (c.sheet < 0 ||
-            (c.sheet == b.sheet && c.angle == b.angle && c.tx == b.tx && c.ty == b.ty))
-            continue;
+    const Point3& first = groups[i.group].rings[0][0];
+    double z = corner[now.sheet].z;
 
-        Instance& i = instances[k];
-        const Point3& first = groups[i.group].rings[0][0];
-        double z;
+    if (same_sheet)
+        z = i.at.tz + first.z;
 
-        if (c.sheet == b.sheet)
-            z = i.at.tz + first.z;
-        else
-            z = corner[c.sheet].z;
+    i.at = turn_about_first(
+        first,
+        now.angle,
+        now.mirrored,
+        now.tx + corner[now.sheet].x,
+        now.ty + corner[now.sheet].y,
+        z
+    );
+    i.sheet = now.sheet;
+}
 
-        i.at = turn_about_first(
-            first,
-            c.angle,
-            c.mirrored,
-            c.tx + corner[c.sheet].x,
-            c.ty + corner[c.sheet].y,
-            z
-        );
-        i.sheet = c.sheet;
-    }
-
-    // last sheets that stayed empty or gave all their parts away are not used any more
+// Last sheets that stayed empty or gave all their parts away are not used any more.
+void NestJob::drop_empty_sheets(const std::vector<TidyCopy>& before, bool free_sheets) {
     const auto in_use = [&](int u) {
         return std::any_of(instances.begin(), instances.end(), [&](const Instance& i) {
             return i.sheet == u;
         });
     };
     const auto was_used = [&](int u) {
-        return one || std::any_of(before.begin(), before.end(), [&](const TidyCopy& c) {
+        return free_sheets || std::any_of(before.begin(), before.end(), [&](const TidyCopy& c) {
             return c.sheet == u;
         });
     };
@@ -2570,8 +2594,6 @@ TidyReport NestJob::tidy(const TidySettings& settings, int rotations) {
             if (i.sheet > u)
                 i.sheet--;
     }
-
-    return report;
 }
 
 } // namespace on_core

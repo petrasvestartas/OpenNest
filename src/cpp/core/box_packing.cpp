@@ -157,6 +157,83 @@ private:
     double eps_;
 };
 
+// The items in the order of try k: as given, largest first by four measures, then at random.
+std::vector<int> order_of(
+    int k,
+    const std::vector<PackItem>& items,
+    std::vector<int> order,
+    std::mt19937& random
+) {
+    const auto measure = [&](int i) {
+        const PackItem& p = items[i];
+
+        if (k == 1)
+            return p.width * p.height * p.depth;
+
+        if (k == 2)
+            return std::max({p.width, p.height, p.depth});
+
+        if (k == 3)
+            return p.width * p.depth;
+
+        return p.height;
+    };
+
+    if (k > 4)
+        for (size_t i = order.size(); i > 1; i--)
+            std::swap(order[i - 1], order[random() % i]);
+    else if (k > 0)
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+            return measure(a) > measure(b);
+        });
+
+    return order;
+}
+
+// One box filled from the items in `pending`, by volume the best of all tries.
+std::vector<Spot> fullest_box(
+    const Size& bin,
+    double eps,
+    const std::vector<PackItem>& items,
+    const std::vector<std::vector<Size>>& sizes,
+    const std::vector<int>& pending,
+    int tries,
+    std::mt19937& random
+) {
+    std::vector<Spot> best;
+    double best_volume = -1;
+
+    for (int k = 0; k < tries; k++) {
+        const std::vector<int> order = order_of(
+            k,
+            items,
+            pending,
+            random
+        );
+
+        for (const bool tight : {false, true}) {
+            OpenBin open(bin, eps);
+            double filled = 0;
+
+            for (int i : order)
+                if (open.place(i, sizes[i], tight))
+                    filled += items[i].width * items[i].height * items[i].depth;
+
+            const bool more = open.spots.size() > best.size();
+
+            if (filled > best_volume * (1 + 1e-12) || (filled == best_volume && more)) {
+                best_volume = filled;
+                best = std::move(open.spots);
+            }
+
+            if (best.size() == pending.size())
+                return best; // everything is in, no fuller bin exists
+        }
+    }
+
+    return best;
+}
+
 } // namespace
 
 int pack_boxes(
@@ -170,88 +247,36 @@ int pack_boxes(
 ) {
     const Size bin = {width, height, depth};
     const double eps = 1e-9 * std::max({width, height, depth});
-    const auto volume = [&](int i) {
-        return items[i].width * items[i].height * items[i].depth;
-    };
-    const auto longest = [&](int i) {
-        return std::max({items[i].width, items[i].height, items[i].depth});
-    };
-    const auto floor_area = [&](int i) {
-        return items[i].width * items[i].depth;
-    };
-
     std::vector<std::vector<Size>> sizes;
     std::vector<int> pending;
 
     for (size_t i = 0; i < items.size(); i++) {
         items[i].bin = -1;
-        sizes.push_back(turns(items[i], tilt));
-        std::vector<std::array<double, 3>>& own = sizes.back();
-        own.erase(
-            std::remove_if(
-                own.begin(), own.end(),
-                [&](const Size& s) {
-                    return !fits(s, bin, eps);
-                }
-            ),
-            own.end()
-        );
+        std::vector<Size> own;
+
+        for (const Size& s : turns(items[i], tilt))
+            if (fits(s, bin, eps))
+                own.push_back(s);
 
         if (!own.empty())
             pending.push_back(static_cast<int>(i));
+
+        sizes.push_back(std::move(own));
     }
 
     std::mt19937 random(1);
     int bins = 0;
 
     while (!pending.empty() && bins < max_bins) {
-        std::vector<Spot> best;
-        double best_volume = -1;
-
-        for (int k = 0; k < 5 + shuffles; k++) {
-            std::vector<int> order = pending;
-            const auto largest_first = [&](auto key) {
-                std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
-                    return key(a) > key(b);
-                });
-            };
-
-            if (k == 1)
-                largest_first(volume);
-            else if (k == 2)
-                largest_first(longest);
-            else if (k == 3)
-                largest_first(floor_area);
-            else if (k == 4)
-                largest_first([&](int i) {
-                    return items[i].height;
-                });
-            else if (k > 4)
-                for (size_t i = order.size(); i > 1; i--)
-                    std::swap(order[i - 1], order[random() % i]);
-
-            for (const bool tight : {false, true}) {
-                OpenBin open(bin, eps);
-                double filled = 0;
-
-                for (int i : order)
-                    if (open.place(i, sizes[i], tight))
-                        filled += volume(i);
-
-                const bool more = open.spots.size() > best.size();
-
-                if (filled > best_volume * (1 + 1e-12) || (filled == best_volume && more)) {
-                    best_volume = filled;
-                    best = std::move(open.spots);
-                }
-
-                if (best.size() == pending.size())
-                    break; // everything is in, no fuller bin exists
-            }
-
-            if (best.size() == pending.size())
-                break;
-        }
+        const std::vector<Spot> best = fullest_box(
+            bin,
+            eps,
+            items,
+            sizes,
+            pending,
+            5 + shuffles,
+            random
+        );
 
         for (const Spot& s : best) {
             PackItem& p = items[s.item];

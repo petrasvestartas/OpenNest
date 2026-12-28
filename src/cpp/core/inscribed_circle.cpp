@@ -201,30 +201,15 @@ bool pole_of_inaccessibility(const Rings& rings, double precision, Circle2& out)
             continue;
 
         h = c.h / 2;
-        cells.emplace(
-            c.x - h,
-            c.y - h,
-            h,
-            rings
-        );
-        cells.emplace(
-            c.x + h,
-            c.y - h,
-            h,
-            rings
-        );
-        cells.emplace(
-            c.x - h,
-            c.y + h,
-            h,
-            rings
-        );
-        cells.emplace(
-            c.x + h,
-            c.y + h,
-            h,
-            rings
-        );
+
+        for (double y : {c.y - h, c.y + h})
+            for (double x : {c.x - h, c.x + h})
+                cells.emplace(
+                    x,
+                    y,
+                    h,
+                    rings
+                );
     }
 
     out = {best.x, best.y, best.d};

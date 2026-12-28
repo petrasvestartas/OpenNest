@@ -226,6 +226,81 @@ std::vector<T> repeated(const std::vector<T>& one, int times) {
     return all;
 }
 
+// Of all copies as the engine sees them; on: the place in its list of sheets, -1 = anywhere.
+struct Poses {
+    explicit Poses(size_t n) : on(n, -1), x(n), y(n), angle(n) {
+    }
+
+    std::vector<int> on;
+    std::vector<double> x;
+    std::vector<double> y;
+    std::vector<double> angle;
+};
+
+Poses poses_of(
+    const std::vector<TidyCopy>& copies, const std::vector<int>& sheets, const Input& in
+) {
+    Poses out(copies.size());
+
+    for (size_t k = 0; k < copies.size(); k++) {
+        const TidyCopy& c = copies[k];
+        const auto at = std::find(sheets.begin(), sheets.end(), c.sheet);
+
+        if (at == sheets.end())
+            continue;
+
+        out.on[k] = static_cast<int>(at - sheets.begin());
+        out.x[k] = (c.tx - in.box.x0) * in.scale;
+        out.y[k] = (c.ty - in.box.y0) * in.scale;
+        out.angle[k] = c.angle;
+    }
+
+    return out;
+}
+
+std::vector<TidyCopy> copies_at(
+    const Poses& poses,
+    const std::vector<int>& sheets,
+    const Input& in,
+    const std::vector<TidyGroup>& groups,
+    std::vector<TidyCopy> copies
+) {
+    for (size_t k = 0; k < copies.size(); k++) {
+        TidyCopy& c = copies[k];
+        const int steps = groups[c.group].rotations;
+        c.sheet = sheets[poses.on[k]];
+        c.angle = poses.angle[k];
+
+        if (steps > 0)
+            c.angle = std::round(poses.angle[k] * steps / TURN) * TURN / steps;
+
+        c.tx = poses.x[k] / in.scale + in.box.x0;
+        c.ty = poses.y[k] / in.scale + in.box.y0;
+    }
+
+    return copies;
+}
+
+NpParams engine_params(
+    double work,
+    int seed,
+    int sheets,
+    bool holes
+) {
+    NpParams p{};
+    p.num_rotations = 3600;
+    p.iter_mode = 1;
+    p.iter_budget = static_cast<long long>(work);
+    p.n_starts = 1;
+    p.pole_max = 16;
+    p.final_compact = 1;
+    p.part_holes_mode = holes;
+    p.seed = seed;
+    p.max_sheets = sheets;
+
+    return p;
+}
+
 // The copies from `sheets[k]` start where they are on sheet k, all others anywhere. Empty when not
 // all found a place.
 std::vector<TidyCopy> try_on(
@@ -237,60 +312,29 @@ std::vector<TidyCopy> try_on(
     int seed,
     const Engines& engine
 ) {
-    const int n = static_cast<int>(copies.size());
     const int count = static_cast<int>(sheets.size());
-    std::vector<int> from(n, -1);
-    std::vector<int> to(n, -1);
-    std::vector<double> x(n);
-    std::vector<double> y(n);
-    std::vector<double> a(n);
-    std::vector<double> tx(n);
-    std::vector<double> ty(n);
-    std::vector<double> angle(n);
-
-    for (int k = 0; k < n; k++) {
-        const TidyCopy& c = copies[k];
-        const auto at = std::find(sheets.begin(), sheets.end(), c.sheet);
-
-        if (at == sheets.end())
-            continue;
-
-        from[k] = static_cast<int>(at - sheets.begin());
-        x[k] = (c.tx - in.box.x0) * in.scale;
-        y[k] = (c.ty - in.box.y0) * in.scale;
-        a[k] = c.angle;
-    }
-
+    const Poses from = poses_of(copies, sheets, in);
+    Poses to(copies.size());
     const std::vector<int> outline_sizes(count, static_cast<int>(in.outline.size() / 2));
     const std::vector<int> keep_counts(count, static_cast<int>(in.keep_sizes.size()));
     const std::vector<int> keep_sizes = repeated(in.keep_sizes, count);
     const std::vector<double> outlines = repeated(in.outline, count);
     const std::vector<double> keep_xy = repeated(in.keep_xy, count);
-
-    NpParams p{};
-    p.num_rotations = 3600;
-    p.iter_mode = 1;
-    p.iter_budget = static_cast<long long>(work);
-    p.n_starts = 1;
-    p.pole_max = 16;
-    p.final_compact = 1;
-
-    if (in.hole_sizes.empty())
-        p.part_holes_mode = 0;
-    else
-        p.part_holes_mode = 1;
-
-    p.seed = seed;
-    p.max_sheets = count;
+    const NpParams p = engine_params(
+        work,
+        seed,
+        count,
+        !in.hole_sizes.empty()
+    );
     const int code = engine.np_nest_multi(
-        n,
+        static_cast<int>(copies.size()),
         in.part_sizes.data(),
         in.part_xy.data(),
         in.turns.data(),
-        from.data(),
-        x.data(),
-        y.data(),
-        a.data(),
+        from.on.data(),
+        from.x.data(),
+        from.y.data(),
+        from.angle.data(),
         count,
         outline_sizes.data(),
         outlines.data(),
@@ -304,10 +348,10 @@ std::vector<TidyCopy> try_on(
         BY_WORK,
         1,
         nullptr,
-        tx.data(),
-        ty.data(),
-        angle.data(),
-        to.data(),
+        to.x.data(),
+        to.y.data(),
+        to.angle.data(),
+        to.on.data(),
         nullptr,
         nullptr,
         nullptr,
@@ -315,27 +359,18 @@ std::vector<TidyCopy> try_on(
         nullptr
     );
 
-    if (code != 0 || std::any_of(to.begin(), to.end(), [count](int s) {
+    if (code != 0 || std::any_of(to.on.begin(), to.on.end(), [count](int s) {
             return s < 0 || s >= count;
         }))
         return {};
 
-    std::vector<TidyCopy> made = copies;
-
-    for (int k = 0; k < n; k++) {
-        const int steps = groups[made[k].group].rotations;
-        made[k].sheet = sheets[to[k]];
-
-        if (steps > 0)
-            made[k].angle = std::round(angle[k] * steps / TURN) * TURN / steps;
-        else
-            made[k].angle = angle[k];
-
-        made[k].tx = tx[k] / in.scale + in.box.x0;
-        made[k].ty = ty[k] / in.scale + in.box.y0;
-    }
-
-    return made;
+    return copies_at(
+        to,
+        sheets,
+        in,
+        groups,
+        copies
+    );
 }
 
 // The sheets in use, without the one that holds the least when no copy is left out.
@@ -425,6 +460,157 @@ bool layout_is_valid(
     return true;
 }
 
+class Together {
+public:
+    Together(
+        const std::vector<TidyGroup>& groups, const TidySheet& sheet,
+        const TogetherSettings& settings
+    )
+        : groups_(groups),
+          sheet_(sheet),
+          settings_(settings),
+          end_(
+              Clock::now() + std::chrono::duration_cast<Clock::duration>(
+                                 std::chrono::duration<double>(settings.seconds)
+                             )
+          ) {
+    }
+
+    TogetherReport run(std::vector<TidyCopy>& copies) {
+        TogetherReport report;
+
+        if (!read(copies))
+            return report;
+
+        int failed = 0; // tries for the present number of sheets
+
+        for (int tries = 0; !stopped(); tries++) {
+            const std::vector<int> sheets = goal(groups_, copies);
+            // infinite without a sheet
+            const double fill = parts_ / (static_cast<double>(sheets.size()) * stock_);
+
+            if (fill > 1)
+                break;
+
+            const Effort effort = effort_at(fill);
+            std::vector<TidyCopy> made = one_try(
+                sheets,
+                copies,
+                effort.work,
+                settings_.seed + tries,
+                report
+            );
+
+            if (!made.empty() && layout_is_valid(
+                                     groups_,
+                                     sheet_,
+                                     made,
+                                     hair_
+                                 )) {
+                copies = std::move(made);
+                failed = 0;
+                continue;
+            }
+
+            report.clock_ended = late() && !stopped();
+
+            if (report.clock_ended || ++failed == effort.tries)
+                break;
+        }
+
+        report.engine_busy = report.engine_busy && report.clock_ended;
+
+        return report;
+    }
+
+private:
+    using Clock = std::chrono::steady_clock;
+
+    // False when the engine cannot take the job, or a copy fits on no sheet.
+    bool read(const std::vector<TidyCopy>& copies) {
+        if (!settings_.engine.np_nest_multi || !settings_.engine.np_cancel ||
+            sheet_.rings.empty() || copies.empty())
+            return false;
+
+        if (std::any_of(copies.begin(), copies.end(), [](const TidyCopy& c) {
+                return c.mirrored;
+            }))
+            return false;
+
+        in_.box = box_of(sheet_.rings[0]);
+        const double size = size_of(in_.box);
+        stock_ = area_of(sheet_.rings);
+        hair_ = TOUCH * size;
+
+        if (!(size > 0) || !(stock_ > 0))
+            return false;
+
+        in_.scale = enlargement(size);
+
+        for (const TidyCopy& c : copies) {
+            const TidyGroup& part = groups_[c.group];
+
+            if (c.sheet < 0 && !fits_empty(part, in_.box))
+                return false;
+
+            parts_ += area_of(part.rings);
+            add_part(in_, part, hair_);
+        }
+
+        set_sheet(in_, sheet_);
+
+        return true;
+    }
+
+    std::vector<TidyCopy> one_try(
+        const std::vector<int>& sheets,
+        const std::vector<TidyCopy>& copies,
+        double work,
+        int seed,
+        TogetherReport& report
+    ) const {
+        const Clock::time_point asked = Clock::now();
+        const EngineTurn turn(EngineTurn::collision, [&] {
+            return !stopped() && !late();
+        });
+
+        if (Clock::now() - asked > std::chrono::milliseconds(100))
+            report.engine_busy = true;
+
+        if (!turn || late())
+            return {};
+
+        const Watch watch(settings_, end_);
+
+        return try_on(
+            sheets,
+            in_,
+            groups_,
+            copies,
+            work,
+            seed,
+            settings_.engine
+        );
+    }
+
+    bool stopped() const {
+        return settings_.stopped && settings_.stopped();
+    }
+
+    bool late() const {
+        return settings_.seconds > 0 && Clock::now() > end_;
+    }
+
+    const std::vector<TidyGroup>& groups_;
+    const TidySheet& sheet_;
+    const TogetherSettings& settings_;
+    const Clock::time_point end_;
+    Input in_;
+    double parts_ = 0; // their area
+    double stock_ = 0; // that of a sheet
+    double hair_ = 0;
+};
+
 } // namespace
 
 TogetherReport pack_together(
@@ -433,107 +619,7 @@ TogetherReport pack_together(
     std::vector<TidyCopy>& copies,
     const TogetherSettings& settings
 ) {
-    using Clock = std::chrono::steady_clock;
-    TogetherReport report;
-
-    if (!settings.engine.np_nest_multi || !settings.engine.np_cancel || sheet.rings.empty() ||
-        copies.empty())
-        return report;
-
-    if (std::any_of(copies.begin(), copies.end(), [](const TidyCopy& c) {
-            return c.mirrored;
-        }))
-        return report;
-
-    Input in;
-    in.box = box_of(sheet.rings[0]);
-    const double size = size_of(in.box);
-    const double stock = area_of(sheet.rings);
-    const double hair = TOUCH * size;
-
-    if (!(size > 0) || !(stock > 0))
-        return report;
-
-    in.scale = enlargement(size);
-    double parts = 0;
-
-    for (const TidyCopy& c : copies) {
-        const TidyGroup& part = groups[c.group];
-
-        if (c.sheet < 0 && !fits_empty(part, in.box))
-            return report;
-
-        parts += area_of(part.rings);
-        add_part(in, part, hair);
-    }
-
-    set_sheet(in, sheet);
-
-    const std::chrono::steady_clock::time_point end =
-        Clock::now() + std::chrono::duration_cast<Clock::duration>(
-                           std::chrono::duration<double>(settings.seconds)
-                       );
-    const auto stopped = [&] {
-        return settings.stopped && settings.stopped();
-    };
-    const auto late = [&] {
-        return settings.seconds > 0 && Clock::now() > end;
-    };
-    int failed = 0; // tries for the present number of sheets
-
-    for (int tries = 0; !stopped(); tries++) {
-        const std::vector<int> sheets = goal(groups, copies);
-        const double fill =
-            parts / (static_cast<double>(sheets.size()) * stock); // infinite without a sheet
-
-        if (fill > 1)
-            break;
-
-        const Effort effort = effort_at(fill);
-        std::vector<TidyCopy> made;
-        const std::chrono::steady_clock::time_point asked = Clock::now();
-        {
-            const EngineTurn turn(EngineTurn::collision, [&] {
-                return !stopped() && !late();
-            });
-            report.engine_busy =
-                report.engine_busy || Clock::now() - asked > std::chrono::milliseconds(100);
-
-            if (turn && !late()) {
-                const Watch watch(settings, end);
-                made = try_on(
-                    sheets,
-                    in,
-                    groups,
-                    copies,
-                    effort.work,
-                    settings.seed + tries,
-                    settings.engine
-                );
-            }
-        }
-
-        if (made.empty() || !layout_is_valid(
-                                groups,
-                                sheet,
-                                made,
-                                hair
-                            )) {
-            report.clock_ended = late() && !stopped();
-
-            if (report.clock_ended || ++failed == effort.tries)
-                break;
-
-            continue;
-        }
-
-        copies = std::move(made);
-        failed = 0;
-    }
-
-    report.engine_busy = report.engine_busy && report.clock_ended;
-
-    return report;
+    return Together(groups, sheet, settings).run(copies);
 }
 
 } // namespace on_core

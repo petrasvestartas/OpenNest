@@ -374,31 +374,73 @@ Ring ring_of(
     return out;
 }
 
+struct ToolLine {
+    std::vector<Segment> edges;
+
+    explicit ToolLine(const Paths64& loops) {
+        for (const Path64& loop : loops)
+            for (size_t i = 0; i < loop.size(); i++) {
+                const Point64& p = loop[i];
+                const Point64& q = loop[(i + 1) % loop.size()];
+                edges.push_back(
+                    {{static_cast<double>(p.x), static_cast<double>(p.y)},
+                        {static_cast<double>(q.x), static_cast<double>(q.y)}}
+                );
+            }
+    }
+
+    bool reaches(const Segment& s, double by) const {
+        return std::any_of(edges.begin(), edges.end(), [&](const Segment& e) {
+            return meet(around(s, by), around(e, 0)) && distance(s, e) < by;
+        });
+    }
+};
+
+// Whether the tool passes over the `count` edges from corner i on: it touches none of them, and a
+// corner in between stays uncut.
+bool passed_over(
+    const Ring& ring,
+    size_t i,
+    size_t count,
+    const ToolLine& line
+) {
+    const std::vector<Turn>& turns = ring.turns;
+    const double half = ring.grid.half;
+    const double near_corner = 0.1 * half;
+    bool deep = false;
+
+    for (size_t k = 0; k < count; k++) {
+        const Pt p = turns[(i + k) % turns.size()].p;
+        const Pt d = turns[(i + k + 1) % turns.size()].p - p;
+        const double length = std::hypot(d.x, d.y);
+        double from = 0;
+        double to = 1;
+
+        if (k > 0 && !deep)
+            deep = !line.reaches({p, p}, 1.04 * half); // a fiftieth of the kerf stays
+
+        if (k == 0)
+            from = near_corner / length;
+
+        if (k + 1 == count)
+            to = 1 - near_corner / length;
+
+        const Segment middle{
+            {p.x + from * d.x, p.y + from * d.y}, {p.x + to * d.x, p.y + to * d.y}};
+
+        if (from < to && line.reaches(middle, 1.002 * half))
+            return false;
+    }
+
+    return deep;
+}
+
 // Shallow notches the tool passes over: from one corner to the next one less than a kerf away, with
 // nothing in between touched. Gentle corners do not count, or fine curves would be full of notches.
 Paths64 bridged(const Ring& ring, const Paths64& loops) {
     const std::vector<Turn>& turns = ring.turns;
-    const double half = ring.grid.half;
-    const double near_corner = 0.1 * half;
-    const double touching = half * 1.002;
     const size_t n = turns.size();
-    std::vector<Segment> line;
-
-    for (const Path64& loop : loops)
-        for (size_t i = 0; i < loop.size(); i++) {
-            const Point64& p = loop[i];
-            const Point64& q = loop[(i + 1) % loop.size()];
-            line.push_back(
-                {{static_cast<double>(p.x), static_cast<double>(p.y)},
-                    {static_cast<double>(q.x), static_cast<double>(q.y)}}
-            );
-        }
-
-    const auto reached = [&line](const Segment& s, double by) {
-        return std::any_of(line.begin(), line.end(), [&](const Segment& e) {
-            return meet(around(s, by), around(e, 0)) && distance(s, e) < by;
-        });
-    };
+    const ToolLine line(loops);
     Paths64 out;
 
     for (size_t i = 0; i < n; i++) {
@@ -412,61 +454,77 @@ Paths64 bridged(const Ring& ring, const Paths64& loops) {
 
         const Turn& end = turns[(i + count) % n];
 
-        if (count < 2 || count == n || end.cosine > 0.9 || dist(turns[i].p, end.p) >= 2 * half)
+        if (count < 2 || count == n || end.cosine > 0.9 ||
+            dist(turns[i].p, end.p) >= 2 * ring.grid.half)
+            continue;
+
+        if (!passed_over(
+                ring,
+                i,
+                count,
+                line
+            ))
             continue;
 
         Path64 notch;
-        bool untouched = true;
-        bool deep = false;
 
         for (size_t k = 0; k <= count; k++) {
             const Pt p = turns[(i + k) % n].p;
             notch.emplace_back(std::llround(p.x), std::llround(p.y));
-
-            if (k == count)
-                break;
-
-            deep = deep || (k > 0 && !reached({p, p}, 1.04 * half)); // a fiftieth of the kerf stays
-            Segment edge{p, turns[(i + k + 1) % n].p};
-            const Pt d = edge.b - edge.a;
-            const double length = std::hypot(d.x, d.y);
-            double from;
-
-            if (k == 0)
-                from = near_corner / length;
-            else
-                from = 0;
-
-            double to;
-
-            if (k + 1 == count)
-                to = 1 - near_corner / length;
-            else
-                to = 1;
-
-            if (from < to)
-                untouched = untouched && !reached(
-                                             {{p.x + from * d.x, p.y + from * d.y},
-                                                 {p.x + to * d.x, p.y + to * d.y}},
-                                             touching
-                                         );
         }
 
-        if (untouched && deep)
-            out.push_back(notch);
+        out.push_back(notch);
     }
 
     return out;
 }
 
+// What the parts look like to their neighbours.
+struct Outline {
+    std::vector<Segment> edges;
+    std::vector<Spike> spikes;
+    Box box;
+};
+
+// Spikes that would come too near to another part get round corners.
+void round_near_others(
+    const std::vector<KerfPart>& parts,
+    const std::vector<Outline>& outlines,
+    double kerf,
+    std::vector<Ring>& rings
+) {
+    for (size_t p = 0; p < parts.size(); p++) {
+        const Box& box = outlines[p].box;
+        const Box reach{box.x0 - 2 * kerf,
+            box.y0 - 2 * kerf,
+            box.x1 + 2 * kerf,
+            box.y1 + 2 * kerf};
+
+        for (size_t q = 0; q < parts.size(); q++) {
+            if (p == q || parts[p].sheet != parts[q].sheet || !meet(reach, outlines[q].box))
+                continue;
+
+            std::vector<Segment> close; // edges of the other part around this one
+
+            for (const Segment& e : outlines[q].edges)
+                if (meet(reach, around(e, 0)))
+                    close.push_back(e);
+
+            for (const Spike& s : outlines[p].spikes) {
+                char& blunt = rings[s.ring].rounded[s.corner];
+
+                for (size_t k = 0; k < close.size() && !blunt; k++)
+                    blunt = touches(s, close[k], 0.5 * kerf);
+            }
+        }
+    }
+}
+
 } // namespace
 
 std::vector<KerfLoop> kerf_loops(const std::vector<KerfPart>& parts, double kerf) {
-    const double half = 0.5 * kerf;
     std::vector<Ring> rings;
-    std::vector<std::vector<Segment>> edges(parts.size());
-    std::vector<std::vector<Spike>> spikes(parts.size());
-    std::vector<Box> boxes(parts.size());
+    std::vector<Outline> outlines(parts.size());
 
     for (size_t p = 0; p < parts.size(); p++)
         for (size_t r = 0; r < parts[p].rings.size(); r++) {
@@ -482,40 +540,22 @@ std::vector<KerfLoop> kerf_loops(const std::vector<KerfPart>& parts, double kerf
 
             ring.part = static_cast<int>(p);
             ring.ring = static_cast<int>(r);
+            Outline& o = outlines[p];
 
             for (const Segment& e : ring.edges)
-                boxes[p].add(e.a);
+                o.box.add(e.a);
 
-            edges[p].insert(edges[p].end(), ring.edges.begin(), ring.edges.end());
-            spikes[p].insert(spikes[p].end(), ring.spikes.begin(), ring.spikes.end());
+            o.edges.insert(o.edges.end(), ring.edges.begin(), ring.edges.end());
+            o.spikes.insert(o.spikes.end(), ring.spikes.begin(), ring.spikes.end());
             rings.push_back(std::move(ring));
         }
 
-    for (size_t p = 0; p < parts.size(); p++) {
-        const Box reach{boxes[p].x0 - 2 * kerf,
-            boxes[p].y0 - 2 * kerf,
-            boxes[p].x1 + 2 * kerf,
-            boxes[p].y1 + 2 * kerf};
-
-        for (size_t q = 0; q < parts.size(); q++) {
-            if (p == q || parts[p].sheet != parts[q].sheet || !meet(reach, boxes[q]))
-                continue;
-
-            std::vector<Segment> close; // edges of the other part around this one
-
-            for (const Segment& e : edges[q])
-                if (meet(reach, around(e, 0)))
-                    close.push_back(e);
-
-            for (const Spike& s : spikes[p]) {
-                char& blunt = rings[s.ring].rounded[s.corner];
-
-                for (size_t k = 0; k < close.size() && !blunt; k++)
-                    blunt = touches(s, close[k], half);
-            }
-        }
-    }
-
+    round_near_others(
+        parts,
+        outlines,
+        kerf,
+        rings
+    );
     std::vector<KerfLoop> out;
 
     for (const Ring& r : rings) {
@@ -694,6 +734,155 @@ int narrow_places(const std::vector<double>& ring, bool hole, double kerf) {
     return places;
 }
 
+namespace {
+
+std::vector<KerfPolyline> read_polylines(
+    int count,
+    const int* sizes,
+    const double* xy,
+    const int* kinds
+) {
+    std::vector<KerfPolyline> given;
+
+    for (int i = 0; i < count; i++) {
+        int kind = 0;
+
+        if (kinds)
+            kind = kinds[i];
+
+        if (sizes[i] < 0 || kind < 0 || kind > 3)
+            throw std::invalid_argument("polyline");
+
+        const size_t numbers = 2 * static_cast<size_t>(sizes[i]);
+        given.push_back({std::vector<double>(xy, xy + numbers), i, static_cast<CutKind>(kind)});
+        xy += numbers;
+    }
+
+    return given;
+}
+
+// The one cut_lines would take; 0 without parts and lines.
+double usual_tolerance(const std::vector<KerfPolyline>& lines) {
+    std::vector<double> diagonals;
+    double largest = 0;
+
+    for (const KerfPolyline& line : lines) {
+        Box box;
+
+        for (size_t k = 0; k < line.xy.size(); k += 2) {
+            box.add({line.xy[k], line.xy[k + 1]});
+            largest = std::max({largest, std::fabs(line.xy[k]), std::fabs(line.xy[k + 1])});
+        }
+
+        if (line.kind == CutKind::Ring || line.kind == CutKind::Open)
+            diagonals.push_back(box.diagonal());
+    }
+
+    if (diagonals.empty())
+        return 0;
+
+    std::nth_element(diagonals.begin(), diagonals.begin() + diagonals.size() / 2, diagonals.end());
+
+    return tolerance_for(diagonals[diagonals.size() / 2], largest);
+}
+
+void open_ring(std::vector<double>& ring) { // drops the last point when it repeats the first
+    if (ring.size() >= 4 && ring[0] == ring[ring.size() - 2] && ring[1] == ring.back())
+        ring.resize(ring.size() - 2);
+}
+
+struct SortedParts {
+    std::vector<KerfPart> parts;
+    std::vector<std::vector<int>> from; // input polyline of every ring
+
+    void add(size_t p, std::vector<double> ring, int source) {
+        if (p >= parts.size()) {
+            parts.resize(p + 1);
+            from.resize(p + 1);
+        }
+
+        PartRings& rings = parts[p].rings;
+        rings.push_back(std::move(ring));
+        from[p].push_back(source);
+
+        // the outline of a part comes first; it is larger than its holes
+        if (ring_area(view(rings.back())) > ring_area(view(rings[0]))) {
+            std::swap(rings[0], rings.back());
+            std::swap(from[p][0], from[p].back());
+        }
+    }
+};
+
+// Which outline is a hole of which part follows from what lies inside what.
+SortedParts sorted_parts(const std::vector<KerfPolyline>& lines, const int* sheets) {
+    std::map<int, std::vector<int>> outlines; // sheet by sheet
+
+    for (const KerfPolyline& line : lines) {
+        if (line.kind != CutKind::Ring || line.xy.size() < 6)
+            continue;
+
+        int sheet = 0;
+
+        if (sheets)
+            sheet = sheets[line.source];
+
+        outlines[sheet].push_back(line.source);
+    }
+
+    SortedParts out;
+
+    for (const auto& [sheet, members] : outlines) {
+        PartRings rings;
+
+        for (const int i : members)
+            rings.push_back(lines[i].xy);
+
+        const std::vector<int> part = sheets_of_rings(rings);
+        const size_t first = out.parts.size();
+
+        for (size_t k = 0; k < members.size(); k++) {
+            const size_t p = first + static_cast<size_t>(part[k]);
+            out.add(p, rings[k], members[k]);
+            out.parts[p].sheet = sheet;
+        }
+    }
+
+    return out;
+}
+
+// Fills gaps, cores and states of the report.
+void report_problems(const SortedParts& sorted, double kerf, KerfReport& report) {
+    std::vector<char> tight(sorted.parts.size(), 0);
+    report.gaps = kerf_gaps(sorted.parts, kerf);
+
+    for (KerfGap& gap : report.gaps) {
+        if (gap.tight(kerf))
+            tight[gap.a] = tight[gap.b] = 1;
+
+        gap.a = sorted.from[gap.a][0];
+        gap.b = sorted.from[gap.b][0];
+    }
+
+    for (size_t p = 0; p < sorted.parts.size(); p++)
+        for (size_t r = 0; r < sorted.parts[p].rings.size(); r++) {
+            const std::vector<double>& ring = sorted.parts[p].rings[r];
+            const int places = narrow_places(ring, r > 0, kerf);
+            int& state = report.states[sorted.from[p][r]];
+
+            if (places < 0)
+                state = 1;
+            else if (places > 0)
+                state = 2;
+
+            if (tight[p])
+                state += 4;
+
+            report.cores += r > 0 && small_core(ring, kerf);
+        }
+}
+
+} // namespace
+
 std::vector<KerfPolyline> kerf_polylines(
     int count,
     const int* sizes,
@@ -703,130 +892,46 @@ std::vector<KerfPolyline> kerf_polylines(
     double kerf,
     KerfReport& report
 ) {
-    std::vector<KerfPolyline> given;
-    std::vector<KerfPolyline> out;
-    std::map<int, std::vector<int>> outlines; // closed ones, sheet by sheet
-    std::vector<double> diagonals;
-    double largest = 0;
+    std::vector<KerfPolyline> given = read_polylines(
+        count,
+        sizes,
+        xy,
+        kinds
+    );
     report.states.assign(count, 0);
+    report.tolerance = usual_tolerance(given);
 
-    for (int i = 0; i < count; i++) {
-        int kind;
-
-        if (kinds)
-            kind = kinds[i];
-        else
-            kind = 0;
-
-        if (sizes[i] < 0 || kind < 0 || kind > 3)
-            throw std::invalid_argument("polyline");
-
-        given.push_back(
-            {std::vector<double>(xy, xy + 2 * static_cast<size_t>(sizes[i])), i,
-                static_cast<CutKind>(kind)}
-        );
-        xy += 2 * static_cast<size_t>(sizes[i]);
-        Box box;
-        std::vector<double>& ring = given.back().xy;
-
-        for (size_t k = 0; k < ring.size(); k += 2) {
-            box.add({ring[k], ring[k + 1]});
-            largest = std::max({largest, std::fabs(ring[k]), std::fabs(ring[k + 1])});
-        }
-
-        if (kind == 0 || kind == 1)
-            diagonals.push_back(box.diagonal());
-
-        if (kind != 0)
-            continue;
-
-        if (ring.size() >= 4 && ring[0] == ring[ring.size() - 2] && ring[1] == ring.back())
-            ring.resize(ring.size() - 2);
-
-        if (ring.size() >= 6)
-            outlines[sheets ? sheets[i] : 0].push_back(i);
-    }
-
-    if (!diagonals.empty()) {
-        std::nth_element(
-            diagonals.begin(), diagonals.begin() + diagonals.size() / 2, diagonals.end()
-        );
-        report.tolerance = tolerance_for(diagonals[diagonals.size() / 2], largest);
-    }
+    for (KerfPolyline& line : given)
+        if (line.kind == CutKind::Ring)
+            open_ring(line.xy);
 
     if (!(kerf > 0))
         return given;
 
     report.tolerance = std::min(report.tolerance, 0.1 * kerf);
-
-    // Which outline is a hole of which part follows from what lies inside what.
-    std::vector<KerfPart> parts;
-    std::vector<std::vector<int>> from;
-
-    for (const auto& [sheet, members] : outlines) {
-        PartRings rings;
-
-        for (const int i : members)
-            rings.push_back(given[i].xy);
-
-        const std::vector<int> part = sheets_of_rings(rings);
-        const size_t first = parts.size();
-
-        for (size_t k = 0; k < members.size(); k++) {
-            const size_t p = first + static_cast<size_t>(part[k]);
-
-            if (p >= parts.size()) {
-                parts.resize(p + 1);
-                from.resize(p + 1);
-            }
-
-            parts[p].sheet = sheet;
-            parts[p].rings.push_back(rings[k]);
-            from[p].push_back(members[k]);
-            const size_t last = from[p].size() -
-                                1; // the outline of a part comes first; it is larger than its holes
-
-            if (last > 0 &&
-                ring_area(view(parts[p].rings[last])) > ring_area(view(parts[p].rings[0]))) {
-                std::swap(parts[p].rings[0], parts[p].rings[last]);
-                std::swap(from[p][0], from[p][last]);
-            }
-        }
-    }
-
-    std::vector<char> tight(parts.size(), 0);
-
-    for (KerfGap& gap : report.gaps = kerf_gaps(parts, kerf)) {
-        if (gap.tight(kerf))
-            tight[gap.a] = tight[gap.b] = 1;
-
-        gap.a = from[gap.a][0];
-        gap.b = from[gap.b][0];
-    }
-
+    const SortedParts sorted = sorted_parts(given, sheets);
+    report_problems(sorted, kerf, report);
     std::map<int, std::vector<std::vector<double>>> lines; // of every input polyline
 
-    for (KerfLoop& loop : kerf_loops(parts, kerf))
-        lines[from[loop.part][loop.ring]].push_back(std::move(loop.xy));
+    for (KerfLoop& loop : kerf_loops(sorted.parts, kerf))
+        lines[sorted.from[loop.part][loop.ring]].push_back(std::move(loop.xy));
 
-    for (size_t p = 0; p < parts.size(); p++)
-        for (size_t r = 0; r < parts[p].rings.size(); r++) {
-            const int places = narrow_places(parts[p].rings[r], r > 0, kerf);
-            report.cores += r > 0 && small_core(parts[p].rings[r], kerf);
-            report.states[from[p][r]] = (places < 0 ? 1 : places > 0 ? 2 : 0) + (tight[p] ? 4 : 0);
-        }
+    std::vector<KerfPolyline> out;
 
     for (KerfPolyline& line : given) {
-        if (line.kind != CutKind::Ring) {
-            // A line on the edge of the sheet belongs to a part that needs it: the edge lies half
-            // the kerf beside the part.
-            if (line.kind == CutKind::SheetEdge)
-                line.kind = CutKind::SheetArea;
-
-            out.push_back(std::move(line));
-        } else
+        if (line.kind == CutKind::Ring) {
             for (std::vector<double>& loop : lines[line.source])
                 out.push_back({std::move(loop), line.source, CutKind::Ring});
+
+            continue;
+        }
+
+        // A line on the edge of the sheet belongs to a part that needs it: the edge lies half the
+        // kerf beside the part.
+        if (line.kind == CutKind::SheetEdge)
+            line.kind = CutKind::SheetArea;
+
+        out.push_back(std::move(line));
     }
 
     return out;

@@ -488,6 +488,29 @@ private:
     std::vector<Instance> regroup(
         int batch, std::vector<Instance> parts, const FewPartsSettings& settings
     );
+    struct BatchLayout;
+    class ShownMeanwhile;
+    BatchLayout batch_layout(int batch, const std::vector<Instance>& parts) const;
+    void one_sheet_less(
+        const std::vector<TidyGroup>& shapes,
+        const TidySheet& sheet,
+        const GroupSearchSettings& search,
+        std::chrono::steady_clock::time_point start,
+        std::vector<TidyCopy>& copies
+    );
+    std::vector<int> change_sheets(
+        int batch, const std::vector<Instance>& given, const std::vector<Instance>& made
+    );
+    int left_out() const; // copies without a place
+    void use_free_sheets();
+    std::vector<TidyCopy> tidy_copies(const std::vector<Point3>& corner) const;
+    void move_to(
+        Instance& i,
+        const TidyCopy& now,
+        const TidyCopy& before,
+        const std::vector<Point3>& corner
+    ) const;
+    void drop_empty_sheets(const std::vector<TidyCopy>& before, bool free_sheets);
     void add_keep_outs(ConstructiveArrays& a, int sheet) const;
     std::vector<int> constructive_order(const std::vector<int>& copies, bool by_rank) const;
     std::vector<double> constructive_angles(

@@ -444,6 +444,44 @@ Outline outline_of(const Rings (&rings)[3], double equal, const Shape* shape = n
     return o;
 }
 
+// The move that brings the points `from` nearest to `to`; t: the turn when they give none.
+Turn best_move(const std::vector<Pt>& from, const std::vector<Pt>& to, const Turn& t) {
+    Pt f{0, 0};
+    Pt g{0, 0};
+    const double n = static_cast<double>(from.size());
+
+    for (size_t i = 0; i < from.size(); i++)
+        for (int k = 0; k < 2; k++) {
+            f[k] += from[i][k] / n;
+            g[k] += to[i][k] / n;
+        }
+
+    double c = 0;
+    double s = 0;
+
+    for (size_t i = 0; i < from.size(); i++) {
+        const double px = from[i][0] - f[0];
+        const double py = from[i][1] - f[1];
+        const double qx = to[i][0] - g[0];
+        const double qy = to[i][1] - g[1];
+        c += px * qx + py * qy;
+        s += px * qy - py * qx;
+    }
+
+    Turn out = t;
+    const double l = std::hypot(c, s);
+
+    if (l > 0) {
+        out.c = c / l;
+        out.s = s / l;
+    }
+
+    out.dx = g[0] - (out.c * f[0] - out.s * f[1]);
+    out.dy = g[1] - (out.s * f[0] + out.c * f[1]);
+
+    return out;
+}
+
 // Greatest distance between the two outlines when b is moved by t, both ways. With `better` also
 // the move that brings the nearest points together. Ends early beyond `limit`.
 double distance(
@@ -482,42 +520,83 @@ double distance(
                     }
                 }
 
-    if (better && !from.empty()) {
-        Pt f{0, 0};
-        Pt g{0, 0};
-        const double n = static_cast<double>(from.size());
-
-        for (size_t i = 0; i < from.size(); i++)
-            for (int k = 0; k < 2; k++) {
-                f[k] += from[i][k] / n;
-                g[k] += to[i][k] / n;
-            }
-
-        double c = 0;
-        double s = 0;
-
-        for (size_t i = 0; i < from.size(); i++) {
-            const double px = from[i][0] - f[0];
-            const double py = from[i][1] - f[1];
-            const double qx = to[i][0] - g[0];
-            const double qy = to[i][1] - g[1];
-            c += px * qx + py * qy;
-            s += px * qy - py * qx;
-        }
-
-        const double l = std::hypot(c, s);
-
-        if (l > 0) {
-            better->c = c / l;
-            better->s = s / l;
-        } else
-            *better = t;
-
-        better->dx = g[0] - (better->c * f[0] - better->s * f[1]);
-        better->dy = g[1] - (better->s * f[0] + better->c * f[1]);
-    }
+    if (better && !from.empty())
+        *better = best_move(from, to, t);
 
     return worst;
+}
+
+// b turned by `angle` and moved until it lies on a as well as it can. True when they are the same.
+bool same_at(
+    const Outline& a,
+    const Outline& b,
+    double equal,
+    double angle,
+    Turn& out
+) {
+    Turn t{std::cos(angle),
+        std::sin(angle),
+        0,
+        0};
+    Turn next;
+    double d = distance(
+        a,
+        b,
+        t,
+        20 * equal,
+        &next
+    );
+
+    for (int i = 0; i < 12 && d < BIG; i++) {
+        const double e = distance(
+            a,
+            b,
+            next,
+            20 * equal,
+            nullptr
+        );
+
+        if (!(e < d * (d <= equal ? 0.9 : 0.999)))
+            break;
+
+        t = next;
+        d = distance(
+            a,
+            b,
+            t,
+            20 * equal,
+            &next
+        );
+    }
+
+    if (d > equal)
+        return false;
+
+    if (a.shape && b.shape &&
+        !same_lines(
+            *a.shape,
+            *b.shape,
+            t,
+            equal
+        ))
+        return false;
+
+    out = t;
+
+    return true;
+}
+
+// Too different to be tried at all.
+bool may_be_same(const Outline& a, const Outline& b, double equal) {
+    if (std::fabs(a.reach - b.reach) > 3 * equal)
+        return false;
+
+    for (int t = 0; t < 3; t++)
+        if (a.rings[t].size() != b.rings[t].size() ||
+            std::fabs(a.area[t] - b.area[t]) > 1.5 * equal * std::max(a.around[t], b.around[t]))
+            return false;
+
+    return true;
 }
 
 // Whether b, moved by `out`, is a.
@@ -527,13 +606,8 @@ bool same_outline(
     double equal,
     Turn& out
 ) {
-    if (std::fabs(a.reach - b.reach) > 3 * equal)
+    if (!may_be_same(a, b, equal))
         return false;
-
-    for (int t = 0; t < 3; t++)
-        if (a.rings[t].size() != b.rings[t].size() ||
-            std::fabs(a.area[t] - b.area[t]) > 1.5 * equal * std::max(a.around[t], b.around[t]))
-            return false;
 
     if (!a.edges)
         a.edges = std::make_unique<Edges>(a.rings);
@@ -542,53 +616,13 @@ bool same_outline(
         b.edges = std::make_unique<Edges>(b.rings);
 
     const auto test = [&](double angle) {
-        Turn t{std::cos(angle),
-            std::sin(angle),
-            0,
-            0};
-        Turn next;
-        double d = distance(
+        return same_at(
             a,
             b,
-            t,
-            20 * equal,
-            &next
+            equal,
+            angle,
+            out
         );
-
-        for (int i = 0; i < 12 && d < BIG; i++) {
-            const double e = distance(
-                a,
-                b,
-                next,
-                20 * equal,
-                nullptr
-            );
-
-            if (!(e < d * (d <= equal ? 0.9 : 0.999)))
-                break;
-
-            t = next;
-            d = distance(
-                a,
-                b,
-                t,
-                20 * equal,
-                &next
-            );
-        }
-
-        if (d > equal || (a.shape && b.shape &&
-                             !same_lines(
-                                 *a.shape,
-                                 *b.shape,
-                                 t,
-                                 equal
-                             )))
-            return false;
-
-        out = t;
-
-        return true;
     };
 
     for (const std::vector<Feature>& mine : a.classes) {
@@ -603,22 +637,25 @@ bool same_outline(
             continue;
         }
 
-        int tried = 0;
         const auto match = [&](const Feature& g) {
             return g.kind == f.kind && std::fabs(g.radius - f.radius) <= 2 * equal &&
                    std::fabs(g.value - f.value) <= 2 * equal;
         };
+        int tried = 0;
 
         if (f.kind >= 0) {
             for (const Feature& g : b.features)
                 if (match(g) && tried++ < 200 && test(f.angle - g.angle))
                     return true;
-        } else
-            for (const std::vector<Feature>& c : b.classes)
-                if (c[0].kind == -1)
-                    for (const Feature& g : c)
-                        if (tried++ < 60 && test(f.angle - g.angle))
-                            return true;
+
+            continue;
+        }
+
+        for (const std::vector<Feature>& c : b.classes)
+            if (c[0].kind == -1)
+                for (const Feature& g : c)
+                    if (tried++ < 60 && test(f.angle - g.angle))
+                        return true;
     }
 
     return false;

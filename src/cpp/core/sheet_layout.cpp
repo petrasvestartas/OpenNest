@@ -774,6 +774,53 @@ std::vector<double> sheet_places(
     return SheetPlacing(rings, kept, sources).run();
 }
 
+namespace {
+
+struct OpenSheets { // those of which there are as many as needed
+    std::vector<int> number;
+    std::vector<std::vector<double>> outlines;
+    std::vector<double> boxes; // width and height inside the margin
+    std::vector<double> fill;  // share of the box that is material
+    std::vector<SheetSource> sources;
+
+    void add(
+        int s,
+        const std::vector<std::vector<double>>& rings,
+        double margin,
+        double gap
+    ) {
+        const Placed box = place_ring(
+            rings[0],
+            0,
+            0,
+            0
+        );
+        const double w = box.x1 - box.x0;
+        const double h = box.y1 - box.y0;
+        double area = 0;
+
+        for (size_t r = 0; r < rings.size(); r++)
+            area += (r ? -1 : 1) *
+                    std::fabs(ring_area({static_cast<int>(rings[r].size() / 2), rings[r].data()}));
+
+        if (gap < 0)
+            gap = 0.1 * w;
+
+        number.push_back(s);
+        outlines.push_back(rings[0]);
+        boxes.insert(boxes.end(), {std::max(0.0, w - 2 * margin), std::max(0.0, h - 2 * margin)});
+        fill.push_back(std::max(0.0, area) / std::max(1e-300, w * h));
+        sources.push_back(
+            {0, 1, 1, 0,
+                true,
+                gap,
+                gap, {}}
+        );
+    }
+};
+
+} // namespace
+
 std::vector<SheetCopy> sheets_as_needed(
     const std::vector<std::vector<std::vector<double>>>& sheets,
     const std::vector<char>& open,
@@ -784,49 +831,25 @@ std::vector<SheetCopy> sheets_as_needed(
     const int* copies,
     bool strict
 ) {
-    std::vector<int> repeated;
-    std::vector<std::vector<double>> rings;
-    std::vector<std::vector<double>>
-        last; // outlines of the sheets that stay, then of the open ones
-    std::vector<double> boxes;
-    std::vector<double> fill;
-    std::vector<double> own_gaps;
-
-    for (size_t s = 0; s < sheets.size(); s++) {
-        if (!open[s]) {
-            rings.push_back(sheets[s][0]);
-            continue;
-        }
-
-        const Placed box = place_ring(
-            sheets[s][0],
-            0,
-            0,
-            0
-        );
-        const double w = box.x1 - box.x0;
-        const double h = box.y1 - box.y0;
-        double area = 0;
-
-        for (size_t r = 0; r < sheets[s].size(); r++)
-            area += (r ? -1 : 1) *
-                    std::fabs(
-                        ring_area({static_cast<int>(sheets[s][r].size() / 2), sheets[s][r].data()})
-                    );
-
-        repeated.push_back(static_cast<int>(s));
-        last.push_back(sheets[s][0]);
-        boxes.insert(boxes.end(), {std::max(0.0, w - 2 * margin), std::max(0.0, h - 2 * margin)});
-        fill.push_back(std::max(0.0, area) / std::max(1e-300, w * h));
-        own_gaps.push_back(gaps[s] >= 0 ? gaps[s] : 0.1 * w);
-    }
-
+    OpenSheets more;
+    std::vector<std::vector<double>> rings; // outlines of the sheets that stay, then the open ones
     std::vector<SheetCopy> out;
 
-    for (size_t s = 0; s < sheets.size(); s++)
+    for (size_t s = 0; s < sheets.size(); s++) {
         out.push_back({static_cast<int>(s), 0, 0});
 
-    if (repeated.empty())
+        if (open[s])
+            more.add(
+                static_cast<int>(s),
+                sheets[s],
+                margin,
+                gaps[s]
+            );
+        else
+            rings.push_back(sheets[s][0]);
+    }
+
+    if (more.number.empty())
         return out;
 
     double all_copies = 0;
@@ -834,13 +857,12 @@ std::vector<SheetCopy> sheets_as_needed(
     for (int p = 0; p < part_count; p++)
         all_copies += std::max(1, copies[p]);
 
-    const int kinds = static_cast<int>(repeated.size());
-    const int kept = static_cast<int>(rings.size());
+    const int kinds = static_cast<int>(more.number.size());
     int expected;
     const int supply = sheet_supply(
         kinds,
-        boxes.data(),
-        fill.data(),
+        more.boxes.data(),
+        more.fill.data(),
         part_count,
         part_boxes,
         copies,
@@ -851,29 +873,21 @@ std::vector<SheetCopy> sheets_as_needed(
     const int rounds = static_cast<int>(
         std::max(1.0, std::min(all_copies, std::ceil(static_cast<double>(supply) / kinds)))
     );
-    rings.insert(rings.end(), last.begin(), last.end());
-    std::vector<SheetSource> sources;
 
-    for (double gap : own_gaps)
-        sources.push_back(
-            {0,
-                1,
-                rounds,
-                0,
-                true,
-                gap,
-                gap, {}}
-        );
+    for (SheetSource& source : more.sources)
+        source.count = rounds;
 
-    const std::vector<double> moves = sheet_places(rings, kept, sources);
+    const int kept = static_cast<int>(rings.size());
+    rings.insert(rings.end(), more.outlines.begin(), more.outlines.end());
+    const std::vector<double> moves = sheet_places(rings, kept, more.sources);
 
     for (int k = 0; k < rounds; k++)
         for (int s = 0; s < kinds; s++) {
-            const SheetCopy copy{
-                repeated[s], moves[2 * (s * rounds + k)], moves[2 * (s * rounds + k) + 1]};
+            const size_t at = 2 * static_cast<size_t>(s * rounds + k);
+            const SheetCopy copy{more.number[s], moves[at], moves[at + 1]};
 
             if (k == 0)
-                out[repeated[s]] = copy;
+                out[more.number[s]] = copy;
             else
                 out.push_back(copy);
         }

@@ -191,6 +191,54 @@ private:
     }
 
     void make_edges(CutReport& report) {
+        const std::vector<Edge> pieces = sorted_pieces();
+
+        for (size_t i = 0, j; i < pieces.size(); i = j) {
+            j = end_of_equals(pieces, i);
+
+            for (size_t k = i; k < j; k++)
+                if (polys[pieces[k].poly].kind != CutKind::SheetEdge &&
+                    (on_sheet_edge(pieces[j - 1]) ||
+                        (k > i && pieces[k].poly == pieces[k - 1].poly)))
+                    touched[pieces[k].poly] = 1;
+        }
+
+        for (size_t i = 0, j; i < pieces.size(); i = j) {
+            j = end_of_equals(pieces, i);
+            const Edge& e = pieces[i];
+
+            if (on_sheet_edge(e) || !touched[e.poly])
+                continue;
+
+            if (on_sheet_edge(pieces[j - 1])) {
+                report.sheet_edge += dist(node(e.a), node(e.b));
+                continue;
+            }
+
+            edges.push_back(e);
+
+            if (j > i + 1)
+                for (const int n : {e.a, e.b})
+                    report.shared.push_back(node_at[n]);
+        }
+    }
+
+    // Sheets come last among equal pieces.
+    bool on_sheet_edge(const Edge& e) const {
+        return polys[e.poly].kind == CutKind::SheetEdge;
+    }
+
+    static size_t end_of_equals(const std::vector<Edge>& pieces, size_t i) {
+        size_t j = i;
+
+        while (j < pieces.size() && pieces[j].a == pieces[i].a && pieces[j].b == pieces[i].b)
+            j++;
+
+        return j;
+    }
+
+    // All edges split at the nodes on them, equal pieces side by side.
+    std::vector<Edge> sorted_pieces() {
         std::vector<Pt> at(node_at.size());
 
         for (size_t n = 0; n < at.size(); n++)
@@ -198,61 +246,15 @@ private:
 
         const PointTree tree(at);
         std::vector<Edge> pieces;
-        std::vector<std::pair<double, int>> on;
 
-        for (size_t p = 0; p < polys.size(); p++) {
-            const Poly& poly = polys[p];
-            const int n = static_cast<int>(poly.at.size());
-
-            for (int k = 0; k < poly.edges(); k++) {
-                int i = k;
-                int j = (k + 1) % n;
-
-                if (std::make_pair(pts[poly.at[j]].x, pts[poly.at[j]].y) <
-                    std::make_pair(pts[poly.at[i]].x, pts[poly.at[i]].y))
-                    std::swap(i, j); // the same pieces in both directions
-
-                const Pt a = pts[poly.at[i]];
-                const Pt b = pts[poly.at[j]];
-                const Pt ab = b - a;
-                const int from = node_of[p][i];
-                const int to = node_of[p][j];
-
-                if (from == to)
-                    continue;
-
-                const double len = std::sqrt(dot(ab, ab));
-                const double t0 = dot(at[from] - a, ab) / len;
-                const double t1 = dot(at[to] - a, ab) / len;
-                on.clear();
-                tree.near_segment(
-                    a,
-                    b,
-                    tol, [&](int c) {
-                        const double t = dot(at[c] - a, ab) / len;
-                        if (c != from && c != to && t > t0 && t < t1 &&
-                            std::fabs(cross(ab, at[c] - a)) <= tol * len)
-                            on.push_back({t, c});
-                    }
+        for (size_t p = 0; p < polys.size(); p++)
+            for (int k = 0; k < polys[p].edges(); k++)
+                split_edge(
+                    static_cast<int>(p),
+                    k,
+                    tree,
+                    pieces
                 );
-                std::sort(on.begin(), on.end());
-                on.push_back({t1, to});
-                int last = from;
-
-                for (const auto& [t, c] : on) {
-                    pieces.push_back({std::min(last, c), std::max(last, c), static_cast<int>(p)});
-                    last = c;
-
-                    if (c == to)
-                        continue;
-
-                    moved[c] = std::max(moved[c], std::fabs(cross(ab, at[c] - a)) / len);
-
-                    if (poly.kind != CutKind::SheetEdge && owner[c] >= 0)
-                        touch(static_cast<int>(p), c);
-                }
-            }
-        }
 
         std::sort(pieces.begin(), pieces.end(), [](const Edge& u, const Edge& v) {
             if (u.a != v.a)
@@ -263,45 +265,61 @@ private:
 
             return u.poly < v.poly;
         });
-        const auto run_end = [&](size_t i) {
-            size_t j = i;
 
-            while (j < pieces.size() && pieces[j].a == pieces[i].a && pieces[j].b == pieces[i].b)
-                j++;
+        return pieces;
+    }
 
-            return j;
-        };
-        // sheets come last among equals
-        const auto on_sheet = [&](size_t end) {
-            return polys[pieces[end - 1].poly].kind == CutKind::SheetEdge;
-        };
+    void split_edge(
+        int p,
+        int k,
+        const PointTree& tree,
+        std::vector<Edge>& pieces
+    ) {
+        const Poly& poly = polys[p];
+        int i = k;
+        int j = (k + 1) % static_cast<int>(poly.at.size());
 
-        for (size_t i = 0, j; i < pieces.size(); i = j) {
-            j = run_end(i);
+        if (std::make_pair(pts[poly.at[j]].x, pts[poly.at[j]].y) <
+            std::make_pair(pts[poly.at[i]].x, pts[poly.at[i]].y))
+            std::swap(i, j); // the same pieces in both directions
 
-            for (size_t k = i; k < j; k++)
-                if (polys[pieces[k].poly].kind != CutKind::SheetEdge &&
-                    (on_sheet(j) || (k > i && pieces[k].poly == pieces[k - 1].poly)))
-                    touched[pieces[k].poly] = 1;
-        }
+        const int from = node_of[p][i];
+        const int to = node_of[p][j];
 
-        for (size_t i = 0, j; i < pieces.size(); i = j) {
-            j = run_end(i);
-            const CutKind kind = polys[pieces[i].poly].kind;
+        if (from == to)
+            return;
 
-            if (kind == CutKind::SheetEdge || !touched[pieces[i].poly])
-                continue;
+        const Pt a = pts[poly.at[i]];
+        const Pt b = pts[poly.at[j]];
+        const Pt ab = b - a;
+        const double len = std::sqrt(dot(ab, ab));
+        const double t0 = dot(node(from) - a, ab) / len;
+        const double t1 = dot(node(to) - a, ab) / len;
+        std::vector<std::pair<double, int>> on;
+        tree.near_segment(
+            a,
+            b,
+            tol, [&](int c) {
+                const double t = dot(node(c) - a, ab) / len;
 
-            if (on_sheet(j))
-                report.sheet_edge += dist(at[pieces[i].a], at[pieces[i].b]);
-            else {
-                edges.push_back(pieces[i]);
-
-                if (j > i + 1)
-                    for (const int n : {pieces[i].a, pieces[i].b})
-                        report.shared.push_back(node_at[n]);
+                if (c != from && c != to && t > t0 && t < t1 &&
+                    std::fabs(cross(ab, node(c) - a)) <= tol * len)
+                    on.push_back({t, c});
             }
+        );
+        std::sort(on.begin(), on.end());
+        int last = from;
+
+        for (const auto& [t, c] : on) {
+            pieces.push_back({std::min(last, c), std::max(last, c), p});
+            last = c;
+            moved[c] = std::max(moved[c], std::fabs(cross(ab, node(c) - a)) / len);
+
+            if (poly.kind != CutKind::SheetEdge && owner[c] >= 0)
+                touch(p, c);
         }
+
+        pieces.push_back({std::min(last, to), std::max(last, to), p});
     }
 
     int node_of_half(int h) const {
@@ -651,27 +669,88 @@ private:
         p = std::move(kept);
     }
 
+    struct Groups { // connected lines
+        std::vector<Box> box;
+        std::vector<Pt> inside; // a point of the group
+        std::vector<int> rank;  // its first polyline
+        std::vector<int> parent;
+    };
+
+    struct Path { // the lines in the order they are cut, and the way of the tool
+        const std::vector<Pt>& pts;
+        Pt pen;
+        double travel;
+        std::vector<CutLine> lines;
+
+        void cut(std::vector<int> points, int source) {
+            travel += dist(pen, pts[points.front()]);
+            pen = pts[points.back()];
+            CutLine line;
+            line.points = std::move(points);
+            line.source = source;
+            lines.push_back(std::move(line));
+        }
+    };
+
     // Everything inside a closed part comes before the group that this part's border belongs to.
     std::vector<CutLine> arrange(
         std::vector<Trail>& trails, CutOrder order, CutReport& report
     ) const {
+        const Groups groups = groups_of(trails);
+        Box all;
+
+        for (const Box& b : groups.box) {
+            all.add({b.x0, b.y0});
+            all.add({b.x1, b.y1});
+        }
+
+        Path path{pts, {all.x0, all.y0},
+            report.travel, {}};
+
+        if (order == CutOrder::Input)
+            cut_part_by_part(trails, groups, path);
+        else
+            cut_shortest(trails, groups.parent, path);
+
+        report.travel = path.travel;
+
+        return std::move(path.lines);
+    }
+
+    // Numbers the groups from 0 and puts the number into the trails.
+    Groups groups_of(std::vector<Trail>& trails) const {
         std::map<int, int> number; // group key -> dense index
 
         for (Trail& t : trails)
             t.part = number.emplace(t.part, static_cast<int>(number.size())).first->second;
 
-        const int groups = static_cast<int>(number.size());
-        std::vector<Box> box(groups);
-        std::vector<Pt> inside(groups);
-        std::vector<int> rank(groups, std::numeric_limits<int>::max());
+        Groups groups;
+        groups.box.resize(number.size());
+        groups.inside.resize(number.size());
+        groups.rank.assign(number.size(), std::numeric_limits<int>::max());
 
         for (const Trail& t : trails) {
             for (const int i : t.nodes)
-                box[t.part].add(pts[i]);
+                groups.box[t.part].add(pts[i]);
 
-            inside[t.part] = pts[t.nodes[0]];
+            groups.inside[t.part] = pts[t.nodes[0]];
         }
 
+        const std::vector<int> group_of = group_of_polys(number);
+
+        for (size_t p = 0; p < polys.size(); p++)
+            if (group_of[p] >= 0) {
+                int& rank = groups.rank[group_of[p]];
+                rank = std::min(rank, static_cast<int>(p));
+            }
+
+        groups.parent = parents(group_of, groups.box, groups.inside);
+
+        return groups;
+    }
+
+    // -1 for a sheet, and for a part whose lines all lie on the sheet edge.
+    std::vector<int> group_of_polys(const std::map<int, int>& number) const {
         std::vector<int> group_of(polys.size(), -1);
         Joined joined(node_at.size());
 
@@ -682,84 +761,65 @@ private:
             if (polys[p].kind == CutKind::SheetEdge)
                 continue;
 
-            if (!touched[p])
+            if (!touched[p]) {
                 group_of[p] = number.at(static_cast<int>(node_at.size() + p));
-            else
-                for (const int n : node_of[p]) {
-                    const auto g = number.find(joined.root(n));
+                continue;
+            }
 
-                    if (g != number.end()) {
-                        group_of[p] = g->second;
-                        break;
-                    }
+            for (const int n : node_of[p]) {
+                const auto g = number.find(joined.root(n));
+
+                if (g != number.end()) {
+                    group_of[p] = g->second;
+                    break;
                 }
-
-            if (group_of[p] >= 0)
-                rank[group_of[p]] = std::min(rank[group_of[p]], static_cast<int>(p));
+            }
         }
 
-        const std::vector<int> parent = parents(group_of, box, inside);
-        std::vector<int> waiting(groups, 0);
+        return group_of;
+    }
 
-        for (const int g : parent)
-            if (g >= 0)
-                waiting[g]++;
-
-        std::vector<std::vector<int>> of_group(groups);
+    // In the order of the input, each part after what is inside it.
+    static void cut_part_by_part(std::vector<Trail>& trails, const Groups& groups, Path& path) {
+        const size_t count = groups.box.size();
+        std::vector<std::vector<int>> of_group(count);
 
         for (size_t t = 0; t < trails.size(); t++)
             of_group[trails[t].part].push_back(static_cast<int>(t));
 
-        std::vector<CutLine> lines;
-        Box all;
+        std::vector<int> by_rank(count);
+        std::iota(by_rank.begin(), by_rank.end(), 0);
+        std::sort(by_rank.begin(), by_rank.end(), [&](int a, int b) {
+            return groups.rank[a] > groups.rank[b];
+        });
+        std::vector<int> stack;
+        std::vector<std::vector<int>> children(count);
 
-        for (const Box& b : box) {
-            all.add({b.x0, b.y0});
-            all.add({b.x1, b.y1});
-        }
+        for (const int g : by_rank)
+            if (groups.parent[g] >= 0)
+                children[groups.parent[g]].push_back(g);
+            else
+                stack.push_back(g);
 
-        Pt pen{all.x0, all.y0};
-        const auto cut = [&](std::vector<int>&& points, int source) {
-            report.travel += dist(pen, pts[points.front()]);
-            pen = pts[points.back()];
-            CutLine line;
-            line.points = std::move(points);
-            line.source = source;
-            lines.push_back(std::move(line));
-        };
+        while (!stack.empty()) {
+            const int g = stack.back();
 
-        if (order == CutOrder::Input) { // part by part, each one after what is inside it
-            std::vector<int> by_rank(groups);
-            std::vector<int> stack;
-            std::iota(by_rank.begin(), by_rank.end(), 0);
-            std::sort(by_rank.begin(), by_rank.end(), [&](int a, int b) {
-                return rank[a] > rank[b];
-            });
-            std::vector<std::vector<int>> children(groups);
-
-            for (const int g : by_rank)
-                (parent[g] >= 0 ? children[parent[g]] : stack).push_back(g);
-
-            while (!stack.empty()) {
-                const int g = stack.back();
-
-                if (!children[g].empty()) {
-                    for (const int child : children[g])
-                        stack.push_back(child);
-
-                    children[g].clear();
-                    continue;
-                }
-
-                stack.pop_back();
-
-                for (const int t : of_group[g])
-                    cut(std::move(trails[t].nodes), trails[t].source);
+            if (!children[g].empty()) {
+                stack.insert(stack.end(), children[g].begin(), children[g].end());
+                children[g].clear();
+                continue;
             }
 
-            return lines;
-        }
+            stack.pop_back();
 
+            for (const int t : of_group[g])
+                path.cut(std::move(trails[t].nodes), trails[t].source);
+        }
+    }
+
+    void cut_shortest(
+        std::vector<Trail>& trails, const std::vector<int>& parent, Path& path
+    ) const {
         // Pieces are known by their nodes, the other lines get numbers of their own after them.
         std::vector<Pt> at(node_at.size());
         std::vector<int> input(node_at);
@@ -769,14 +829,14 @@ private:
 
         std::vector<OrderLine> open;
 
-        for (size_t t = 0; t < trails.size(); t++) {
-            OrderLine line{std::move(trails[t].all),
-                trails[t].closed,
-                trails[t].part,
-                trails[t].source};
+        for (Trail& t : trails) {
+            OrderLine line{std::move(t.all),
+                t.closed,
+                t.part,
+                t.source};
 
             if (line.nodes.empty()) {
-                for (const int i : trails[t].nodes) {
+                for (const int i : t.nodes) {
                     line.nodes.push_back(static_cast<int>(at.size()));
                     at.push_back(pts[i]);
                     input.push_back(i);
@@ -793,7 +853,7 @@ private:
                  at,
                  std::move(open),
                  parent,
-                 pen,
+                 path.pen,
                  share
              )
                  .run()) {
@@ -803,24 +863,17 @@ private:
             for (int& n : line.nodes)
                 n = input[n];
 
-            cut(std::move(line.nodes), line.source);
+            path.cut(std::move(line.nodes), line.source);
         }
-
-        return lines;
     }
 
-    // The group whose border lies closest around each group, or -1. A sweep over x finds the
-    // borders in question.
-    std::vector<int> parents(
-        const std::vector<int>& group_of, const std::vector<Box>& box, const std::vector<Pt>& inside
-    ) const {
-        std::vector<int> parent(box.size(), -1);
+    struct Ring {
+        Box box;
+        int poly;
+    };
 
-        struct Ring {
-            Box box;
-            int poly;
-        };
-
+    // The closed parts from left to right.
+    std::vector<Ring> sorted_rings(const std::vector<int>& group_of) const {
         std::vector<Ring> rings;
 
         for (size_t p = 0; p < polys.size(); p++) {
@@ -841,6 +894,17 @@ private:
 
             return a.poly < b.poly;
         });
+
+        return rings;
+    }
+
+    // The group whose border lies closest around each group, or -1. A sweep over x finds the
+    // borders in question.
+    std::vector<int> parents(
+        const std::vector<int>& group_of, const std::vector<Box>& box, const std::vector<Pt>& inside
+    ) const {
+        const std::vector<Ring> rings = sorted_rings(group_of);
+        std::vector<int> parent(box.size(), -1);
         std::vector<int> by_x(box.size());
         std::iota(by_x.begin(), by_x.end(), 0);
         std::sort(by_x.begin(), by_x.end(), [&](int a, int b) {
@@ -929,29 +993,21 @@ double cut_tolerance(const std::vector<Pt>& pts, const std::vector<Poly>& polys)
     return tolerance_for(sizes[sizes.size() / 2], far);
 }
 
-} // namespace
-
-std::vector<CutLine> cut_lines(
+// Fills pts with all input points; lines of one point are left out.
+std::vector<Poly> read_polys(
     int count,
     const int* sizes,
     const double* xy,
     const int* kinds,
-    const int* sheets,
-    double tolerance,
-    CutOrder order,
-    CutReport& report
+    std::vector<Pt>& pts
 ) {
-    report = CutReport();
-    std::vector<Pt> pts;
     std::vector<Poly> polys;
 
     for (int p = 0, i = 0; p < count; p++) {
-        int kind;
+        int kind = 0;
 
         if (kinds)
             kind = kinds[p];
-        else
-            kind = 0;
 
         if (sizes[p] < 0 || kind < 0 || kind > 3)
             throw std::invalid_argument("polyline");
@@ -972,39 +1028,53 @@ std::vector<CutLine> cut_lines(
             while (poly.at.size() > 1 && !(dist(pts[poly.at.back()], pts[poly.at[0]]) > 0))
                 poly.at.pop_back();
 
-        if (poly.at.size() < 2)
-            continue; // a point is no line
-
-        polys.push_back(std::move(poly));
+        if (poly.at.size() >= 2)
+            polys.push_back(std::move(poly));
     }
 
-    if (tolerance > 0)
-        report.tolerance = tolerance;
-    else
-        report.tolerance = cut_tolerance(pts, polys);
+    return polys;
+}
 
-    // sheet of every polyline
+bool is_sheet(const Poly& p) {
+    return p.kind == CutKind::SheetEdge || p.kind == CutKind::SheetArea;
+}
+
+// The boxes of the sheet outlines that lie in no other.
+std::vector<Box> outer_sheets(const std::vector<Poly>& polys, const std::vector<Box>& box) {
+    std::vector<Box> outer;
+
+    for (size_t p = 0; p < polys.size(); p++) {
+        if (!is_sheet(polys[p]))
+            continue;
+
+        bool inner = false;
+
+        for (size_t q = 0; q < polys.size() && !inner; q++)
+            inner = q != p && is_sheet(polys[q]) && box[q].holds(box[p]) &&
+                    (box[q].area() > box[p].area() || q < p);
+
+        if (!inner)
+            outer.push_back(box[p]);
+    }
+
+    return outer;
+}
+
+// sheets: of every input polyline, or null: the sheet outline around it, -1 without one. The parts
+// come first, then the edges of the sheet.
+std::map<int, std::vector<Poly>> sorted_by_sheet(
+    const std::vector<Poly>& polys, const std::vector<Pt>& pts, const int* sheets
+) {
     std::vector<Box> box(polys.size());
 
     for (size_t p = 0; p < polys.size(); p++)
         for (const int i : polys[p].at)
             box[p].add(pts[i]);
 
-    const auto is_sheet = [&](size_t p) {
-        return polys[p].kind == CutKind::SheetEdge || polys[p].kind == CutKind::SheetArea;
-    };
-    std::vector<int> outer; // sheet outlines that lie in no other
+    std::vector<Box> outer;
 
-    for (size_t p = 0; p < polys.size() && !sheets; p++) {
-        bool inner = false;
-
-        for (size_t q = 0; q < polys.size() && !inner && is_sheet(p); q++)
-            inner = q != p && is_sheet(q) && box[q].holds(box[p]) &&
-                    (box[q].area() > box[p].area() || q < p);
-
-        if (is_sheet(p) && !inner)
-            outer.push_back(static_cast<int>(p));
-    }
+    if (!sheets)
+        outer = outer_sheets(polys, box);
 
     std::map<int, std::vector<Poly>> by_sheet;
 
@@ -1012,37 +1082,68 @@ std::vector<CutLine> cut_lines(
         if (polys[p].kind == CutKind::SheetArea)
             continue;
 
-        int s;
+        int s = -1;
 
         if (sheets)
             s = sheets[polys[p].id];
-        else
-            s = -1;
 
         const Pt middle{(box[p].x0 + box[p].x1) / 2, (box[p].y0 + box[p].y1) / 2};
 
         for (size_t k = 0; k < outer.size() && s < 0; k++)
-            if (box[outer[k]].holds(middle))
+            if (outer[k].holds(middle))
                 s = static_cast<int>(k);
-
-        const size_t n = polys[p].at.size();
-
-        if (polys[p].kind != CutKind::SheetEdge) {
-            report.starts_before++;
-
-            for (int k = 0; k < polys[p].edges(); k++)
-                report.length_before += dist(pts[polys[p].at[k]], pts[polys[p].at[(k + 1) % n]]);
-        }
 
         by_sheet[s].push_back(polys[p]);
     }
 
-    std::vector<CutLine> lines;
-
-    for (auto& [sheet, group] : by_sheet) {
+    for (auto& [sheet, group] : by_sheet)
         std::stable_partition(group.begin(), group.end(), [](const Poly& p) {
             return p.kind != CutKind::SheetEdge;
         });
+
+    return by_sheet;
+}
+
+} // namespace
+
+std::vector<CutLine> cut_lines(
+    int count,
+    const int* sizes,
+    const double* xy,
+    const int* kinds,
+    const int* sheets,
+    double tolerance,
+    CutOrder order,
+    CutReport& report
+) {
+    report = CutReport();
+    std::vector<Pt> pts;
+    const std::vector<Poly> polys = read_polys(
+        count,
+        sizes,
+        xy,
+        kinds,
+        pts
+    );
+    report.tolerance = tolerance;
+
+    if (!(tolerance > 0))
+        report.tolerance = cut_tolerance(pts, polys);
+
+    for (const Poly& p : polys) {
+        if (is_sheet(p))
+            continue;
+
+        report.starts_before++;
+
+        for (int k = 0; k < p.edges(); k++)
+            report.length_before += dist(pts[p.at[k]], pts[p.at[(k + 1) % p.at.size()]]);
+    }
+
+    const std::map<int, std::vector<Poly>> by_sheet = sorted_by_sheet(polys, pts, sheets);
+    std::vector<CutLine> lines;
+
+    for (const auto& [sheet, group] : by_sheet) {
         SheetCut job(
             pts,
             group,

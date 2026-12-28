@@ -306,72 +306,27 @@ public:
     State fill(const std::vector<Pose>& kept, const std::vector<int>& pool, const Rule& rule) {
         cost_ = rule.cost;
 
-        if (held_ > 12000000) {
+        if (held_ > 12000000) { // about 200 MB
             turned_.clear();
             places_.clear();
             held_ = 0;
-        } // about 200 MB
-
-        State start;
-        start.left.assign(parts_.size(), 0);
-
-        for (int g : pool)
-            start.left[g]++;
-
-        for (const Pose& p : kept)
-            add(start, p);
-
-        if (rule.first >= 0 && kept.empty())
-            begin_with(start, rule.first);
-        else {
-            lean(start, nullptr);
-
-            for (const Pose& p : kept)
-                lean(start, &p);
         }
 
         std::vector<State> states;
-        states.push_back(std::move(start));
+        states.push_back(first_state(kept, pool, rule.first));
         State best = states[0];
 
         while (!states.empty() && !out()) {
-            std::vector<Choice> found;
-
-            for (size_t s = 0; s < states.size(); s++) {
-                std::vector<Choice> own;
-
-                for (size_t k = 0; k < states[s].open.size(); k++) {
-                    const Pose& p = states[s].open[k];
-                    own.push_back(
-                        {static_cast<int>(s),
-                            k,
-                            value(states[s], p),
-                            states[s].key + mix(p.name)}
-                    );
-                }
-
-                const size_t most = std::min<size_t>(own.size(), 60);
-                std::partial_sort(
-                    own.begin(),
-                    own.begin() + static_cast<long>(most),
-                    own.end(),
-                    before
-                );
-                found.insert(found.end(), own.begin(), own.begin() + static_cast<long>(most));
-            }
-
-            std::sort(found.begin(), found.end(), before);
-            std::vector<State> next;
-            std::unordered_set<std::uint64_t> seen;
-            int most;
+            size_t most = static_cast<size_t>(rule.beam);
 
             if (states[0].placed.empty())
-                most = std::max(2 * rule.beam, 24);
-            else
-                most = rule.beam;
+                most = static_cast<size_t>(std::max(2 * rule.beam, 24));
 
-            for (const Choice& c : found) {
-                if (static_cast<int>(next.size()) >= most || out())
+            std::vector<State> next;
+            std::unordered_set<std::uint64_t> seen;
+
+            for (const Choice& c : choices(states)) {
+                if (next.size() >= most || out())
                     break;
 
                 if (!seen.insert(c.key).second)
@@ -390,6 +345,61 @@ public:
         }
 
         return best;
+    }
+
+    State first_state(const std::vector<Pose>& kept, const std::vector<int>& pool, int first) {
+        State start;
+        start.left.assign(parts_.size(), 0);
+
+        for (int g : pool)
+            start.left[g]++;
+
+        for (const Pose& p : kept)
+            add(start, p);
+
+        if (first >= 0 && kept.empty()) {
+            begin_with(start, first);
+            return start;
+        }
+
+        lean(start, nullptr);
+
+        for (const Pose& p : kept)
+            lean(start, &p);
+
+        return start;
+    }
+
+    // The 60 best next steps of every state, the best of all first.
+    std::vector<Choice> choices(const std::vector<State>& states) {
+        std::vector<Choice> found;
+
+        for (size_t s = 0; s < states.size(); s++) {
+            std::vector<Choice> own;
+
+            for (size_t k = 0; k < states[s].open.size(); k++) {
+                const Pose& p = states[s].open[k];
+                own.push_back(
+                    {static_cast<int>(s),
+                        k,
+                        value(states[s], p),
+                        states[s].key + mix(p.name)}
+                );
+            }
+
+            const auto end = own.begin() + static_cast<long>(std::min<size_t>(own.size(), 60));
+            std::partial_sort(
+                own.begin(),
+                end,
+                own.end(),
+                before
+            );
+            found.insert(found.end(), own.begin(), end);
+        }
+
+        std::sort(found.begin(), found.end(), before);
+
+        return found;
     }
 
     static bool before(const Choice& a, const Choice& b) {
@@ -500,83 +510,7 @@ private:
             for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++)
                 p.perimeter += length(r[i] - r[j]);
 
-            std::vector<double> xy;
-
-            for (Vec v : r) {
-                xy.push_back(v.x);
-                xy.push_back(v.y);
-            }
-
-            const std::vector<unsigned char> free(r.size(), 0);
-            // Straight edges are guides as they are, short ones between them are round corners; a
-            // curve is straightened first.
-            double straight = 0;
-            double around = 0;
-
-            for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++) {
-                const double l = length(r[i] - r[j]);
-                around += l;
-
-                if (l >= 0.05 * size_)
-                    straight += l;
-            }
-
-            std::vector<int> keep(r.size());
-            std::iota(keep.begin(), keep.end(), 0);
-
-            if (straight < 0.7 * around)
-                keep = rdp_ring({static_cast<int>(r.size()), xy.data()}, 5e-4 * size_, free.data());
-
-            if (keep.size() < r.size())
-                p.bent = true;
-
-            std::vector<Edge> own;
-
-            if (keep.size() >= 3)
-                for (size_t i = 0, j = keep.size() - 1; i < keep.size(); j = i++)
-                    own.push_back(edge(r[keep[j]], r[keep[i]]));
-
-            const auto small = [&](const Edge& e) {
-                return e.len < 0.02 * size_;
-            };
-
-            if (std::count_if(own.begin(), own.end(), small) + 3 <= static_cast<long>(own.size())) {
-                const bool round = own.size() > 4 && std::any_of(own.begin(), own.end(), small);
-                own.erase(std::remove_if(own.begin(), own.end(), small), own.end());
-
-                if (round)
-                    for (size_t i = 0, j = own.size() - 1; i < own.size(); j = i++) {
-                        Edge& e = own[j];
-                        Edge& f = own[i]; // the corner between e and f
-                        const double turn = cross(e.dir, f.dir);
-
-                        if (std::fabs(turn) < 0.05)
-                            continue;
-
-                        const Vec corner = e.b + e.dir * (cross(f.a - e.b, f.dir) / turn);
-
-                        if (length(corner - e.b) < 0.03 * size_ &&
-                            length(corner - f.a) < 0.03 * size_)
-                            e.last = f.first = corner;
-                    }
-            }
-
-            // Of a curve edges from all around, of anything else the longest ones.
-            std::vector<int> order(own.size());
-            std::iota(order.begin(), order.end(), 0);
-
-            if (straight < 0.7 * around)
-                std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
-                    return bits(a) < bits(b);
-                });
-            else
-                std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
-                    return own[a].len > own[b].len;
-                });
-
-            for (size_t k = 0; k < order.size() && k < 8; k++)
-                own[order[k]].lean = true;
-
+            const std::vector<Edge> own = guides(r, p.bent);
             p.guide.insert(p.guide.end(), own.begin(), own.end());
         }
 
@@ -588,6 +522,97 @@ private:
         p.angles = free_angles(p);
 
         return p;
+    }
+
+    // The edges of a ring that others lie against. Straight edges as they are, short ones between
+    // them are round corners; a curve is straightened first. Sets bent when points were left out.
+    std::vector<Edge> guides(const std::vector<Vec>& r, bool& bent) const {
+        double straight = 0;
+        double around = 0;
+
+        for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++) {
+            const double l = length(r[i] - r[j]);
+            around += l;
+
+            if (l >= 0.05 * size_)
+                straight += l;
+        }
+
+        const bool curve = straight < 0.7 * around;
+        std::vector<int> keep(r.size());
+        std::iota(keep.begin(), keep.end(), 0);
+
+        if (curve)
+            keep = few_points(r);
+
+        if (keep.size() < r.size())
+            bent = true;
+
+        std::vector<Edge> own;
+
+        if (keep.size() >= 3)
+            for (size_t i = 0, j = keep.size() - 1; i < keep.size(); j = i++)
+                own.push_back(edge(r[keep[j]], r[keep[i]]));
+
+        drop_round_corners(own);
+        // of a curve edges from all around, of anything else the longest ones
+        std::vector<int> order(own.size());
+        std::iota(order.begin(), order.end(), 0);
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+            if (curve)
+                return bits(a) < bits(b);
+
+            return own[a].len > own[b].len;
+        });
+
+        for (size_t k = 0; k < order.size() && k < 8; k++)
+            own[order[k]].lean = true;
+
+        return own;
+    }
+
+    std::vector<int> few_points(const std::vector<Vec>& ring) const {
+        std::vector<double> xy;
+
+        for (Vec v : ring) {
+            xy.push_back(v.x);
+            xy.push_back(v.y);
+        }
+
+        const std::vector<unsigned char> free(ring.size(), 0);
+
+        return rdp_ring({static_cast<int>(ring.size()), xy.data()}, 5e-4 * size_, free.data());
+    }
+
+    // Leaves out the short edges when three others stay, and gives those the corner they meet in.
+    void drop_round_corners(std::vector<Edge>& own) const {
+        const auto small = [&](const Edge& e) {
+            return e.len < 0.02 * size_;
+        };
+        const long count = std::count_if(own.begin(), own.end(), small);
+
+        if (count + 3 > static_cast<long>(own.size()))
+            return;
+
+        const bool round = own.size() > 4 && count > 0;
+        own.erase(std::remove_if(own.begin(), own.end(), small), own.end());
+
+        if (!round)
+            return;
+
+        for (size_t i = 0, j = own.size() - 1; i < own.size(); j = i++) {
+            Edge& e = own[j];
+            Edge& f = own[i]; // the corner between e and f
+            const double turn = cross(e.dir, f.dir);
+
+            if (std::fabs(turn) < 0.05)
+                continue;
+
+            const Vec corner = e.b + e.dir * (cross(f.a - e.b, f.dir) / turn);
+
+            if (length(corner - e.b) < 0.03 * size_ && length(corner - f.a) < 0.03 * size_)
+                e.last = f.first = corner;
+        }
     }
 
     std::shared_ptr<const Turned> turned(int group, double angle, bool placed = false) {
@@ -1526,108 +1551,61 @@ public:
     // A layout with fewer copies left out than `best` or, when it has none, on fewer sheets; or
     // `best` itself.
     Layout run(Layout best, int least, int& rounds) {
-        Layout now = best;
-        const auto last = [&] {
-            return best.pool.empty() && static_cast<int>(best.sheets.size()) <= least;
-        };
-        const auto no_rest = [&] {
-            return best.sheets.size() < 2 || !filler_.rectangle();
-        };
+        least_ = least;
 
-        if (last() && no_rest())
+        if (last(best) && no_rest(best))
             return best;
 
-        if (now.pool.empty())
-            drop(now);
+        Tries t;
+        t.best = best;
+        t.now = std::move(best);
 
-        Layout all; // the same number of sheets, filled one after the other
+        if (t.now.pool.empty())
+            drop(t.now);
 
-        for (const Sheet& s : now.sheets)
-            for (const Pose& p : s.placed)
-                all.pool.push_back(p.part->group);
-
-        all.pool.insert(all.pool.end(), now.pool.begin(), now.pool.end());
-
-        if (last())
+        // on many different parts filling in turn takes long, on few it goes on with more care
+        if (last(t.best))
             filler_.share_more(REST_SEARCH / 3);
         else
-            filler_.share(
-                0.27
-            ); // on many different parts this takes long, on few it goes on with more care
+            filler_.share(0.27);
 
-        for (int beam = 12; beam <= 96 && !now.pool.empty() && !filler_.out(); beam *= 2) {
-            Layout own = all;
+        t.now = filled_in_turn(std::move(t.now));
 
-            for (size_t k = 0; k < now.sheets.size() && !own.pool.empty() && !filler_.out(); k++)
-                own.sheets.push_back(refill({}, own.pool, plain(beam)));
-
-            own.sheets.resize(now.sheets.size());
-
-            if (waiting(own) < waiting(now))
-                now = std::move(own);
-        }
-
-        if (last())
+        if (last(t.best))
             filler_.share_more(2 * REST_SEARCH / 3);
         else
             filler_.share(0.9); // the end is for the last sheet
 
-        Layout top = now; // the best with this number of sheets
-        double found = filler_.all_work();
+        keep_top(t);
+        const double copies = static_cast<double>(all_copies(t.now).size());
 
-        for (int idle = 0;; rounds++) {
-            while (now.pool.empty()) {
-                no_empty_sheet(now);
-                best = now;
+        for (;; rounds++) {
+            if (t.now.pool.empty() && !with_fewer_sheets(t))
+                return t.best;
 
-                if (last()) {
-                    if (no_rest())
-                        return best;
-
-                    filler_.share_more(REST_SEARCH);
-                }
-
-                drop(now);
-                top = now;
-                idle = 0;
-                found = filler_.all_work();
-            }
-
-            if (filler_.out() ||
-                filler_.all_work() - found > IDLE_WORK * std::min(filler_.most_work(), GROUP_WORK))
+            if (filler_.out() || filler_.all_work() - t.found >
+                                     IDLE_WORK * std::min(filler_.most_work(), GROUP_WORK))
                 break;
 
             rounds_ = rounds + 1;
-            filler_.extra += ROUND_WORK * static_cast<double>(now.sheets.size() + all.pool.size());
-            Layout next = change(now);
+            filler_.extra += ROUND_WORK * (static_cast<double>(t.now.sheets.size()) + copies);
+            Layout next = change(t.now);
 
             if (filler_.out())
                 break;
 
-            const double gain = waiting(now) - waiting(next);
-
-            if (gain >= 0 || chance() < std::exp(gain / (0.3 * mean_)))
-                now = std::move(next);
-
-            if (waiting(now) < waiting(top) - 1e-9) {
-                top = now;
-                idle = 0;
-                found = filler_.all_work();
-            } else if (++idle >= 40) {
-                now = top;
-                idle = 0;
-            }
+            go_on_with(std::move(next), t);
         }
 
-        no_empty_sheet(top);
+        no_empty_sheet(t.top);
 
-        if (top.pool.size() < best.pool.size())
-            return top;
+        if (t.top.pool.size() < t.best.pool.size())
+            return t.top;
 
-        if (best.pool.empty())
-            nearly = std::move(top);
+        if (t.best.pool.empty())
+            nearly = std::move(t.top);
 
-        return best;
+        return t.best;
     }
 
     Layout nearly; // one sheet fewer than the result, with little left waiting
@@ -1757,17 +1735,104 @@ private:
         return sheet(made.placed);
     }
 
+    struct Tries {
+        Layout best; // of all, with the fewest sheets
+        Layout now;
+        Layout top;       // the best with this number of sheets
+        int idle = 0;     // rounds since then
+        double found = 0; // the work done at that time
+    };
+
+    void keep_top(Tries& t) const {
+        t.top = t.now;
+        t.idle = 0;
+        t.found = filler_.all_work();
+    }
+
+    bool last(const Layout& l) const {
+        return l.pool.empty() && static_cast<int>(l.sheets.size()) <= least_;
+    }
+
+    bool no_rest(const Layout& l) const {
+        return l.sheets.size() < 2 || !filler_.rectangle();
+    }
+
+    static std::vector<int> all_copies(const Layout& l) {
+        std::vector<int> all;
+
+        for (const Sheet& s : l.sheets)
+            for (const Pose& p : s.placed)
+                all.push_back(p.part->group);
+
+        all.insert(all.end(), l.pool.begin(), l.pool.end());
+
+        return all;
+    }
+
+    // The same number of sheets filled one after the other, when that leaves less waiting.
+    Layout filled_in_turn(Layout now) {
+        const std::vector<int> all = all_copies(now);
+
+        for (int beam = 12; beam <= 96 && !now.pool.empty() && !filler_.out(); beam *= 2) {
+            Layout own;
+            own.pool = all;
+
+            for (size_t k = 0; k < now.sheets.size() && !own.pool.empty() && !filler_.out(); k++)
+                own.sheets.push_back(refill({}, own.pool, plain(beam)));
+
+            own.sheets.resize(now.sheets.size());
+
+            if (waiting(own) < waiting(now))
+                now = std::move(own);
+        }
+
+        return now;
+    }
+
+    // Every copy has a place: that is the best so far. Goes on with a sheet fewer; false when there
+    // is nothing more to gain.
+    bool with_fewer_sheets(Tries& t) {
+        while (t.now.pool.empty()) {
+            no_empty_sheet(t.now);
+            t.best = t.now;
+
+            if (last(t.best)) {
+                if (no_rest(t.best))
+                    return false;
+
+                filler_.share_more(REST_SEARCH);
+            }
+
+            drop(t.now);
+            keep_top(t);
+        }
+
+        return true;
+    }
+
+    // Takes the next layout when it is better, now and then also a worse one.
+    void go_on_with(Layout next, Tries& t) {
+        const double gain = waiting(t.now) - waiting(next);
+
+        if (gain >= 0 || chance() < std::exp(gain / (0.3 * mean_)))
+            t.now = std::move(next);
+
+        if (waiting(t.now) < waiting(t.top) - 1e-9) {
+            keep_top(t);
+        } else if (++t.idle >= 40) {
+            t.now = t.top;
+            t.idle = 0;
+        }
+    }
+
+    // One to three sheets are filled again.
     Layout change(const Layout& from) {
         Layout l = from;
-        const size_t n = l.sheets.size();
         Filler::Rule rule = plain(below(4) == 0 ? 32 : 10);
-        // large parts first, to a changing degree
-        double large;
+        double large = 0; // large parts first, to a changing degree
 
         if (chance() < 0.5)
             large = 0.25 * chance();
-        else
-            large = 0;
 
         double longest = 0;
 
@@ -1777,15 +1842,39 @@ private:
         for (size_t g = 0; g < rule.cost.size(); g++)
             rule.cost[g] = 0.1 + 0.2 * chance() - large * filler_.parts()[g].reach / longest;
 
+        const std::vector<size_t> chosen = some_sheets(l);
+
+        for (size_t s : chosen)
+            take_off(l, s, chosen.size() == 1);
+
+        for (size_t s : chosen) {
+            if (l.pool.empty() || filler_.out())
+                break;
+
+            rule.first = -1;
+
+            if (l.sheets[s].placed.empty()) {
+                const int longest_part = longest_of(l.pool);
+
+                if (!filler_.parts()[longest_part].angles.empty() && !(chance() < 0.4))
+                    rule.first = longest_part;
+            }
+
+            l.sheets[s] = refill(l.sheets[s].placed, l.pool, rule);
+        }
+
+        return l;
+    }
+
+    std::vector<size_t> some_sheets(const Layout& l) {
+        const size_t n = l.sheets.size();
         const double kind = chance();
-        size_t count;
+        size_t count = 3;
 
         if (kind < 0.25)
             count = 1;
         else if (kind < 0.75)
             count = 2;
-        else
-            count = 3;
 
         count = std::min(count, n);
         std::vector<size_t> chosen;
@@ -1801,52 +1890,43 @@ private:
                 chosen.push_back(a);
         }
 
-        for (size_t s : chosen) {
-            if (count == 1 && l.sheets[s].placed.size() > 1) { // of one sheet some parts stay
-                std::vector<Pose> kept;
-                const double stay = chance();
+        return chosen;
+    }
 
-                for (const Pose& p : l.sheets[s].placed)
-                    if (chance() < stay)
-                        kept.push_back(p);
-                    else
-                        l.pool.push_back(p.part->group);
+    // Puts the parts of a sheet into the pool. some: a few of them stay.
+    void take_off(Layout& l, size_t s, bool some) {
+        const std::vector<Pose> placed = std::move(l.sheets[s].placed);
+        std::vector<Pose> kept;
+        double stay = 0;
+        some = some && placed.size() > 1;
 
-                l.sheets[s] = sheet(kept);
-            } else {
-                for (const Pose& p : l.sheets[s].placed)
-                    l.pool.push_back(p.part->group);
+        if (some)
+            stay = chance();
 
-                l.sheets[s] = {};
-            }
-        }
+        for (const Pose& p : placed)
+            if (some && chance() < stay)
+                kept.push_back(p);
+            else
+                l.pool.push_back(p.part->group);
 
-        for (size_t s : chosen) {
-            if (l.pool.empty() || filler_.out())
-                break;
+        l.sheets[s] = sheet(std::move(kept));
+    }
 
-            int first = -1;
+    int longest_of(const std::vector<int>& pool) const {
+        int first = -1;
 
-            if (l.sheets[s].placed.empty()) {
-                for (int g : l.pool)
-                    if (first < 0 || filler_.parts()[g].reach > filler_.parts()[first].reach)
-                        first = g;
+        for (int g : pool)
+            if (first < 0 || filler_.parts()[g].reach > filler_.parts()[first].reach)
+                first = g;
 
-                if (filler_.parts()[first].angles.empty() || chance() < 0.4)
-                    first = -1;
-            }
-
-            rule.first = first;
-            l.sheets[s] = refill(l.sheets[s].placed, l.pool, rule);
-        }
-
-        return l;
+        return first;
     }
 
     Filler& filler_;
     const SheetFill& other_;
     std::mt19937_64 random_;
     double mean_ = 1;
+    int least_ = 0; // no layout needs fewer sheets
     double own_work_ = 0;
     double other_work_ = 0;
     int rounds_ = 0;
