@@ -658,130 +658,141 @@ inline std::vector<PartKey> parts_contained_in(const Layout& layout, PartKey pk_
     return out;
 }
 
-inline void perturb_layout(Relaxer& relaxer, const ExplorationConfig& config) {
-    if (relaxer.prob.layout.placed_parts.size() < 2)
-        return;
+// The parts with the largest hulls: those that hold the first share (percentile of the config) of the
+// hull area of all.
+inline std::vector<PartKey> large_parts(const StripProblem& problem, f32 share) {
+    std::vector<std::pair<f32, usize>> hulls; // area, copies
+    f32 total = 0.0f;
 
-    f32 total_ch = 0.0f;
+    for (const std::pair<Part, usize>& entry : problem.instance.parts) {
+        const f32 area = entry.first.collision_shape->surrogate_ref().convex_hull_area;
+        hulls.emplace_back(area, entry.second);
+        total += area * (f32)entry.second;
+    }
 
-    for (auto& [part, qty] : relaxer.prob.instance.parts)
-        total_ch += part.collision_shape->surrogate_ref().convex_hull_area * (f32)qty;
+    std::stable_sort(
+        hulls.begin(), hulls.end(),
+        [](const std::pair<f32, usize>& a, const std::pair<f32, usize>& b) {
+            return a.first > b.first;
+        }
+    );
+    f32 sum = 0.0f;
+    f32 least = 0.0f;
 
-    f32 cutoff_threshold_area = total_ch * config.large_item_ch_area_cutoff_percentile;
+    for (const std::pair<f32, usize>& hull : hulls) {
+        sum += hull.first * (f32)hull.second;
 
-    std::vector<std::pair<const Part*, usize>> sorted;
-
-    for (auto& [part, qty] : relaxer.prob.instance.parts)
-        sorted.emplace_back(&part, qty);
-
-    std::stable_sort(sorted.begin(), sorted.end(), [](const auto& a, const auto& b) {
-        return a.first->collision_shape->surrogate_ref().convex_hull_area >
-               b.first->collision_shape->surrogate_ref().convex_hull_area;
-    });
-    f32 cumulative = 0.0f;
-    f32 ch_area_cutoff = 0.0f;
-
-    for (auto& [part, qty] : sorted) {
-        f32 a = part->collision_shape->surrogate_ref().convex_hull_area;
-        cumulative += a * (f32)qty;
-
-        if (cumulative > cutoff_threshold_area) {
-            ch_area_cutoff = a;
+        if (sum > total * share) {
+            least = hull.first;
             break;
         }
     }
 
     std::vector<PartKey> large;
-    relaxer.prob.layout.placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
-        if (pi.shape->surrogate_ref().convex_hull_area >= ch_area_cutoff)
+    problem.layout.placed_parts.for_each([&](PartKey pk, const PlacedPart& placed) {
+        if (placed.shape->surrogate_ref().convex_hull_area >= least)
             large.push_back(pk);
     });
+
+    return large;
+}
+
+// The other part of a swap: a large one that differs by 1 % in area and diameter, else any.
+inline std::optional<PartKey> swap_partner(
+    Relaxer& relaxer, const std::vector<PartKey>& large, PartKey first
+) {
+    const Layout& layout = relaxer.prob.layout;
+    const Polygon& shape = *layout.placed_parts[first].shape;
+    std::vector<PartKey> candidates;
+
+    for (PartKey pk : large) {
+        const Polygon& other = *layout.placed_parts[pk].shape;
+
+        if (std::fabs(other.area - shape.area) > shape.area * 0.01f &&
+            std::fabs(other.diameter - shape.diameter) > shape.diameter * 0.01f)
+            candidates.push_back(pk);
+    }
+
+    if (candidates.empty())
+        layout.placed_parts.for_each([&](PartKey pk, const PlacedPart&) {
+            if (!(pk == first))
+                candidates.push_back(pk);
+        });
+
+    if (candidates.empty())
+        return std::nullopt;
+
+    return relaxer.rng.choose(candidates);
+}
+
+// The parts within the outline of `host`, which came from `before`, go to where it was.
+inline void send_contained_back(
+    Relaxer& relaxer,
+    PartKey host,
+    const RigidTransform& before,
+    const RigidTransform& now,
+    PartKey partner
+) {
+    const AffineTransform way = now.compose().inverse().transform(before.compose());
+
+    for (PartKey pk : parts_contained_in(relaxer.prob.layout, host)) {
+        if (pk == partner)
+            continue;
+
+        const PlacedPart& placed = relaxer.prob.layout.placed_parts[pk];
+        const RigidTransform place = placed.d_transf.compose().transform(way).decompose();
+        relaxer.relocate_part(
+            pk,
+            convert_sample_to_closest_feasible(place, relaxer.prob.instance.part(placed.part_id))
+        );
+    }
+}
+
+inline void perturb_layout(Relaxer& relaxer, const ExplorationConfig& config) {
+    if (relaxer.prob.layout.placed_parts.size() < 2)
+        return;
+
+    const std::vector<PartKey> large =
+        large_parts(relaxer.prob, config.large_item_ch_area_cutoff_percentile);
 
     if (large.empty())
         return;
 
-    PartKey pk1 = relaxer.rng.choose(large);
-    const PlacedPart* pi1 = &relaxer.prob.layout.placed_parts[pk1];
+    const PartKey first = relaxer.rng.choose(large);
+    const std::optional<PartKey> second = swap_partner(relaxer, large, first);
 
-    // second part: large, different enough; fallback to any other placed part
-    std::vector<PartKey> candidates2;
+    if (!second)
+        return;
 
-    for (PartKey pk : large) {
-        const PlacedPart& pi = relaxer.prob.layout.placed_parts[pk];
-        bool diff_area = std::fabs(pi.shape->area - pi1->shape->area) > pi1->shape->area * 0.01f;
-        bool diff_diam =
-            std::fabs(pi.shape->diameter - pi1->shape->diameter) > pi1->shape->diameter * 0.01f;
-
-        if (diff_area && diff_diam)
-            candidates2.push_back(pk);
-    }
-
-    PartKey pk2;
-
-    if (!candidates2.empty())
-        pk2 = relaxer.rng.choose(candidates2);
-    else {
-        std::vector<PartKey> others;
-        relaxer.prob.layout.placed_parts.for_each([&](PartKey pk, const PlacedPart&) {
-            if (!(pk == pk1))
-                others.push_back(pk);
-        });
-
-        if (others.empty())
-            return;
-
-        pk2 = relaxer.rng.choose(others);
-    }
-
-    const PlacedPart* pi2 = &relaxer.prob.layout.placed_parts[pk2];
-
-    RigidTransform dt1_old = pi1->d_transf;
-    RigidTransform dt2_old = pi2->d_transf;
-    usize id1 = pi1->part_id;
-    usize id2 = pi2->part_id;
+    const PlacedPart& placed1 = relaxer.prob.layout.placed_parts[first];
+    const PlacedPart& placed2 = relaxer.prob.layout.placed_parts[*second];
 
     if (g_expl_trace)
-        std::cerr << "[TRACE] perturb swap p" << id1 << " <-> p" << id2
+        std::cerr << "[TRACE] perturb swap p" << placed1.part_id << " <-> p" << placed2.part_id
                   << " (n_large=" << large.size() << ")\n";
 
-    RigidTransform dt1_new =
-        convert_sample_to_closest_feasible(dt2_old, relaxer.prob.instance.part(id1));
-    RigidTransform dt2_new =
-        convert_sample_to_closest_feasible(dt1_old, relaxer.prob.instance.part(id2));
-
-    PartKey npk1 = relaxer.relocate_part(pk1, dt1_new);
-    PartKey npk2 = relaxer.relocate_part(pk2, dt2_new);
-
-    {
-        AffineTransform conv = dt1_new.compose().inverse().transform(dt1_old.compose());
-
-        for (PartKey c1 : parts_contained_in(relaxer.prob.layout, npk1)) {
-            if (c1 == npk2)
-                continue;
-
-            const PlacedPart& c1_pi = relaxer.prob.layout.placed_parts[c1];
-            RigidTransform nd = c1_pi.d_transf.compose().transform(conv).decompose();
-            relaxer.relocate_part(
-                c1,
-                convert_sample_to_closest_feasible(nd, relaxer.prob.instance.part(c1_pi.part_id))
-            );
-        }
-    }
-    {
-        AffineTransform conv = dt2_new.compose().inverse().transform(dt2_old.compose());
-
-        for (PartKey c2 : parts_contained_in(relaxer.prob.layout, npk2)) {
-            if (c2 == npk1)
-                continue;
-
-            const PlacedPart& c2_pi = relaxer.prob.layout.placed_parts[c2];
-            RigidTransform nd = c2_pi.d_transf.compose().transform(conv).decompose();
-            relaxer.relocate_part(
-                c2,
-                convert_sample_to_closest_feasible(nd, relaxer.prob.instance.part(c2_pi.part_id))
-            );
-        }
-    }
+    const RigidTransform before1 = placed1.d_transf;
+    const RigidTransform before2 = placed2.d_transf;
+    const RigidTransform now1 =
+        convert_sample_to_closest_feasible(before2, relaxer.prob.instance.part(placed1.part_id));
+    const RigidTransform now2 =
+        convert_sample_to_closest_feasible(before1, relaxer.prob.instance.part(placed2.part_id));
+    const PartKey new1 = relaxer.relocate_part(first, now1);
+    const PartKey new2 = relaxer.relocate_part(*second, now2);
+    send_contained_back(
+        relaxer,
+        new1,
+        before1,
+        now1,
+        new2
+    );
+    send_contained_back(
+        relaxer,
+        new2,
+        before2,
+        now2,
+        new1
+    );
 }
 
 // ===================== conservative minimum strip width (sparrow PR #162) =====================
@@ -891,6 +902,203 @@ inline bool min_width_stop(f32 next, f32 cur, f32 lb) {
 }
 
 // ===================== exploration_phase (explore.rs : Algorithm 12) =====================
+// One call of exploration_phase: a strip that gets narrower step by step.
+class Exploration {
+    static constexpr int MOST_HALVINGS = 6;
+
+    const StripInstance& instance;
+    Relaxer& relaxer;
+    SolutionListener& listener;
+    const Terminator& terminator;
+    const ExplorationConfig& config;
+    const f32 least_width; // no layout can be narrower, 0 when off
+    f32 width;
+    f32 best_width;
+    // g_expl_bisect: the step grows after a success and is halved after a failure, up to
+    // MOST_HALVINGS times from the best layout, before the layout is disturbed. Off: always
+    // shrink_step.
+    f32 step;
+    int halvings = 0;
+    // Above the width g_coarse_above: begin with a large step and halve it after every failure down
+    // to the normal one. Dunnock (arXiv:2612.29492) goes from 4 % to 0.2 %; Umetani & Murakami
+    // (arXiv:2104.04525) shrink 2 % on success. sparrow's 0.1 % is meant for runs of 20 minutes.
+    bool coarse;
+    std::vector<StripSolution> feasible;
+    std::vector<std::pair<StripSolution, f32>> pool; // layouts with overlap, the least first
+
+public:
+    Exploration(
+        const StripInstance& strip_instance,
+        Relaxer& strip_relaxer,
+        SolutionListener& solution_listener,
+        const Terminator& end,
+        const ExplorationConfig& exploration
+    )
+        : instance(strip_instance),
+          relaxer(strip_relaxer),
+          listener(solution_listener),
+          terminator(end),
+          config(exploration),
+          least_width(strip_min_width_bound(strip_instance, strip_relaxer.prob.strip.fixed_height)),
+          width(strip_relaxer.prob.strip_width()),
+          best_width(width),
+          step(exploration.shrink_step),
+          coarse(g_coarse_above > 0.0f && width > g_coarse_above),
+          feasible{strip_relaxer.prob.save()} {
+        if (coarse)
+            step = COARSE_STEP;
+    }
+
+    // All layouts without overlap, the narrowest last.
+    std::vector<StripSolution> run() {
+        listener.report(ReportType::ExplFeas, feasible[0], instance);
+
+        while (!terminator.kill()) {
+            const std::pair<StripSolution, OverlapSnapshot> found =
+                relaxer.relax(terminator, listener);
+            const f32 loss = found.second.get_total_loss();
+
+            if (g_expl_trace)
+                trace_state(loss == 0.0f ? "EXPL feasible" : "EXPL infeasible", relaxer);
+
+            bool goes_on;
+
+            if (loss == 0.0f)
+                goes_on = after_success(found.first);
+            else
+                goes_on = after_failure(found.first, loss);
+
+            if (!goes_on)
+                break;
+        }
+
+        return std::move(feasible);
+    }
+
+private:
+    bool after_success(const StripSolution& layout) {
+        if (width < best_width)
+            keep(layout);
+
+        if (g_expl_bisect && !coarse) {
+            step = std::min(config.shrink_step, step * 2.0f);
+            halvings = 0;
+        }
+
+        if (narrow_enough(width))
+            return false;
+
+        if (coarse && width <= g_coarse_above)
+            end_coarse_steps();
+
+        f32 next = width * (1.0f - step);
+
+        if (coarse)
+            next = std::max(next, g_coarse_above);
+
+        // NP_EXPL_TARGET: not past the width the caller needs (that of the sheet): one step beyond
+        // it the search would fight a strip that is tighter than asked for.
+        if (g_expl_target > 0.0f && width > g_expl_target && next < g_expl_target)
+            next = g_expl_target;
+
+        if (min_width_stop(next, width, least_width)) {
+            if (g_expl_trace)
+                std::cerr << "[TRACE] EXPL min-width stop: next " << std::fixed
+                          << std::setprecision(3) << next << " lb " << least_width << "\n";
+
+            return false;
+        }
+
+        shrink_to(next);
+        pool.clear();
+
+        return true;
+    }
+
+    void keep(const StripSolution& layout) {
+        best_width = width;
+        feasible.push_back(layout);
+        listener.report(ReportType::ExplFeas, layout, instance);
+
+        if (g_verbose)
+            std::cerr << "[EXPL] feasible width " << std::fixed << std::setprecision(3) << width
+                      << " dens " << std::setprecision(2) << relaxer.prob.density() * 100.0
+                      << "%\n";
+    }
+
+    void shrink_to(f32 next) {
+        relaxer.change_strip_width(next, std::nullopt);
+        width = next;
+    }
+
+    void end_coarse_steps() {
+        coarse = false;
+        step = config.shrink_step;
+    }
+
+    bool after_failure(const StripSolution& layout, f32 loss) {
+        listener.report(ReportType::ExplInfeas, layout, instance);
+        const std::vector<std::pair<StripSolution, f32>>::iterator place = std::lower_bound(
+            pool.begin(),
+            pool.end(),
+            loss, [](const std::pair<StripSolution, f32>& entry, f32 value) {
+                return entry.second < value;
+            }
+        );
+        pool.insert(place, {layout, loss});
+
+        if (config.max_conseq_failed_attempts && pool.size() >= *config.max_conseq_failed_attempts)
+            return false;
+
+        if (coarse) {
+            pool.clear();
+            step *= 0.5f;
+
+            if (step <= config.shrink_step)
+                end_coarse_steps();
+
+            return retry_from_best();
+        }
+
+        if (g_expl_bisect && halvings < MOST_HALVINGS) {
+            halvings++;
+            step *= 0.5f;
+
+            return retry_from_best();
+        }
+
+        if (g_expl_bisect) {
+            step = config.shrink_step;
+            halvings = 0;
+        }
+
+        perturb_one_of_pool();
+
+        return true;
+    }
+
+    // Nearer to the best width the search is more likely to end without overlap.
+    bool retry_from_best() {
+        relaxer.rollback(feasible.back(), nullptr);
+        const f32 next = best_width * (1.0f - step);
+
+        if (min_width_stop(next, best_width, least_width))
+            return false;
+
+        shrink_to(next);
+
+        return true;
+    }
+
+    void perturb_one_of_pool() {
+        const f32 sample = std::min(
+            std::fabs(config.solution_pool_distribution_stddev * relaxer.rng.gen_normal()), 0.999f
+        );
+        relaxer.rollback(pool[(usize)(sample * (f32)pool.size())].first, nullptr);
+        perturb_layout(relaxer, config);
+    }
+};
+
 inline std::vector<StripSolution> exploration_phase(
     const StripInstance& instance,
     Relaxer& relaxer,
@@ -898,156 +1106,14 @@ inline std::vector<StripSolution> exploration_phase(
     const Terminator& term,
     const ExplorationConfig& config
 ) {
-    f32 current_width = relaxer.prob.strip_width();
-    f32 best_width = current_width;
-    const f32 min_w_lb =
-        strip_min_width_bound(instance, relaxer.prob.strip.fixed_height); // 0 when off
-    std::vector<StripSolution> feasible_sols{relaxer.prob.save()};
-    listener.report(ReportType::ExplFeas, feasible_sols[0], instance);
-
-    std::vector<std::pair<StripSolution, f32>> infeas_pool;
-
-    // g_expl_bisect: the step grows after a success and is halved after a failure, up to BISECT_K
-    // times from the best layout, before the layout is disturbed. Off: always shrink_step.
-    f32 cur_step = config.shrink_step;
-    // Above the width g_coarse_above: begin with a large step and halve it after every failure down
-    // to
-    // the normal one. Dunnock (arXiv:2612.29492) goes from 4 % to 0.2 %; Umetani & Murakami
-    // (arXiv:2104.04525) shrink 2 % on success. sparrow's 0.1 % is meant for runs of 20 minutes.
-    bool coarse = g_coarse_above > 0.0f && current_width > g_coarse_above;
-
-    if (coarse)
-        cur_step = COARSE_STEP;
-
-    int halvings = 0;
-    const int BISECT_K = 6;
-
-    while (!term.kill()) {
-        std::pair<StripSolution, OverlapSnapshot> local_best = relaxer.relax(term, listener);
-        f32 total_loss = local_best.second.get_total_loss();
-
-        if (g_expl_trace)
-            trace_state(total_loss == 0.0f ? "EXPL feasible" : "EXPL infeasible", relaxer);
-
-        if (total_loss == 0.0f) {
-            if (current_width < best_width) {
-                best_width = current_width;
-                feasible_sols.push_back(local_best.first);
-                listener.report(ReportType::ExplFeas, local_best.first, instance);
-
-                if (g_verbose)
-                    std::cerr << "[EXPL] feasible width " << std::fixed << std::setprecision(3)
-                              << current_width << " dens " << std::fixed << std::setprecision(2)
-                              << relaxer.prob.density() * 100.0 << "%\n";
-            }
-
-            if (g_expl_bisect && !coarse) {
-                cur_step = std::min(config.shrink_step, cur_step * 2.0f);
-                halvings = 0;
-            }
-
-            if (narrow_enough(current_width))
-                return feasible_sols;
-
-            if (coarse && current_width <= g_coarse_above) {
-                coarse = false;
-                cur_step = config.shrink_step;
-            }
-
-            f32 next_width = current_width * (1.0f - cur_step);
-
-            if (coarse)
-                next_width = std::max(next_width, g_coarse_above);
-
-            // NP_EXPL_TARGET: never step PAST the width the caller needs (the sheet width): a flat
-            // 0.1% step from just above it overshoots by up to one step and then fights an
-            // over-tight wall.
-            if (g_expl_target > 0.0f && current_width > g_expl_target && next_width < g_expl_target)
-                next_width = g_expl_target;
-
-            if (min_width_stop(
-                    next_width, current_width, min_w_lb
-                )) { // NP_MIN_WIDTH_STOP: provably futile
-                if (g_expl_trace)
-                    std::cerr << "[TRACE] EXPL min-width stop: next " << std::fixed
-                              << std::setprecision(3) << next_width << " lb " << std::fixed
-                              << std::setprecision(3) << min_w_lb << "\n";
-
-                break;
-            }
-
-            relaxer.change_strip_width(next_width, std::nullopt);
-            current_width = next_width;
-            infeas_pool.clear();
-        } else {
-            listener.report(ReportType::ExplInfeas, local_best.first, instance);
-            // insert sorted by ascending loss
-            auto pos = std::lower_bound(
-                infeas_pool.begin(),
-                infeas_pool.end(),
-                total_loss, [](const std::pair<StripSolution, f32>& e, f32 v) {
-                    return e.second < v;
-                }
-            );
-            infeas_pool.insert(pos, {local_best.first, total_loss});
-
-            usize cap =
-                config.max_conseq_failed_attempts.value_or(std::numeric_limits<usize>::max());
-
-            if (infeas_pool.size() >= cap)
-                break;
-
-            if (coarse) {
-                // failed at a coarse step: halve it and retry from the best feasible layout
-                infeas_pool.clear();
-                cur_step *= 0.5f;
-
-                if (cur_step <= config.shrink_step) {
-                    cur_step = config.shrink_step;
-                    coarse = false;
-                }
-
-                relaxer.rollback(feasible_sols.back(), nullptr);
-                f32 next_width = best_width * (1.0f - cur_step);
-
-                if (min_width_stop(next_width, best_width, min_w_lb))
-                    break;
-
-                relaxer.change_strip_width(next_width, std::nullopt);
-                current_width = next_width;
-            } else if (g_expl_bisect && halvings < BISECT_K && !feasible_sols.empty()) {
-                // bisect the wall: halve the step and relax the BEST feasible layout at a width
-                // between the last failure and best_width (closer to best_width => more likely to
-                // re-converge). No perturb.
-                halvings++;
-                cur_step *= 0.5f;
-                relaxer.rollback(feasible_sols.back(), nullptr);
-                f32 next_width = best_width * (1.0f - cur_step);
-
-                if (min_width_stop(next_width, best_width, min_w_lb))
-                    break; // NP_MIN_WIDTH_STOP
-
-                relaxer.change_strip_width(next_width, std::nullopt);
-                current_width = next_width;
-            } else {
-                if (g_expl_bisect) {
-                    cur_step = config.shrink_step;
-                    halvings = 0;
-                } // wall resolved -> resume normal exploration
-
-                f32 sample = std::min(
-                    std::fabs(config.solution_pool_distribution_stddev * relaxer.rng.gen_normal()),
-                    0.999f
-                );
-                usize idx = (usize)(sample * (f32)infeas_pool.size());
-                const StripSolution& selected = infeas_pool[idx].first;
-                relaxer.rollback(selected, nullptr);
-                perturb_layout(relaxer, config);
-            }
-        }
-    }
-
-    return feasible_sols;
+    return Exploration(
+        instance,
+        relaxer,
+        listener,
+        term,
+        config
+    )
+        .run();
 }
 
 // ===================== compression_phase (compress.rs : Algorithm 13) =====================
