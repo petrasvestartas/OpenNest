@@ -16,8 +16,6 @@ Type `OpenNest` in Rhino. Pick the sheets, press Enter (or only Enter, then type
 
 ## What you can pick
 
-Anything else, such as solids with pockets, meshes or loose lines: run `OpenNestPrepare` first, see [Prepare](../components/prepare.md).
-
 | You pick | You get |
 | --- | --- |
 | Planar surface, SubD or extrusion | A part. Its trimmed inner loops are holes. |
@@ -26,70 +24,63 @@ Anything else, such as solids with pockets, meshes or loose lines: run `OpenNest
 | Closed curve | A part without holes |
 | Anything inside a part: curves, text, hatches, points | Moves with the part |
 
+Anything else, such as solids with pockets, meshes or loose lines: run `OpenNestPrepare` first, see [Prepare](../components/prepare.md).
+
 Sheets are picked first. A sheet given by its size is placed below everything in the file. The holes of a sheet surface stay empty. If the parts do not fit, more sheets are added on the right; with Collision not when **Fit** is OneSheet.
 
 ## Options
 
-The values stay for the Rhino session. These options work with every engine:
+The values stay for the Rhino session. Lengths are in model units.
 
 | Option | Default | Description |
 | --- | --- | --- |
+| **Rotations** | 0 | 0 = free. n = every part only turns by steps of 360/n degrees: 1 = not turned, 2 = half turns, 4 = quarter turns. |
+| **Spacing** | 0 | Gap between parts. |
+| **Margin** | -1 | Distance to the sheet edge. -1 = the same as **Spacing**, 0 = parts may touch the edge. |
+| **ElementHoles** | Fill | Small parts go into the holes of larger ones. Off = holes stay empty. |
+| **Seed** | 30 | Collision and Constructive: 100. Another number gives another layout, the same number the same one. |
+| **FewerSheets** | Yes | With few parts per sheet: a search after the solve tries which parts share a sheet. About 30 seconds more, at most 90. |
+| **Kerf** | 0 | Full width of the cut. The gap is then at least that wide. See [Kerf](../components/sheets_and_clearance.md#kerf). |
+| **Grain** | Off | On: parts lie along the grain of the sheets, **Rotations** does not count. **PartGrain** and **SheetGrain**: directions as drawn, in degrees from X. **NotOpposite**: no half turns. See [Grain](../components/sheets_and_clearance.md#grain). |
 | **Labels** | Off | On: the name or number of the part on every part. |
 | **Rest** | Off | On: what is left of every sheet is drawn, for the next job. |
-| **FewerSheets** | Yes | For equal sheets that hold up to about 13 parts each, or 30 without waste: a search after the solve tries which parts share a sheet. About 30 seconds more, at most 90. |
-| **LaserLayers** | Off | On: the result lies on two layers, one to cut and one to engrave. See [Layers for a laser](#layers-for-a-laser). |
-| **Kerf** | 0 | Full width of the cut (model units). **Spacing** is then at least the kerf, **Margin** at least half of it. With **LaserLayers** the cut layer holds the tool path. See [Kerf](../components/sheets_and_clearance.md#kerf). |
-| **Grain** | Off | On: all parts lie with their grain along that of the sheets. **PartGrain** and **SheetGrain** are the directions as drawn, in degrees from X; **NotOpposite** forbids half turns. **Rotations** does not count then. See [Grain](../components/sheets_and_clearance.md#grain). |
-| **ReplaceLast** | Off | On: the objects of the last result are removed when the new one is drawn. Your own objects, copies you made, `opennest_rest` and what you picked for this run stay. |
-| **Unroll** | Off | NotPlates: polysurfaces that are not flat plates of one thickness are laid flat. All: also solids that could be plates, such as a closed box. |
+| **LaserLayers** | Off | On: one layer to cut, one to engrave. See [Layers for a laser](#layers-for-a-laser). |
+| **ReplaceLast** | Off | On: the new result takes the place of the last one. Your own objects and `opennest_rest` stay. |
+| **Unroll** | Off | NotPlates: polysurfaces that are no flat plates are laid flat. All: also solids that could be plates, such as a closed box. |
 
-### NFP, the engine of OpenNest2
+### OpenNest
 
 | Option | Default | Description |
 | --- | --- | --- |
-| **Rotations** | 0 | 0 = any angle the solver finds. n = every part only turns by steps of 360/n degrees: 1 = not turned, 2 = along the grain, 4 = quarter turns. For a limit per part use the Grasshopper component [Geometry](../components/geometry.md). |
-| **Placement** | Gravity | How parts are pulled together. Box: smallest bounding rectangle. Gravity: compact towards one side. Squeeze: smallest convex hull. BottomLeft: every part as far left as possible, then as low as possible. |
-| **Spacing** | 0 | Gap kept between placed parts (model units). |
-| **Margin** | -1 | Distance to the sheet edge (model units). -1 = the same as **Spacing**, 0 = parts may touch the edge. |
-| **Seed** | 30 | Random seed (same seed = same result). |
-| **Iterations** | 10 | GA generations to evolve — the result tightens each generation. |
-| **Mutation** | 10 | GA mutation rate. |
-| **Population** | 10 | GA population size. |
+| **Placement** | Gravity | How parts are pulled together: Box (smallest rectangle), Gravity (to one side), Squeeze (smallest convex hull), BottomLeft (left, then low). |
+| **Iterations** | 10 | More = tighter and slower. |
+| **Population** | 10 | Layouts tried in each iteration. |
+| **Mutation** | 10 | Chance of a change, in percent. |
 | **AllRotations** | Yes | Compare up to 12 angles at every placement; with **Rotations** n only those n. |
-| **InputOrder** | Off | Off / Loose / Strict: whether the parts keep the order in which you picked them. See [Nest in a given order](../components/fixed_order.md). |
+| **InputOrder** | Off | Loose or Strict: keep the order in which you picked the parts. See [Nest in a given order](../components/fixed_order.md). |
 | **AnySheetOrder** | No | Yes: the largest sheets first are tried as well. |
-| **ElementHoles** | Fill | Nest smaller parts **into** larger parts' holes (Off / Fill). |
 
 ### Collision
 
 | Option | Default | Description |
 | --- | --- | --- |
-| **Rotations** | 0 | 0 = any angle. n = every part only turns by steps of 360/n degrees, 1 = not turned. |
-| **Spacing** | 0 | Gap kept between placed parts (model units). The same value as for NFP. |
-| **Margin** | -1 | Distance to the sheet edge (model units). -1 = the same as **Spacing**, 0 = parts may touch the edge. The same value as for NFP. |
-| **Seed** | 100 | Random seed; change it if a run spills to a second sheet. |
-| **Starts** | 1 | Multi‑start: run this many seeds and keep the densest. |
-| **Iterations** | 4000 | Relaxation rounds; higher packs tighter but is slower. |
-| **Poles** | 48 | Inscribed circles per part for collision tests; more = cleaner pack, slower. |
-| **ElementHoles** | Fill | Nest small parts into larger parts' holes (Off / Fill / FillFirst). |
-| **Compact** | BottomLeft | Post‑pack tightening slide (Off / BottomLeft / Multi). |
-| **Fit** | AllParts | AllParts = use as many sheets as needed; OneSheet = fill a single sheet (overflow placed outside); GlobalBinPack and GroupAndFill: see [Fit](../components/sheets_and_clearance.md#fit). |
+| **Iterations** | 4000 | More = tighter and slower. |
+| **Starts** | 1 | Number of seeds to run; the best layout is kept. |
+| **Poles** | 48 | Circles per part that measure the overlap. More describe thin parts better. |
+| **ElementHoles** | Fill | Also FillFirst: holes are filled before the sheet. |
+| **Compact** | BottomLeft | Last push together: Off, BottomLeft or Multi. |
+| **Fit** | AllParts | AllParts: as many sheets as needed. OneSheet: one full sheet, the other parts beside it. GlobalBinPack, GroupAndFill: see [Fit](../components/sheets_and_clearance.md#fit). |
 
 ### Constructive
 
 | Option | Default | Description |
 | --- | --- | --- |
-| **Rotations** | 0 | 0 = steps of 45 degrees and **ExtraAngles**. n = every part only turns by steps of 360/n degrees, 1 = not turned. |
-| **ExtraAngles** | Yes | Also line up parts drawn tilted, and tilt a part that fits the sheet in no other way. Only with **Rotations** 0. |
-| **Spacing** | 0 | Gap kept between placed parts (model units). The same value as for NFP. |
-| **Margin** | -1 | Distance to the sheet edge (model units). -1 = the same as **Spacing**, 0 = parts may touch the edge. The same value as for NFP. |
-| **Seed** | 100 | Another number gives another layout. |
-| **Seconds** | 10 | Time the solver may use; it uses all of it. With 10, the search of **FewerSheets** comes on top; any other time holds for both. On some jobs a search for exact rows comes on top, at most as long again. |
-| **LayoutSearch** | Yes | Improve the best layout for most of the time. No: only build new layouts. |
-| **InputOrder** | Off | Off / Loose / Strict: whether the parts keep the order in which you picked them. See [Nest in a given order](../components/fixed_order.md). |
+| **Seconds** | 10 | Time to search; all of it is used. **FewerSheets** comes on top with 10, any other time holds for both. A search for exact rows may add as much again. |
+| **ExtraAngles** | Yes | Only with **Rotations** 0, which means steps of 45 degrees here: also line up tilted parts, and tilt a part that fits in no other way. |
+| **LayoutSearch** | Yes | Improve the best layout for most of the time. No: only build new ones. |
+| **InputOrder** | Off | As for OpenNest. |
 | **Threads** | 2 | Processor threads that search at the same time. |
-| **ElementHoles** | Fill | Nest smaller parts into larger parts' holes (Off / Fill). |
-| **Mirror** | No | Yes: parts may also be turned over. Only for material with two equal sides. |
+| **Mirror** | No | Yes: parts may be turned over. Only for material with two equal sides. |
 
 ## Layers of the result
 
@@ -118,12 +109,10 @@ Objects take the colour of these layers. The sheets stay on `opennest_sheets`, l
 
 ## Good to know
 
-- Every vertex is kept and curved edges are divided finely, so placed parts do not overlap their neighbours.
-- **Rotations** and **PartGrain** are one value for all parts. For different ones use [Geometry](../components/geometry.md) in Grasshopper.
+- **Rotations** and **PartGrain** hold for all parts. For different ones use [Geometry](../components/geometry.md) in Grasshopper.
 - Sheets on the layer `opennest_rest` are used once and before the others, also with **Fit** OneSheet.
-- **Grain** does not count for parts taken from solids or laid flat by **Unroll**: their direction is not known. The command line says so.
-- Open curves, text and points that lie in no part are counted in the command line and stay selected.
-- Parts without room for a label are listed in the command line.
+- **Grain** does not count for parts taken from solids or laid flat: their direction is not known.
+- Open curves, text and points that lie in no part stay selected.
 
 <div class="files" markdown>
 

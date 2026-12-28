@@ -58,12 +58,7 @@ uvx opennest-mcp --version
 
     **Check it:** `codex mcp list` lists `opennest`.
 
-    ??? plain "Searches longer than a minute"
-        Codex stops a tool after 60 seconds. For more, add this line under `[mcp_servers.opennest]` in `~/.codex/config.toml`:
-
-        ```toml
-        tool_timeout_sec = 600
-        ```
+    Codex stops a tool after 60 seconds. For longer searches add `tool_timeout_sec = 600` under `[mcp_servers.opennest]` in `~/.codex/config.toml`.
 
 === "Other programs"
 
@@ -79,11 +74,6 @@ uvx opennest-mcp --version
 
     **Check it:** the program lists five tools, one of them is `nest`.
 
-    ??? plain "It is not in the list, or it finds no drawing"
-        - Write the full path in place of `uvx`. `which uvx` shows it, on Windows `where uvx`. Windows paths need `\\` for each `\`.
-        - Give the full path of a drawing. A file dropped into the chat cannot be read.
-        - Nesting tested with Codex and the terminal version of Antigravity, on Linux; Claude Code connects.
-
 ## What you can say
 
 | Say this | Get that |
@@ -93,20 +83,15 @@ uvx opennest-mcp --version
 | "5 mm apart, 10 mm to the edge" | Distances |
 | "I have 5 sheets of 2500 x 1250" | Not more than 5. Without a number: as many as needed |
 | "Use the left-over piece of 800 x 600 first" | Different sheets, in this order |
-| "Keep the clamp at ... free" | Areas without parts |
-| "The cut is 3 mm wide" | Room for the cut. With shared edges cut once, also the path of the tool |
-| "The grain runs along the sheet and the sides" | Parts along the grain, half turns allowed |
-| "The pattern has a top and a bottom" | No half turns |
+| "The cut is 3 mm wide" | Room for the cut |
+| "The grain runs along the sheet and the sides" | Parts along the grain |
 | "Do not turn the parts" | No rotation |
 | "Place them in the order 1, 2, 3" | [Fixed order](components/fixed_order.md) |
-| "Finish one sheet before the next, do not mix the order" | Strict order |
 | "Let them touch, cut shared edges once" | Less cutting |
-| "Write the names on the parts" | Names as single lines for engraving, on their own layer |
-| "Compare the solvers" | Table and best layout |
+| "Write the names on the parts" | Names for engraving |
 | "Search for 3 minutes" | Often a tighter layout. Normal: 20 seconds |
+| "Compare the solvers" | Table and best layout |
 | "Write a DXF and a picture" | Files in your folder |
-| "The drawing is in inches" | Right unit |
-| "Only lay the parts out in rows" | Overview without nesting |
 | "Is layout.dxf safe to cut?" | Check for overlaps and distances |
 
 ## Recorded chats
@@ -131,7 +116,7 @@ First free, then in the order 1 to 12.
 
 ### Cut shared edges once
 
-Shared edges are pink. Each part loses half of the cut width there, unless you say how wide the cut is; the laser software must then not compensate a second time. Loose parts can move. [More](components/cut_lines.md)
+Shared edges are pink. Say how wide the cut is, so that the parts keep their size. [More](components/cut_lines.md)
 
 --8<-- "mcp_doors.html"
 
@@ -139,17 +124,12 @@ Shared edges are pink. Each part loses half of the cut width there, unless you s
 
 | Problem | Solution |
 |---|---|
-| Does not connect | Run `uvx opennest-mcp --version`, then start your program again |
-| "Still connecting" | Say "try again with OpenNest" |
-| No picture in the terminal | Say "save it as layout.png" |
-| Drawing not found | Give the full path |
+| Does not connect | Run `uvx opennest-mcp --version`, then start your program again. Still not: the full path in place of `uvx` (`which uvx`, on Windows `where uvx`, with `\\` for each `\`) |
+| Drawing not found | Give the full path. A file dropped into the chat cannot be read |
 | Broken outlines | Repair them, or say "leave them out" |
 | Parts 25.4 times too large or small | Say "the drawing is in inches" or "in millimetres" |
 | Parts left out | More sheets or a smaller margin |
-| Last sheet nearly empty | Say "search longer" or give a left-over piece |
-| File exists | Say "replace it", or give a new name |
 | Update it | Run `uvx opennest-mcp@latest --version`, then start your program again |
-| Remove it | `codex mcp remove opennest`, or delete the entry in the MCP settings |
 
 ## Files
 
@@ -177,8 +157,6 @@ A component of the type `opennest` holds settings as JSON:
 | `units` | Unit, millimetres if missing |
 | `parts` | `guid` or `name`, `copies`, `rotations` (0 = free), `turn` in degrees |
 | `placements` | Result: `guid`, `part`, `copy`, `sheet`, `x`, `y`, `angle`. Counted from 0, from the lower left corner of the sheet |
-
-The grain of parts and sheets is only in the `.json`, not in the session file.
 
 ## Limits
 
