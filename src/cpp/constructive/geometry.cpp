@@ -429,6 +429,189 @@ I edge_height(const SweepEdge& e, I x, int side) {
 
     return y;
 }
+
+// The sweep of `trapezoids` over the edges of rings, from cut to cut.
+class Sweep {
+public:
+    explicit Sweep(const Paths64& rings) {
+        for (const Path64& ring : rings)
+            for (size_t i = 0, j = ring.size() - 1; i < ring.size(); j = i++)
+                add_edge(ring[j], ring[i]);
+
+        std::sort(cuts_.begin(), cuts_.end());
+        cuts_.erase(std::unique(cuts_.begin(), cuts_.end()), cuts_.end());
+        std::stable_sort(edges_.begin(), edges_.end(), [](const SweepEdge& e, const SweepEdge& f) {
+            return e.a.x < f.a.x;
+        });
+    }
+
+    Paths64 run() {
+        for (size_t k = 0; k + 1 < cuts_.size(); ++k) {
+            order_edges(cuts_[k], cuts_[k + 1]);
+            find_strips(cuts_[k], cuts_[k + 1]);
+            join_strips(cuts_[k]);
+        }
+
+        for (const Strip& s : open_)
+            finish(s, cuts_.back());
+
+        return std::move(out_);
+    }
+
+private:
+    // The material between two edges, from x on.
+    struct Strip {
+        size_t low;
+        size_t high;
+        I x;
+    };
+
+    void add_edge(const Point64& a, const Point64& b) {
+        cuts_.push_back(a.x);
+
+        if (a.x < b.x)
+            edges_.push_back({a, b, 1});
+        else if (a.x > b.x)
+            edges_.push_back({b, a, -1});
+    }
+
+    void add_piece(Path64 corners) {
+        corners = hull(std::move(corners));
+
+        if (corners.size() >= 3)
+            out_.push_back(std::move(corners));
+    }
+
+    void finish(const Strip& s, I x) {
+        Path64 corners;
+
+        for (I at : {s.x, x}) {
+            corners.emplace_back(at, edge_height(edges_[s.low], at, -1));
+            corners.emplace_back(at, edge_height(edges_[s.high], at, 1));
+        }
+
+        add_piece(std::move(corners));
+    }
+
+    // The edges between two cuts, from below to above.
+    void order_edges(I x0, I x1) {
+        active_.erase(
+            std::remove_if(
+                active_.begin(), active_.end(),
+                [&](size_t e) {
+                    return edges_[e].b.x <= x0;
+                }
+            ),
+            active_.end()
+        );
+
+        for (; entering_ < edges_.size() && edges_[entering_].a.x <= x0; ++entering_)
+            active_.push_back(entering_);
+
+        order_.clear();
+
+        for (size_t e : active_) {
+            const Point64& a = edges_[e].a;
+            const Point64& b = edges_[e].b;
+            order_.emplace_back(a.y + (x0 - a.x + (x1 - x0) * 0.5L) * (b.y - a.y) / (b.x - a.x), e);
+        }
+
+        std::sort(order_.begin(), order_.end());
+    }
+
+    const SweepEdge& ordered_edge(size_t i) const {
+        return edges_[order_[i].second];
+    }
+
+    // A strip of material ends where as many edges of either sense lie below: nothing lies between
+    // two strips.
+    void find_strips(I x0, I x1) {
+        next_.clear();
+        int winding = 0;
+        size_t first = 0;
+
+        for (size_t i = 0; i < order_.size(); ++i) {
+            winding += ordered_edge(i).sign;
+
+            if (winding)
+                continue;
+
+            if (edges_cross(
+                    first,
+                    i,
+                    x0,
+                    x1
+                ))
+                cover(
+                    first,
+                    i,
+                    x0,
+                    x1
+                );
+            else
+                next_.push_back({order_[first].second, order_[i].second, x0});
+
+            first = i + 1;
+        }
+    }
+
+    bool edges_cross(
+        size_t first,
+        size_t last,
+        I x0,
+        I x1
+    ) const {
+        for (size_t j = first; j < last; ++j)
+            for (I x : {x0, x1})
+                if (edge_height(ordered_edge(j), x, 1) > edge_height(ordered_edge(j + 1), x, -1))
+                    return true;
+
+        return false;
+    }
+
+    // One piece over all these edges.
+    void cover(
+        size_t first,
+        size_t last,
+        I x0,
+        I x1
+    ) {
+        Path64 corners;
+
+        for (size_t j = first; j <= last; ++j)
+            for (I x : {x0, x1})
+                for (int side : {-1, 1})
+                    corners.emplace_back(x, edge_height(ordered_edge(j), x, side));
+
+        add_piece(std::move(corners));
+    }
+
+    // A strip between the same two edges as before the cut goes on, the others end here.
+    void join_strips(I x) {
+        for (const Strip& s : open_) {
+            const std::vector<Strip>::iterator same =
+                std::find_if(next_.begin(), next_.end(), [&](const Strip& n) {
+                    return n.low == s.low && n.high == s.high;
+                });
+
+            if (same != next_.end())
+                same->x = s.x;
+            else
+                finish(s, x);
+        }
+
+        open_.swap(next_);
+    }
+
+    std::vector<SweepEdge> edges_; // by their left end
+    std::vector<I> cuts_;
+    size_t entering_ = 0;                               // the next edge to come
+    std::vector<size_t> active_;                        // edges that reach over the cut
+    std::vector<std::pair<long double, size_t>> order_; // the same with their height
+    std::vector<Strip> open_;
+    std::vector<Strip> next_;
+    Paths64 out_;
+};
 }
 
 // Cuts the area inside rings (holes run the other way round) into convex pieces with a vertical cut
@@ -436,132 +619,7 @@ I edge_height(const SweepEdge& e, I x, int side) {
 // material: the pieces cover all of it and at most one grid unit more. Rings may touch. Where they
 // cross, the strip between two cuts is covered by one larger piece.
 Paths64 trapezoids(const Paths64& rings) {
-    std::vector<SweepEdge> edges;
-    std::vector<I> cuts;
-
-    for (const Clipper2Lib::Path64& ring : rings)
-        for (size_t i = 0, j = ring.size() - 1; i < ring.size(); j = i++) {
-            const Clipper2Lib::Point64 a = ring[j];
-            const Clipper2Lib::Point64 b = ring[i];
-            cuts.push_back(a.x);
-
-            if (a.x < b.x)
-                edges.push_back({a, b, 1});
-            else if (a.x > b.x)
-                edges.push_back({b, a, -1});
-        }
-
-    std::sort(cuts.begin(), cuts.end());
-    cuts.erase(std::unique(cuts.begin(), cuts.end()), cuts.end());
-    std::stable_sort(edges.begin(), edges.end(), [](const auto& e, const auto& f) {
-        return e.a.x < f.a.x;
-    });
-    Paths64 out;
-    auto emit = [&](Path64 corners) {
-        corners = hull(std::move(corners));
-
-        if (corners.size() >= 3)
-            out.push_back(std::move(corners));
-    };
-
-    struct Strip {
-        size_t low;
-        size_t high;
-        I x;
-    }; // the material between two edges, from x on
-
-    auto finish = [&](const Strip& s, I x) {
-        Path64 corners;
-
-        for (I at : {s.x, x}) {
-            corners.emplace_back(at, edge_height(edges[s.low], at, -1));
-            corners.emplace_back(at, edge_height(edges[s.high], at, 1));
-        }
-
-        emit(std::move(corners));
-    };
-    std::vector<Strip> open;
-    std::vector<Strip> next;
-    std::vector<size_t> active;
-    std::vector<std::pair<long double, size_t>> order;
-    size_t entering = 0;
-
-    for (size_t k = 0; k + 1 < cuts.size(); ++k) {
-        const I x0 = cuts[k];
-        const I x1 = cuts[k + 1];
-        active.erase(
-            std::remove_if(
-                active.begin(), active.end(),
-                [&](size_t e) {
-                    return edges[e].b.x <= x0;
-                }
-            ),
-            active.end()
-        );
-
-        for (; entering < edges.size() && edges[entering].a.x <= x0; ++entering)
-            active.push_back(entering);
-
-        order.clear();
-        next.clear();
-
-        for (size_t e : active) {
-            const auto& [a, b, sign] = edges[e];
-            order.emplace_back(a.y + (x0 - a.x + (x1 - x0) * 0.5L) * (b.y - a.y) / (b.x - a.x), e);
-        }
-
-        std::sort(order.begin(), order.end());
-        // A strip of material ends where as many edges of either sense lie below: nothing lies
-        // between two strips.
-        int winding = 0;
-
-        for (size_t i = 0, first = 0; i < order.size(); ++i) {
-            winding += edges[order[i].second].sign;
-
-            if (winding)
-                continue;
-
-            bool ordered = true; // the edges do not cross inside the strip
-
-            for (size_t j = first; j < i; ++j)
-                for (I x : {x0, x1})
-                    ordered = ordered && edge_height(edges[order[j].second], x, 1) <=
-                                             edge_height(edges[order[j + 1].second], x, -1);
-
-            if (ordered)
-                next.push_back({order[first].second, order[i].second, x0});
-            else {
-                Path64 corners;
-
-                for (size_t j = first; j <= i; ++j)
-                    for (I x : {x0, x1})
-                        for (int side : {-1, 1})
-                            corners.emplace_back(x, edge_height(edges[order[j].second], x, side));
-
-                emit(std::move(corners));
-            }
-
-            first = i + 1;
-        }
-
-        for (const Strip& s : open) {
-            auto same = std::find_if(next.begin(), next.end(), [&](const Strip& n) {
-                return n.low == s.low && n.high == s.high;
-            });
-
-            if (same != next.end())
-                same->x = s.x;
-            else
-                finish(s, x0);
-        }
-
-        open.swap(next);
-    }
-
-    for (const Strip& s : open)
-        finish(s, cuts.back());
-
-    return out;
+    return Sweep(rings).run();
 }
 
 namespace {
@@ -616,6 +674,258 @@ Path64 convex_difference(const Path64& a, const Path64& original_b) {
     return out;
 }
 
+// The chain of a ring from one kept vertex to the next: a run of equal turns.
+struct Chain {
+    const Path64& ring;
+    size_t first;
+    size_t edges;
+
+    const Point64& point(size_t j) const {
+        return ring[(first + j) % ring.size()];
+    }
+};
+
+// The corner where two edges of a convex chain meet when the edges between them are cut off,
+// at least one.
+class CutCorner {
+public:
+    CutCorner(const Chain& chain, size_t from, size_t to)
+        : chain_(chain),
+          from_(from),
+          to_(to),
+          a0_(chain.point(from)),
+          a1_(chain.point(from + 1)),
+          b0_(chain.point(to)),
+          b1_(chain.point(to + 1)),
+          d1x_(static_cast<L>(a1_.x - a0_.x)),
+          d1y_(static_cast<L>(a1_.y - a0_.y)),
+          d2x_(static_cast<L>(b1_.x - b0_.x)),
+          d2y_(static_cast<L>(b1_.y - b0_.y)),
+          l1_(std::sqrt(d1x_ * d1x_ + d1y_ * d1y_)),
+          l2_(std::sqrt(d2x_ * d2x_ + d2y_ * d2y_)) {
+    }
+
+    // Nothing when they do not meet, or further than `tolerance` from what is cut off.
+    std::optional<Point64> find(double tolerance) {
+        if (!meet())
+            return std::nullopt;
+
+        const std::optional<L> distance2 = distance2_to_ring();
+
+        if (!distance2 || *distance2 > static_cast<L>(tolerance) * tolerance)
+            return std::nullopt;
+
+        return rounded();
+    }
+
+private:
+    using L = long double;
+
+    // Where the lines of both edges meet, if it is after the first and before the second.
+    bool meet() {
+        const L cross = d1x_ * d2y_ - d1y_ * d2x_;
+        const L dot = d1x_ * d2x_ + d1y_ * d2y_;
+
+        if (!(cross > 0) || !(l1_ > 0) || !(l2_ > 0))
+            return false;
+
+        if (dot < 0 && cross < 0.5L * l1_ * l2_)
+            return false; // the two edges turn by more than 150 degrees
+
+        const L wx = static_cast<L>(b0_.x - a1_.x);
+        const L wy = static_cast<L>(b0_.y - a1_.y);
+        const L lambda = (wx * d2y_ - wy * d2x_) / cross;
+        const L mu = (d1x_ * wy - d1y_ * wx) / cross;
+
+        if (lambda < 0 || mu < 0)
+            return false;
+
+        qx_ = a1_.x + lambda * d1x_;
+        qy_ = a1_.y + lambda * d1y_;
+
+        return true;
+    }
+
+    // The new corner is the point of the result that lies farthest from the ring. Nothing when an
+    // edge that is cut off does not point between the two kept edges.
+    std::optional<L> distance2_to_ring() const {
+        L nearest = std::numeric_limits<L>::infinity();
+
+        for (size_t j = from_ + 1; j < to_; ++j) {
+            const Point64 u = chain_.point(j);
+            const Point64 v = chain_.point(j + 1);
+            const L ex = static_cast<L>(v.x - u.x);
+            const L ey = static_cast<L>(v.y - u.y);
+
+            if (!(d1x_ * ey - d1y_ * ex > 0) || !(ex * d2y_ - ey * d2x_ > 0))
+                return std::nullopt;
+
+            const L length2 = ex * ex + ey * ey;
+            L t = 0;
+
+            if (length2 > 0)
+                t = ((qx_ - u.x) * ex + (qy_ - u.y) * ey) / length2;
+
+            t = std::min<L>(1, std::max<L>(0, t));
+            const L dx = qx_ - (u.x + t * ex);
+            const L dy = qy_ - (u.y + t * ey);
+            nearest = std::min(nearest, dx * dx + dy * dy);
+        }
+
+        return nearest;
+    }
+
+    // Rounding must not move the corner into the material. The nearest grid point that is not
+    // inside either kept edge keeps a straight edge exactly where it is.
+    Point64 rounded() const {
+        const I rx = static_cast<I>(std::llround(qx_));
+        const I ry = static_cast<I>(std::llround(qy_));
+        L closest = std::numeric_limits<L>::infinity();
+        Point64 result;
+
+        for (I dy = -1; dy <= 1; ++dy)
+            for (I dx = -1; dx <= 1; ++dx) {
+                const Point64 grid(rx + dx, ry + dy);
+
+                if (orient(a0_, a1_, grid) > 0 || orient(b0_, b1_, grid) > 0)
+                    continue;
+
+                const L ex = grid.x - qx_;
+                const L ey = grid.y - qy_;
+                const L d = ex * ex + ey * ey;
+
+                if (d < closest) {
+                    closest = d;
+                    result = grid;
+                }
+            }
+
+        if (closest < std::numeric_limits<L>::infinity())
+            return result;
+
+        // Otherwise one and a half grid units outward from both kept edges.
+        const L bx = d1y_ / l1_ + d2y_ / l2_;
+        const L by = -d1x_ / l1_ - d2x_ / l2_;
+        const L b2 = bx * bx + by * by;
+
+        return Point64(
+            static_cast<I>(std::llround(qx_ + 3 * bx / b2)),
+            static_cast<I>(std::llround(qy_ + 3 * by / b2))
+        );
+    }
+
+    const Chain& chain_;
+    const size_t from_;
+    const size_t to_;
+    const Point64 a0_; // the first kept edge
+    const Point64 a1_;
+    const Point64 b0_; // the second
+    const Point64 b1_;
+    const L d1x_;
+    const L d1y_;
+    const L d2x_;
+    const L d2y_;
+    const L l1_;
+    const L l2_;
+    L qx_ = 0;
+    L qy_ = 0;
+};
+
+// Every chord between two vertices of a concave run lies outside the material.
+void add_concave_run(const Chain& chain, double tolerance, Path64& out) {
+    Path64 points;
+
+    for (size_t j = 0; j <= chain.edges; ++j)
+        points.push_back(chain.point(j));
+
+    const Path64 simple = RamerDouglasPeucker(points, tolerance);
+
+    for (size_t j = 1; j + 1 < simple.size(); ++j)
+        out.push_back(simple[j]);
+}
+
+// Galloping search for the farthest edge that can be joined to edge `from`. Returns its number.
+size_t farthest_edge(
+    const Chain& chain,
+    size_t from,
+    double tolerance,
+    Point64& joint
+) {
+    size_t best = from + 1;
+    joint = chain.point(best);
+
+    for (size_t step = 1;; step *= 2) {
+        const size_t m = std::min(chain.edges - 1, from + 1 + step);
+
+        if (m > best) {
+            const std::optional<Point64> corner = CutCorner(chain, from, m).find(tolerance);
+
+            if (corner) {
+                best = m;
+                joint = *corner;
+
+                if (m == chain.edges - 1)
+                    return best;
+
+                continue;
+            }
+        }
+
+        size_t high = m; // `best` can be joined, `high` cannot (or equals `best`)
+
+        while (high > best + 1) {
+            const size_t middle = (best + high) / 2;
+            const std::optional<Point64> corner = CutCorner(chain, from, middle).find(tolerance);
+
+            if (corner) {
+                best = middle;
+                joint = *corner;
+            } else
+                high = middle;
+        }
+
+        return best;
+    }
+}
+
+// An edge is kept and joined to the farthest later edge whose line meets it within the tolerance of
+// the vertices that are cut off.
+void add_convex_run(const Chain& chain, double tolerance, Path64& out) {
+    size_t edge = 0;
+
+    while (edge + 1 < chain.edges) {
+        Point64 joint;
+        edge = farthest_edge(
+            chain,
+            edge,
+            tolerance,
+            joint
+        );
+        out.push_back(joint);
+    }
+}
+
+// The first and the last vertex of every run of equal turns, at least two. `turns`: +1 convex, -1
+// concave.
+std::vector<size_t> ends_of_runs(const std::vector<int>& turns) {
+    const size_t n = turns.size();
+    std::vector<size_t> out;
+
+    for (size_t i = 0; i < n; ++i)
+        if (turns[i] == 0 || turns[i] != turns[(i + n - 1) % n] || turns[i] != turns[(i + 1) % n])
+            out.push_back(i);
+
+    if (out.empty())
+        out.push_back(0);
+
+    if (out.size() == 1)
+        out.push_back((out.front() + n / 2) % n);
+
+    std::sort(out.begin(), out.end());
+
+    return out;
+}
+
 // Outer simplification of a counter-clockwise ring: the result contains the ring and leaves it by
 // at most `tolerance`. Straight edges and every corner between a convex and a concave stretch are
 // kept exactly. A concave run of vertices is shortened with chords, which lie outside the
@@ -623,207 +933,31 @@ Path64 convex_difference(const Path64& a, const Path64& original_b) {
 // too. Nothing is inflated, so a notch stays open at any width and straight contacts stay exact.
 // The caller checks containment. Empty when the ring is too small to gain anything.
 Path64 simplify_outward(const Path64& ring, double tolerance) {
-    using L = long double;
     const size_t n = ring.size();
 
     if (n < 8 || !(tolerance > 0))
         return {};
 
-    std::vector<int> type(n);
+    std::vector<int> turns(n);
 
     for (size_t i = 0; i < n; ++i)
-        type[i] =
-            orient(ring[(i + n - 1) % n], ring[i], ring[(i + 1) % n]); // +1 convex, -1 concave
+        turns[i] = orient(ring[(i + n - 1) % n], ring[i], ring[(i + 1) % n]);
 
-    // Anchors stay: the first and the last vertex of every run of equal turns.
-    std::vector<size_t> anchors;
-
-    for (size_t i = 0; i < n; ++i)
-        if (type[i] == 0 || type[i] != type[(i + n - 1) % n] || type[i] != type[(i + 1) % n])
-            anchors.push_back(i);
-
-    if (anchors.empty())
-        anchors.push_back(0);
-
-    if (anchors.size() == 1)
-        anchors.push_back((anchors.front() + n / 2) % n);
-
-    std::sort(anchors.begin(), anchors.end());
+    const std::vector<size_t> kept = ends_of_runs(turns);
     Path64 out;
 
-    for (size_t a = 0; a < anchors.size(); ++a) {
-        const size_t p = anchors[a];
-        const size_t q = anchors[(a + 1) % anchors.size()];
-        const size_t edges = (q + n - p) % n; // edges of the chain from p to q
-        const auto point = [&](size_t j) {
-            return ring[(p + j) % n];
-        };
-        out.push_back(point(0));
+    for (size_t k = 0; k < kept.size(); ++k) {
+        const size_t next = kept[(k + 1) % kept.size()];
+        const Chain chain{ring, kept[k], (next + n - kept[k]) % n};
+        out.push_back(chain.point(0));
 
-        if (edges < 2)
+        if (chain.edges < 2)
             continue;
 
-        if (type[(p + 1) % n] < 0) {
-            // Concave run: every chord between two of its vertices lies outside the material.
-            Path64 chain;
-
-            for (size_t j = 0; j <= edges; ++j)
-                chain.push_back(point(j));
-
-            const auto simple = RamerDouglasPeucker(chain, tolerance);
-
-            for (size_t j = 1; j + 1 < simple.size(); ++j)
-                out.push_back(simple[j]);
-
-            continue;
-        }
-
-        // Convex run: edge `cur` is kept and joined to the farthest later edge whose line meets
-        // it within the tolerance of the vertices that are cut off.
-        const auto corner = [&](size_t cur, size_t m, Point64& result) {
-            const Point64 a0 = point(cur);
-            const Point64 a1 = point(cur + 1);
-            const Point64 b0 = point(m);
-            const Point64 b1 = point(m + 1);
-
-            if (m == cur + 1) {
-                result = a1;
-                return true;
-            }
-
-            const L d1x = static_cast<L>(a1.x - a0.x);
-            const L d1y = static_cast<L>(a1.y - a0.y);
-            const L d2x = static_cast<L>(b1.x - b0.x);
-            const L d2y = static_cast<L>(b1.y - b0.y);
-            const L cross = d1x * d2y - d1y * d2x;
-            const L dot = d1x * d2x + d1y * d2y;
-            const L l1 = std::sqrt(d1x * d1x + d1y * d1y);
-            const L l2 = std::sqrt(d2x * d2x + d2y * d2y);
-
-            if (!(cross > 0) || !(l1 > 0) || !(l2 > 0))
-                return false;
-
-            if (dot < 0 && cross < 0.5L * l1 * l2)
-                return false; // the two edges turn by more than 150 degrees
-
-            const L wx = static_cast<L>(b0.x - a1.x);
-            const L wy = static_cast<L>(b0.y - a1.y);
-            const L lambda = (wx * d2y - wy * d2x) / cross;
-            const L mu = (d1x * wy - d1y * wx) / cross;
-
-            if (lambda < 0 || mu < 0)
-                return false;
-
-            const L qx = a1.x + lambda * d1x;
-            const L qy = a1.y + lambda * d1y;
-            // The new corner is the point of the result that lies farthest from the ring; every
-            // edge that is cut off must also point between the two kept edges.
-            L nearest = std::numeric_limits<L>::infinity();
-
-            for (size_t j = cur + 1; j < m; ++j) {
-                const Point64 u = point(j);
-                const Point64 v = point(j + 1);
-                const L ex = static_cast<L>(v.x - u.x);
-                const L ey = static_cast<L>(v.y - u.y);
-
-                if (!(d1x * ey - d1y * ex > 0) || !(ex * d2y - ey * d2x > 0))
-                    return false;
-
-                const L length2 = ex * ex + ey * ey;
-                L t;
-
-                if (length2 > 0)
-                    t = ((qx - u.x) * ex + (qy - u.y) * ey) / length2;
-                else
-                    t = 0;
-
-                t = std::min<L>(1, std::max<L>(0, t));
-                const L dx = qx - (u.x + t * ex);
-                const L dy = qy - (u.y + t * ey);
-                nearest = std::min(nearest, dx * dx + dy * dy);
-            }
-
-            if (nearest > static_cast<L>(tolerance) * tolerance)
-                return false;
-
-            // Rounding must not move the corner into the material. The nearest grid point that is
-            // not inside either kept edge keeps a straight edge exactly where it is.
-            const I rx = static_cast<I>(std::llround(qx));
-            const I ry = static_cast<I>(std::llround(qy));
-            L closest = std::numeric_limits<L>::infinity();
-
-            for (I dy = -1; dy <= 1; ++dy)
-                for (I dx = -1; dx <= 1; ++dx) {
-                    const Point64 grid(rx + dx, ry + dy);
-
-                    if (orient(a0, a1, grid) > 0 || orient(b0, b1, grid) > 0)
-                        continue;
-
-                    const L ex = grid.x - qx;
-                    const L ey = grid.y - qy;
-                    const L d = ex * ex + ey * ey;
-
-                    if (d < closest) {
-                        closest = d;
-                        result = grid;
-                    }
-                }
-
-            if (closest < std::numeric_limits<L>::infinity())
-                return true;
-
-            // Otherwise one and a half grid units outward from both kept edges.
-            const L bx = d1y / l1 + d2y / l2;
-            const L by = -d1x / l1 - d2x / l2;
-            const L b2 = bx * bx + by * by;
-            result = Point64(
-                static_cast<I>(std::llround(qx + 3 * bx / b2)),
-                static_cast<I>(std::llround(qy + 3 * by / b2))
-            );
-
-            return true;
-        };
-        size_t cur = 0;
-
-        while (cur + 1 < edges) {
-            size_t best = cur + 1;
-            Point64 joint = point(cur + 1);
-
-            // Galloping search for the farthest edge that can be joined.
-            for (size_t step = 1;; step *= 2) {
-                const size_t m = std::min(edges - 1, cur + 1 + step);
-                Point64 candidate;
-
-                if (m > best && corner(cur, m, candidate)) {
-                    best = m;
-                    joint = candidate;
-
-                    if (m == edges - 1)
-                        break;
-
-                    continue;
-                }
-
-                size_t low = best;
-                size_t high = m; // `low` can be joined, `high` cannot (or equals `low`)
-
-                while (high > low + 1) {
-                    const size_t middle = (low + high) / 2;
-
-                    if (corner(cur, middle, candidate)) {
-                        low = middle;
-                        joint = candidate;
-                    } else
-                        high = middle;
-                }
-
-                best = low;
-                break;
-            }
-
-            out.push_back(joint);
-            cur = best;
-        }
+        if (turns[(chain.first + 1) % n] < 0)
+            add_concave_run(chain, tolerance, out);
+        else
+            add_convex_run(chain, tolerance, out);
     }
 
     out.erase(std::unique(out.begin(), out.end()), out.end());
@@ -906,6 +1040,82 @@ void smooth_points(const Path64& ring, std::vector<std::pair<I, I>>& out) {
     }
 }
 
+// An outline with fewer points around `ring`: its simplified form, grown until the ring is inside.
+// Empty when it gains nothing.
+Paths64 inflated_outline(const Path64& ring, double tolerance) {
+    const std::size_t split = ring.size() / 2;
+    Path64 simple(ring.begin(), ring.begin() + split + 1);
+    Path64 rest(ring.begin() + split, ring.end());
+    rest.push_back(ring.front());
+    simple = RamerDouglasPeucker(simple, tolerance);
+    rest = RamerDouglasPeucker(rest, tolerance);
+    simple.pop_back();
+    rest.pop_back();
+    simple.insert(simple.end(), rest.begin(), rest.end());
+
+    // Inflation has no speed benefit for already simple outlines and would unnecessarily discard
+    // exact rectangle/triangle contacts.
+    if (simple.size() < 3 || simple.size() + 2 >= ring.size())
+        return {};
+
+    Paths64 expanded = InflatePaths(
+        Paths64{simple},
+        tolerance + 2,
+        JoinType::Miter,
+        EndType::Polygon
+    );
+
+    if (has_area(Difference(Paths64{ring}, expanded, FillRule::NonZero)))
+        return {};
+
+    return expanded;
+}
+
+// The one-sided outline, see simplify_outward. Empty when it gains nothing.
+Paths64 outward_outline(const Path64& ring, double tolerance, size_t most_points) {
+    const Path64 outer = simplify_outward(ring, tolerance);
+
+    if (outer.size() < 3 || outer.size() + 2 >= ring.size() || outer.size() > most_points)
+        return {};
+
+    Paths64 cleaned = Union(Paths64{outer}, FillRule::NonZero);
+
+    if (cleaned.size() != 1 || !(twice_area(cleaned.front()) > 0) ||
+        has_area(Difference(Paths64{ring}, cleaned, FillRule::NonZero)))
+        return {};
+
+    return cleaned;
+}
+
+// What the search takes in place of an outline: around it, with fewer points.
+Paths64 bulk_outline(const Path64& ring, double tolerance, bool outward) {
+    Paths64 out{ring};
+
+    if (!(tolerance > 0))
+        return out;
+
+    Paths64 inflated = inflated_outline(ring, tolerance);
+
+    if (!inflated.empty())
+        out = std::move(inflated);
+
+    if (outward) {
+        // Preferred unless it keeps far more vertices than the inflated one (an outline whose turns
+        // alternate gains nothing from it).
+        size_t points = 0;
+
+        for (const Path64& path : out)
+            points += path.size();
+
+        Paths64 outer = outward_outline(ring, tolerance, 2 * points + 8);
+
+        if (!outer.empty())
+            out = std::move(outer);
+    }
+
+    return out;
+}
+
 struct IntegerShape {
     Paths64 material;
     Paths64 bulk;
@@ -913,9 +1123,8 @@ struct IntegerShape {
     I min_y = 0;
     I max_x = 0;
     I max_y = 0;
-    std::vector<signed char>
-        // per material ring: +1 counter-clockwise (outline), -1 clockwise (hole), 0 without area
-        ring_sign;
+    // per material ring: +1 counter-clockwise (outline), -1 clockwise (hole), 0 without area
+    std::vector<signed char> ring_sign;
     mutable std::once_flag decompose_once;
     mutable Paths64 convex;
     // Holes that another part of the job fits into (set by Geometry): indices into `material` and
@@ -929,92 +1138,27 @@ struct IntegerShape {
     mutable Paths64 hollow;
 
     explicit IntegerShape(Paths64 p, double proxy_tolerance = 0, bool outward = false)
-        : material(std::move(p)) {
-        min_x = min_y = std::numeric_limits<I>::max();
-        max_x = max_y = std::numeric_limits<I>::min();
-
-        for (const Clipper2Lib::Path64& r : material)
-            for (Clipper2Lib::Point64 q : r) {
-                min_x = std::min(min_x, q.x);
-                max_x = std::max(max_x, q.x);
-                min_y = std::min(min_y, q.y);
-                max_y = std::max(max_y, q.y);
-            }
-
-        for (const Clipper2Lib::Path64& r : material) {
-            const long double area = twice_area(r);
-            ring_sign.push_back(area > 0 ? 1 : area < 0 ? -1 : 0);
-        }
-
-        for (const Clipper2Lib::Path64& r : material)
-            if (twice_area(r) > 0) {
-                Paths64 candidate{r};
-
-                if (proxy_tolerance > 0) {
-                    const std::size_t split = r.size() / 2;
-                    Path64 one(r.begin(), r.begin() + split + 1);
-                    Path64 two(r.begin() + split, r.end());
-                    two.push_back(r.front());
-                    one = RamerDouglasPeucker(one, proxy_tolerance);
-                    two = RamerDouglasPeucker(two, proxy_tolerance);
-                    one.pop_back();
-                    two.pop_back();
-                    one.insert(one.end(), two.begin(), two.end());
-                    Clipper2Lib::Path64 simple = std::move(one);
-
-                    // Inflation has no speed benefit for already simple outlines and
-                    // would unnecessarily discard exact rectangle/triangle contacts.
-                    if (simple.size() >= 3 && simple.size() + 2 < r.size()) {
-                        Paths64 expanded = InflatePaths(
-                            Paths64{simple},
-                            proxy_tolerance + 2,
-                            JoinType::Miter,
-                            EndType::Polygon
-                        );
-
-                        if (!expanded.empty() &&
-                            !has_area(Difference(Paths64{r}, expanded, FillRule::NonZero)))
-                            candidate = std::move(expanded);
-                    }
-
-                    if (outward) {
-                        // One-sided outline: preferred unless it keeps far more vertices than the
-                        // inflated one (an outline whose turns alternate gains nothing from it).
-                        size_t inflated = 0;
-
-                        for (const Clipper2Lib::Path64& ring : candidate)
-                            inflated += ring.size();
-
-                        const Path64 outer = simplify_outward(r, proxy_tolerance);
-
-                        if (outer.size() >= 3 && outer.size() + 2 < r.size() &&
-                            outer.size() <= 2 * inflated + 8) {
-                            Paths64 cleaned = Union(Paths64{outer}, FillRule::NonZero);
-
-                            if (cleaned.size() == 1 && twice_area(cleaned.front()) > 0 &&
-                                !has_area(Difference(Paths64{r}, cleaned, FillRule::NonZero)))
-                                candidate = std::move(cleaned);
-                        }
-                    }
-                }
-
-                bulk.insert(bulk.end(), candidate.begin(), candidate.end());
+        : IntegerShape(std::move(p), Paths64{}, 0) {
+        for (size_t i = 0; i < material.size(); ++i)
+            if (ring_sign[i] > 0) {
+                const Paths64 outline = bulk_outline(material[i], proxy_tolerance, outward);
+                bulk.insert(bulk.end(), outline.begin(), outline.end());
             }
     }
 
     // A shape that is an exact quarter-turn copy of another keeps that shape's bulk outline.
     IntegerShape(Paths64 p, Paths64 turned_bulk, int)
         : material(std::move(p)), bulk(std::move(turned_bulk)) {
-        for (const Clipper2Lib::Path64& r : material) {
+        for (const Path64& r : material) {
             const long double area = twice_area(r);
-            ring_sign.push_back(area > 0 ? 1 : area < 0 ? -1 : 0);
+            ring_sign.push_back(static_cast<signed char>((area > 0) - (area < 0)));
         }
 
         min_x = min_y = std::numeric_limits<I>::max();
         max_x = max_y = std::numeric_limits<I>::min();
 
-        for (const Clipper2Lib::Path64& r : material)
-            for (Clipper2Lib::Point64 q : r) {
+        for (const Path64& r : material)
+            for (const Point64& q : r) {
                 min_x = std::min(min_x, q.x);
                 max_x = std::max(max_x, q.x);
                 min_y = std::min(min_y, q.y);
@@ -1037,29 +1181,60 @@ struct IntegerShape {
         return merge_convex(trapezoids(rings));
     }
 
+    static bool is_convex(const Path64& r) {
+        for (size_t i = 0; i < r.size(); ++i)
+            if (orient(r[i], r[(i + 1) % r.size()], r[(i + 2) % r.size()]) < 0)
+                return false;
+
+        return true;
+    }
+
+    Paths64 cut_bulk() const {
+        if (bulk.size() == 1) {
+            if (is_convex(bulk.front()))
+                return {hull(bulk.front())};
+
+            Paths64 triangles = triangulate_simple(bulk.front());
+
+            if (!triangles.empty())
+                return merge_convex(std::move(triangles));
+        }
+
+        return cut({});
+    }
+
     const Paths64& pieces() const {
         std::call_once(decompose_once, [this] {
-            if (bulk.size() == 1) {
-                bool is_convex = true;
-                const Clipper2Lib::Path64& r = bulk.front();
-                for (size_t i = 0; i < r.size(); ++i)
-                    if (orient(r[i], r[(i + 1) % r.size()], r[(i + 2) % r.size()]) < 0) {
-                        is_convex = false;
-                        break;
-                    }
-                if (is_convex) {
-                    convex.push_back(hull(r));
-                    return;
-                }
-                Paths64 triangles = triangulate_simple(r);
-                if (!triangles.empty()) {
-                    convex = merge_convex(std::move(triangles));
-                    return;
-                }
-            }
-            convex = cut({});
+            convex = cut_bulk();
         });
+
         return convex;
+    }
+
+    // An open hole as a clockwise ring. One with many points is cut out as a simpler ring inside it
+    // that keeps its notches and curves, like the outlines: the no-fit polygon costs by the number
+    // of convex pieces.
+    Path64 open_hole(const Path64& hole) const {
+        Path64 out = hole;
+
+        if (hole_tolerance > 0) {
+            const Path64 inner = simplify_outward(hole, hole_tolerance);
+
+            if (inner.size() >= 3 && inner.size() + 2 < hole.size()) {
+                const Path64 forward(inner.rbegin(), inner.rend());
+                const Path64 exact(hole.rbegin(), hole.rend());
+                Paths64 cleaned = Union(Paths64{forward}, FillRule::NonZero);
+
+                if (cleaned.size() == 1 && twice_area(cleaned.front()) > 0 &&
+                    !has_area(Difference(cleaned, Paths64{exact}, FillRule::NonZero)))
+                    out = std::move(cleaned.front());
+            }
+        }
+
+        if (twice_area(out) > 0)
+            std::reverse(out.begin(), out.end());
+
+        return out;
     }
 
     // Convex pieces of the bulk outline without the open holes. The no-fit polygon made from them
@@ -1068,34 +1243,13 @@ struct IntegerShape {
     const Paths64& hollow_pieces() const {
         std::call_once(hollow_once, [this] {
             Paths64 holes;
-            for (size_t index : open_holes) {
-                // A hole with many points is cut out as a simpler ring inside it that keeps its
-                // notches and curves, like the outlines: the no-fit polygon costs by the number of
-                // convex pieces.
-                const Path64& hole = material[index];
-                Path64 inner;
 
-                if (hole_tolerance > 0)
-                    inner = simplify_outward(hole, hole_tolerance);
-                else
-                    inner = Path64{};
+            for (size_t index : open_holes)
+                holes.push_back(open_hole(material[index]));
 
-                bool use = inner.size() >= 3 && inner.size() + 2 < hole.size();
-                if (use) {
-                    Path64 forward(inner.rbegin(), inner.rend());
-                    Path64 exact(hole.rbegin(), hole.rend());
-                    Paths64 cleaned = Union(Paths64{forward}, FillRule::NonZero);
-                    use = cleaned.size() == 1 && twice_area(cleaned.front()) > 0 &&
-                          !has_area(Difference(cleaned, Paths64{exact}, FillRule::NonZero));
-                    if (use)
-                        inner = std::move(cleaned.front());
-                }
-                holes.push_back(use ? std::move(inner) : hole);
-                if (twice_area(holes.back()) > 0)
-                    std::reverse(holes.back().begin(), holes.back().end());
-            }
             hollow = cut(std::move(holes));
         });
+
         return hollow;
     }
 
@@ -1872,89 +2026,61 @@ struct Geometry::Impl {
             .first->second;
     }
 
-    std::shared_ptr<const Paths64> nfp(int fixed, int moving, const Stop& stop) {
-        auto key = std::make_pair(fixed, moving);
-        // The moving shape fits a hole of the fixed one: the hole is cut out, so the reflected
-        // pair, which knows nothing of it, cannot stand in.
-        const auto& moved = *shapes.at(moving);
-        const bool hollow =
-            shapes.at(fixed)->holds(moved.max_x - moved.min_x, moved.max_y - moved.min_y);
-        const auto& held = *shapes.at(fixed);
-        const bool reverse_hollow = moved.holds(held.max_x - held.min_x, held.max_y - held.min_y);
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            auto i = cache.find(key);
+    // Whether the moving shape fits a hole of the fixed one.
+    bool fits_hole(int fixed, int moving) const {
+        const IntegerShape& moved = *shapes.at(moving);
 
-            if (i != cache.end()) {
-                ++hits;
-                return i->second;
-            }
-        }
+        return shapes.at(fixed)->holds(moved.max_x - moved.min_x, moved.max_y - moved.min_y);
+    }
 
-        if (stopped(stop))
+    // A pair made from another one counts as a hit.
+    std::shared_ptr<const Paths64> keep_nfp(int fixed, int moving, Paths64 polygon) {
+        std::shared_ptr<const Paths64> result = std::make_shared<const Paths64>(std::move(polygon));
+        std::lock_guard<std::mutex> lock(mutex);
+        ++hits;
+
+        return cache.emplace(std::make_pair(fixed, moving), std::move(result)).first->second;
+    }
+
+    // The mirror image of the pair the other way round. Null when stopped.
+    std::shared_ptr<const Paths64> reflected_nfp(int fixed, int moving, const Stop& stop) {
+        const std::shared_ptr<const Paths64> base = nfp(moving, fixed, stop);
+
+        if (!base)
             return {};
 
-        if ((reverse_hollow && !hollow) || (!reverse_hollow && !hollow && moving < fixed &&
-                                               static_cast<size_t>(fixed) < variants.size())) {
-            // The fixed shape fits a hole of the moving one: the mirror image of the pair with the
-            // hole cut out. Without holes: of the pair with the lower number first. The same
-            // polygon whichever is asked for first.
-            std::shared_ptr<const Paths64> base = nfp(moving, fixed, stop);
+        Paths64 reflected = *base;
 
-            if (!base)
-                return {};
-
-            std::shared_ptr<Clipper2Lib::Paths64> reflected = std::make_shared<Paths64>(*base);
-
-            for (Clipper2Lib::Path64& ring : *reflected)
-                for (Clipper2Lib::Point64& p : ring) {
-                    p.x = -p.x;
-                    p.y = -p.y;
-                }
-
-            std::lock_guard<std::mutex> lock(mutex);
-            ++hits;
-
-            return cache.emplace(key, std::shared_ptr<const Paths64>(reflected)).first->second;
-        }
-
-        if (static_cast<size_t>(fixed) < variants.size() && turns[fixed] != 0) {
-            // NFP(R^k F, m) = R^k NFP(F, R^-k m): reuse the family's result when R^-k m is itself a
-            // variant.
-            const int k = turns[fixed];
-            const int counterpart = turned[canon[moving]][(turns[moving] - k + 4) % 4];
-
-            if (counterpart >= 0) {
-                std::shared_ptr<const Paths64> base = nfp(canon[fixed], counterpart, stop);
-
-                if (!base)
-                    return {};
-
-                std::shared_ptr<const Clipper2Lib::Paths64> result =
-                    std::make_shared<const Paths64>(quarter_turns(*base, k));
-                std::lock_guard<std::mutex> lock(mutex);
-                ++hits;
-
-                return cache.emplace(key, result).first->second;
+        for (Path64& ring : reflected)
+            for (Point64& p : ring) {
+                p.x = -p.x;
+                p.y = -p.y;
             }
-        }
 
-        const Paths64& a = hollow ? shapes.at(fixed)->hollow_pieces() : shapes.at(fixed)->pieces();
+        return keep_nfp(fixed, moving, std::move(reflected));
+    }
 
-        if (stopped(stop))
-            return {};
+    // NFP(R^k F, m) = R^k NFP(F, R^-k m): the variant that is R^-k m, below 0 when there is none.
+    int turned_back(int fixed, int moving) const {
+        if (static_cast<size_t>(fixed) >= variants.size() || turns[fixed] == 0)
+            return -1;
 
-        const Paths64& b = shapes.at(moving)->pieces();
+        return turned[canon[moving]][(turns[moving] - turns[fixed] + 4) % 4];
+    }
+
+    // The union of the differences of all convex pieces. The bulk outline (holes filled) is
+    // conservative for holed shapes; only the holes the moving shape fits into are cut out. Every
+    // position still passes the unchanged full material validator. Null when stopped.
+    std::shared_ptr<const Paths64> new_nfp(
+        const Paths64& fixed, const Paths64& moving, const Stop& stop
+    ) const {
         Paths64 sums;
         PacedStop paced{stop};
 
-        // The bulk outline (holes filled) is conservative for holed shapes; only the holes the
-        // moving shape fits into are cut out. Every position still passes the unchanged full
-        // material validator.
-        for (const Clipper2Lib::Path64& x : a) {
+        for (const Path64& x : fixed) {
             Paths64 row;
 
-            for (const Clipper2Lib::Path64& y : b) {
+            for (const Path64& y : moving) {
                 if (paced())
                     return {};
 
@@ -1970,24 +2096,66 @@ struct Geometry::Impl {
             );
         }
 
-        std::shared_ptr<const Clipper2Lib::Paths64> result =
-            std::make_shared<const Paths64>(Union(sums, FillRule::NonZero));
+        return std::make_shared<const Paths64>(Union(sums, FillRule::NonZero));
+    }
 
-        if (stopped(stop))
-            return {};
+    // Where the moving shape meets the fixed one. Null when stopped.
+    std::shared_ptr<const Paths64> nfp(int fixed, int moving, const Stop& stop) {
+        // The hole is cut out, so the reflected pair, which knows nothing of it, cannot stand in.
+        const bool hollow = fits_hole(fixed, moving);
+        const bool reverse_hollow = fits_hole(moving, fixed);
+        const std::pair<int, int> key(fixed, moving);
         {
             std::lock_guard<std::mutex> lock(mutex);
-            auto inserted = cache.emplace(key, result);
+            const auto known = cache.find(key);
 
-            if (inserted.second)
-                ++misses;
-            else {
+            if (known != cache.end()) {
                 ++hits;
-                result = inserted.first->second;
+                return known->second;
             }
         }
 
-        return result;
+        if (stopped(stop))
+            return {};
+
+        // The fixed shape fits a hole of the moving one: the mirror image of the pair with the hole
+        // cut out. Without holes: of the pair with the lower number first. The same polygon
+        // whichever is asked for first.
+        if (!hollow &&
+            (reverse_hollow || (moving < fixed && static_cast<size_t>(fixed) < variants.size())))
+            return reflected_nfp(fixed, moving, stop);
+
+        const int counterpart = turned_back(fixed, moving);
+
+        if (counterpart >= 0) {
+            const std::shared_ptr<const Paths64> base = nfp(canon[fixed], counterpart, stop);
+
+            if (!base)
+                return {};
+
+            return keep_nfp(fixed, moving, quarter_turns(*base, turns[fixed]));
+        }
+
+        const IntegerShape& shape = *shapes.at(fixed);
+        const Paths64& pieces = hollow ? shape.hollow_pieces() : shape.pieces();
+
+        if (stopped(stop))
+            return {};
+
+        std::shared_ptr<const Paths64> result = new_nfp(pieces, shapes.at(moving)->pieces(), stop);
+
+        if (!result || stopped(stop))
+            return {};
+
+        std::lock_guard<std::mutex> lock(mutex);
+        const auto inserted = cache.emplace(key, result);
+
+        if (inserted.second)
+            ++misses;
+        else
+            ++hits;
+
+        return inserted.first->second;
     }
 
     // Where the moving shape meets one of the obstacles, added to `region`. Queries that follow
