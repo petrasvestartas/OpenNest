@@ -1127,6 +1127,66 @@ private:
         return {0.5 * (b.x0 + b.x1), 0.5 * (b.y0 + b.y1)};
     }
 
+    // For each end the nearest one of another line. The ends of line c are 2 c and 2 c + 1.
+    static std::vector<int> nearest_ends(const std::vector<Pt>& ends) {
+        const int n = static_cast<int>(ends.size());
+        PointTree tree(ends);
+
+        for (int e = 0; e < n; e++)
+            tree.switch_on(e, true);
+
+        std::vector<int> next(n);
+
+        for (int e = 0; e < n; e++) {
+            tree.switch_on(e, false);
+            tree.switch_on(e ^ 1, false);
+            next[e] = tree.nearest(ends[e]);
+            tree.switch_on(e, true);
+            tree.switch_on(e ^ 1, true);
+        }
+
+        return next;
+    }
+
+    // Lines one after the other, each next one nearest to the end of the one before.
+    struct DashRow {
+        std::vector<int> lines;
+        std::vector<double> gaps;
+        double drawn = 0;
+        double open = 0;
+        bool round = false; // leads back to its beginning
+    };
+
+    static DashRow row_from(
+        int c,
+        const std::vector<Pt>& ends,
+        const std::vector<int>& next,
+        const std::vector<double>& lengths,
+        std::vector<char>& seen
+    ) {
+        DashRow row;
+        int e = 2 * c;
+
+        while (next[next[e]] == e) {
+            row.lines.push_back(e / 2);
+            seen[e / 2] = 1;
+            row.drawn += lengths[e / 2];
+            row.gaps.push_back(dist(ends[e], ends[next[e]]));
+            row.open += row.gaps.back();
+            e = next[e] ^ 1;
+
+            if (e / 2 == c) {
+                row.round = e == 2 * c;
+                break;
+            }
+
+            if (seen[e / 2])
+                break;
+        }
+
+        return row;
+    }
+
     // Dashed outlines: rows of short lines that lead back to their beginning, with a gap at every
     // end. Only the gap to set is found.
     std::vector<char> dashes(
@@ -1140,58 +1200,31 @@ private:
             return found;
 
         std::vector<Pt> ends;
+        std::vector<double> lengths;
 
         for (int c : chains) {
             ends.push_back(lines[c].front());
             ends.push_back(lines[c].back());
+            lengths.push_back(length(lines[c]));
         }
 
-        PointTree tree(ends);
-
-        for (int e = 0; e < 2 * n; e++)
-            tree.switch_on(e, true);
-
-        std::vector<int> next(2 * n);
-
-        for (int e = 0; e < 2 * n; e++) {
-            tree.switch_on(e, false);
-            tree.switch_on(e ^ 1, false);
-            next[e] = tree.nearest(ends[e]);
-            tree.switch_on(e, true);
-            tree.switch_on(e ^ 1, true);
-        }
-
+        const std::vector<int> next = nearest_ends(ends);
         std::vector<char> seen(n, 0);
 
         for (int c = 0; c < n; c++) {
             if (seen[c])
                 continue;
 
-            std::vector<int> row;
-            std::vector<double> gaps;
-            double drawn = 0;
-            double open = 0;
-            int e = 2 * c;
-            bool round = false;
+            DashRow row = row_from(
+                c,
+                ends,
+                next,
+                lengths,
+                seen
+            );
+            std::vector<double>& gaps = row.gaps;
 
-            while (next[next[e]] == e) {
-                row.push_back(e / 2);
-                seen[e / 2] = 1;
-                drawn += length(lines[chains[e / 2]]);
-                gaps.push_back(dist(ends[e], ends[next[e]]));
-                open += gaps.back();
-                e = next[e] ^ 1;
-
-                if (e / 2 == c) {
-                    round = e == 2 * c;
-                    break;
-                }
-
-                if (seen[e / 2])
-                    break;
-            }
-
-            if (!round || static_cast<int>(gaps.size()) < LEAST || open > drawn)
+            if (!row.round || static_cast<int>(gaps.size()) < LEAST || row.open > row.drawn)
                 continue;
 
             const double most = *std::max_element(gaps.begin(), gaps.end());
@@ -1200,7 +1233,7 @@ private:
             if (most > 3 * gaps[gaps.size() / 2])
                 continue;
 
-            for (int k : row)
+            for (int k : row.lines)
                 found[k] = 1;
 
             mark(MARK_DASHED, 0.5 * (ends[2 * c] + ends[next[2 * c]]));
@@ -1421,33 +1454,10 @@ private:
     }
 
     bool title() {
-        constexpr int RULED = 3;
         double best = 0;
 
         for (const int x : {0, 1})
             for (const int y : {2, 3}) {
-                // How far a row runs from the other side of the corner without a gap.
-                const auto reach = [&](const Row& r, int from) {
-                    std::vector<std::pair<double, double>> parts = r.parts;
-
-                    if (from % 2) {
-                        for (std::pair<double, double>& q : parts)
-                            q = {side(r_side(from)) - q.second, side(r_side(from)) - q.first};
-
-                        std::sort(parts.begin(), parts.end());
-                    }
-
-                    double to = inner_[from] + tol_;
-
-                    for (const auto& [a, b] : parts) {
-                        if (a > to + tol_)
-                            break;
-
-                        to = std::max(to, b);
-                    }
-
-                    return to;
-                };
                 const std::vector<Row> level = rows(y, inner_[y] + tol_, 0.4 * side(x));
                 const std::vector<Row> upright = rows(x, inner_[x] + tol_, side(y));
 
@@ -1466,26 +1476,20 @@ private:
                         if (area <= best || area > 0.3 * box_.area())
                             continue;
 
-                        Box b;
-                        b.add({x ? box_.x1 : box_.x0, y == 3 ? box_.y1 : box_.y0});
-                        b.add(
-                            {x ? box_.x1 - u.depth : box_.x0 + u.depth,
-                                y == 3 ? box_.y1 - l.depth : box_.y0 + l.depth}
+                        const Box b = corner_box(
+                            x,
+                            y,
+                            u.depth,
+                            l.depth
                         );
-                        b = box_of({{b.x0, b.y0}, {b.x1, b.y1}}, tol_);
-                        const auto ruled = std::count_if(own_.begin(), own_.end(), [&](int i) {
-                            if (!parallel(i, x) && !parallel(i, y))
-                                return false;
-                            const Pt p = input_[i].points[0];
-                            const Pt q = input_[i].points[1];
-                            const Pt m = 0.5 * (p + q);
-                            return b.holds(p) && b.holds(q) && deep(m, x) > inner_[x] + 2 * tol_ &&
-                                   deep(m, x) < u.depth - 2 * tol_ &&
-                                   deep(m, y) > inner_[y] + 2 * tol_ &&
-                                   deep(m, y) < l.depth - 2 * tol_;
-                        });
 
-                        if (ruled >= RULED) {
+                        if (is_ruled(
+                                b,
+                                x,
+                                y,
+                                u.depth,
+                                l.depth
+                            )) {
                             best = area;
                             title_ = b;
                         }
@@ -1494,6 +1498,81 @@ private:
             }
 
         return best > 0;
+    }
+
+    // How far a row runs from side `from` of the frame without a gap.
+    double reach(const Row& row, int from) const {
+        std::vector<std::pair<double, double>> parts = row.parts;
+
+        if (from % 2) {
+            for (std::pair<double, double>& q : parts)
+                q = {side(r_side(from)) - q.second, side(r_side(from)) - q.first};
+
+            std::sort(parts.begin(), parts.end());
+        }
+
+        double to = inner_[from] + tol_;
+
+        for (const auto& [a, b] : parts) {
+            if (a > to + tol_)
+                break;
+
+            to = std::max(to, b);
+        }
+
+        return to;
+    }
+
+    // The box of this width and height in the corner between the sides x and y.
+    Box corner_box(
+        int x,
+        int y,
+        double width,
+        double height
+    ) const {
+        Pt corner{box_.x0, box_.y0};
+        Pt inside{box_.x0 + width, box_.y0 + height};
+
+        if (x) {
+            corner.x = box_.x1;
+            inside.x = box_.x1 - width;
+        }
+
+        if (y == 3) {
+            corner.y = box_.y1;
+            inside.y = box_.y1 - height;
+        }
+
+        Box b;
+        b.add(corner);
+        b.add(inside);
+
+        return box_of({{b.x0, b.y0}, {b.x1, b.y1}}, tol_);
+    }
+
+    // Do lines divide the box into fields, as in a title block?
+    bool is_ruled(
+        const Box& b,
+        int x,
+        int y,
+        double width,
+        double height
+    ) const {
+        constexpr int LEAST = 3;
+        const auto divides = [&](int i) {
+            if (!parallel(i, x) && !parallel(i, y))
+                return false;
+
+            const Pt p = input_[i].points[0];
+            const Pt q = input_[i].points[1];
+            const Pt m = 0.5 * (p + q);
+
+            return b.holds(p) && b.holds(q) && deep(m, x) > inner_[x] + 2 * tol_ &&
+                   deep(m, x) < width - 2 * tol_ && deep(m, y) > inner_[y] + 2 * tol_ &&
+                   deep(m, y) < height - 2 * tol_;
+        };
+
+        return std::count_if(own_.begin(), own_.end(), divides) >= LEAST;
     }
 
     // a side that is as long as the way across from side s
