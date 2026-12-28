@@ -26,9 +26,6 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [2.112.1.0] - 2026-12-27
 - OpenNestCollision: a single part as long as its sheet no longer stands out of it by up to 0.2 mm.
 
-### Commits
-- Maintenance release (no functional changes).
-
 ## [2.112.0.0] - 2026-12-27
 **Fewer sheets**
 - Jobs with few parts per sheet (up to about 13, equal sheets) need fewer sheets: after the solve all three solvers search which parts share a
