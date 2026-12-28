@@ -173,6 +173,41 @@ inline std::vector<Polygon> gf_polys(const std::vector<GfPlaced>& ps) {
     return out;
 }
 
+// A shape for the exact test and, where the parts were enlarged, its drawn size.
+struct GfTested {
+    Polygon shape;
+    std::optional<Polygon> drawn;
+
+    GfTested(const GfEnv& env, Polygon polygon) : shape(std::move(polygon)) {
+        if (env.shrink)
+            drawn = env.shrink(shape);
+    }
+
+    bool overlaps(const GfTested& other) const {
+        if (!bbox_overlap(shape.bbox, other.shape.bbox))
+            return false;
+
+        if (drawn && other.drawn)
+            return brute_overlap(*drawn, *other.drawn);
+
+        return brute_overlap(shape, other.shape);
+    }
+
+    bool lies_on(const GfSlot& stock) const {
+        const f32 tol = bounds_tol(stock.W, stock.H, shape.diameter);
+
+        if (!(shape.bbox.x_min >= -tol && shape.bbox.y_min >= -tol &&
+                shape.bbox.x_max <= stock.W + tol && shape.bbox.y_max <= stock.H + tol))
+            return false;
+
+        for (const Polygon& h : stock.holes)
+            if (bbox_overlap(shape.bbox, h.bbox) && brute_overlap(shape, h))
+                return false;
+
+        return true;
+    }
+};
+
 // The exact test of a finished sheet: every part inside, clear of keep-outs and of the parts before
 // it. One that fails goes back to the waiting parts. That practically never happens.
 inline std::vector<GfPlaced> gf_clean(
@@ -182,25 +217,10 @@ inline std::vector<GfPlaced> gf_clean(
     const std::vector<Polygon>& frozen
 ) {
     std::vector<GfPlaced> keep;
-    std::vector<Polygon> kp;
-    std::vector<std::optional<Polygon>> ks;
-    std::vector<std::optional<Polygon>> fs;
+    std::vector<GfTested> there; // the frozen parts, then the kept ones
 
     for (const Polygon& f : frozen)
-        fs.push_back(env.shrink ? env.shrink(f) : std::nullopt);
-
-    auto pair_hit = [](const Polygon& a,
-                        const std::optional<Polygon>& sa,
-                        const Polygon& b,
-                        const std::optional<Polygon>& sb) {
-        if (!bbox_overlap(a.bbox, b.bbox))
-            return false;
-
-        if (sa && sb)
-            return brute_overlap(*sa, *sb);
-
-        return brute_overlap(a, b);
-    };
+        there.emplace_back(env, f);
 
     for (GfPlaced& p : in) {
         Polygon poly;
@@ -211,44 +231,14 @@ inline std::vector<GfPlaced> gf_clean(
             continue;
         }
 
-        std::optional<Polygon> sp;
+        GfTested part(env, std::move(poly));
 
-        if (env.shrink)
-            sp = env.shrink(poly);
-        else
-            sp = std::nullopt;
-
-        const f32 tol = bounds_tol(stock.W, stock.H, poly.diameter);
-        bool ok = poly.bbox.x_min >= -tol && poly.bbox.y_min >= -tol &&
-                  poly.bbox.x_max <= stock.W + tol && poly.bbox.y_max <= stock.H + tol;
-
-        for (const Polygon& h : stock.holes)
-            if (ok && bbox_overlap(poly.bbox, h.bbox) && brute_overlap(poly, h))
-                ok = false;
-
-        for (usize i = 0; i < frozen.size() && ok; ++i)
-            if (pair_hit(
-                    poly,
-                    sp,
-                    frozen[i],
-                    fs[i]
-                ))
-                ok = false;
-
-        for (usize i = 0; i < kp.size() && ok; ++i)
-            if (pair_hit(
-                    poly,
-                    sp,
-                    kp[i],
-                    ks[i]
-                ))
-                ok = false;
-
-        if (!ok)
+        if (!part.lies_on(stock) || std::any_of(there.begin(), there.end(), [&](const GfTested& t) {
+                return part.overlaps(t);
+            }))
             continue;
 
-        kp.push_back(std::move(poly));
-        ks.push_back(std::move(sp));
+        there.push_back(std::move(part));
         keep.push_back(std::move(p));
     }
 
@@ -339,6 +329,46 @@ inline std::vector<GfPlaced> gf_pack(
     );
 }
 
+// How far the parts reach along x.
+inline f32 gf_reach(const LayoutSnapshot& layout) {
+    f32 m = 0.0f;
+    layout.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
+        m = max_f(m, pi.shape->bbox.x_max);
+    });
+
+    return m;
+}
+
+// `rounds` exploration rounds from the first layout of a strip.
+inline StripSolution gf_explore(
+    const StripInstance& instance,
+    StripProblem start,
+    uint64_t seed,
+    usize rounds
+) {
+    ExplorationConfig ec = default_solver_config().expl_cfg;
+    ec.max_conseq_failed_attempts = std::nullopt;
+    ec.separator_config.n_workers = resolve_n_workers();
+    IterationTerminator it;
+    it.new_timeout((double)rounds);
+    Relaxer relaxer(
+        instance,
+        std::move(start),
+        Rng(seed),
+        ec.separator_config
+    );
+    DummySolListener silent;
+
+    return exploration_phase(
+        instance,
+        relaxer,
+        silent,
+        it,
+        ec
+    )
+        .back();
+}
+
 // Single-sheet feasibility test of a plate group on a sheet TYPE (keep-outs respected): LBF into
 // the sheet, then (if wider than W) `rounds` exploration rounds. Feasible iff every part lies left
 // of W.
@@ -371,41 +401,18 @@ inline GroupTest gf_test(
     Rng rng(seed);
     InitialPlacer gip(gi, Rng(rng.next_u64()), INITIAL_SAMPLE_CONFIG);
     gip.construct();
-    auto xmax_of = [](const LayoutSnapshot& ls) {
-        f32 m = 0.0f;
-        ls.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-            m = max_f(m, pi.shape->bbox.x_max);
-        });
-
-        return m;
-    };
     StripSolution sol = gip.prob.save();
-    f32 w = xmax_of(sol.layout_snapshot);
+    f32 w = gf_reach(sol.layout_snapshot);
 
     if (w > stock.W && rounds > 0 && w <= 1.25f * stock.W &&
         !g_cancel.load(std::memory_order_relaxed)) {
-        SolverConfig sc = default_solver_config();
-        ExplorationConfig ec = sc.expl_cfg;
-        ec.max_conseq_failed_attempts = std::nullopt;
-        ec.separator_config.n_workers = resolve_n_workers();
-        IterationTerminator it;
-        it.new_timeout((double)rounds);
-        Relaxer rr(
+        sol = gf_explore(
             gi,
             std::move(gip.prob),
-            Rng(rng.next_u64()),
-            ec.separator_config
+            rng.next_u64(),
+            rounds
         );
-        DummySolListener dl;
-        std::vector<StripSolution> sols = exploration_phase(
-            gi,
-            rr,
-            dl,
-            it,
-            ec
-        );
-        sol = sols.back();
-        w = xmax_of(sol.layout_snapshot);
+        w = gf_reach(sol.layout_snapshot);
     }
 
     t.w = w;

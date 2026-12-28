@@ -137,90 +137,98 @@ inline std::vector<std::pair<f32, Rect>> rotated_bboxes(const Part& part) {
     return out;
 }
 
-// Those angles, at most 8, in [0, 2pi): the hull edge with the least box and the longest edge of
-// the outline laid along x, each with its quarter turns.
-inline std::vector<f32> smart_rotation_angles(const Polygon& shape) {
-    const std::vector<Point>& V = shape.vertices;
-    std::vector<f32> out;
+// Width and height of the box around the points turned by `angle`.
+inline std::pair<f32, f32> turned_extent(const std::vector<Point>& points, f32 angle) {
+    const f32 c = std::cos(angle);
+    const f32 s = std::sin(angle);
+    f32 x0 = F32_MAX;
+    f32 x1 = -F32_MAX;
+    f32 y0 = F32_MAX;
+    f32 y1 = -F32_MAX;
 
-    if (V.size() < 3)
-        return out;
+    for (const Point& p : points) {
+        const f32 x = c * p.x - s * p.y;
+        const f32 y = s * p.x + c * p.y;
+        x0 = min_f(x0, x);
+        x1 = max_f(x1, x);
+        y0 = min_f(y0, y);
+        y1 = max_f(y1, y);
+    }
 
-    std::vector<Point> hull = convex_hull_from_points(V);
+    return {x1 - x0, y1 - y0};
+}
+
+// The turn that lays the hull edge with the least box along x.
+inline f32 least_box_turn(const std::vector<Point>& hull) {
     f32 best_area = std::numeric_limits<f32>::max();
-    f32 th_mrr = 0.0f;
+    f32 turn = 0.0f;
 
     for (usize i = 0; i < hull.size(); ++i) {
         const Point& a = hull[i];
         const Point& b = hull[(i + 1) % hull.size()];
-        f32 dx = b.x - a.x;
-        f32 dy = b.y - a.y;
+        const f32 dx = b.x - a.x;
+        const f32 dy = b.y - a.y;
 
         if (dx == 0.0f && dy == 0.0f)
             continue;
 
-        f32 ang = std::atan2(dy, dx);
-        f32 c = std::cos(-ang);
-        f32 s = std::sin(-ang);
-        f32 x0 = std::numeric_limits<f32>::max();
-        f32 x1 = -x0;
-        f32 y0 = x0;
-        f32 y1 = -x0;
+        const f32 angle = std::atan2(dy, dx);
+        const auto [w, h] = turned_extent(hull, -angle);
 
-        for (const Point& p : hull) {
-            f32 x = c * p.x - s * p.y;
-            f32 y = s * p.x + c * p.y;
-            x0 = min_f(x0, x);
-            x1 = max_f(x1, x);
-            y0 = min_f(y0, y);
-            y1 = max_f(y1, y);
-        }
-
-        f32 area = (x1 - x0) * (y1 - y0);
-
-        if (area < best_area) {
-            best_area = area;
-            th_mrr = -ang;
+        if (w * h < best_area) {
+            best_area = w * h;
+            turn = -angle;
         }
     }
 
-    f32 best_len = -1.0f;
-    f32 th_le = 0.0f;
+    return turn;
+}
 
-    for (usize i = 0; i < V.size(); ++i) {
-        const Point& a = V[i];
-        const Point& b = V[(i + 1) % V.size()];
-        f32 dx = b.x - a.x;
-        f32 dy = b.y - a.y;
-        f32 len = dx * dx + dy * dy;
+inline f32 longest_edge_turn(const std::vector<Point>& ring) {
+    f32 best_len = -1.0f;
+    f32 turn = 0.0f;
+
+    for (usize i = 0; i < ring.size(); ++i) {
+        const Point& a = ring[i];
+        const Point& b = ring[(i + 1) % ring.size()];
+        const f32 dx = b.x - a.x;
+        const f32 dy = b.y - a.y;
+        const f32 len = dx * dx + dy * dy;
 
         if (len > best_len) {
             best_len = len;
-            th_le = -std::atan2(dy, dx);
+            turn = -std::atan2(dy, dx);
         }
     }
 
+    return turn;
+}
+
+// Those angles, at most 8, in [0, 2pi): the hull edge with the least box and the longest edge of
+// the outline laid along x, each with its quarter turns.
+inline std::vector<f32> smart_rotation_angles(const Polygon& shape) {
+    const std::vector<Point>& ring = shape.vertices;
+    std::vector<f32> out;
+
+    if (ring.size() < 3)
+        return out;
+
     const f32 TWO_PI = 2.0f * PI_F;
 
-    for (f32 base : {th_mrr, th_le})
+    for (f32 base : {least_box_turn(convex_hull_from_points(ring)), longest_edge_turn(ring)})
         for (int j = 0; j < 4; ++j) {
             f32 r = std::fmod(base + (f32)j * 0.5f * PI_F, TWO_PI);
 
             if (r < 0.0f)
                 r += TWO_PI;
 
-            bool dup = false;
+            const bool known = std::any_of(out.begin(), out.end(), [&](f32 q) {
+                const f32 d = std::fabs(q - r);
 
-            for (f32 q : out) {
-                f32 d = std::fabs(q - r);
+                return d < 1e-4f || TWO_PI - d < 1e-4f;
+            });
 
-                if (d < 1e-4f || TWO_PI - d < 1e-4f) {
-                    dup = true;
-                    break;
-                }
-            }
-
-            if (!dup)
+            if (!known)
                 out.push_back(r);
         }
 
@@ -284,87 +292,82 @@ struct UniformBBoxSampler {
     static std::optional<UniformBBoxSampler> make(
         Rect sample_bbox, const Part& part, Rect container_bbox
     ) {
-        FRange sample_x{sample_bbox.x_min, sample_bbox.x_max};
-        FRange sample_y{sample_bbox.y_min, sample_bbox.y_max};
-
-        std::vector<RotEntry> rot_entries;
-        std::vector<RotEntry> smart_entries;
-        auto consider_into = [&](std::vector<RotEntry>& dst, f32 r, const Rect& rb) {
-            FRange cont_x = container_range(
-                container_bbox.x_min,
-                container_bbox.x_max,
-                rb.x_min,
-                rb.x_max
+        UniformBBoxSampler s;
+        const auto consider = [&](std::vector<RotEntry>& dst, f32 r, const Rect& rb) {
+            const RotEntry entry = positions(
+                sample_bbox,
+                container_bbox,
+                r,
+                rb
             );
-            FRange cont_y = container_range(
-                container_bbox.y_min,
-                container_bbox.y_max,
-                rb.y_min,
-                rb.y_max
-            );
-            FRange x_range = intersect_range(cont_x, sample_x);
-            FRange y_range = intersect_range(cont_y, sample_y);
 
-            if (x_range.is_empty() || y_range.is_empty())
-                return;
-
-            dst.push_back({r, x_range, y_range});
-        };
-        auto consider = [&](f32 r, const Rect& rb) {
-            consider_into(rot_entries, r, rb);
+            if (!entry.x_range.is_empty() && !entry.y_range.is_empty())
+                dst.push_back(entry);
         };
 
         if (part.smart_rots && part.allowed_rotation.kind == RotationKind::Continuous)
             for (const auto& [r, rb] : *part.smart_rots)
-                consider_into(smart_entries, r, rb);
+                consider(s.smart_entries, r, rb);
 
-        if (part.smart_only &&
-            !smart_entries.empty()) { // big part: smart set only (no uniform grid)
-            UniformBBoxSampler s;
-            s.smart_entries = std::move(smart_entries);
-
+        // big part: smart set only (no uniform grid)
+        if (part.smart_only && !s.smart_entries.empty())
             return s;
-        }
 
-        // Cache hit: same orientation count as the list below would produce (for Continuous parts
-        // that means ROT_N_SAMPLES is unchanged since build_part) -> identical (r, rb) sequence.
-        usize expected = 0;
-
-        switch (part.allowed_rotation.kind) {
-            case RotationKind::None:
-                expected = 1;
-                break;
-            case RotationKind::Discrete:
-                expected = part.allowed_rotation.discrete.size();
-                break;
-            case RotationKind::Continuous:
-                expected = ROT_N_SAMPLES;
-                break;
-        }
-
-        if (part.rot_bboxes && part.rot_bboxes->size() == expected) {
+        // The kept boxes serve while there are as many as the list below would have (for Continuous
+        // parts: ROT_N_SAMPLES is unchanged since build_part). Then the sequence is identical.
+        if (part.rot_bboxes && part.rot_bboxes->size() == orientations(part.allowed_rotation)) {
             for (const auto& [r, rb] : *part.rot_bboxes)
-                consider(r, rb);
+                consider(s.rot_entries, r, rb);
         } else {
-            std::vector<f32> rotations = sampler_rotations(part);
-            Polygon shape_buffer = *part.collision_shape;
+            Polygon turned = *part.collision_shape;
 
-            for (f32 r : rotations) {
-                shape_buffer.transform_from(
-                    *part.collision_shape, AffineTransform::from_rotation(r)
-                );
-                consider(r, shape_buffer.bbox);
+            for (f32 r : sampler_rotations(part)) {
+                turned.transform_from(*part.collision_shape, AffineTransform::from_rotation(r));
+                consider(s.rot_entries, r, turned.bbox);
             }
         }
 
-        if (rot_entries.empty() && smart_entries.empty())
+        if (s.rot_entries.empty() && s.smart_entries.empty())
             return std::nullopt;
 
-        UniformBBoxSampler s;
-        s.rot_entries = std::move(rot_entries);
-        s.smart_entries = std::move(smart_entries);
-
         return s;
+    }
+
+    // Where a part turned by r, with the box rb, may stand: in the container and in the sample box.
+    static RotEntry positions(
+        const Rect& sample,
+        const Rect& container,
+        f32 r,
+        const Rect& rb
+    ) {
+        const FRange x = container_range(
+            container.x_min,
+            container.x_max,
+            rb.x_min,
+            rb.x_max
+        );
+        const FRange y = container_range(
+            container.y_min,
+            container.y_max,
+            rb.y_min,
+            rb.y_max
+        );
+
+        return {r, intersect_range(x, FRange{sample.x_min, sample.x_max}),
+            intersect_range(y, FRange{sample.y_min, sample.y_max})};
+    }
+
+    static usize orientations(const RotationRange& allowed) {
+        switch (allowed.kind) {
+            case RotationKind::None:
+                return 1;
+            case RotationKind::Discrete:
+                return allowed.discrete.size();
+            case RotationKind::Continuous:
+                return ROT_N_SAMPLES;
+        }
+
+        return 0;
     }
 
     RigidTransform sample(Rng& rng) const {

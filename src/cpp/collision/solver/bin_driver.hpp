@@ -469,6 +469,45 @@ inline std::vector<std::pair<f32, f32>> column_free_bands(
     return bands;
 }
 
+// Where evict_last_column() samples, and how often.
+inline std::vector<std::pair<Rect, usize>> evict_regions(
+    const std::vector<std::pair<f32, f32>>* bands,
+    f32 width,
+    f32 height,
+    usize samples
+) {
+    const Rect all(
+        0.0f,
+        0.0f,
+        width,
+        height
+    );
+
+    if (!bands || bands->empty())
+        return {{all, samples}};
+
+    std::vector<std::pair<Rect, usize>> regions;
+    f32 total = 0.0f;
+
+    for (const auto& [x0, x1] : *bands)
+        total += x1 - x0;
+
+    for (const auto& [x0, x1] : *bands)
+        regions.emplace_back(
+            Rect(
+                x0,
+                0.0f,
+                x1,
+                height
+            ),
+            (usize)std::ceil((double)samples * 0.5 * (x1 - x0) / total)
+        );
+
+    regions.emplace_back(all, samples / 2);
+
+    return regions;
+}
+
 // LEVER (NP_BIN_EVICT=1): relocate every part of the last column to its best (least weighted
 // overlap) pose inside columns 0..k-2; the caller then relaxes. With `bands` (after a column-wall
 // sweep), half the samples go to the freed right-end bands (split by band width), half to the whole
@@ -489,47 +528,13 @@ inline int evict_last_column(
         if (pi.shape->bbox.x_max > thr)
             pks.push_back(pk);
     });
-    const usize n_total = sc.n_container_samples * 4; // a one-off global move: sample harder
-    std::vector<std::pair<Rect, usize>> regions;
-
-    if (bands && !bands->empty()) {
-        f32 tot = 0.0f;
-
-        for (const auto& [x0, x1] : *bands)
-            tot += x1 - x0;
-
-        for (const auto& [x0, x1] : *bands)
-            regions.emplace_back(
-                Rect(
-                    x0,
-                    0.0f,
-                    x1,
-                    cg.H
-                ),
-                (usize)std::ceil((double)n_total * 0.5 * (x1 - x0) / tot)
-            );
-
-        regions.emplace_back(
-            Rect(
-                0.0f,
-                0.0f,
-                thr,
-                cg.H
-            ),
-            n_total / 2
-        );
-    } else {
-        regions.emplace_back(
-            Rect(
-                0.0f,
-                0.0f,
-                thr,
-                cg.H
-            ),
-            n_total
-        );
-    }
-
+    // a one-off global move: sample harder
+    const std::vector<std::pair<Rect, usize>> regions = evict_regions(
+        bands,
+        thr,
+        cg.H,
+        sc.n_container_samples * 4
+    );
     int moved = 0;
     Neighbours neighbours;
 

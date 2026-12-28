@@ -803,97 +803,68 @@ inline void perturb_layout(Relaxer& relaxer, const ExplorationConfig& config) {
 // Holes are ignored and 1e-4 taken off, so the bound is never too large.
 inline int g_min_width_stop = 0;
 
+// The narrowest width of a part that fits the height. F32_MAX: it fits at no angle. 0: not bounded.
+inline f32 narrowest_width(const Part& part, f32 height) {
+    const Polygon& shape = *part.collision_shape;
+    const RotationKind kind = part.allowed_rotation.kind;
+    const f32 most = height * (1.0f + 1e-4f);
+    f32 best = F32_MAX;
+
+    if (kind == RotationKind::Continuous) {
+        if (g_min_width_stop < 2)
+            return 0.0f;
+
+        const int N = 3600;
+        const f32 step = 2.0f * PI_F / (f32)N;
+        const f32 slack = shape.diameter * step * 0.5f;
+
+        for (int k = 0; k < N; ++k) {
+            const auto [w, h] = turned_extent(shape.vertices, step * (f32)k);
+
+            if (h <= most + slack)
+                best = min_f(best, w - slack);
+        }
+
+        return best;
+    }
+
+    std::vector<f32> angles{0.0f};
+
+    if (kind == RotationKind::Discrete)
+        angles = part.allowed_rotation.discrete;
+
+    for (f32 a : angles) {
+        const auto [w, h] = turned_extent(shape.vertices, a);
+
+        if (h <= most)
+            best = min_f(best, w);
+    }
+
+    return best;
+}
+
 inline f32 strip_min_width_bound(const StripInstance& instance, f32 height) {
     if (!g_min_width_stop || !(height > 0.0f))
         return 0.0f;
 
     double area = 0.0;
-    f32 part_lb = 0.0f;
-    auto extent = [](const Polygon& p,
-                      f32 a,
-                      f32& w,
-                      f32& h) {
-        f32 c = std::cos(a);
-        f32 s = std::sin(a);
-        f32 x0 = F32_MAX;
-        f32 x1 = -F32_MAX;
-        f32 y0 = F32_MAX;
-        f32 y1 = -F32_MAX;
-
-        for (const Point& v : p.vertices) {
-            f32 x = c * v.x - s * v.y;
-            f32 y = s * v.x + c * v.y;
-            x0 = min_f(x0, x);
-            x1 = max_f(x1, x);
-            y0 = min_f(y0, y);
-            y1 = max_f(y1, y);
-        }
-
-        w = x1 - x0;
-        h = y1 - y0;
-    };
+    f32 widest = 0.0f;
 
     for (const auto& [part, qty] : instance.parts) {
-        const Polygon& cs = *part.collision_shape;
-        area += (double)cs.area * (double)qty;
+        area += (double)part.collision_shape->area * (double)qty;
 
         if (qty == 0)
             continue;
 
-        f32 best = F32_MAX;
+        const f32 width = narrowest_width(part, height);
 
-        if (part.allowed_rotation.kind == RotationKind::Discrete ||
-            part.allowed_rotation.kind == RotationKind::None) {
-            std::vector<f32> angs;
+        if (width == F32_MAX)
+            return F32_MAX;
 
-            if (part.allowed_rotation.kind == RotationKind::None)
-                angs = std::vector<f32>{0.0f};
-            else
-                angs = part.allowed_rotation.discrete;
-
-            for (f32 a : angs) {
-                f32 w;
-                f32 h;
-                extent(
-                    cs,
-                    a,
-                    w,
-                    h
-                );
-
-                if (h <= height * (1.0f + 1e-4f))
-                    best = min_f(best, w);
-            }
-        } else if (g_min_width_stop >= 2) {
-            const int N = 3600;
-            const f32 step = 2.0f * PI_F / (f32)N;
-            const f32 slack = cs.diameter * step * 0.5f;
-
-            for (int k = 0; k < N; ++k) {
-                f32 w;
-                f32 h;
-                extent(
-                    cs,
-                    step * (f32)k,
-                    w,
-                    h
-                );
-
-                if (h <= height * (1.0f + 1e-4f) + slack)
-                    best = min_f(best, w - slack);
-            }
-        } else
-            continue;
-
-        if (best == F32_MAX)
-            return F32_MAX; // no admissible orientation fits the strip height
-
-        part_lb = max_f(part_lb, best);
+        widest = max_f(widest, width);
     }
 
-    f32 lb = max_f((f32)(area / (double)height), part_lb);
-
-    return lb * (1.0f - 1e-4f);
+    return max_f((f32)(area / (double)height), widest) * (1.0f - 1e-4f);
 }
 
 // true => do not shrink to `next` (below the bound, or no actual reduction of `cur`)
