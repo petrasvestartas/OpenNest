@@ -1480,16 +1480,107 @@ void NestJob::read_quality(const Engines& engine, int code) {
     verdict.demoted += demoted;
 }
 
+static on_constructive_settings constructive_settings(const on_nest_options& o, bool own_angles) {
+    const int turns = turns_of(o);
+    on_constructive_settings s{};
+    s.struct_size = static_cast<int>(sizeof s);
+    s.rotations = turns;
+
+    if (turns <= 0)
+        s.rotations = 8;
+
+    s.mirror = o.mirror;
+    s.use_holes = o.use_holes;
+    s.extra_angles = (turns == 0 || o.edge_angles) && !own_angles;
+    s.input_order = o.order;
+
+    return s;
+}
+
+double NestJob::solve_constructive(
+    int batch,
+    const on_constructive_batch& run,
+    const NcParams& p,
+    std::vector<NcPlacement>& at
+) {
+    const EngineTurn turn(EngineTurn::constructive, [this] {
+        return !stop_requested;
+    });
+
+    if (!turn) // stopped while it waited
+        return 0.0;
+
+    const Engines engine = constructive_engine();
+    const auto poll = [&]() -> std::vector<Instance> {
+        std::vector<NcPlacement> shown(run.copy_count);
+
+        if (!engine.nc_poll || engine.nc_poll(shown.data(), run.copy_count, nullptr) <= 0)
+            return {};
+
+        const Moves m(shown);
+
+        return place(
+            batch,
+            m.tx.data(),
+            m.ty.data(),
+            m.angle.data(),
+            m.sheet.data(),
+            m.mirrored.data()
+        );
+    };
+    const Running now(*this, engine.nc_cancel, poll);
+    const on_constructive_input& in = run.input;
+    NcStats stats{};
+    stats.struct_size = static_cast<int>(sizeof stats);
+    const int code = engine.nc_solve(
+        in.xy,
+        in.point_count,
+        in.ring_starts,
+        in.ring_sizes,
+        in.ring_groups,
+        in.ring_holes,
+        in.ring_count,
+        in.quantities,
+        in.mirrors,
+        in.group_count,
+        in.angles,
+        in.angle_starts,
+        in.angle_counts,
+        in.angle_count,
+        in.width,
+        in.height,
+        &p,
+        at.data(),
+        run.copy_count,
+        &stats
+    );
+
+    if (code < 0)
+        throw std::runtime_error(engine.nc_last_error());
+
+    return stats.elapsed;
+}
+
+static void go_on_from(
+    const std::vector<NcPlacement>& before, NcParams& p, std::vector<NcPlacement>& at
+) {
+    if (p.flags & NC_LAYOUT_SEARCH) {
+        if (before.size() != at.size())
+            return;
+
+        at = before;
+        p.flags |= NC_GO_ON;
+    } else if (p.seed > 0) // constructions only: others than before
+        p.seed--;
+    else
+        p.seed = 1;
+}
+
 void NestJob::run_constructive(
     int batch, const on_nest_options& o, std::vector<NcPlacement>* go_on
 ) {
-    const Engines engine = constructive_engine();
-    const int turns = turns_of(o);
-    on_constructive_settings s{static_cast<int>(sizeof s),
-        turns > 0 ? turns : 8,
-        o.mirror,
-        o.use_holes, (turns == 0 || o.edge_angles) && allowed_angles.empty(),
-        o.order};
+    constructive_engine(); // without that library it ends here
+    const on_constructive_settings s = constructive_settings(o, !allowed_angles.empty());
     NcParams all = constructive_params(
         s,
         o.seconds,
@@ -1508,8 +1599,10 @@ void NestJob::run_constructive(
 
     all.struct_size = static_cast<int>(sizeof all);
 
-    if (o.strip)
-        all.flags |= o.strip == 1 ? NC_STRIP_X : NC_STRIP_Y;
+    if (o.strip == 1)
+        all.flags |= NC_STRIP_X;
+    else if (o.strip)
+        all.flags |= NC_STRIP_Y;
 
     double left = all.time_limit; // for all runs
     bool resume = go_on && !go_on->empty();
@@ -1520,7 +1613,6 @@ void NestJob::run_constructive(
         if (constructive_run(batch, s, run) == 0)
             return;
 
-        const on_constructive_input& in = run.input;
         NcParams p = all;
         constructive_run_params(run, left, p);
         std::vector<NcPlacement> at(run.copy_count);
@@ -1528,71 +1620,17 @@ void NestJob::run_constructive(
         for (NcPlacement& q : at)
             q.sheet = -1;
 
-        if (resume && !(p.flags & NC_LAYOUT_SEARCH))
-            p.seed = p.seed > 0 ? p.seed - 1 : 1; // constructions only: others than before
-        else if (resume && go_on->size() == at.size()) {
-            at = *go_on;
-            p.flags |= NC_GO_ON;
-        }
+        if (resume)
+            go_on_from(*go_on, p, at);
 
         resume = false;
-        NcStats stats{};
-        stats.struct_size = static_cast<int>(sizeof stats);
-        int code = 0;
-
-        if (const EngineTurn turn(
-                EngineTurn::constructive,
-                [this] {
-                    return !stop_requested;
-                }
-            );
-            turn) { // else stopped while it waited
-            const auto poll = [&]() -> std::vector<Instance> {
-                std::vector<NcPlacement> shown(run.copy_count);
-
-                if (!engine.nc_poll || engine.nc_poll(shown.data(), run.copy_count, nullptr) <= 0)
-                    return {};
-
-                const Moves m(shown);
-
-                return place(
-                    batch,
-                    m.tx.data(),
-                    m.ty.data(),
-                    m.angle.data(),
-                    m.sheet.data(),
-                    m.mirrored.data()
-                );
-            };
-            const Running now(*this, engine.nc_cancel, poll);
-            code = engine.nc_solve(
-                in.xy,
-                in.point_count,
-                in.ring_starts,
-                in.ring_sizes,
-                in.ring_groups,
-                in.ring_holes,
-                in.ring_count,
-                in.quantities,
-                in.mirrors,
-                in.group_count,
-                in.angles,
-                in.angle_starts,
-                in.angle_counts,
-                in.angle_count,
-                in.width,
-                in.height,
-                &p,
-                at.data(),
-                run.copy_count,
-                &stats
-            );
-        }
-
-        if (code < 0)
-            throw std::runtime_error(engine.nc_last_error());
-
-        left = std::max(0.1, left - stats.elapsed);
+        const double elapsed = solve_constructive(
+            batch,
+            run,
+            p,
+            at
+        );
+        left = std::max(0.1, left - elapsed);
 
         if (go_on)
             *go_on = at;

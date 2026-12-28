@@ -8,6 +8,7 @@
 #include <cmath>
 #include <limits>
 #include <map>
+#include <numeric>
 #include <stdexcept>
 
 #include "capi/nfp_nest_capi.h"
@@ -1649,6 +1650,88 @@ const char* NestJob::unequal_sheets(const std::vector<int>& which) const {
     return nullptr;
 }
 
+void ConstructiveArrays::add_ring(const std::vector<Point3>& ring, int owner, bool hole) {
+    ring_starts.push_back(static_cast<int>(xy.size() / 2));
+    ring_sizes.push_back(append_all(ring, xy));
+    ring_groups.push_back(owner);
+    ring_holes.push_back(hole);
+}
+
+void ConstructiveArrays::end_angles() {
+    int start = 0;
+
+    if (!angle_starts.empty())
+        start = angle_starts.back() + angle_counts.back();
+
+    angle_starts.push_back(start);
+    angle_counts.push_back(static_cast<int>(angles.size()) - start);
+}
+
+on_constructive_input ConstructiveArrays::input(int sheets, double width, double height) const {
+    return {static_cast<int>(xy.size() / 2),
+        static_cast<int>(ring_sizes.size()),
+        static_cast<int>(quantities.size()),
+        static_cast<int>(angles.size()),
+        sheets,
+        0,
+        width,
+        height,
+        ptr(xy),
+        ptr(ring_starts),
+        ptr(ring_sizes),
+        ptr(ring_groups),
+        ptr(ring_holes),
+        ptr(quantities),
+        ptr(mirrors),
+        ptr(angles),
+        ptr(angle_starts),
+        ptr(angle_counts)};
+}
+
+// A closed flat ring relative to `from`, without its last point.
+static std::vector<Point3> prepared_ring(const std::vector<Point3>& ring, const Point3& from) {
+    const bool closed = ring.size() >= 4 && ring.front().x == ring.back().x &&
+                        ring.front().y == ring.back().y && ring.front().z == ring.back().z;
+
+    if (!closed)
+        reject("Closed polygon rings required.");
+
+    std::vector<Point3> out;
+
+    for (size_t k = 0; k + 1 < ring.size(); k++) {
+        out.push_back(minus(ring[k], from));
+        const Point3& p = out.back();
+
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !(std::fabs(p.z) <= SAME))
+            reject("Prepared rings must be parallel to WorldXY.");
+    }
+
+    return out;
+}
+
+// In radians; every eighth of a turn when none are given.
+static std::vector<double> requested_angles(int count, const double* degrees) {
+    std::vector<double> requested{0, 45, 90, 135, 180, 225, 270, 315};
+
+    if (degrees && count > 0)
+        requested.assign(degrees, degrees + count);
+
+    for (double& d : requested) {
+        if (!std::isfinite(d))
+            reject("Angles must be finite degrees.");
+
+        d = d * PI / 180;
+    }
+
+    return requested;
+}
+
+static bool is_step(double angle, int rotations) {
+    const double steps = angle * rotations / (2 * PI);
+
+    return rotations <= 0 || std::fabs(steps - std::nearbyint(steps)) <= 1e-7;
+}
+
 void NestJob::constructive(
     int angle_count,
     const double* degrees,
@@ -1660,113 +1743,42 @@ void NestJob::constructive(
         reject("No parts or sheets.");
 
     const int limit = std::min(max_sheets, static_cast<int>(sheets.size()));
-    ConstructiveArrays a;
-    auto add_ring = [&](const std::vector<Point3>& ring,
-                        const Point3& from,
-                        int owner,
-                        bool hole) {
-        const bool closed = ring.size() >= 4 && ring.front().x == ring.back().x &&
-                            ring.front().y == ring.back().y && ring.front().z == ring.back().z;
-
-        if (!closed)
-            reject("Closed polygon rings required.");
-
-        a.ring_starts.push_back(static_cast<int>(a.xy.size() / 2));
-        a.ring_sizes.push_back(static_cast<int>(ring.size()) - 1);
-        a.ring_groups.push_back(owner);
-        a.ring_holes.push_back(hole ? 1 : 0);
-
-        for (size_t k = 0; k + 1 < ring.size(); k++) {
-            const Point3 p = minus(ring[k], from);
-
-            if (!std::isfinite(p.x) || !std::isfinite(p.y) || !(std::fabs(p.z) <= SAME))
-                reject("Prepared rings must be parallel to WorldXY.");
-
-            a.xy.push_back(p.x);
-            a.xy.push_back(p.y);
-        }
-    };
-
     const std::vector<std::vector<Point3>>& reference = sheets[0].rings;
     const Box box = box_of(reference[0]);
-    const double width = box.hi.x - box.lo.x;
-    const double height = box.hi.y - box.lo.y;
-    std::vector<int> first_sheets;
-
-    for (int s = 0; s < std::max(1, limit); s++)
-        first_sheets.push_back(s);
+    std::vector<int> first_sheets(std::max(1, limit));
+    std::iota(first_sheets.begin(), first_sheets.end(), 0);
 
     if (const char* problem = unequal_sheets(first_sheets))
         reject(problem);
 
+    ConstructiveArrays a;
+
     for (size_t h = 1; h < reference.size(); h++)
-        add_ring(
-            reference[h],
-            box.lo,
-            -1,
-            false
-        );
+        a.add_ring(prepared_ring(reference[h], box.lo), -1, false);
 
-    static const double EIGHTHS[] = {0, 45, 90, 135, 180, 225, 270, 315};
-    const bool given = degrees && angle_count > 0;
-    const std::vector<double> requested(
-        given ? degrees : EIGHTHS, given ? degrees + angle_count : EIGHTHS + 8
-    );
-
-    for (double d : requested)
-        if (!std::isfinite(d))
-            reject("Angles must be finite degrees.");
+    const std::vector<double> requested = requested_angles(angle_count, degrees);
 
     for (int g = 0; g < static_cast<int>(groups.size()); g++) {
         const GroupEntry& group = groups[g];
 
         for (size_t h = 0; h < group.rings.size(); h++)
-            add_ring(
-                group.rings[h],
-                group.rings[0][0],
-                g,
-                h > 0
-            );
+            a.add_ring(prepared_ring(group.rings[h], group.rings[0][0]), g, h > 0);
 
         a.quantities.push_back(std::max(1, group.copies));
-        a.mirrors.push_back(mirror ? 1 : 0);
-        a.angle_starts.push_back(static_cast<int>(a.angles.size()));
+        a.mirrors.push_back(mirror);
 
-        for (double d : requested) {
-            const double angle = d * PI / 180;
-            const double steps = angle * group.rotations / (2 * PI);
+        for (double angle : requested)
+            if (is_step(angle, group.rotations))
+                a.angles.push_back(angle);
 
-            if (group.rotations > 0 && std::fabs(steps - std::nearbyint(steps)) > 1e-7)
-                continue;
-
-            a.angles.push_back(angle);
-        }
-
-        a.angle_counts.push_back(static_cast<int>(a.angles.size()) - a.angle_starts.back());
+        a.end_angles();
 
         if (a.angle_counts.back() == 0)
             reject("Allowed angles conflict with a part's rotation restriction.");
     }
 
     built = std::move(a);
-    out = {static_cast<int>(built.xy.size() / 2),
-        static_cast<int>(built.ring_sizes.size()),
-        static_cast<int>(groups.size()),
-        static_cast<int>(built.angles.size()),
-        limit,
-        0,
-        width,
-        height,
-        ptr(built.xy),
-        ptr(built.ring_starts),
-        ptr(built.ring_sizes),
-        ptr(built.ring_groups),
-        ptr(built.ring_holes),
-        ptr(built.quantities),
-        ptr(built.mirrors),
-        ptr(built.angles),
-        ptr(built.angle_starts),
-        ptr(built.angle_counts)};
+    out = built.input(limit, box.hi.x - box.lo.x, box.hi.y - box.lo.y);
 }
 
 namespace {
@@ -2021,6 +2033,61 @@ int NestJob::constructive_run(
     return out.copy_count;
 }
 
+NestJob::Question NestJob::question_of(
+    const FlatBatch& flat,
+    const double* tx,
+    const double* ty,
+    const double* angle,
+    const int* sheet,
+    const int* mirrored
+) {
+    const size_t n = flat.groups.size();
+    Question ask;
+    ask.flat = flat;
+    ask.tx.assign(tx, tx + n);
+    ask.ty.assign(ty, ty + n);
+    ask.angle.assign(angle, angle + n);
+    ask.sheet.assign(sheet, sheet + n);
+    ask.mirrored.assign(n, 0);
+
+    if (mirrored)
+        ask.mirrored.assign(mirrored, mirrored + n);
+
+    return ask;
+}
+
+bool NestJob::Question::next_refused() {
+    const int n = static_cast<int>(sheet.size());
+
+    while (at < n && (sheet[at] >= 0 || std::count(
+                                            nowhere.begin(),
+                                            nowhere.end(),
+                                            flat.groups[at]
+                                        )))
+        at++;
+
+    return at < n;
+}
+
+bool NestJob::find_question(Question& ask, int from, int sheet_count) {
+    while (from < sheet_count) {
+        if (ask.on < 0) {
+            if (!ask.next_refused())
+                return false;
+
+            ask.on = from;
+        }
+
+        if (ask.on < sheet_count)
+            return true;
+
+        ask.nowhere.push_back(ask.flat.groups[ask.at]);
+        ask.on = -1;
+    }
+
+    return false;
+}
+
 int NestJob::set_run(
     int batch,
     const double* tx,
@@ -2045,63 +2112,30 @@ int NestJob::set_run(
         );
 
     const std::vector<int> own = sheets_of_batch(batch);
-    Question& ask = run.ask;
-    int end;
-
-    if (ask.open)
-        end = run.next;
-    else
-        end = run.next + run.count;
-
     const int sheet_count = static_cast<int>(own.size());
+    Question& ask = run.ask;
+    int end = run.next;
     bool close = false;
 
     if (ask.open) {
         close = sheet[0] >= 0;
+        ask.on++;
 
-        for (ask.on++; ask.on < sheet_count && same_sheet(own[ask.on - 1], own[ask.on]);)
+        while (ask.on < sheet_count && same_sheet(own[ask.on - 1], own[ask.on]))
             ask.on++;
     } else {
-        const size_t n = flats[batch].groups.size();
-        ask = {};
-        ask.flat = flats[batch];
-        ask.tx.assign(tx, tx + n);
-        ask.ty.assign(ty, ty + n);
-        ask.angle.assign(angle, angle + n);
-        ask.sheet.assign(sheet, sheet + n);
-        ask.mirrored.assign(n, 0);
-
-        if (mirrored)
-            ask.mirrored.assign(mirrored, mirrored + n);
+        end += run.count;
+        ask = question_of(
+            flats[batch],
+            tx,
+            ty,
+            angle,
+            sheet,
+            mirrored
+        );
     }
 
-    const int n = static_cast<int>(ask.sheet.size());
-    ask.open = false;
-
-    while (!close && end < sheet_count) {
-        if (ask.on < 0) {
-            while (ask.at < n && (ask.sheet[ask.at] >= 0 || std::count(
-                                                                ask.nowhere.begin(),
-                                                                ask.nowhere.end(),
-                                                                ask.flat.groups[ask.at]
-                                                            )))
-                ask.at++;
-
-            if (ask.at == n)
-                break;
-
-            ask.on = end;
-        }
-
-        if (ask.on < sheet_count) {
-            ask.open = true;
-            break;
-        }
-
-        ask.nowhere.push_back(ask.flat.groups[ask.at]);
-        ask.on = -1;
-    }
-
+    ask.open = !close && find_question(ask, end, sheet_count);
     // While a question is open, the parts after the refused one count as left: a solve stopped now
     // keeps the order.
     std::vector<int> kept = ask.sheet;
@@ -2110,7 +2144,8 @@ int NestJob::set_run(
         std::fill(kept.begin() + ask.at, kept.end(), -1);
 
     flats[batch] = ask.flat;
-    run.count = end - (run.next = ask.flat.first_sheet);
+    run.next = ask.flat.first_sheet;
+    run.count = end - run.next;
 
     return keep_run(
         batch,
@@ -2174,6 +2209,101 @@ int NestJob::keep_run(
 }
 
 // The engine's arrays for these sheets, all equal, and so many copies of every group.
+// Holes of the sheet, and what an outline that is no upright rectangle leaves of its box.
+void NestJob::add_keep_outs(ConstructiveArrays& a, int sheet) const {
+    const std::vector<std::vector<Point3>>& stock = sheets[sheet].rings;
+    const Box box = box_of(stock[0]);
+    const auto add = [&](std::vector<Point3> ring) {
+        if (ring.size() >= 2 && distance(ring.front(), ring.back()) < CLOSED)
+            ring.pop_back();
+
+        if (ring.size() >= 3)
+            a.add_ring(ring, -1, false);
+    };
+
+    for (size_t h = 1; h < stock.size(); h++) {
+        std::vector<Point3> ring;
+
+        for (const Point3& p : stock[h])
+            ring.push_back(minus(p, box.lo));
+
+        add(std::move(ring));
+    }
+
+    if (!unequal_sheets({sheet}))
+        return;
+
+    std::vector<double> outline;
+    // frame_keepouts drops pieces that are tiny in mm
+    const double unit = std::max(box.hi.x - box.lo.x, box.hi.y - box.lo.y) / 1000;
+
+    for (const Point3& p : stock[0]) {
+        outline.push_back((p.x - box.lo.x) / unit);
+        outline.push_back((p.y - box.lo.y) / unit);
+    }
+
+    for (const std::vector<double>& piece :
+        frame_keepouts(static_cast<int>(stock[0].size()), outline.data())) {
+        std::vector<Point3> ring;
+
+        for (size_t k = 0; k + 1 < piece.size(); k += 2)
+            ring.push_back({piece[k] * unit, piece[k + 1] * unit, 0});
+
+        add(std::move(ring));
+    }
+}
+
+std::vector<int> NestJob::constructive_order(const std::vector<int>& copies, bool by_rank) const {
+    std::vector<int> order;
+
+    for (int g = 0; g < static_cast<int>(groups.size()); g++)
+        if (copies[g] > 0)
+            order.push_back(g);
+
+    if (by_rank)
+        std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+            return groups[a].rank < groups[b].rank;
+        });
+
+    return order;
+}
+
+// An empty list leaves the choice of the even steps to the engine.
+std::vector<double> NestJob::constructive_angles(
+    const GroupEntry& group,
+    const std::vector<Point3>& outline,
+    const on_constructive_settings& settings,
+    double width,
+    double height
+) const {
+    const int steps = std::max(1, settings.rotations);
+
+    if (group.rotations > 0) {
+        std::vector<double> even;
+
+        for (int k = 0; k < group.rotations; k++)
+            even.push_back(2 * PI * k / group.rotations);
+
+        return even;
+    }
+
+    if (!allowed_angles.empty())
+        return {allowed_angles.begin(), allowed_angles.end()};
+
+    if (steps == 1)
+        return {0.0};
+
+    if (settings.extra_angles)
+        return tilted_angles(
+            outline,
+            steps,
+            width,
+            height
+        );
+
+    return {};
+}
+
 void NestJob::build_constructive(
     int batch,
     const std::vector<int>& on,
@@ -2181,11 +2311,9 @@ void NestJob::build_constructive(
     const on_constructive_settings& settings,
     on_constructive_batch& out
 ) {
-    const std::vector<std::vector<Point3>>& stock = sheets[on[0]].rings;
-    const Box box = box_of(stock[0]);
+    const Box box = box_of(sheets[on[0]].rings[0]);
     const double width = box.hi.x - box.lo.x;
     const double height = box.hi.y - box.lo.y;
-    const int steps = std::max(1, settings.rotations);
 
     if (static_cast<int>(flats.size()) < std::max(1, batches))
         flats.resize(std::max(1, batches));
@@ -2196,122 +2324,39 @@ void NestJob::build_constructive(
     FlatBatch f; // place() and set_result() read the group of every copy from here
     f.before = std::move(flats[batch].before);
     ConstructiveArrays a;
-    double reach = std::max(width, height);
-    auto add_ring = [&](const std::vector<Point3>& ring, int owner, bool hole) {
-        a.ring_starts.push_back(static_cast<int>(a.xy.size() / 2));
-        a.ring_sizes.push_back(append_all(ring, a.xy));
-        a.ring_groups.push_back(owner);
-        a.ring_holes.push_back(hole ? 1 : 0);
-    };
+    add_keep_outs(a, on[0]);
 
-    for (size_t h = 1; h < stock.size(); h++) {
-        std::vector<Point3> ring;
-
-        for (const Point3& p : stock[h])
-            ring.push_back(minus(p, box.lo));
-
-        if (ring.size() >= 2 && distance(ring.front(), ring.back()) < CLOSED)
-            ring.pop_back();
-
-        if (ring.size() >= 3)
-            add_ring(ring, -1, false);
-    }
-
-    if (unequal_sheets(
-            {on[0]}
-        )) { // no upright rectangle: what the outline leaves of its box is a keep-out
-        std::vector<double> outline;
-        const double unit =
-            std::max(width, height) / 1000; // frame_keepouts drops pieces that are tiny in mm
-
-        for (const Point3& p : stock[0]) {
-            outline.push_back((p.x - box.lo.x) / unit);
-            outline.push_back((p.y - box.lo.y) / unit);
-        }
-
-        for (const std::vector<double>& piece :
-            frame_keepouts(static_cast<int>(stock[0].size()), outline.data())) {
-            std::vector<Point3> ring;
-
-            for (size_t k = 0; k + 1 < piece.size(); k += 2)
-                ring.push_back({piece[k] * unit, piece[k + 1] * unit, 0});
-
-            if (ring.size() >= 2 && distance(ring.front(), ring.back()) < CLOSED)
-                ring.pop_back();
-
-            if (ring.size() >= 3)
-                add_ring(ring, -1, false);
-        }
-    }
-
-    std::vector<int> order;
-
-    for (int g = 0; g < static_cast<int>(groups.size()); g++)
-        if (copies[g] > 0)
-            order.push_back(g);
-
-    if (settings.input_order)
-        std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
-            return groups[a].rank < groups[b].rank;
-        });
-
-    for (int g : order) {
+    for (int g : constructive_order(copies, settings.input_order)) {
         const GroupEntry& group = groups[g];
         const int owner = static_cast<int>(a.quantities.size());
         const std::vector<std::vector<Point3>> local = local_rings(group);
+        a.add_ring(local[0], owner, false);
 
-        for (size_t h = 0; h < (settings.use_holes ? local.size() : 1); h++)
-            add_ring(local[h], owner, h > 0);
+        for (size_t h = 1; h < local.size() && settings.use_holes; h++)
+            a.add_ring(local[h], owner, true);
 
         a.quantities.push_back(copies[g]);
-        a.mirrors.push_back(settings.mirror && !group.no_mirror ? 1 : 0);
-        f.groups.insert(f.groups.end(), a.quantities.back(), g);
-        // An empty list leaves the choice of the even steps to the engine.
-        a.angle_starts.push_back(static_cast<int>(a.angles.size()));
-
-        if (group.rotations > 0)
-            for (int k = 0; k < group.rotations; k++)
-                a.angles.push_back(2 * PI * k / group.rotations);
-        else if (!allowed_angles.empty())
-            a.angles.insert(a.angles.end(), allowed_angles.begin(), allowed_angles.end());
-        else if (steps == 1)
-            a.angles.push_back(0.0);
-        else if (settings.extra_angles)
-            for (double angle : tilted_angles(
-                     local[0],
-                     steps,
-                     width,
-                     height
-                 ))
-                a.angles.push_back(angle);
-
-        a.angle_counts.push_back(static_cast<int>(a.angles.size()) - a.angle_starts.back());
+        a.mirrors.push_back(settings.mirror && !group.no_mirror);
+        f.groups.insert(f.groups.end(), copies[g], g);
+        const std::vector<double> angles = constructive_angles(
+            group,
+            local[0],
+            settings,
+            width,
+            height
+        );
+        a.angles.insert(a.angles.end(), angles.begin(), angles.end());
+        a.end_angles();
     }
+
+    double reach = std::max(width, height);
 
     for (double v : a.xy)
         reach = std::max(reach, std::fabs(v));
 
-    ConstructiveArrays& b = built_batches[batch];
-    b = std::move(a);
+    built_batches[batch] = std::move(a);
     flats[batch] = std::move(f);
-    out.input = {static_cast<int>(b.xy.size() / 2),
-        static_cast<int>(b.ring_sizes.size()),
-        static_cast<int>(b.quantities.size()),
-        static_cast<int>(b.angles.size()),
-        static_cast<int>(on.size()),
-        0,
-        width,
-        height,
-        ptr(b.xy),
-        ptr(b.ring_starts),
-        ptr(b.ring_sizes),
-        ptr(b.ring_groups),
-        ptr(b.ring_holes),
-        ptr(b.quantities),
-        ptr(b.mirrors),
-        ptr(b.angles),
-        ptr(b.angle_starts),
-        ptr(b.angle_counts)};
+    out.input = built_batches[batch].input(static_cast<int>(on.size()), width, height);
     out.copy_count = static_cast<int>(flats[batch].groups.size());
     out.reserved = 0;
     out.scan_step = std::max(width, height) / 30.0;

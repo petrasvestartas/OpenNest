@@ -124,6 +124,12 @@ struct ConstructiveArrays {
     std::vector<int> mirrors;
     std::vector<int> angle_starts;
     std::vector<int> angle_counts;
+
+    // owner: number of the part, -1 = a keep-out.
+    void add_ring(const std::vector<Point3>& ring, int owner, bool hole);
+    // The angles that were added since the last call belong to this part.
+    void end_angles();
+    on_constructive_input input(int sheets, double width, double height) const;
 };
 
 // All that a search reads. The attempts that run at the same time get a copy, made by the compiler:
@@ -447,6 +453,13 @@ private:
     void read_quality(const Engines& engine, int code);
     // go_on: the layout of the last run of the engine, in its own order; with one in it the engine
     // goes on from it.
+    // One run of the engine; at: its start and its result. Returns the seconds it took.
+    double solve_constructive(
+        int batch,
+        const on_constructive_batch& run,
+        const NcParams& p,
+        std::vector<NcPlacement>& at
+    );
     void run_constructive(
         int batch, const on_nest_options& options, std::vector<NcPlacement>* go_on = nullptr
     );
@@ -475,6 +488,15 @@ private:
     std::vector<Instance> regroup(
         int batch, std::vector<Instance> parts, const FewPartsSettings& settings
     );
+    void add_keep_outs(ConstructiveArrays& a, int sheet) const;
+    std::vector<int> constructive_order(const std::vector<int>& copies, bool by_rank) const;
+    std::vector<double> constructive_angles(
+        const GroupEntry& group,
+        const std::vector<Point3>& outline,
+        const on_constructive_settings& settings,
+        double width,
+        double height
+    ) const;
     void build_constructive(
         int batch,
         const std::vector<int>& on,
@@ -632,6 +654,8 @@ private:
         std::vector<int> nowhere;
         int at = 0; // the refused copy, and the sheet asked for
         int on = -1;
+
+        bool next_refused(); // false when no copy is left to ask for
     };
 
     // left: copies per group; next: first sheet of the next run
@@ -644,6 +668,16 @@ private:
         Question ask;
     };
 
+    static Question question_of(
+        const FlatBatch& flat,
+        const double* tx,
+        const double* ty,
+        const double* angle,
+        const int* sheet,
+        const int* mirrored
+    );
+    // Whether the engine has to be asked, with a sheet from number `from` on.
+    static bool find_question(Question& ask, int from, int sheet_count);
     int keep_run(
         int batch,
         const double* tx,
