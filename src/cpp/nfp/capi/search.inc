@@ -787,41 +787,6 @@ int patienceOf(const NfpParams* params) {
     return std::max(0, params->stagnationGens);
 }
 
-// Ends a search in which every part has a place and the fitness has not fallen for `patience` generations.
-class Stagnation {
-public:
-    Stagnation(const NestingContext& ctx, int patience) : ctx(ctx), patience(patience) {
-    }
-
-    bool over(double fitness) {
-        if (patience <= 0)
-            return false;
-
-        if (fitness + 1e-9 < best) {
-            best = fitness;
-            waited = 0;
-        } else {
-            ++waited;
-        }
-
-        return waited >= patience &&
-               std::all_of(ctx.Polygons.begin(), ctx.Polygons.end(), [](const auto& p) {
-                   return p->fitted() && p->sheet;
-               });
-    }
-
-    // The best fitness so far: what a generation without a layout counts as.
-    double least() const {
-        return best;
-    }
-
-private:
-    const NestingContext& ctx;
-    const int patience;
-    double best = std::numeric_limits<double>::infinity();
-    int waited = 0;
-};
-
 // What a caller may poll after a step. Returns the best fitness.
 double publishStep(
     const NestingContext& ctx,

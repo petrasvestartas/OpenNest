@@ -1,6 +1,7 @@
 #pragma once
 
 #include <vector>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <cmath>
@@ -73,6 +74,27 @@ private:
 
     SheetPlacement current;
     bool hasCurrent = false;
+};
+
+// Ends a search in which every part has a place and the fitness has not fallen for `patience`
+// generations; never with 0 or less.
+class Stagnation {
+public:
+    Stagnation(const NestingContext& context, int patience) : context(context), patience(patience) {
+    }
+
+    bool over(double fitness);
+
+    // The best fitness so far: what a generation without a layout counts as.
+    double least() const {
+        return best;
+    }
+
+private:
+    const NestingContext& context;
+    const int patience;
+    double best = std::numeric_limits<double>::infinity();
+    int waited = 0;
 };
 
 } // namespace nest

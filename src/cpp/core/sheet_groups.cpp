@@ -1675,53 +1675,9 @@ private:
             made.placed = kept;
         }
 
-        // The other filler takes longer: it gets a few of the parts, and is asked the less, the
-        // less often it was the better one and the more work it was.
-        const double hope = (taken + 1.0) / (asked + 2.0);
-        double cheap;
-
-        if (asked == 0)
-            cheap = 1;
-        else
-            cheap = std::min(1.0, 8 * own_work_ / own_count_ / std::max(1.0, other_work_ / asked));
-
         if (other_ && rounds_ > 0 && kept.empty() && made.placed.size() < pool.size() &&
-            !filler_.out() && chance() < hope * hope * cheap) {
-            Sheet second;
-            std::vector<int> some = pool;
-
-            for (size_t k = some.size(); k > 1; k--)
-                std::swap(some[k - 1], some[below(k)]);
-
-            size_t n = 0;
-
-            for (double a = 0; n < some.size() && a < 1.5 * filler_.sheet_area(); n++)
-                a += filler_.parts()[some[n]].area;
-
-            some.resize(n);
-            // about 5 no-fit polygons for every pair of kinds
-            const std::unordered_set<int> kinds(some.begin(), some.end());
-            double points = 0;
-
-            for (int g : kinds)
-                points += filler_.parts()[g].points;
-
-            const double k = static_cast<double>(kinds.size());
-            const double work = 5 * k * k * (3e4 + 8e3 * points / k);
-            const double start = filler_.work;
-
-            if (work <= filler_.most_for_one())
-                for (const TidyCopy& c : other_(
-                         some,
-                         static_cast<int>(random_() >> 34),
-                         filler_.seconds_left(),
-                         filler_.work
-                     ))
-                    second.placed.push_back(filler_.pose_of(c));
-
-            other_work_ += std::max(work, filler_.work - start);
-            second = sheet(std::move(second.placed));
-            asked++;
+            !filler_.out() && worth_asking()) {
+            Sheet second = ask_other(pool);
 
             if (second.area > made.area + 1e-9 && filler_.exact(second.placed)) {
                 made.placed = std::move(second.placed);
@@ -1733,6 +1689,63 @@ private:
             pool.erase(std::find(pool.begin(), pool.end(), made.placed[k].part->group));
 
         return sheet(made.placed);
+    }
+
+    // The other filler takes longer: it is asked the less, the less often it was the better one
+    // and the more work it was.
+    bool worth_asking() {
+        const double hope = (taken + 1.0) / (asked + 2.0);
+        double cheap = 1;
+
+        if (asked > 0)
+            cheap = std::min(1.0, 8 * own_work_ / own_count_ / std::max(1.0, other_work_ / asked));
+
+        return chance() < hope * hope * cheap;
+    }
+
+    // One sheet by the other filler, from a few parts of the pool.
+    Sheet ask_other(const std::vector<int>& pool) {
+        std::vector<int> some = pool;
+
+        for (size_t k = some.size(); k > 1; k--)
+            std::swap(some[k - 1], some[below(k)]);
+
+        size_t n = 0;
+
+        for (double a = 0; n < some.size() && a < 1.5 * filler_.sheet_area(); n++)
+            a += filler_.parts()[some[n]].area;
+
+        some.resize(n);
+        const double work = other_work_of(some);
+        const double start = filler_.work;
+        std::vector<Pose> placed;
+
+        if (work <= filler_.most_for_one())
+            for (const TidyCopy& c : other_(
+                     some,
+                     static_cast<int>(random_() >> 34),
+                     filler_.seconds_left(),
+                     filler_.work
+                 ))
+                placed.push_back(filler_.pose_of(c));
+
+        other_work_ += std::max(work, filler_.work - start);
+        asked++;
+
+        return sheet(std::move(placed));
+    }
+
+    // Work the other filler is expected to need: about 5 no-fit polygons for every pair of kinds.
+    double other_work_of(const std::vector<int>& parts) const {
+        const std::unordered_set<int> kinds(parts.begin(), parts.end());
+        double points = 0;
+
+        for (int g : kinds)
+            points += filler_.parts()[g].points;
+
+        const double k = static_cast<double>(kinds.size());
+
+        return 5 * k * k * (3e4 + 8e3 * points / k);
     }
 
     struct Tries {

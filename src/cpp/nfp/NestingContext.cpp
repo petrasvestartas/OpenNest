@@ -366,7 +366,43 @@ bool allPlaced(const NestingContext& context) {
 
     return true;
 }
+
+std::unique_ptr<NestingContext> contextOf(
+    const std::vector<std::shared_ptr<NFP>>& polygons,
+    const std::vector<std::shared_ptr<NFP>>& sheets,
+    const NestConfig& config,
+    int seed
+) {
+    std::unique_ptr<NestingContext> context = std::make_unique<NestingContext>();
+
+    for (const std::shared_ptr<NFP>& p : polygons)
+        context->Polygons.push_back(deepCopy(*p));
+
+    for (const std::shared_ptr<NFP>& sheet : sheets)
+        context->Sheets.push_back(deepCopy(*sheet));
+
+    context->ReorderSheets();
+    context->config = config;
+    context->config.seed = seed;
+    context->StartNest();
+
+    return context;
+}
 } // namespace
+
+bool Stagnation::over(double fitness) {
+    if (patience <= 0)
+        return false;
+
+    if (fitness + 1e-9 < best) {
+        best = fitness;
+        waited = 0;
+    } else {
+        ++waited;
+    }
+
+    return waited >= patience && allPlaced(context);
+}
 
 NestingContext NestingContext::RunParallelSeeds(
     const std::vector<std::shared_ptr<NFP>>& polygons,
@@ -380,35 +416,24 @@ NestingContext NestingContext::RunParallelSeeds(
 ) {
     // Set static Config once for offset tree helpers (all seeds share same base params)
     NestingEngine::Config = baseConfig;
-    std::vector<std::unique_ptr<NestingContext>> contexts(numSeeds);
+    std::vector<std::unique_ptr<NestingContext>> contexts;
 
-    // Initialize all contexts (serial — offset tree helpers use static Config)
-    for (int s = 0; s < numSeeds; s++) {
-        contexts[s] = std::make_unique<NestingContext>();
-
-        for (const std::shared_ptr<NFP>& p : polygons)
-            contexts[s]->Polygons.push_back(deepCopy(*p));
-
-        for (const std::shared_ptr<NFP>& sheet : sheets)
-            contexts[s]->Sheets.push_back(deepCopy(*sheet));
-
-        contexts[s]->ReorderSheets();
-        contexts[s]->config = baseConfig;
-        contexts[s]->config.seed = s * 1000 + 42;
-        contexts[s]->StartNest();
-    }
+    // one after the other: the offset tree helpers use the static Config
+    for (int s = 0; s < numSeeds; s++)
+        contexts.push_back(contextOf(
+            polygons,
+            sheets,
+            baseConfig,
+            s * 1000 + 42
+        ));
 
     std::mutex progressMutex;
     const auto runSeed = [&](int s) {
         NestingEngine::Config = baseConfig;
         NestingContext& context = *contexts[s];
-        double bestFit = std::numeric_limits<double>::infinity();
-        int stagnant = 0;
+        Stagnation stagnation(context, stagnationGens);
 
-        for (int i = 0; i < iterationsPerSeed; i++) {
-            if (shouldStop && shouldStop())
-                break;
-
+        for (int i = 0; i < iterationsPerSeed && !(shouldStop && shouldStop()); i++) {
             context.NestIterate(iterationsPerSeed);
 
             if (progressCallback) {
@@ -416,22 +441,12 @@ NestingContext NestingContext::RunParallelSeeds(
                 progressCallback(s, context.Iterations, context);
             }
 
-            if (stagnationGens <= 0)
-                continue;
-
-            double f = bestFit;
+            double fitness = stagnation.least();
 
             if (context.HasCurrent())
-                f = context.Current().fitness.value_or(bestFit);
+                fitness = context.Current().fitness.value_or(fitness);
 
-            if (f + 1e-9 < bestFit) {
-                bestFit = f;
-                stagnant = 0;
-            } else {
-                ++stagnant;
-            }
-
-            if (stagnant >= stagnationGens && allPlaced(context))
+            if (stagnation.over(fitness))
                 break;
         }
     };
