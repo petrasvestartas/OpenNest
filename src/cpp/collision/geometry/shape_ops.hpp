@@ -53,6 +53,11 @@ inline std::vector<Point> remove_short_edges(std::vector<Point> pts) {
     return kept;
 }
 
+// NP_SIMPL_BBOX=1 (jagua-rs 1.1.0; off): the simplified outline stays inside the box of the
+// original. Two corners replaced by the meeting point of their edges can lie outside it, and a
+// strip that fits the part then refuses it.
+inline bool g_simpl_bbox = false;
+
 namespace shapemod_detail {
 
 // Corner: left-hand side of points 0-1-2 (indices into the vertex array).
@@ -260,227 +265,241 @@ inline std::vector<Point> execute_candidate(
     return points;
 }
 
-} // namespace shapemod_detail
+// All steps that take one corner away and only add area (inflate) or only remove it (deflate).
+inline std::vector<Candidate> simplify_candidates(
+    const std::vector<Point>& points, ShapeModifyMode mode
+) {
+    const int n = (int)points.size();
+    std::vector<Corner> corners;
+    corners.reserve(n);
 
-// NP_SIMPL_BBOX=1 (jagua-rs 1.1.0; off): the simplified outline stays inside the box of the
-// original. Two corners replaced by the meeting point of their edges can lie outside it, and a
-// strip that fits the part then refuses it.
-inline bool g_simpl_bbox = false;
+    for (int i = 0; i < n; ++i)
+        corners.push_back(Corner{rem_euclid(i - 1, n), i, rem_euclid(i + 1, n)});
+
+    if (mode == ShapeModifyMode::Deflate) {
+        std::reverse(corners.begin(), corners.end());
+
+        for (Corner& c : corners)
+            c.flip();
+    }
+
+    const auto type_of = [&](const Corner& c) {
+        return corner_type(points[c.a], points[c.b], points[c.c]);
+    };
+    std::vector<Candidate> candidates;
+    Corner prev_corner = corners.back();
+    CornerType prev_type = type_of(prev_corner);
+
+    for (const Corner& corner : corners) {
+        const CornerType type = type_of(corner);
+
+        if (type == CornerType::Concave)
+            candidates.push_back({CandKind::Concave, corner, corner});
+        else if (type == CornerType::Collinear)
+            candidates.push_back({CandKind::Collinear, corner, corner});
+        else if (type == CornerType::Convex && prev_type == CornerType::Convex)
+            candidates.push_back({CandKind::ConvexConvex, prev_corner, corner});
+
+        prev_corner = corner;
+        prev_type = type;
+    }
+
+    return candidates;
+}
+
+inline bool stays_in_box(const std::vector<Point>& points, const Candidate& c, const Rect& box) {
+    if (!g_simpl_bbox || c.kind != CandKind::ConvexConvex)
+        return true;
+
+    const std::optional<Point> rv = replacing_vertex(points, c.c1, c.c2);
+
+    return rv && rv->x >= box.x_min && rv->x <= box.x_max && rv->y >= box.y_min &&
+           rv->y <= box.y_max;
+}
+
+// jagua-rs 2.0.0 (#137): a step may not leave an edge short enough to collapse under f32 rounding.
+inline bool keeps_long_edges(const std::vector<Point>& points, const Candidate& c, f32 min_sq) {
+    if (!g_geom_fixes)
+        return true;
+
+    const Point& a = points[c.c1.a];
+
+    if (c.kind != CandKind::ConvexConvex)
+        return !(a.sq_distance_to(points[c.c1.c]) < min_sq);
+
+    const std::optional<Point> rv = replacing_vertex(points, c.c1, c.c2);
+
+    return rv && !(a.sq_distance_to(*rv) < min_sq) &&
+           !(rv->sq_distance_to(points[c.c2.c]) < min_sq);
+}
+
+inline bool hits_outline(const Polygon& shape, const Edge& edge) {
+    for (int e = 0; e < (int)shape.n_vertices(); ++e)
+        if (collides(shape.edge(e), edge))
+            return true;
+
+    return false;
+}
+
+// Area of the region cut off by the closing edge j -> i. jagua-rs 2.0.0 (#138): it includes vertex
+// j (without it the sign can flip and the shape is replaced by its own concavity) and is positive
+// when deflating.
+inline f32 area_cut_off(const Polygon& shape, int i, int j) {
+    const std::vector<Point>& v = shape.vertices;
+    int last = 0;
+
+    if (g_geom_fixes)
+        last = 1;
+
+    std::vector<Point> sub;
+
+    if (j > i)
+        sub.assign(v.begin() + i, v.begin() + j + last);
+    else {
+        sub.assign(v.begin() + i, v.end());
+        sub.insert(sub.end(), v.begin(), v.begin() + j + last);
+    }
+
+    return Polygon::calculate_area(sub);
+}
+
+// May the edge between the corners i and j close the concavity between them? cutoff: its greatest
+// length, as a share of the diameter, and the greatest area, as a share of the shape's.
+inline bool closes_concavity(
+    const Polygon& shape,
+    ShapeModifyMode mode,
+    std::pair<f32, f32> cutoff,
+    int i,
+    int j
+) {
+    const Edge edge = Edge::try_new(shape.vertex(i), shape.vertex(j)).scale(0.9999f);
+
+    if (edge.length() > cutoff.first * shape.diameter)
+        return false;
+
+    if (g_geom_fixes && edge.length() < MIN_EDGE_LENGTH_RATIO * shape.diameter)
+        return false;
+
+    if (mode == ShapeModifyMode::Inflate &&
+        (collides(shape, edge.start) || collides(shape, edge.end)))
+        return false;
+
+    if (mode == ShapeModifyMode::Deflate &&
+        !(collides(shape, edge.start) && collides(shape, edge.end)))
+        return false;
+
+    if (hits_outline(shape, edge))
+        return false;
+
+    const f32 area = area_cut_off(shape, i, j);
+
+    if (g_geom_fixes && mode == ShapeModifyMode::Deflate) {
+        if (area <= 0.0f)
+            return false;
+    } else if (area >= 0.0f)
+        return false;
+
+    return !(std::fabs(area) > cutoff.second * shape.area);
+}
+
+// The points without those between i and j, counted around the end.
+inline std::vector<Point> without_between(std::vector<Point> points, int i, int j) {
+    const int n = (int)points.size();
+    const int start = i + 1;
+    const int end = j - 1;
+
+    if (start <= end) {
+        points.erase(points.begin() + start, points.begin() + end + 1);
+        return points;
+    }
+
+    if (start < n)
+        points.erase(points.begin() + start, points.end());
+
+    if (end >= 0)
+        points.erase(points.begin(), points.begin() + end + 1);
+
+    return points;
+}
+
+} // namespace shapemod_detail
 
 inline Polygon simplify_shape(
     const Polygon& shape, ShapeModifyMode mode, f32 max_area_change_ratio
 ) {
     using namespace shapemod_detail;
-    f32 original_area = shape.area;
-    std::vector<Point> ref_points = shape.vertices;
+    const f32 min_sq = sq(MIN_EDGE_LENGTH_RATIO * shape.diameter);
+    std::vector<Point> points = shape.vertices;
 
     for (usize iter = 0; iter < shape.n_vertices(); ++iter) {
-        int n = (int)ref_points.size();
-
-        if (n < 4)
+        if (points.size() < 4)
             break;
 
-        std::vector<Corner> corners;
-        corners.reserve(n);
-
-        for (int i = 0; i < n; ++i)
-            corners.push_back(Corner{rem_euclid(i - 1, n), i, rem_euclid(i + 1, n)});
-
-        if (mode == ShapeModifyMode::Deflate) {
-            std::reverse(corners.begin(), corners.end());
-
-            for (shapemod_detail::Corner& c : corners)
-                c.flip();
-        }
-
-        std::vector<Candidate> candidates;
-        Corner prev_corner = corners.back();
-        CornerType prev_type = corner_type(
-            ref_points[prev_corner.a], ref_points[prev_corner.b], ref_points[prev_corner.c]
-        );
-
-        for (const shapemod_detail::Corner& corner : corners) {
-            CornerType ct =
-                corner_type(ref_points[corner.a], ref_points[corner.b], ref_points[corner.c]);
-
-            if (ct == CornerType::Concave)
-                candidates.push_back({CandKind::Concave, corner, corner});
-            else if (ct == CornerType::Collinear)
-                candidates.push_back({CandKind::Collinear, corner, corner});
-            else if (ct == CornerType::Convex && prev_type == CornerType::Convex)
-                candidates.push_back({CandKind::ConvexConvex, prev_corner, corner});
-
-            prev_corner = corner;
-            prev_type = ct;
-        }
-
-        // sort by area delta (ascending), pick first valid
+        std::vector<Candidate> candidates = simplify_candidates(points, mode);
         std::stable_sort(
             candidates.begin(), candidates.end(), [&](const Candidate& a, const Candidate& b) {
-                return area_delta(ref_points, a) < area_delta(ref_points, b);
+                return area_delta(points, a) < area_delta(points, b);
             }
         );
-        int best = -1;
-        const Rect obox = shape.bbox;
-        auto in_bbox = [&](const Candidate& c) {
-            if (!g_simpl_bbox || c.kind != CandKind::ConvexConvex)
-                return true;
+        const auto best =
+            std::find_if(candidates.begin(), candidates.end(), [&](const Candidate& c) {
+                return candidate_is_valid(points, c) && stays_in_box(points, c, shape.bbox) &&
+                       keeps_long_edges(points, c, min_sq);
+            });
 
-            std::optional<Point> rv = replacing_vertex(ref_points, c.c1, c.c2);
-
-            return rv && rv->x >= obox.x_min && rv->x <= obox.x_max && rv->y >= obox.y_min &&
-                   rv->y <= obox.y_max;
-        };
-        // jagua-rs 2.0.0 (#137): a step may not leave an edge short enough to collapse under f32
-        // rounding.
-        const f32 min_sq = sq(MIN_EDGE_LENGTH_RATIO * shape.diameter);
-        auto edges_ok = [&](const Candidate& c) {
-            if (!g_geom_fixes)
-                return true;
-
-            const Point& a = ref_points[c.c1.a];
-
-            if (c.kind != CandKind::ConvexConvex)
-                return !(a.sq_distance_to(ref_points[c.c1.c]) < min_sq);
-
-            std::optional<Point> rv = replacing_vertex(ref_points, c.c1, c.c2);
-
-            return rv && !(a.sq_distance_to(*rv) < min_sq) &&
-                   !(rv->sq_distance_to(ref_points[c.c2.c]) < min_sq);
-        };
-
-        for (usize i = 0; i < candidates.size(); ++i)
-            if (candidate_is_valid(ref_points, candidates[i]) && in_bbox(candidates[i]) &&
-                edges_ok(candidates[i])) {
-                best = (int)i;
-                break;
-            }
-
-        if (best < 0)
+        if (best == candidates.end())
             break;
 
-        std::vector<Point> new_shape = execute_candidate(ref_points, candidates[best]);
-        f32 new_area = Polygon::calculate_area(new_shape);
-        f32 delta = std::fabs(new_area - original_area) / original_area;
+        std::vector<Point> simpler = execute_candidate(points, *best);
+        const f32 delta = std::fabs(Polygon::calculate_area(simpler) - shape.area) / shape.area;
 
-        if (delta <= max_area_change_ratio)
-            ref_points = std::move(new_shape);
-        else
+        if (!(delta <= max_area_change_ratio))
             break;
+
+        points = std::move(simpler);
     }
 
-    return Polygon::create(std::move(ref_points));
+    return Polygon::create(std::move(points));
 }
 
 inline Polygon close_narrow_concavities(
     const Polygon& orig_shape, ShapeModifyMode mode, std::pair<f32, f32> cutoff
 ) {
-    f32 cutoff_distance_ratio = cutoff.first;
-    f32 cutoff_area_ratio = cutoff.second;
+    using namespace shapemod_detail;
     Polygon shape = orig_shape;
 
     for (usize iter = 0; iter < orig_shape.n_vertices(); ++iter) {
-        int n_points = (int)shape.n_vertices();
-        auto calc_vert_elim = [&](int i, int j) {
-            if (j > i)
-                return (j - i - 1);
+        const int n = (int)shape.n_vertices();
+        std::optional<std::pair<int, int>> best;
+        int most = 0; // corners that the best edge takes away
 
-            return (n_points - i + j - 1);
-        };
-
-        std::optional<std::pair<int, int>> best_candidate;
-
-        for (int i = 0; i < n_points; ++i) {
-            for (int j = 0; j < n_points; ++j) {
-                if (i == j || (i + 1) % n_points == j || (j + 1) % n_points == i)
+        for (int i = 0; i < n; ++i)
+            for (int j = 0; j < n; ++j) {
+                if (i == j || (i + 1) % n == j || (j + 1) % n == i ||
+                    !closes_concavity(
+                        shape,
+                        mode,
+                        cutoff,
+                        i,
+                        j
+                    ))
                     continue;
 
-                Edge c_edge = Edge::try_new(shape.vertex(i), shape.vertex(j)).scale(0.9999f);
+                int between = j - i - 1;
 
-                if (c_edge.length() > cutoff_distance_ratio * shape.diameter)
-                    continue;
+                if (j < i)
+                    between += n;
 
-                if (g_geom_fixes && c_edge.length() < MIN_EDGE_LENGTH_RATIO * shape.diameter)
-                    continue;
-
-                if (mode == ShapeModifyMode::Inflate &&
-                    (collides(shape, c_edge.start) || collides(shape, c_edge.end)))
-                    continue;
-
-                if (mode == ShapeModifyMode::Deflate &&
-                    !(collides(shape, c_edge.start) && collides(shape, c_edge.end)))
-                    continue;
-
-                bool hits = false;
-
-                for (int e = 0; e < (int)shape.n_vertices(); ++e)
-                    if (collides(shape.edge(e), c_edge)) {
-                        hits = true;
-                        break;
-                    }
-
-                if (hits)
-                    continue;
-
-                // The region cut off by the closing edge j -> i. jagua-rs 2.0.0 (#138): it includes
-                // vertex j (without it the sign can flip and the shape is replaced by its own
-                // concavity) and is positive when deflating.
-                int last;
-
-                if (g_geom_fixes)
-                    last = 1;
-                else
-                    last = 0;
-
-                std::vector<Point> sub;
-
-                if (j > i)
-                    sub.assign(shape.vertices.begin() + i, shape.vertices.begin() + j + last);
-                else {
-                    sub.assign(shape.vertices.begin() + i, shape.vertices.end());
-                    sub.insert(
-                        sub.end(), shape.vertices.begin(), shape.vertices.begin() + j + last
-                    );
+                if (!best || between > most) {
+                    best = std::make_pair(i, j);
+                    most = between;
                 }
-
-                f32 sub_area = Polygon::calculate_area(sub);
-
-                if (g_geom_fixes && mode == ShapeModifyMode::Deflate) {
-                    if (sub_area <= 0.0f)
-                        continue;
-                } else if (sub_area >= 0.0f)
-                    continue;
-
-                if (std::fabs(sub_area) > cutoff_area_ratio * shape.area)
-                    continue;
-
-                if (!best_candidate ||
-                    calc_vert_elim(i, j) >
-                        calc_vert_elim(best_candidate->first, best_candidate->second))
-                    best_candidate = std::make_pair(i, j);
             }
-        }
 
-        if (!best_candidate)
+        if (!best)
             break;
 
-        int i = best_candidate->first;
-        int j = best_candidate->second;
-        std::vector<Point> ref_points = shape.vertices;
-        int start = i + 1;
-        int end = j - 1;
-
-        if (start <= end) {
-            ref_points.erase(ref_points.begin() + start, ref_points.begin() + end + 1);
-        } else {
-            if (start < n_points)
-                ref_points.erase(ref_points.begin() + start, ref_points.end());
-
-            if (end >= 0)
-                ref_points.erase(ref_points.begin(), ref_points.begin() + end + 1);
-        }
-
-        shape = Polygon::create(std::move(ref_points));
+        shape = Polygon::create(without_between(shape.vertices, best->first, best->second));
     }
 
     return shape;

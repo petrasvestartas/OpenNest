@@ -365,105 +365,96 @@ struct QuadtreeObstacle {
         NP_COUNT(constricts);
         const Polygon& haz_shape = *haz_map[okey].shape;
 
-        int enclosed = -1;
-
-        for (int i = 0; i < 4; ++i)
-            if (haz_shape.bbox.relation_to(quadrants[i]) == GeoRelation::Enclosed) {
-                enclosed = i;
-                break;
-            }
-
-        if (enclosed >= 0) {
-            std::array<QuadtreeObstacle, 4> out;
-
-            for (int i = 0; i < 4; ++i) {
-                QuadtreeObstacle h;
-                h.qt_bbox = quadrants[i];
-                h.okey = okey;
-                h.entity = entity;
-
-                if (i == enclosed) {
-                    h.presence = presence;
-                    h.partial = partial;
-                } else
-                    h.presence = QuadtreePresence::None;
-
-                out[i] = std::move(h); // moved, here and below: an entry owns its list of edges
-            }
-
-            return out;
-        }
-
-        std::array<std::optional<QuadtreeObstacle>, 4> constricted;
-
-        for (int i = 0; i < 4; ++i) {
-            const Rect& q = quadrants[i];
-            std::vector<Edge> colliding;
-
-            for (const Edge& edge : partial->edges)
-                if (collides(q, edge))
-                    colliding.push_back(edge);
-
-            if (!colliding.empty()) {
-                QuadtreeObstacle h;
-                h.qt_bbox = q;
-                h.okey = okey;
-                h.entity = entity;
-                h.presence = QuadtreePresence::Partial;
-                h.partial = QuadtreePartial::from_parent(*partial, std::move(colliding));
-                constricted[i] = std::move(h);
-            }
-        }
-
-        for (int i = 0; i < 4; ++i) {
-            if (constricted[i].has_value())
-                continue;
-
-            const Rect& quadrant = quadrants[i];
-            bool none_neighbor = false;
-            bool entire_neighbor = false;
-
-            for (int nb : {QUADRANT_NEIGHBOR_LAYOUT[i][0], QUADRANT_NEIGHBOR_LAYOUT[i][1]}) {
-                if (constricted[nb].has_value()) {
-                    if (constricted[nb]->presence == QuadtreePresence::None)
-                        none_neighbor = true;
-
-                    if (constricted[nb]->presence == QuadtreePresence::Entire)
-                        entire_neighbor = true;
-                }
-            }
-
-            QuadtreePresence pres;
-
-            if (none_neighbor)
-                pres = QuadtreePresence::None;
-            else if (entire_neighbor)
-                pres = QuadtreePresence::Entire;
-            else {
-                bool colliding = collides(haz_shape, quadrant.centroid());
-
-                if (entity.scope() == GeoPosition::Interior && colliding)
-                    pres = QuadtreePresence::Entire;
-                else if (entity.scope() == GeoPosition::Exterior && !colliding)
-                    pres = QuadtreePresence::Entire;
-                else
-                    pres = QuadtreePresence::None;
-            }
-
-            QuadtreeObstacle h;
-            h.qt_bbox = quadrant;
-            h.okey = okey;
-            h.entity = entity;
-            h.presence = pres;
-            constricted[i] = std::move(h);
-        }
-
         std::array<QuadtreeObstacle, 4> out;
 
         for (int i = 0; i < 4; ++i)
-            out[i] = std::move(*constricted[i]);
+            if (haz_shape.bbox.relation_to(quadrants[i]) == GeoRelation::Enclosed) {
+                for (int k = 0; k < 4; ++k)
+                    out[k] = in_quadrant(quadrants[k], QuadtreePresence::None);
+
+                out[i].presence = presence;
+                out[i].partial = partial;
+
+                return out;
+            }
+
+        std::array<bool, 4> known{};
+
+        for (int i = 0; i < 4; ++i) {
+            std::vector<Edge> colliding;
+
+            for (const Edge& edge : partial->edges)
+                if (collides(quadrants[i], edge))
+                    colliding.push_back(edge);
+
+            if (colliding.empty())
+                continue;
+
+            out[i] = in_quadrant(quadrants[i], QuadtreePresence::Partial);
+            out[i].partial = QuadtreePartial::from_parent(*partial, std::move(colliding));
+            known[i] = true;
+        }
+
+        for (int i = 0; i < 4; ++i)
+            if (!known[i]) {
+                out[i] = in_quadrant(
+                    quadrants[i], without_edges(
+                                      i,
+                                      quadrants[i],
+                                      haz_shape,
+                                      out,
+                                      known
+                                  )
+                );
+                known[i] = true;
+            }
 
         return out;
+    }
+
+private:
+    QuadtreeObstacle in_quadrant(const Rect& quadrant, QuadtreePresence p) const {
+        QuadtreeObstacle h;
+        h.qt_bbox = quadrant;
+        h.okey = okey;
+        h.entity = entity;
+        h.presence = p;
+
+        return h;
+    }
+
+    // Presence in a quadrant that no edge meets: that of a neighbour without edges, else the middle
+    // of the quadrant decides.
+    QuadtreePresence without_edges(
+        int i,
+        const Rect& quadrant,
+        const Polygon& shape,
+        const std::array<QuadtreeObstacle, 4>& found,
+        const std::array<bool, 4>& known
+    ) const {
+        bool none_neighbor = false;
+        bool entire_neighbor = false;
+
+        for (int nb : {QUADRANT_NEIGHBOR_LAYOUT[i][0], QUADRANT_NEIGHBOR_LAYOUT[i][1]}) {
+            if (!known[nb])
+                continue;
+
+            none_neighbor |= found[nb].presence == QuadtreePresence::None;
+            entire_neighbor |= found[nb].presence == QuadtreePresence::Entire;
+        }
+
+        if (none_neighbor)
+            return QuadtreePresence::None;
+
+        if (entire_neighbor)
+            return QuadtreePresence::Entire;
+
+        const bool inside = collides(shape, quadrant.centroid());
+
+        if (inside == (entity.scope() == GeoPosition::Interior))
+            return QuadtreePresence::Entire;
+
+        return QuadtreePresence::None;
     }
 };
 
