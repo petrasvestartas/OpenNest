@@ -196,7 +196,10 @@ class Search {
             keepouts.push_back(k ? *k : std::vector<Polygon>{});
         }
 
-        if (settings.fill_holes)
+        // Holes first: they are kept for the parts paired with them.
+        const bool holes_open = settings.fill_holes && !g_holes_first;
+
+        if (holes_open)
             for (int i : list.index)
                 part_holes.push_back(prepared.holes[(usize)i]);
 
@@ -218,7 +221,7 @@ class Search {
             seed,
             threads,
             g_iter_mode,
-            settings.fill_holes ? &part_holes : nullptr,
+            holes_open ? &part_holes : nullptr,
             member,
             [&](const Sheets& layout) {
                 return defects(layout);

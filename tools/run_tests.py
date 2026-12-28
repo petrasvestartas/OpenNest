@@ -297,6 +297,18 @@ def tests(full, base):
         ["shapely"],
     )
     yield (
+        "collision, group and fill",
+        [
+            [
+                *PY,
+                "src/cpp/collision/bench/groups_test.py",
+                str(built("physics", "nest_physics" + LIB)),
+            ]
+        ],
+        ["physics"],
+        ["shapely"],
+    )
+    yield (
         "3D against plain loops",
         [[str(built("spectral", "correlator_test" + EXE))]],
         ["spectral"],

@@ -1029,17 +1029,20 @@ inline std::vector<GfCavity> gf_cavities(const GfEnv& env, const std::vector<GfS
     for (usize s = 0; s < sheets.size(); ++s) {
         const std::vector<Polygon> shapes = gf_polys(sheets[s].parts);
 
-        for (const GfPlaced& p : sheets[s].parts) {
+        for (usize host = 0; host < shapes.size(); ++host) {
+            const GfPlaced& p = sheets[s].parts[host];
+
             if (p.gid >= env.part_holes->size())
                 continue;
 
             for (const Polygon& hole : (*env.part_holes)[p.gid]) {
                 GfCavity cavity{s, hole.transform_clone(p.dt.compose()), {}};
 
-                for (const Polygon& shape : shapes)
-                    if (bbox_overlap(shape.bbox, cavity.outline.bbox) &&
-                        brute_overlap(shape, cavity.outline))
-                        cavity.occupied.push_back(shape);
+                // The outline of the host is solid here, it covers its own hole.
+                for (usize k = 0; k < shapes.size(); ++k)
+                    if (k != host && bbox_overlap(shapes[k].bbox, cavity.outline.bbox) &&
+                        brute_overlap(shapes[k], cavity.outline))
+                        cavity.occupied.push_back(shapes[k]);
 
                 cavities.push_back(std::move(cavity));
             }

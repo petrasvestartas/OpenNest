@@ -55,9 +55,17 @@ inline void fill_sheet_gaps(
 
         SheetRoom room(sheets.size_of(target), sheets.keepouts_of(target), GAP_SLACK);
 
+        bool in_use = false;
+
         for (const SheetPlacement& p : layout.placements)
-            if (p.sheet == target)
+            if (p.sheet == target) {
                 room.taken.add(placed_outline(parts, p));
+                in_use = true;
+            }
+
+        // A smaller sheet the search did without stays empty.
+        if (!in_use)
+            continue;
 
         std::vector<char> no_place(parts.size(), 0); // for this kind
 
