@@ -164,6 +164,179 @@ inline std::vector<Turned> turned_part(
     return all;
 }
 
+// The items in the order they are placed.
+inline std::vector<int> packing_order(
+    const std::vector<Grid>& parts, const std::vector<int>& item_part, bool by_volume
+) {
+    std::vector<int> order(item_part.size());
+    std::iota(order.begin(), order.end(), 0);
+
+    if (by_volume) {
+        std::vector<long long> volume;
+
+        for (const Grid& g : parts)
+            volume.push_back(g.occupied());
+
+        std::sort(order.begin(), order.end(), [&](int a, int b) {
+            return volume[item_part[a]] > volume[item_part[b]];
+        });
+    }
+
+    return order;
+}
+
+class Packer {
+public:
+    Packer(const std::vector<Grid>& parts, const SpectralParams& params, Grid& tray)
+        : parts_(parts),
+          params_(params),
+          tray_(tray),
+          correlator_(
+              tray.nx,
+              tray.ny,
+              tray.nz,
+              params.nthreads
+          ),
+          part_failed_(parts.size(), 0) {
+        for (int k = 0; k < tray.nz; k++) {
+            const double qz = (double)k / (double)tray.nz;
+            height_cost_.push_back(params.height_penalty * qz * qz * qz);
+        }
+    }
+
+    bool on_gpu() const {
+        return correlator_.on_gpu();
+    }
+
+    // Places one more copy of a part where it scores best, if it fits anywhere.
+    void add(int part, ItemPlacement& item) {
+        if (part_failed_[part])
+            return;
+
+        turn(part);
+        read_tray();
+        const Best best = search();
+
+        if (!best.turn) {
+            part_failed_[part] = 1;
+            return;
+        }
+
+        item.placed = true;
+        item.orient = best.turn->orient;
+        item.R = cube_rotations()[item.orient];
+        item.score = best.score;
+
+        for (int d = 0; d < 3; d++) {
+            // min corner of the part itself
+            item.pos[d] = best.pos[d] + std::max(0, params_.clearance_voxels);
+            item.rotmin[d] = best.turn->rotmin[d];
+        }
+
+        place(
+            best.turn->solid,
+            tray_,
+            item.pos,
+            ++placed_
+        );
+        tray_changed_ = true;
+    }
+
+private:
+    struct Best {
+        double score = std::numeric_limits<double>::infinity();
+        const Turned* turn = nullptr;
+        int pos[3] = {0, 0, 0}; // of the footprint
+    };
+
+    void turn(int part) {
+        if (turned_ == part)
+            return;
+
+        const bool own_room = part < (int)params_.keep_free.size();
+        const bool own_size = part < (int)params_.extents.size();
+        turns_ = turned_part(
+            parts_[part],
+            own_room ? &params_.keep_free[part] : nullptr,
+            own_size ? &params_.extents[part] : nullptr,
+            tray_.nx,
+            tray_.ny,
+            tray_.nz,
+            params_
+        );
+        turned_ = part;
+    }
+
+    void read_tray() {
+        if (!tray_changed_)
+            return;
+
+        distance_field(tray_, phi_);
+        correlator_.set_tray(tray_);
+        correlator_.set_phi(phi_);
+        tray_changed_ = false;
+    }
+
+    Best search() {
+        Best best;
+
+        for (const Turned& t : turns_)
+            if (correlator_.correlate(t.footprint, collision_, proximity_)) // else no free cell
+                search_turn(t, best);
+
+        return best;
+    }
+
+    // The last position along one axis.
+    static int limit(const Turned& t, int cells, int d) {
+        return (int)std::floor(std::min((double)cells, std::max(-1.0, t.last[d])));
+    }
+
+    void search_turn(const Turned& t, Best& best) const {
+        const Grid& item = t.footprint;
+        const int maxI = limit(t, tray_.nx - item.nx, 0);
+        const int maxJ = limit(t, tray_.ny - item.ny, 1);
+        const int maxK = limit(t, tray_.nz - item.nz, 2);
+
+        for (int i = 0; i <= maxI; i++)
+            for (int j = 0; j <= maxJ; j++)
+                for (int k = 0; k <= maxK; k++) {
+                    if (collision_(i, j, k) != 0)
+                        continue;
+
+                    const double score = (double)proximity_(i, j, k) + height_cost_[k];
+
+                    if (!(score < best.score))
+                        continue;
+
+                    if (overlaps(
+                            item,
+                            tray_,
+                            i,
+                            j,
+                            k
+                        ))
+                        continue; // exact guard against rounding in the FFT
+
+                    best = {score, &t, {i, j, k}};
+                }
+    }
+
+    const std::vector<Grid>& parts_;
+    const SpectralParams& params_;
+    Grid& tray_;
+    Correlator correlator_;
+    std::vector<double> height_cost_; // per layer of voxels
+    std::vector<char> part_failed_;   // the tray only fills up, so its other copies fail as well
+    std::vector<Turned> turns_;       // of the part `turned_`
+    int turned_ = -1;
+    int placed_ = 0;
+    bool tray_changed_ = true;
+    Grid phi_; // distance to what is there
+    Grid collision_;
+    Grid proximity_;
+};
+
 // Greedy pack of items into a TX*TY*TZ tray; item i is a copy of the binary voxel grid
 // parts[item_part[i]]. Fills `tray_out` (voxels tagged 1..n_placed) and returns a placement per
 // item.
@@ -177,150 +350,19 @@ inline std::vector<ItemPlacement> pack(
     Grid& tray_out,
     bool* used_gpu = nullptr
 ) {
-    const int n = (int)item_part.size();
-    std::vector<int> order(n);
-    std::iota(order.begin(), order.end(), 0);
-
-    if (p.sort_by_volume) {
-        std::vector<long long> volume;
-
-        for (const Grid& g : parts)
-            volume.push_back(g.occupied());
-
-        std::sort(order.begin(), order.end(), [&](int a, int b) {
-            return volume[item_part[a]] > volume[item_part[b]];
-        });
-    }
-
     tray_out.resize(TX, TY, TZ);
-    std::vector<ItemPlacement> result(n);
-
-    for (int i = 0; i < n; i++)
-        result[i].item_index = i;
-
-    std::vector<double> height_cost(TZ);
-
-    for (int k = 0; k < TZ; k++) {
-        const double qz = (double)k / (double)TZ;
-        height_cost[k] = p.height_penalty * qz * qz * qz;
-    }
-
-    Correlator corr(
-        TX,
-        TY,
-        TZ,
-        p.nthreads
-    );
+    Packer packer(parts, p, tray_out);
 
     if (used_gpu)
-        *used_gpu = corr.on_gpu();
+        *used_gpu = packer.on_gpu();
 
-    int n_placed = 0;
-    bool tray_changed = true;
-    std::vector<char> part_failed(
-        parts.size(), 0
-    );                         // the tray only fills up, so its other copies fail as well
-    std::vector<Turned> turns; // of the part `turned`
-    int turned = -1;
+    std::vector<ItemPlacement> result(item_part.size());
 
-    Grid phi;
-    Grid collision;
-    Grid prox;
+    for (size_t i = 0; i < result.size(); i++)
+        result[i].item_index = (int)i;
 
-    for (int idx : order) {
-        const int part = item_part[idx];
-
-        if (part_failed[part])
-            continue;
-
-        if (turned != part) {
-            turns = turned_part(
-                parts[part],
-                part < (int)p.keep_free.size() ? &p.keep_free[part] : nullptr,
-                part < (int)p.extents.size() ? &p.extents[part] : nullptr,
-                TX,
-                TY,
-                TZ,
-                p
-            );
-            turned = part;
-        }
-
-        if (tray_changed) {
-            distance_field(tray_out, phi);
-            corr.set_tray(tray_out);
-            corr.set_phi(phi);
-            tray_changed = false;
-        }
-
-        double best_score = std::numeric_limits<double>::infinity();
-        const Turned* best_turn = nullptr;
-        ItemPlacement& best = result[idx];
-
-        for (const Turned& t : turns) {
-            const Grid& item = t.footprint;
-
-            if (!corr.correlate(item, collision, prox))
-                continue; // no free cell
-
-            auto limit = [&](int cells, int d) {
-                return (int)std::floor(std::min((double)cells, std::max(-1.0, t.last[d])));
-            };
-            const int maxI = limit(TX - item.nx, 0);
-            const int maxJ = limit(TY - item.ny, 1);
-            const int maxK = limit(TZ - item.nz, 2);
-
-            for (int i = 0; i <= maxI; i++)
-                for (int j = 0; j <= maxJ; j++)
-                    for (int k = 0; k <= maxK; k++) {
-                        if (collision(i, j, k) != 0)
-                            continue;
-
-                        const double s = (double)prox(i, j, k) + height_cost[k];
-
-                        if (!(s < best_score))
-                            continue;
-
-                        if (overlaps(
-                                item,
-                                tray_out,
-                                i,
-                                j,
-                                k
-                            ))
-                            continue; // exact guard against rounding in the FFT
-
-                        best_score = s;
-                        best_turn = &t;
-                        best.pos[0] = i;
-                        best.pos[1] = j;
-                        best.pos[2] = k;
-                    }
-        }
-
-        if (!best_turn) {
-            part_failed[part] = 1;
-            continue;
-        }
-
-        best.placed = true;
-        best.orient = best_turn->orient;
-        best.R = cube_rotations()[best.orient];
-        best.score = best_score;
-
-        for (int d = 0; d < 3; d++) {
-            best.pos[d] += std::max(0, p.clearance_voxels); // min corner of the part itself
-            best.rotmin[d] = best_turn->rotmin[d];
-        }
-
-        place(
-            best_turn->solid,
-            tray_out,
-            best.pos,
-            ++n_placed
-        );
-        tray_changed = true;
-    }
+    for (int item : packing_order(parts, item_part, p.sort_by_volume))
+        packer.add(item_part[item], result[item]);
 
     return result;
 }

@@ -3,9 +3,10 @@
 // pose.
 #include "nest_spectral_capi.h"
 
-#include <vector>
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <vector>
 
 #include "spectral/grid.hpp"
 #include "spectral/voxelize.hpp"
@@ -13,39 +14,122 @@
 
 using namespace nsp;
 
-// Placement -> world pose. The voxelization/crop/rotation/placement chain composes to a single
-// rigid
-// transform world = R*p + t, where (per axis):  oc = o + (crop+0.5)*h ;  pc = (pos - rotmin + 0.5)*h ;
-// t = pc - R*oc.  o = part bbox min, crop = make_tight offset, h = pitch, R = the cube rotation matrix.
+// The parameters with their defaults.
+struct Settings {
+    int resolution = 64;
+    int orientations = 1;
+    double height_penalty = 1e8;
+    bool sort_by_volume = true;
+    size_t threads = 1;
+    double clearance = 0.0;
+
+    explicit Settings(const NsParams* given) {
+        if (!given)
+            return;
+
+        if (given->voxel_resolution > 0)
+            resolution = given->voxel_resolution;
+
+        const int n = given->num_orientations;
+
+        if (n == 4 || n == 6 || n == 24)
+            orientations = n;
+
+        if (given->height_penalty > 0)
+            height_penalty = given->height_penalty;
+
+        sort_by_volume = given->sort_by_volume != 0;
+
+        if (given->threads > 0)
+            threads = (size_t)given->threads;
+
+        clearance = std::max(0.0, given->clearance);
+    }
+};
+
+// Where the voxels of a part lie in the model.
+struct PartFrame {
+    double origin[3]; // corner of its bounding box
+    int crop[3];      // empty voxels cut off in front
+};
+
+// Where a placed part ends up in the model: turned by rot9, then moved by t. The voxelization,
+// crop, rotation and placement compose to one rigid transform world = R*p + t with t = pc - R*oc,
+// where oc and pc are the middle of the part's first voxel before and after.
 static void placement_pose(
-    const Mat3& R,
-    const double o[3],
-    const int crop[3],
-    double h,
-    const int pos[3],
-    const int rotmin[3],
-    double& tx,
-    double& ty,
-    double& tz,
+    const ItemPlacement& place,
+    const PartFrame& frame,
+    double pitch,
+    double t[3],
     double* rot9
 ) {
+    const Mat3& R = place.R;
     double oc[3];
-    double pc[3];
+
+    for (int d = 0; d < 3; d++)
+        oc[d] = frame.origin[d] + (frame.crop[d] + 0.5) * pitch;
 
     for (int d = 0; d < 3; d++) {
-        oc[d] = o[d] + (crop[d] + 0.5) * h;
-        pc[d] = (pos[d] - rotmin[d] + 0.5) * h;
+        const double pc = (place.pos[d] - place.rotmin[d] + 0.5) * pitch;
+        t[d] = pc - (R[3 * d] * oc[0] + R[3 * d + 1] * oc[1] + R[3 * d + 2] * oc[2]);
     }
-
-    double Roc0 = R[0] * oc[0] + R[1] * oc[1] + R[2] * oc[2];
-    double Roc1 = R[3] * oc[0] + R[4] * oc[1] + R[5] * oc[2];
-    double Roc2 = R[6] * oc[0] + R[7] * oc[1] + R[8] * oc[2];
-    tx = pc[0] - Roc0;
-    ty = pc[1] - Roc1;
-    tz = pc[2] - Roc2;
 
     for (int i = 0; i < 9; i++)
         rot9[i] = (double)R[i];
+}
+
+// Every part as voxels.
+struct VoxelParts {
+    std::vector<Grid> grids;
+    std::vector<PartFrame> frames;
+
+    // Also gives `sp` the true size of every part and the voxels to keep free around it.
+    void add(
+        const MeshView& mesh,
+        double pitch,
+        double clearance,
+        SpectralParams& sp
+    ) {
+        const VoxelizeResult voxels = voxelize_mesh(mesh, pitch, clearance / pitch);
+        PartFrame frame;
+        Grid grid = make_tight(voxels.grid, frame.crop);
+
+        if (sp.clearance_voxels > 0)
+            sp.keep_free.push_back(window(
+                voxels.near,
+                frame.crop,
+                grid.nx + 2 * sp.clearance_voxels,
+                grid.ny + 2 * sp.clearance_voxels,
+                grid.nz + 2 * sp.clearance_voxels
+            ));
+
+        std::array<double, 3> extent;
+
+        for (int d = 0; d < 3; d++) {
+            frame.origin[d] = voxels.origin[d];
+            extent[d] = voxels.extent[d] - frame.crop[d];
+        }
+
+        sp.extents.push_back(extent);
+        grids.push_back(std::move(grid));
+        frames.push_back(frame);
+    }
+};
+
+// The part of every copy, in the order of the host's arrays.
+static std::vector<int> part_of_copies(int part_count, const int* quantities) {
+    std::vector<int> out;
+
+    for (int p = 0; p < part_count; p++) {
+        int copies = 1;
+
+        if (quantities)
+            copies = std::max(0, quantities[p]);
+
+        out.insert(out.end(), copies, p);
+    }
+
+    return out;
 }
 
 NS_EXPORT int nest_spectral(
@@ -80,151 +164,57 @@ NS_EXPORT int nest_spectral(
     if (container_x <= 0 || container_y <= 0 || container_z <= 0)
         return -2;
 
-    // Resolve params + defaults.
-    int res;
-
-    if (params && params->voxel_resolution > 0)
-        res = params->voxel_resolution;
-    else
-        res = 64;
-
-    int norient;
-
-    if (params)
-        norient = params->num_orientations;
-    else
-        norient = 1;
-
-    if (norient != 1 && norient != 4 && norient != 6 && norient != 24)
-        norient = 1;
-
-    double P;
-
-    if (params && params->height_penalty > 0)
-        P = params->height_penalty;
-    else
-        P = 1e8;
-
-    bool sortvol;
-
-    if (params)
-        sortvol = (params->sort_by_volume != 0);
-    else
-        sortvol = true;
-
-    size_t threads;
-
-    if (params && params->threads > 0)
-        threads = (size_t)params->threads;
-    else
-        threads = 1;
-
-    const double maxdim = std::max({container_x, container_y, container_z});
-    const double pitch = maxdim / (double)res;
+    const Settings settings(params);
+    const double pitch =
+        std::max({container_x, container_y, container_z}) / (double)settings.resolution;
 
     if (!(pitch > 0))
         return -3;
 
-    // Whole voxels that cover the container; where it ends inside the last one, the packer checks
-    // the true sizes. What rounding adds to a whole number does not count.
-    auto whole = [&](double length) {
-        return std::max(1, (int)std::ceil(length / pitch - 1e-6));
-    };
-    const int TX = whole(container_x);
-    const int TY = whole(container_y);
-    const int TZ = whole(container_z);
-
-    double clearance;
-
-    if (params)
-        clearance = std::max(0.0, params->clearance);
-    else
-        clearance = 0.0;
-
-    const int clearance_voxels = clearance_cells(clearance / pitch);
-
-    // Voxelize every part once; remember its bbox-min origin and tight-crop offset for the pose
-    // math.
-    struct PartInfo {
-        double o[3];
-        int crop[3];
-    };
-
-    std::vector<PartInfo> parts(part_count);
-    std::vector<Grid> grids(part_count);
+    const double clearance = settings.clearance;
     SpectralParams sp;
-    sp.extents.resize(part_count);
+    sp.num_orientations = settings.orientations;
+    sp.height_penalty = settings.height_penalty;
+    sp.sort_by_volume = settings.sort_by_volume;
+    sp.nthreads = settings.threads;
+    sp.clearance_voxels = clearance_cells(clearance / pitch);
     sp.reach = {(container_x - clearance) / pitch, (container_y - clearance) / pitch,
         (container_z - clearance) / pitch};
-    size_t voff = 0;
-    size_t toff = 0;
+    VoxelParts parts;
 
     for (int p = 0; p < part_count; p++) {
-        int nv = part_vertex_counts[p];
-        int nt = part_tri_counts[p];
-        VoxelizeResult vr = voxelize_mesh(
-            part_xyz + voff * 3,
-            nv,
-            part_tris + toff * 3,
-            nt,
+        const MeshView mesh{part_xyz,
+            part_vertex_counts[p],
+            part_tris,
+            part_tri_counts[p]};
+        parts.add(
+            mesh,
             pitch,
-            clearance / pitch
+            clearance,
+            sp
         );
-        int crop[3];
-        grids[p] = make_tight(vr.grid, crop);
-
-        if (clearance_voxels > 0)
-            sp.keep_free.push_back(window(
-                vr.near,
-                crop,
-                grids[p].nx + 2 * clearance_voxels,
-                grids[p].ny + 2 * clearance_voxels,
-                grids[p].nz + 2 * clearance_voxels
-            ));
-
-        for (int d = 0; d < 3; d++) {
-            parts[p].o[d] = vr.origin[d];
-            parts[p].crop[d] = crop[d];
-            sp.extents[p][d] = vr.extent[d] - crop[d];
-        }
-
-        voff += (size_t)nv;
-        toff += (size_t)nt;
+        part_xyz += 3 * (size_t)mesh.n_verts;
+        part_tris += 3 * (size_t)mesh.n_tris;
     }
 
-    // Expand by quantity into a flat instance list (matches the host's output buffer ordering).
-    std::vector<int> inst_part;
+    const std::vector<int> copies = part_of_copies(part_count, part_quantities);
 
-    for (int p = 0; p < part_count; p++) {
-        int q;
-
-        if (part_quantities)
-            q = std::max(0, part_quantities[p]);
-        else
-            q = 1;
-
-        inst_part.insert(inst_part.end(), q, p);
-    }
-
-    const int inst_count = (int)inst_part.size();
-
-    if (inst_count == 0)
+    if (copies.empty())
         return 0;
 
-    sp.num_orientations = norient;
-    sp.height_penalty = P;
-    sp.sort_by_volume = sortvol;
-    sp.nthreads = threads;
-    sp.clearance_voxels = clearance_voxels;
-
+    // Whole voxels that cover the container; where it ends inside the last one, the packer checks
+    // the true sizes. What rounding adds to a whole number does not count.
+    const auto whole = [&](double length) {
+        return std::max(1, (int)std::ceil(length / pitch - 1e-6));
+    };
     Grid tray;
     bool used_gpu = false;
-    std::vector<ItemPlacement> places = pack(
-        grids,
-        inst_part,
-        TX,
-        TY,
-        TZ,
+    const std::vector<ItemPlacement> places = pack(
+        parts.grids,
+        copies,
+        whole(container_x),
+        whole(container_y),
+        whole(container_z),
         sp,
         tray,
         &used_gpu
@@ -235,37 +225,31 @@ NS_EXPORT int nest_spectral(
 
     int placed = 0;
 
-    for (int i = 0; i < inst_count; i++) {
-        int pidx = inst_part[i];
+    for (size_t i = 0; i < copies.size(); i++) {
+        double t[3] = {0, 0, 0};
+        double* rot9 = out_rot + 9 * i;
+
+        for (int d = 0; d < 9; d++)
+            rot9[d] = (d % 4 == 0) ? 1.0 : 0.0; // identity
+
+        if (places[i].placed) {
+            placement_pose(
+                places[i],
+                parts.frames[copies[i]],
+                pitch,
+                t,
+                rot9
+            );
+            placed++;
+        }
+
+        out_tx[i] = t[0];
+        out_ty[i] = t[1];
+        out_tz[i] = t[2];
+        out_container_id[i] = places[i].placed ? 0 : -1;
 
         if (out_part_index)
-            out_part_index[i] = pidx;
-
-        const ItemPlacement& pl = places[i];
-
-        if (pl.placed) {
-            placement_pose(
-                pl.R,
-                parts[pidx].o,
-                parts[pidx].crop,
-                pitch,
-                pl.pos,
-                pl.rotmin,
-                out_tx[i],
-                out_ty[i],
-                out_tz[i],
-                out_rot + 9 * i
-            );
-            out_container_id[i] = 0;
-            placed++;
-        } else {
-            out_tx[i] = out_ty[i] = out_tz[i] = 0.0;
-
-            for (int d = 0; d < 9; d++)
-                out_rot[9 * i + d] = (d % 4 == 0) ? 1.0 : 0.0; // identity
-
-            out_container_id[i] = -1;
-        }
+            out_part_index[i] = copies[i];
     }
 
     if (out_n_containers)

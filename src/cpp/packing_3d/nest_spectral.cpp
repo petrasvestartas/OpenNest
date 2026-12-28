@@ -65,8 +65,8 @@ static int mesh_test() {
         T
     );
     VoxelizeResult r = voxelize_mesh(
-        V.data(), (int)V.size() / 3,
-        T.data(), (int)T.size() / 3,
+        {V.data(), (int)V.size() / 3,
+            T.data(), (int)T.size() / 3},
         1.0
     );
     long long occ = r.grid.occupied();
@@ -88,8 +88,8 @@ static int mesh_test() {
             T
         );
         items.push_back(voxelize_mesh(
-            V.data(), (int)V.size() / 3,
-            T.data(), (int)T.size() / 3,
+            {V.data(), (int)V.size() / 3,
+                T.data(), (int)T.size() / 3},
             1.0
         )
                 .grid);
