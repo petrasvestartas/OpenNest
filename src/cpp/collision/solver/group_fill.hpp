@@ -469,173 +469,456 @@ inline uint64_t gf_hash(uint64_t seed, int type, const std::vector<usize>& ids) 
 }
 
 // ---------------------------------------------------------------------------------------------- group tests
+// A sheet type and the plates on it, one bit for each entry of GfEnv::plates.
+typedef std::pair<int, uint32_t> GfGroupKey;
+
 struct GfTests {
-    std::map<std::pair<int, uint32_t>, GroupTest> cache; // (type, plate-index mask) -> result
+    std::map<GfGroupKey, GroupTest> cache;
     int n_tests = 0;
     int n_upgrades = 0;
     int n_feasible = 0;
     bool capped = false;
 };
 
-inline GfTests gf_group_tests(const GfEnv& env, int n_threads, uint64_t seed) {
-    GfTests result;
-    const usize m = env.plates.size();
-
-    if (m == 0)
-        return result;
-
-    const int max_tests = std::max(1, gf_env_i("NP_FM3_MAX_TESTS", 3000));
-    const int max_up = std::max(0, gf_env_i("NP_FM3_MAX_UPGRADES", 400));
+// One call of gf_group_tests: which plates fit on a sheet together. Single plates first, then
+// groups of which every smaller group fits.
+class GfGroupTesting {
+    const GfEnv& env;
+    const int n_threads;
+    const uint64_t seed;
+    const usize n_plates;
+    const int most_tests = std::max(1, gf_env_i("NP_FM3_MAX_TESTS", 3000));
+    const int most_upgrades = std::max(0, gf_env_i("NP_FM3_MAX_UPGRADES", 400));
     const usize rounds = (usize)std::max(0, gf_env_i("NP_FM3_TEST_ROUNDS", 150));
-    const int gmax = std::max(1, std::min(4, gf_env_i("NP_FM3_GROUP_SIZE", 4)));
-    auto mask_area = [&](uint32_t mk) {
-        double a = 0;
+    const int most_plates = std::max(1, std::min(4, gf_env_i("NP_FM3_GROUP_SIZE", 4)));
+    GfTests result;
 
-        for (usize j = 0; j < m; ++j)
-            if (mk >> j & 1u)
-                a += env.area[env.plates[j]];
+public:
+    GfGroupTesting(const GfEnv& environment, int threads, uint64_t random_seed)
+        : env(environment),
+          n_threads(threads),
+          seed(random_seed),
+          n_plates(environment.plates.size()) {
+    }
 
-        return a;
-    };
-    auto feasible = [&](int t, uint32_t mk) {
-        auto it = result.cache.find({t, mk});
-        return it != result.cache.end() && it->second.feasible;
-    };
-    auto run_batch = [&](std::vector<std::pair<int, uint32_t>>& todo, usize rnds) {
-        // largest area first; deterministic order; cap
-        std::stable_sort(todo.begin(), todo.end(), [&](const auto& a, const auto& b) {
-            double xa = mask_area(a.second);
-            double xb = mask_area(b.second);
-            if (xa != xb)
-                return xa > xb;
-            return a < b;
-        });
+    GfTests run() {
+        for (int type = 0; type < env.n_types; ++type) {
+            std::vector<GfGroupKey> level = single_plates(type);
+            test(level);
 
-        if (rnds == 0) {
-            if ((int)todo.size() > max_tests - result.n_tests) {
-                todo.resize((usize)std::max(0, max_tests - result.n_tests));
-                result.capped = true;
+            for (int size = 2; size <= most_plates; ++size) {
+                level = larger_groups(type, size);
+
+                if (level.empty())
+                    break;
+
+                test(level);
             }
-
-            result.n_tests += (int)todo.size();
-        } else {
-            if ((int)todo.size() > max_up - result.n_upgrades) {
-                todo.resize((usize)std::max(0, max_up - result.n_upgrades));
-                result.capped = true;
-            }
-
-            result.n_upgrades += (int)todo.size();
         }
 
-        std::vector<GroupTest> res(todo.size());
-        gf_parallel(n_threads, todo.size(), [&](usize i) {
-            if (env.out_of_time())
-                return;
-            std::vector<usize> ids;
-            for (usize j = 0; j < m; ++j)
-                if (todo[i].second >> j & 1u)
-                    ids.push_back(env.plates[j]);
-            // A group that cannot be laid out (a plate that fits the sheet by its size but nowhere
-            // between the keep-outs makes the first placement give up) is a group that does not
-            // fit, not a failed solve.
-            try {
-                res[i] = gf_test(
-                    env,
-                    todo[i].first,
-                    ids,
-                    rnds,
-                    gf_hash(seed, todo[i].first, ids)
-                );
-            } catch (const std::exception&) {
-                res[i] = GroupTest();
-            }
-        });
+        for (const std::pair<const GfGroupKey, GroupTest>& entry : result.cache)
+            result.n_feasible += entry.second.feasible;
 
-        for (usize i = 0; i < todo.size(); ++i) {
-            nest_physics::GroupTest& slot = result.cache[todo[i]];
+        return std::move(result);
+    }
 
-            if (rnds == 0 || res[i].feasible)
-                slot = res[i];
+private:
+    const GfSlot& sheet(int type) const {
+        return env.slots[(usize)env.type_rep[(usize)type]];
+    }
+
+    double most_area(int type) const {
+        return 0.98 * sheet(type).usable;
+    }
+
+    double area(uint32_t mask) const {
+        double sum = 0;
+
+        for (usize j = 0; j < n_plates; ++j)
+            if (mask >> j & 1u)
+                sum += env.area[env.plates[j]];
+
+        return sum;
+    }
+
+    bool fits(int type, uint32_t mask) const {
+        const std::map<GfGroupKey, GroupTest>::const_iterator entry =
+            result.cache.find({type, mask});
+
+        return entry != result.cache.end() && entry->second.feasible;
+    }
+
+    std::vector<GfGroupKey> single_plates(int type) const {
+        std::vector<GfGroupKey> keys;
+
+        for (usize j = 0; j < n_plates; ++j)
+            if (env.fits[(usize)type][env.plates[j]] && env.area[env.plates[j]] <= most_area(type))
+                keys.push_back({type, 1u << j});
+
+        return keys;
+    }
+
+    std::vector<GfGroupKey> larger_groups(int type, int size) const {
+        std::vector<GfGroupKey> keys;
+        add_groups(
+            type,
+            size,
+            0,
+            0u,
+            keys
+        );
+
+        return keys;
+    }
+
+    // Every way to add `missing` plates, from number `from` on, to those in `mask`.
+    void add_groups(
+        int type,
+        int missing,
+        usize from,
+        uint32_t mask,
+        std::vector<GfGroupKey>& keys
+    ) const {
+        if (missing == 0) {
+            if (area(mask) <= most_area(type) && all_smaller_fit(type, mask))
+                keys.push_back({type, mask});
+
+            return;
         }
-    };
-    auto upgrade = [&](const std::vector<std::pair<int, uint32_t>>& level) {
+
+        for (usize j = from; j < n_plates; ++j)
+            add_groups(
+                type,
+                missing - 1,
+                j + 1,
+                mask | 1u << j,
+                keys
+            );
+    }
+
+    bool all_smaller_fit(int type, uint32_t mask) const {
+        for (usize j = 0; j < n_plates; ++j)
+            if ((mask >> j & 1u) && !fits(type, mask & ~(1u << j)))
+                return false;
+
+        return true;
+    }
+
+    // Without a search first; then with `rounds` those that were only a little too wide.
+    void test(std::vector<GfGroupKey> level) {
+        limit(level, most_tests, result.n_tests);
+        const std::vector<GroupTest> quick = pack(level, 0);
+
+        for (usize i = 0; i < level.size(); ++i)
+            result.cache[level[i]] = quick[i];
+
         if (rounds == 0)
             return;
 
-        std::vector<std::pair<int, uint32_t>> todo;
+        std::vector<GfGroupKey> close;
 
-        for (const std::pair<int, unsigned int>& key : level) {
-            auto it = result.cache.find(key);
+        for (usize i = 0; i < level.size(); ++i)
+            if (!quick[i].feasible && quick[i].w > 0.0f &&
+                quick[i].w <= 1.25f * sheet(level[i].first).W)
+                close.push_back(level[i]);
 
-            if (it == result.cache.end() || it->second.feasible)
-                continue;
+        limit(close, most_upgrades, result.n_upgrades);
+        const std::vector<GroupTest> searched = pack(close, rounds);
 
-            const GfSlot& stock = env.slots[(usize)env.type_rep[(usize)key.first]];
-
-            if (it->second.w > 0.0f && it->second.w <= 1.25f * stock.W)
-                todo.push_back(key);
-        }
-
-        run_batch(todo, rounds);
-    };
-
-    for (int t = 0; t < env.n_types; ++t) {
-        const GfSlot& stock = env.slots[(usize)env.type_rep[(usize)t]];
-        const double cap = 0.98 * stock.usable;
-        std::vector<std::pair<int, uint32_t>> lvl;
-
-        for (usize i = 0; i < m; ++i)
-            if (env.fits[(usize)t][env.plates[i]] && env.area[env.plates[i]] <= cap)
-                lvl.push_back({t, 1u << i});
-
-        run_batch(lvl, 0);
-        upgrade(lvl);
-
-        for (int size = 2; size <= gmax; ++size) {
-            lvl.clear();
-            std::vector<usize> g((usize)size);
-            std::function<void(usize, int)> gen = [&](usize from, int d) {
-                if (d == size) {
-                    uint32_t mk = 0;
-
-                    for (usize j : g)
-                        mk |= 1u << j;
-
-                    if (mask_area(mk) > cap)
-                        return;
-
-                    for (int drop = 0; drop < size; ++drop)
-                        if (!feasible(t, mk & ~(1u << g[(usize)drop])))
-                            return;
-
-                    lvl.push_back({t, mk});
-
-                    return;
-                }
-
-                for (usize i = from; i < m; ++i) {
-                    g[(usize)d] = i;
-                    gen(i + 1, d + 1);
-                }
-            };
-            gen(0, 0);
-
-            if (lvl.empty())
-                break;
-
-            run_batch(lvl, 0);
-            upgrade(lvl);
-        }
+        for (usize i = 0; i < close.size(); ++i)
+            if (searched[i].feasible)
+                result.cache[close[i]] = searched[i];
     }
 
-    for (const auto& [k, v] : result.cache)
-        if (v.feasible)
-            result.n_feasible++;
+    // The largest area first; what is over the limit is left out.
+    void limit(std::vector<GfGroupKey>& keys, int most, int& done) {
+        std::stable_sort(keys.begin(), keys.end(), [&](const GfGroupKey& a, const GfGroupKey& b) {
+            const double area_a = area(a.second);
+            const double area_b = area(b.second);
 
-    return result;
+            if (area_a != area_b)
+                return area_a > area_b;
+
+            return a < b;
+        });
+
+        if ((int)keys.size() > most - done) {
+            keys.resize((usize)std::max(0, most - done));
+            result.capped = true;
+        }
+
+        done += (int)keys.size();
+    }
+
+    std::vector<GroupTest> pack(const std::vector<GfGroupKey>& keys, usize search_rounds) const {
+        std::vector<GroupTest> packed(keys.size());
+        gf_parallel(n_threads, keys.size(), [&](usize i) {
+            if (env.out_of_time())
+                return;
+
+            std::vector<usize> ids;
+
+            for (usize j = 0; j < n_plates; ++j)
+                if (keys[i].second >> j & 1u)
+                    ids.push_back(env.plates[j]);
+
+            // A plate that fits the sheet by its size but nowhere between the keep-outs makes the
+            // first placement give up: such a group does not fit, the solve goes on.
+            try {
+                packed[i] = gf_test(
+                    env,
+                    keys[i].first,
+                    ids,
+                    search_rounds,
+                    gf_hash(seed, keys[i].first, ids)
+                );
+            } catch (const std::exception&) {
+                packed[i] = GroupTest();
+            }
+        });
+
+        return packed;
+    }
+};
+
+inline GfTests gf_group_tests(const GfEnv& env, int n_threads, uint64_t seed) {
+    return GfGroupTesting(env, n_threads, seed).run();
 }
 
 // ---------------------------------------------------------------------------------------------- cover (B&B)
+inline int gf_lowest_bit(uint32_t mask) {
+    int bit = 0;
+
+    while (!(mask >> bit & 1u))
+        ++bit;
+
+    return bit;
+}
+
+// One call of gf_covers: ways to put the largest plates into groups that fit, one for each sheet.
+class GfCovering {
+    static constexpr long long MOST_NODES = 300000; // of one search
+
+    const GfEnv& env;
+    const usize most_covers;
+    const double needed_area; // of all sheets together
+    std::vector<int> types;   // of sheets, the largest first
+    std::vector<GfGroup> groups;
+    int largest_group = 1;                       // number of plates
+    std::vector<std::vector<int>> starting_with; // per plate the groups with it as the first one
+    // A plate that fits no sheet alone is not in it: it would block every way.
+    std::vector<usize> coverable;
+
+    // the search that runs
+    int most_sheets = 0;
+    uint32_t wanted = 0; // the plates to cover
+    long long nodes = 0;
+    std::vector<int> chosen; // groups
+    std::vector<int> used;   // sheets of every type
+    std::vector<GfPartition> found;
+
+public:
+    GfCovering(
+        const GfEnv& environment,
+        const GfTests& tests,
+        int most,
+        double slack
+    )
+        : env(environment),
+          most_covers((usize)std::max(0, most)),
+          needed_area(environment.total_area * (1.0 + slack)),
+          starting_with(environment.plates.size()) {
+        for (int t = 0; t < env.n_types; ++t)
+            types.push_back(t);
+
+        std::stable_sort(types.begin(), types.end(), [&](int a, int b) {
+            return sheet(a).usable > sheet(b).usable;
+        });
+        collect_groups(tests);
+    }
+
+    std::vector<GfPartition> run(int max_bins) {
+        const int fewest = std::max(1, (int)std::ceil(needed_area / sheet(types[0]).usable - 1e-9));
+        const int most = std::max(fewest, max_bins);
+        std::vector<GfPartition> first;
+        std::vector<GfPartition> complete;
+        usize covered = 0;
+        int k = fewest;
+
+        // The fewest sheets, and on them as many plates as possible.
+        for (; k <= most; ++k) {
+            covered = coverable.size();
+
+            while (covered > 0 && (first = search(k, covered)).empty())
+                --covered;
+
+            if (!first.empty())
+                break;
+        }
+
+        // If plates are left, also ways for all of them with at most one sheet more.
+        if (!first.empty() && covered < coverable.size()) {
+            complete = search(k, coverable.size());
+
+            if (complete.empty() && k < most)
+                complete = search(k + 1, coverable.size());
+        }
+
+        return in_turn(first, complete);
+    }
+
+private:
+    const GfSlot& sheet(int type) const {
+        return env.slots[(usize)env.type_rep[(usize)type]];
+    }
+
+    void collect_groups(const GfTests& tests) {
+        for (const std::pair<const GfGroupKey, GroupTest>& entry : tests.cache) {
+            if (!entry.second.feasible)
+                continue;
+
+            GfGroup g;
+            g.type = entry.first.first;
+            g.mask = entry.first.second;
+            g.w = entry.second.w;
+
+            for (usize j = 0; j < env.plates.size(); ++j)
+                if (g.mask >> j & 1u)
+                    g.area += env.area[env.plates[j]];
+
+            largest_group = std::max(largest_group, bin_popcount(g.mask));
+            starting_with[(usize)gf_lowest_bit(g.mask)].push_back((int)groups.size());
+            groups.push_back(g);
+        }
+
+        for (std::vector<int>& list : starting_with)
+            std::stable_sort(list.begin(), list.end(), [&](int x, int y) {
+                const GfGroup& a = groups[(usize)x];
+                const GfGroup& b = groups[(usize)y];
+
+                if (a.area != b.area)
+                    return a.area > b.area;
+
+                return a.w < b.w;
+            });
+
+        for (usize j = 0; j < env.plates.size(); ++j)
+            if (std::any_of(groups.begin(), groups.end(), [&](const GfGroup& g) {
+                    return g.mask == 1u << j;
+                }))
+                coverable.push_back(j);
+    }
+
+    // The ways to put the first n coverable plates on at most k sheets that also hold the area of
+    // all other parts, those with the largest free bands first.
+    std::vector<GfPartition> search(int k, usize n) {
+        most_sheets = k;
+        wanted = 0;
+
+        for (usize i = 0; i < n; ++i)
+            wanted |= 1u << coverable[i];
+
+        nodes = 0;
+        chosen.clear();
+        used.assign((usize)env.n_types, 0);
+        found.clear();
+        cover(0u, 0.0);
+
+        for (GfPartition& p : found)
+            p.nb = (int)n;
+
+        return found;
+    }
+
+    void cover(uint32_t covered, double score) {
+        if (++nodes > MOST_NODES)
+            return;
+
+        if (covered == wanted) {
+            keep(score);
+            return;
+        }
+
+        const uint32_t open = wanted & ~covered;
+        const int groups_left = (bin_popcount(open) + largest_group - 1) / largest_group;
+
+        if ((int)chosen.size() + groups_left > most_sheets)
+            return;
+
+        for (int number : starting_with[(usize)gf_lowest_bit(open)]) {
+            const GfGroup& g = groups[(usize)number];
+
+            if ((g.mask & ~open) || used[(usize)g.type] >= env.type_count[(usize)g.type])
+                continue;
+
+            used[(usize)g.type]++;
+            chosen.push_back(number);
+            cover(covered | g.mask, score + free_band(g));
+            chosen.pop_back();
+            used[(usize)g.type]--;
+        }
+    }
+
+    double free_band(const GfGroup& g) const {
+        return (double)std::max(0.0f, sheet(g.type).W - g.w) * (double)sheet(g.type).H;
+    }
+
+    // Adds sheets for the small parts, the largest first, until the area is enough.
+    void keep(double score) {
+        GfPartition p;
+        p.score = score;
+        double area = 0.0;
+
+        for (int number : chosen) {
+            p.groups.push_back(groups[(usize)number]);
+            area += sheet(groups[(usize)number].type).usable;
+        }
+
+        for (int t : types)
+            for (int n = used[(usize)t]; area < needed_area && n < env.type_count[(usize)t] &&
+                                         (int)(chosen.size() + p.extra_types.size()) < most_sheets;
+                ++n) {
+                p.extra_types.push_back(t);
+                p.score += (double)sheet(t).usable;
+                area += sheet(t).usable;
+            }
+
+        if (area < needed_area)
+            return;
+
+        found.push_back(std::move(p));
+        std::stable_sort(
+            found.begin(), found.end(), [](const GfPartition& a, const GfPartition& b) {
+                return a.score > b.score;
+            }
+        );
+
+        if (found.size() > most_covers)
+            found.pop_back();
+    }
+
+    std::vector<GfPartition> in_turn(
+        const std::vector<GfPartition>& a, const std::vector<GfPartition>& b
+    ) const {
+        std::vector<GfPartition> out;
+
+        for (usize i = 0; i < std::max(a.size(), b.size()); ++i) {
+            if (i < a.size())
+                out.push_back(a[i]);
+
+            if (i < b.size())
+                out.push_back(b[i]);
+        }
+
+        if (out.size() > most_covers)
+            out.resize(most_covers);
+
+        return out;
+    }
+};
+
+// The best `pool_n` ways to spread the large plates over the sheets. slack: share of the area that
+// the sheets must have to spare.
 inline std::vector<GfPartition> gf_covers(
     const GfEnv& env,
     const GfTests& tests,
@@ -643,208 +926,13 @@ inline std::vector<GfPartition> gf_covers(
     int pool_n,
     double slack
 ) {
-    const usize m = env.plates.size();
-    // filler-only sheets take the largest remaining types first
-    std::vector<int> types_by_area(env.n_types);
-
-    for (int t = 0; t < env.n_types; ++t)
-        types_by_area[(usize)t] = t;
-
-    std::stable_sort(types_by_area.begin(), types_by_area.end(), [&](int a, int b) {
-        return env.slots[(usize)env.type_rep[(usize)a]].usable >
-               env.slots[(usize)env.type_rep[(usize)b]].usable;
-    });
-    const std::vector<int>& avail = env.type_count;
-    double max_usable = env.slots[(usize)env.type_rep[(usize)types_by_area[0]]].usable;
-    const int k_lb =
-        std::max(1, (int)std::ceil(env.total_area * (1.0 + slack) / max_usable - 1e-9));
-    std::vector<GfGroup> groups;
-    int gsz = 1;
-
-    for (const auto& [key, t] : tests.cache)
-        if (t.feasible) {
-            GfGroup g;
-            g.type = key.first;
-            g.mask = key.second;
-            g.w = t.w;
-
-            for (usize j = 0; j < m; ++j)
-                if (g.mask >> j & 1u)
-                    g.area += env.area[env.plates[j]];
-
-            gsz = std::max(gsz, bin_popcount(g.mask));
-            groups.push_back(g);
-        }
-
-    std::vector<std::vector<int>> by_low(m);
-
-    for (int gi = 0; gi < (int)groups.size(); ++gi) {
-        uint32_t mk = groups[(usize)gi].mask;
-        int low = 0;
-
-        while (!((mk >> low) & 1u))
-            ++low;
-
-        by_low[(usize)low].push_back(gi);
-    }
-
-    for (std::vector<int>& v : by_low)
-        std::stable_sort(v.begin(), v.end(), [&](int x, int y) {
-            if (groups[(usize)x].area != groups[(usize)y].area)
-                return groups[(usize)x].area > groups[(usize)y].area;
-            return groups[(usize)x].w < groups[(usize)y].w;
-        });
-
-    auto band = [&](const GfGroup& g) {
-        const GfSlot& stock = env.slots[(usize)env.type_rep[(usize)g.type]];
-        return (double)std::max(0.0f, stock.W - g.w) * (double)stock.H;
-    };
-    // All ways to put the nb largest plates into at most k groups that fit, on sheets that hold
-    // every part and `slack` more; the best pool_n by free band. A plate that fits no sheet alone
-    // is left out here, it would block every way.
-    std::vector<usize> coverable;
-
-    for (usize j = 0; j < m; ++j) {
-        bool ok = false;
-
-        for (const GfGroup& g : groups)
-            if (g.mask == (1u << j)) {
-                ok = true;
-                break;
-            }
-
-        if (ok)
-            coverable.push_back(j);
-    }
-
-    const usize mc = coverable.size();
-    auto search = [&](int k, usize nb) {
-        std::vector<GfPartition> pool;
-        uint32_t full = 0;
-
-        for (usize i = 0; i < nb && i < mc; ++i)
-            full |= 1u << coverable[i];
-
-        std::vector<int> chosen;
-        std::vector<int> used(env.n_types, 0);
-        long long nodes = 0;
-        std::function<void(uint32_t, double)> dfs = [&](uint32_t cov, double score) {
-            if (++nodes > 300000)
-                return;
-
-            if (cov == full) {
-                std::vector<int> u = used;
-                double cap = 0.0;
-
-                for (int gi : chosen)
-                    cap += env.slots[(usize)env.type_rep[(usize)groups[(usize)gi].type]].usable;
-
-                std::vector<int> extra;
-                int n_sh = (int)chosen.size();
-                const double need = env.total_area * (1.0 + slack);
-
-                for (int t : types_by_area)
-                    while (cap < need && n_sh < k && u[(usize)t] < avail[(usize)t]) {
-                        u[(usize)t]++;
-                        n_sh++;
-                        extra.push_back(t);
-                        cap += env.slots[(usize)env.type_rep[(usize)t]].usable;
-                    }
-
-                if (cap < need)
-                    return;
-
-                GfPartition p;
-                p.nb = (int)nb;
-                p.extra_types = extra;
-
-                for (int gi : chosen)
-                    p.groups.push_back(groups[(usize)gi]);
-
-                p.score = score;
-
-                for (int t : extra)
-                    p.score += (double)env.slots[(usize)env.type_rep[(usize)t]].usable;
-
-                pool.push_back(std::move(p));
-                std::stable_sort(
-                    pool.begin(), pool.end(), [](const GfPartition& a, const GfPartition& b) {
-                        return a.score > b.score;
-                    }
-                );
-
-                if ((int)pool.size() > pool_n)
-                    pool.pop_back();
-
-                return;
-            }
-
-            const uint32_t open = full & ~cov;
-            int rem = bin_popcount(open);
-
-            if ((int)chosen.size() + (rem + gsz - 1) / gsz > k)
-                return;
-
-            int low = 0;
-
-            while (!((open >> low) & 1u))
-                ++low;
-
-            for (int gi : by_low[(usize)low]) {
-                const GfGroup& g = groups[(usize)gi];
-
-                if (g.mask & (cov | ~full))
-                    continue;
-
-                if (used[(usize)g.type] >= avail[(usize)g.type])
-                    continue;
-
-                used[(usize)g.type]++;
-                chosen.push_back(gi);
-                dfs(cov | g.mask, score + band(g));
-                chosen.pop_back();
-                used[(usize)g.type]--;
-            }
-        };
-        dfs(0u, 0.0);
-
-        return pool;
-    };
-    std::vector<GfPartition> A;
-    std::vector<GfPartition> B;
-    int kA = -1;
-    usize nbA = 0;
-    const int k_max = std::max(k_lb, max_bins);
-
-    // A: the fewest sheets first; at that k the most (largest-first) plates covered
-    for (int k = k_lb; k <= k_max && A.empty(); ++k)
-        for (usize nb = mc; nb >= 1; --nb) {
-            A = search(k, nb);
-
-            if (!A.empty()) {
-                kA = k;
-                nbA = nb;
-                break;
-            }
-        }
-
-    // B: when A leaves plates uncovered, also a FULL cover with at most one more sheet (portfolio
-    // diversity)
-    if (!A.empty() && nbA < mc)
-        for (int k = kA; k <= std::min(k_max, kA + 1) && B.empty(); ++k)
-            B = search(k, mc);
-
-    std::vector<GfPartition> out;
-
-    for (usize i = 0; i < std::max(A.size(), B.size()) && (int)out.size() < pool_n; ++i) {
-        if (i < A.size())
-            out.push_back(A[i]);
-
-        if (i < B.size() && (int)out.size() < pool_n)
-            out.push_back(B[i]);
-    }
-
-    return out;
+    return GfCovering(
+        env,
+        tests,
+        pool_n,
+        slack
+    )
+        .run(max_bins);
 }
 
 // ---- parts in holes
