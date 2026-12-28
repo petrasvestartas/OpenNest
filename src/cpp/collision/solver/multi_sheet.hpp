@@ -461,8 +461,26 @@ inline f32 ms_boundary_dist(const Polygon& p, const Point& q) {
     return std::sqrt(best);
 }
 
-// The outline moved inwards by `e` (mitred corners, mitre capped at 4e). For e of a few thousandths of a
-// millimetre only: no clean-up of the self-intersections a real offset would need.
+// Unit normal of the edge that leaves vertex i, or of the next one with a length, to its left.
+inline std::pair<double, double> ms_edge_normal(const std::vector<Point>& v, usize i) {
+    const usize n = v.size();
+
+    for (usize s = 0; s < n; ++s) {
+        const Point& p = v[(i + s) % n];
+        const Point& q = v[(i + s + 1) % n];
+        const double dx = (double)q.x - p.x;
+        const double dy = (double)q.y - p.y;
+        const double l = std::sqrt(dx * dx + dy * dy);
+
+        if (l > 0.0)
+            return {-dy / l, dx / l};
+    }
+
+    return {0.0, 0.0};
+}
+
+// The outline moved inwards by `e` (mitred corners, mitre capped at 4e). For e of a few thousandths
+// of a millimetre only: no clean-up of the self-intersections a real offset would need.
 inline std::vector<Point> ms_inset(const std::vector<Point>& v, f32 e) {
     const usize n = v.size();
 
@@ -477,42 +495,16 @@ inline std::vector<Point> ms_inset(const std::vector<Point>& v, f32 e) {
         a2 += (double)p.x * q.y - (double)q.x * p.y;
     }
 
-    // counter-clockwise: the inside is to the left of each edge
-    double sgn;
+    double inside = 1.0; // to the left of each edge, when counter-clockwise
 
-    if (a2 >= 0.0)
-        sgn = 1.0;
-    else
-        sgn = -1.0;
+    if (!(a2 >= 0.0))
+        inside = -1.0;
 
-    auto normal = [&](usize i, double& nx,
-                      double& ny) { // inward unit normal of the edge leaving vertex i
-        for (usize s = 0; s < n; ++s) {
-            const Point& p = v[(i + s) % n];
-            const Point& q = v[(i + s + 1) % n];
-            const double dx = (double)q.x - p.x;
-            const double dy = (double)q.y - p.y;
-            const double l = std::sqrt(dx * dx + dy * dy);
-
-            if (l > 0.0) {
-                nx = -dy / l * sgn;
-                ny = dx / l * sgn;
-
-                return;
-            }
-        }
-
-        nx = ny = 0.0;
-    };
     std::vector<Point> out(n);
 
     for (usize i = 0; i < n; ++i) {
-        double ax;
-        double ay;
-        double bx;
-        double by;
-        normal((i + n - 1) % n, ax, ay);
-        normal(i, bx, by);
+        const auto [ax, ay] = ms_edge_normal(v, (i + n - 1) % n);
+        const auto [bx, by] = ms_edge_normal(v, i);
         const double d = 1.0 + ax * bx + ay * by;
         double mx = ax;
         double my = ay;
@@ -522,6 +514,8 @@ inline std::vector<Point> ms_inset(const std::vector<Point>& v, f32 e) {
             my = (ay + by) / d;
         }
 
+        mx *= inside;
+        my *= inside;
         const double l = std::sqrt(mx * mx + my * my);
 
         if (l > 4.0) {
@@ -536,62 +530,68 @@ inline std::vector<Point> ms_inset(const std::vector<Point>& v, f32 e) {
     return out;
 }
 
-// Do A and B overlap by more than `tol` in depth? Parts packed to the clearance touch, and float32 puts
-// touching outlines a few ten-thousandths of a mm inside each other; that is not a collision. The corners
-// of the overlap region are vertices of one part inside the other and crossings of their edges: the overlap
-// is deep when such a vertex, or the mean of all corners, lies deeper than tol inside both parts.
-inline bool ms_overlap_deeper(const Polygon& A, const Polygon& B, f32 tol) {
-    if (A.bbox.x_min > B.bbox.x_max || B.bbox.x_min > A.bbox.x_max || A.bbox.y_min > B.bbox.y_max ||
-        B.bbox.y_min > A.bbox.y_max)
-        return false;
+// The corners of an overlap region.
+struct MsCorners {
+    double x = 0.0; // sums
+    double y = 0.0;
+    usize count = 0;
 
-    if (!brute_overlap(A, B))
-        return false;
+    void add(double px, double py) {
+        x += px;
+        y += py;
+        ++count;
+    }
+};
 
-    double sx = 0.0;
-    double sy = 0.0;
-    usize cnt = 0;
-
+// Adds the vertices of A inside B. True at the first one deeper than `tol`.
+inline bool ms_vertex_deeper(
+    const Polygon& A,
+    const Polygon& B,
+    f32 tol,
+    MsCorners& corners
+) {
     for (const Point& v : A.vertices)
         if (collides(B, v)) {
             if (ms_boundary_dist(B, v) > tol)
                 return true;
 
-            sx += v.x;
-            sy += v.y;
-            ++cnt;
+            corners.add(v.x, v.y);
         }
 
-    for (const Point& v : B.vertices)
-        if (collides(A, v)) {
-            if (ms_boundary_dist(A, v) > tol)
-                return true;
+    return false;
+}
 
-            sx += v.x;
-            sy += v.y;
-            ++cnt;
-        }
+inline Rect ms_edge_box(const Point& a, const Point& b) {
+    return Rect(
+        min_f(a.x, b.x),
+        min_f(a.y, b.y),
+        max_f(a.x, b.x),
+        max_f(a.y, b.y)
+    );
+}
 
+inline bool ms_boxes_apart(const Rect& a, const Rect& b) {
+    return a.x_min > b.x_max || a.x_max < b.x_min || a.y_min > b.y_max || a.y_max < b.y_min;
+}
+
+// Adds the points where the edges of A and B cross.
+inline void ms_add_crossings(const Polygon& A, const Polygon& B, MsCorners& corners) {
     const usize na = A.vertices.size();
     const usize nb = B.vertices.size();
 
     for (usize i = 0; i < na; ++i) {
         const Point& a0 = A.vertices[i];
         const Point& a1 = A.vertices[(i + 1) % na];
-        const f32 ax0 = min_f(a0.x, a1.x);
-        const f32 ax1 = max_f(a0.x, a1.x);
-        const f32 ay0 = min_f(a0.y, a1.y);
-        const f32 ay1 = max_f(a0.y, a1.y);
+        const Rect box = ms_edge_box(a0, a1);
 
-        if (ax0 > B.bbox.x_max || ax1 < B.bbox.x_min || ay0 > B.bbox.y_max || ay1 < B.bbox.y_min)
+        if (ms_boxes_apart(box, B.bbox))
             continue;
 
         for (usize j = 0; j < nb; ++j) {
             const Point& b0 = B.vertices[j];
             const Point& b1 = B.vertices[(j + 1) % nb];
 
-            if (min_f(b0.x, b1.x) > ax1 || max_f(b0.x, b1.x) < ax0 || min_f(b0.y, b1.y) > ay1 ||
-                max_f(b0.y, b1.y) < ay0)
+            if (ms_boxes_apart(ms_edge_box(b0, b1), box))
                 continue;
 
             const double rx = (double)a1.x - a0.x;
@@ -606,31 +606,150 @@ inline bool ms_overlap_deeper(const Polygon& A, const Polygon& B, f32 tol) {
             const double t = (((double)b0.x - a0.x) * qy - ((double)b0.y - a0.y) * qx) / den;
             const double u = (((double)b0.x - a0.x) * ry - ((double)b0.y - a0.y) * rx) / den;
 
-            if (t < 0.0 || t > 1.0 || u < 0.0 || u > 1.0)
-                continue;
-
-            sx += a0.x + t * rx;
-            sy += a0.y + t * ry;
-            ++cnt;
+            if (t >= 0.0 && t <= 1.0 && u >= 0.0 && u <= 1.0)
+                corners.add(a0.x + t * rx, a0.y + t * ry);
         }
     }
+}
 
-    if (cnt == 0)
+// Do A and B overlap by more than `tol` in depth? Parts packed to the clearance touch, and float32
+// puts touching outlines a few ten-thousandths of a mm inside each other; that is not a collision.
+// The corners of the overlap region are vertices of one part inside the other and crossings of
+// their edges: the overlap is deep when such a vertex, or the mean of all corners, lies deeper than
+// tol inside both parts.
+inline bool ms_overlap_deeper(const Polygon& A, const Polygon& B, f32 tol) {
+    if (ms_boxes_apart(A.bbox, B.bbox) || !brute_overlap(A, B))
         return false;
 
-    const Point c((f32)(sx / (double)cnt), (f32)(sy / (double)cnt));
+    MsCorners corners;
+
+    if (ms_vertex_deeper(
+            A,
+            B,
+            tol,
+            corners
+        ) ||
+        ms_vertex_deeper(
+            B,
+            A,
+            tol,
+            corners
+        ))
+        return true;
+
+    ms_add_crossings(A, B, corners);
+
+    if (corners.count == 0)
+        return false;
+
+    const Point c(
+        (f32)(corners.x / (double)corners.count), (f32)(corners.y / (double)corners.count)
+    );
 
     return collides(A, c) && collides(B, c) && ms_boundary_dist(A, c) > tol &&
            ms_boundary_dist(B, c) > tol;
 }
 
-// Largest valid subset of an (infeasible) layout, greedily: drop colliders smallest area first. Ranked by
-// kept AREA, then count: by count alone a layout that leaves one big plate out would beat one that leaves
-// two small parts out. Replaces `best` when better; returns whether it did.
-// Every part is judged in the coordinates of its OWN sheet (ms_local_dt), like the final engine check: in
-// the wide strip a coordinate of 30 m has a float32 step of 0.004 mm, enough to make the touching parts of
-// a valid incumbent count as overlapping. Overlaps not deeper than a few float steps are contact.
-// `sheet_keepouts`: the sheets have keep-out zones of their own (then a keep-out loss is trusted as it is).
+// A part of the wide strip, seen on its own sheet.
+struct MsOnSheet {
+    usize part = 0;
+    f32 area = 0.0f;
+    int sheet = 0;
+    Polygon shape;
+    bool gone = false;       // out of bounds, in a keep-out or dropped
+    std::vector<usize> hits; // the parts it overlaps
+};
+
+inline std::vector<MsOnSheet> ms_on_own_sheets(
+    const Layout& l,
+    const OverlapTracker& ct,
+    const StripInstance& inst,
+    const ColumnGeom& cg,
+    int k,
+    bool sheet_keepouts,
+    const MsSeedInfo* si
+) {
+    std::vector<MsOnSheet> out;
+    l.placed_parts.for_each([&](PartKey key, const PlacedPart& pi) {
+        const usize id = pi.part_id;
+        const Polygon* outline = inst.part(id).collision_shape.get();
+
+        if (si && id < si->exact.size() && si->exact[id])
+            outline = &*si->exact[id];
+
+        const int sheet = column_of(cg, pi.shape->centroid().x, k);
+        MsOnSheet p{
+            id,
+            inst.part(id).area(),
+            sheet,
+            outline->transform_clone(ms_local_dt(
+                pi,
+                cg,
+                sheet,
+                si
+            )
+                    .compose()),
+        };
+        const Rect& b = p.shape.bbox;
+        p.gone = b.x_min < -1e-2f || b.x_max > cg.W + 1e-2f || b.y_min < -1e-2f ||
+                 b.y_max > cg.H + 1e-2f ||
+                 (sheet_keepouts && ct.hole_collisions[ct.idx_of(key)].loss > 0.0f);
+        out.push_back(std::move(p));
+    });
+
+    return out;
+}
+
+inline void ms_find_overlaps(std::vector<MsOnSheet>& parts, f32 tol) {
+    for (usize i = 0; i < parts.size(); ++i)
+        for (usize j = i + 1; j < parts.size(); ++j) {
+            MsOnSheet& a = parts[i];
+            MsOnSheet& b = parts[j];
+
+            if (a.gone || b.gone || a.sheet != b.sheet || !ms_overlap_deeper(a.shape, b.shape, tol))
+                continue;
+
+            a.hits.push_back(j);
+            b.hits.push_back(i);
+
+            if (std::getenv("NP_MS_DEBUG_SUBSET"))
+                std::cerr << "[ms] subset: parts " << a.part << " / " << b.part
+                          << " overlap on sheet " << a.sheet << "\n";
+        }
+}
+
+// Drops parts that overlap another, the smallest first, until none is left.
+inline void ms_drop_overlapping(std::vector<MsOnSheet>& parts) {
+    for (;;) {
+        MsOnSheet* pick = nullptr;
+
+        for (MsOnSheet& p : parts) {
+            if (p.gone || (pick && !(p.area < pick->area)))
+                continue;
+
+            const bool overlaps = std::any_of(p.hits.begin(), p.hits.end(), [&](usize j) {
+                return !parts[j].gone;
+            });
+
+            if (overlaps)
+                pick = &p;
+        }
+
+        if (!pick)
+            return;
+
+        pick->gone = true;
+    }
+}
+
+// Largest valid subset of an (infeasible) layout, greedily: drop colliders smallest area first.
+// Ranked by kept AREA, then count: by count alone a layout that leaves one big plate out would beat
+// one that leaves two small parts out. Replaces `best` when better; returns whether it did. Every
+// part is judged in the coordinates of its OWN sheet (ms_local_dt), like the final engine check: in
+// the wide strip a coordinate of 30 m has a float32 step of 0.004 mm, enough to make the touching
+// parts of a valid incumbent count as overlapping. Overlaps not deeper than a few float steps are
+// contact. `sheet_keepouts`: the sheets have keep-out zones of their own (then a keep-out loss is
+// trusted as it is).
 inline bool ms_valid_subset(
     const StripProblem& prob,
     OverlapTracker& ct,
@@ -641,103 +760,39 @@ inline bool ms_valid_subset(
     bool sheet_keepouts,
     const MsSeedInfo* si
 ) {
-    const Layout& l = prob.layout;
-    std::vector<PartKey> pks;
-    l.placed_parts.for_each([&](PartKey pk, const PlacedPart&) {
-        pks.push_back(pk);
-    });
-    const usize n = pks.size();
-    std::vector<char> gone(n, 0);
-    std::vector<f32> area(n);
-    std::vector<int> col(n);
-    std::vector<Polygon> loc;
-    loc.reserve(n);
+    std::vector<MsOnSheet> parts = ms_on_own_sheets(
+        prob.layout,
+        ct,
+        inst,
+        cg,
+        k,
+        sheet_keepouts,
+        si
+    );
     const f32 big = max_f(cg.W, cg.H);
     const f32 tol = 8.0f * (std::nextafter(big, std::numeric_limits<f32>::infinity()) - big);
-
-    for (usize i = 0; i < n; ++i) {
-        const PlacedPart& pi = l.placed_parts[pks[i]];
-        area[i] = inst.part(pi.part_id).area();
-        col[i] = column_of(cg, pi.shape->centroid().x, k);
-        const Polygon& true_shape = si && pi.part_id < si->exact.size() && si->exact[pi.part_id]
-                                        ? *si->exact[pi.part_id]
-                                        : *inst.part(pi.part_id).collision_shape;
-        loc.push_back(true_shape.transform_clone(ms_local_dt(
-            pi,
-            cg,
-            col[i],
-            si
-        )
-                .compose()));
-        const Rect& b = loc.back().bbox;
-
-        if (b.x_min < -1e-2f || b.x_max > cg.W + 1e-2f || b.y_min < -1e-2f ||
-            b.y_max > cg.H + 1e-2f)
-            gone[i] = 1;
-        else if (sheet_keepouts && ct.hole_collisions[ct.idx_of(pks[i])].loss > 0.0f)
-            gone[i] = 1;
-    }
-
-    std::vector<std::vector<usize>> hits(n);
-
-    for (usize i = 0; i < n; ++i)
-        for (usize j = i + 1; j < n; ++j)
-            if (!gone[i] && !gone[j] && col[i] == col[j] &&
-                ms_overlap_deeper(loc[i], loc[j], tol)) {
-                hits[i].push_back(j);
-                hits[j].push_back(i);
-
-                if (std::getenv("NP_MS_DEBUG_SUBSET"))
-                    std::cerr << "[ms] subset: parts " << l.placed_parts[pks[i]].part_id << " / "
-                              << l.placed_parts[pks[j]].part_id << " overlap on sheet " << col[i]
-                              << "\n";
-            }
-
-    for (;;) {
-        int pick = -1;
-
-        for (usize i = 0; i < n; ++i) {
-            if (gone[i])
-                continue;
-
-            bool bad = false;
-
-            for (usize j : hits[i])
-                if (!gone[j]) {
-                    bad = true;
-                    break;
-                }
-
-            if (bad && (pick < 0 || area[i] < area[(usize)pick]))
-                pick = (int)i;
-        }
-
-        if (pick < 0)
-            break;
-
-        gone[(usize)pick] = 1;
-    }
-
+    ms_find_overlaps(parts, tol);
+    ms_drop_overlapping(parts);
     int kept = 0;
-    double a = 0.0;
+    double area = 0.0;
 
-    for (usize i = 0; i < n; ++i)
-        if (!gone[i]) {
+    for (const MsOnSheet& p : parts)
+        if (!p.gone) {
             ++kept;
-            a += area[i];
+            area += p.area;
         }
 
-    if (best.kept >= 0 && !(a > best.area || (a == best.area && kept > best.kept)))
+    if (best.kept >= 0 && !(area > best.area || (area == best.area && kept > best.kept)))
         return false;
 
     best.kept = kept;
-    best.area = a;
+    best.area = area;
     best.sol = prob.save();
     best.keep.assign(inst.parts.size(), 0);
 
-    for (usize i = 0; i < n; ++i)
-        if (!gone[i])
-            best.keep[l.placed_parts[pks[i]].part_id] = 1;
+    for (const MsOnSheet& p : parts)
+        if (!p.gone)
+            best.keep[p.part] = 1;
 
     return true;
 }

@@ -98,6 +98,53 @@ inline ShapeModifyConfig part_modify() {
     return m;
 }
 
+// Moves the lower left corner of the bounding box to the origin; returns where it was.
+inline Point move_to_origin(std::vector<Point>& pts) {
+    Point corner(F32_MAX, F32_MAX);
+
+    for (const Point& p : pts) {
+        corner.x = min_f(corner.x, p.x);
+        corner.y = min_f(corner.y, p.y);
+    }
+
+    for (Point& p : pts) {
+        p.x -= corner.x;
+        p.y -= corner.y;
+    }
+
+    return corner;
+}
+
+inline std::vector<Point> without_repeats(std::vector<Point> pts) {
+    if (pts.size() >= 2 && pts.front() == pts.back())
+        pts.pop_back();
+
+    std::vector<Point> clean;
+
+    for (const Point& p : pts)
+        if (clean.empty() || !(clean.back() == p))
+            clean.push_back(p);
+
+    if (clean.size() >= 2 && clean.front() == clean.back())
+        clean.pop_back();
+
+    return clean;
+}
+
+// The angles a part may take: any, or `count` of them in equal steps.
+inline RotationRange rotation_range(int count) {
+    if (count <= 0)
+        return RotationRange::continuous();
+
+    std::vector<f32> angles;
+    const f32 step = (2.0f * PI_F) / static_cast<f32>(count);
+
+    for (int k = 0; k < count; ++k)
+        angles.push_back(static_cast<f32>(k) * step);
+
+    return RotationRange::discrete_of(std::move(angles));
+}
+
 // Build a Part from a raw polyline. Default = FREE continuous rotation; rotation_count > 0
 // restricts the part to N DISCRETE orientations (2π/N step; 1 = fixed at 0 rad — e.g. grain
 // direction). nullopt if degenerate.
@@ -111,30 +158,8 @@ inline std::optional<Part> build_part(
     const ShapeModifyConfig* mc = nullptr,
     int rotation_count = 0
 ) {
-    f32 mnx = F32_MAX;
-    f32 mny = F32_MAX;
-
-    for (Point& p : pts) {
-        mnx = min_f(mnx, p.x);
-        mny = min_f(mny, p.y);
-    }
-
-    for (Point& p : pts) {
-        p.x -= mnx;
-        p.y -= mny;
-    }
-
-    if (pts.size() >= 2 && pts.front() == pts.back())
-        pts.pop_back();
-
-    std::vector<Point> clean;
-
-    for (Point& p : pts)
-        if (clean.empty() || !(clean.back() == p))
-            clean.push_back(p);
-
-    if (!clean.empty() && clean.size() >= 2 && clean.front() == clean.back())
-        clean.pop_back();
+    const Point corner = move_to_origin(pts);
+    std::vector<Point> clean = without_repeats(pts);
 
     if (clean.size() < 3)
         return std::nullopt;
@@ -152,7 +177,7 @@ inline std::optional<Part> build_part(
 
         // centroid of the original input = min-corner offset + centroid of the shifted shape.
         if (input_centroid)
-            *input_centroid = Point(mnx + c.x, mny + c.y);
+            *input_centroid = Point(corner.x + c.x, corner.y + c.y);
 
         SourceShape os;
         os.shape = raw;
@@ -166,23 +191,10 @@ inline std::optional<Part> build_part(
         else
             os.modify_config = part_modify();
 
-        RotationRange rr = RotationRange::continuous();
-
-        if (rotation_count > 0) {
-            std::vector<f32> angles;
-            angles.reserve(static_cast<usize>(rotation_count));
-            const f32 step = (2.0f * PI_F) / static_cast<f32>(rotation_count);
-
-            for (int k = 0; k < rotation_count; ++k)
-                angles.push_back(static_cast<f32>(k) * step);
-
-            rr = RotationRange::discrete_of(std::move(angles));
-        }
-
         Part part = Part::make(
             id,
             std::move(os),
-            std::move(rr),
+            rotation_range(rotation_count),
             std::nullopt,
             surrogate_config()
         );
@@ -528,6 +540,33 @@ inline void trace_strip_pass(
               << "\n";
 }
 
+inline StripResult strip_result(
+    StripSolution&& sol,
+    StripInstance&& inst,
+    f32 fixed_height,
+    f32 perp_limit
+) {
+    StripResult r;
+    r.fixed_height = fixed_height;
+    r.width = sol.strip_width();
+    r.used_area = r.width * fixed_height;
+    r.density = sol.density(inst);
+    r.fits = r.width <= perp_limit;
+    r.sol = std::move(sol);
+    r.inst = std::move(inst);
+
+    return r;
+}
+
+inline f32 area_of_all(const std::vector<std::pair<Part, usize>>& parts) {
+    f32 area = 0.0f;
+
+    for (const std::pair<Part, usize>& item : parts)
+        area += item.first.area() * (f32)item.second;
+
+    return area;
+}
+
 // Packs the parts into a strip of the given height, as short as possible, in several passes: each
 // goes on from the best layout so far with another seed, instead of building a new one. Ends early
 // when the strip is no longer than `perp_limit`, the width of the sheet.
@@ -553,11 +592,7 @@ inline StripResult run_strip(
     bool stop_at_fit = false,
     bool all_passes = false
 ) {
-    f32 total_area = 0.0f;
-
-    for (const std::pair<Part, usize>& item : parts)
-        total_area += item.first.area() * (f32)item.second;
-
+    const f32 total_area = area_of_all(parts);
     const f32 full_width = total_area / fixed_height; // at a density of 100 %
     fixed_height = height_with_headroom(parts, fixed_height);
     Strip strip(
@@ -666,16 +701,12 @@ inline StripResult run_strip(
         ))
         best = rank.best;
 
-    StripResult r;
-    r.fixed_height = fixed_height;
-    r.width = best->strip_width();
-    r.used_area = r.width * fixed_height;
-    r.density = best->density(inst);
-    r.fits = r.width <= perp_limit;
-    r.sol = std::move(*best);
-    r.inst = std::move(inst);
-
-    return r;
+    return strip_result(
+        std::move(*best),
+        std::move(inst),
+        fixed_height,
+        perp_limit
+    );
 }
 
 // Continues a strip run whose layout is a little longer than the sheet, in passes of `per_pass`

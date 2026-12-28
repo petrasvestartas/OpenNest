@@ -1110,6 +1110,75 @@ inline std::optional<StripSolution> attempt_to_compress_column(
     return std::nullopt;
 }
 
+// One wall sweep over every non-last column: the used width of each sheet gets as small as it can,
+// the walls are kept.
+inline void sweep_before_compression(
+    const ColumnGeom& cg,
+    const std::vector<std::vector<Polygon>>& per_sheet_holes,
+    const Terminator& term,
+    SolutionListener& listener,
+    const BinParams& bp,
+    BinStats& st,
+    Relaxer& relaxer,
+    BinSolution& best
+) {
+    std::vector<f32> walls = best.walls;
+
+    if (walls.empty())
+        walls.assign((usize)std::max(cg.k_hi, best.k), cg.W);
+
+    std::vector<f32> col_step(walls.size(), 0.005f);
+    relaxer.rollback(best.sol, nullptr);
+    const int accepted = sweep_columns(
+        relaxer,
+        cg,
+        best.k,
+        walls,
+        col_step,
+        per_sheet_holes,
+        term,
+        listener,
+        bp,
+        st,
+        best
+    );
+
+    if (bin_verbose())
+        std::cerr << "[bin] final SWEEP accepted=" << accepted << "\n";
+}
+
+// The step of the next compression: smaller with the time used, or with each failure.
+class ShrinkStep {
+public:
+    explicit ShrinkStep(const CompressionConfig& config) : config_(config), start_(now()) {
+    }
+
+    f32 next(int n_failed) const {
+        const f32 first = config_.shrink_range.first;
+
+        if (config_.shrink_decay.kind != ShrinkDecayKind::TimeBased)
+            return first * std::pow(config_.shrink_decay.failure_ratio, (f32)n_failed);
+
+        const f32 range = config_.shrink_range.second - first;
+        const f32 ratio = (f32)((now() - start_) / config_.time_limit_secs);
+
+        return first + ratio * range;
+    }
+
+private:
+    static double now() {
+        if (g_iter_mode)
+            return (double)g_iter_count;
+
+        return now_seconds();
+    }
+
+    const CompressionConfig& config_;
+    const double start_;
+};
+
+// `bp->colwalls` (NP_BIN_COLWALLS): sweep_before_compression first, then the usual compression of
+// the last column.
 inline BinSolution column_compression_phase(
     const StripInstance& instance,
     Relaxer& relaxer,
@@ -1122,58 +1191,23 @@ inline BinSolution column_compression_phase(
     const BinParams* bp = nullptr,
     BinStats* st = nullptr
 ) {
-    // NP_BIN_COLWALLS: one wall sweep over every non-last column first (minimises the used width of
-    // each sheet; walls are kept), then the usual last-column compression on that layout.
-    if (bp && bp->colwalls && st && best.k > 1 && !term.kill()) {
-        std::vector<f32> walls;
-
-        if (best.walls.empty())
-            walls = std::vector<f32>((usize)std::max(cg.k_hi, best.k), cg.W);
-        else
-            walls = best.walls;
-
-        std::vector<f32> col_step(walls.size(), 0.005f);
-        relaxer.rollback(best.sol, nullptr);
-        int acc = sweep_columns(
-            relaxer,
+    if (bp && bp->colwalls && st && best.k > 1 && !term.kill())
+        sweep_before_compression(
             cg,
-            best.k,
-            walls,
-            col_step,
             per_sheet_holes,
             term,
             listener,
             *bp,
             *st,
+            relaxer,
             best
         );
 
-        if (bin_verbose())
-            std::cerr << "[bin] final SWEEP accepted=" << acc << "\n";
-    }
-
-    auto progress_now = []() -> double {
-        if (g_iter_mode)
-            return (double)g_iter_count;
-
-        return now_seconds();
-    };
-    double start = progress_now();
+    const ShrinkStep steps(config);
     int n_failed = 0;
-    auto shrink_step_size = [&](int n_failed_attempts) -> f32 {
-        if (config.shrink_decay.kind == ShrinkDecayKind::TimeBased) {
-            f32 range = config.shrink_range.second - config.shrink_range.first;
-            f32 ratio = (f32)((progress_now() - start) / config.time_limit_secs);
-
-            return config.shrink_range.first + ratio * range;
-        } else {
-            return config.shrink_range.first *
-                   std::pow(config.shrink_decay.failure_ratio, (f32)n_failed_attempts);
-        }
-    };
 
     while (!term.kill()) {
-        f32 step = shrink_step_size(n_failed);
+        const f32 step = steps.next(n_failed);
 
         if (step < config.shrink_range.second)
             break;
@@ -1187,34 +1221,46 @@ inline BinSolution column_compression_phase(
             listener
         );
 
-        if (compacted) {
-            listener.report(ReportType::CmprFeas, *compacted, instance);
-            int k = best.k;
-            std::vector<f32> walls = best.walls;
-
-            if (k > 1 && last_column_count(relaxer.prob.layout, cg, k) == 0) {
-                snap_down(
-                    relaxer,
-                    cg,
-                    k,
-                    per_sheet_holes,
-                    walls.empty() ? nullptr : &walls
-                );
-                best = BinSolution{relaxer.prob.save(),
-                    k,
-                    relaxer.prob.strip_width() - (f32)((double)(k - 1) * cg.P),
-                    walls};
-            } else {
-                best = BinSolution{*compacted,
-                    k,
-                    compacted->strip_width() - (f32)((double)(k - 1) * cg.P),
-                    walls};
-            }
-        } else
+        if (!compacted) {
             n_failed += 1;
+            continue;
+        }
+
+        listener.report(ReportType::CmprFeas, *compacted, instance);
+        int k = best.k;
+        std::vector<f32> walls = best.walls;
+
+        if (k > 1 && last_column_count(relaxer.prob.layout, cg, k) == 0) {
+            snap_down(
+                relaxer,
+                cg,
+                k,
+                per_sheet_holes,
+                walls.empty() ? nullptr : &walls
+            );
+            compacted = relaxer.prob.save();
+        }
+
+        const f32 last_width = compacted->strip_width() - (f32)((double)(k - 1) * cg.P);
+        best = BinSolution{std::move(*compacted),
+            k,
+            last_width,
+            std::move(walls)};
     }
 
     return best;
+}
+
+// The parts of every column, by the column of their centroid.
+inline std::vector<std::vector<const PlacedPart*>> parts_by_column(
+    const Layout& wide, const ColumnGeom& cg, int k
+) {
+    std::vector<std::vector<const PlacedPart*>> columns((usize)k);
+    wide.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
+        columns[(usize)column_of(cg, pi.shape->centroid().x, k)].push_back(&pi);
+    });
+
+    return columns;
 }
 
 // Turn a k-column solution into per-sheet placements: bucket parts by centroid column, rebuild each
@@ -1230,24 +1276,13 @@ inline Sheets columns_to_sheets(
     const std::vector<usize>& sub2glob
 ) {
     Sheets out;
-    int k;
-
-    if (best.k > 0)
-        k = best.k;
-    else
-        k = 1;
-
-    Layout wide = Layout::from_snapshot(best.sol.layout_snapshot);
-    std::vector<std::vector<std::pair<usize, RigidTransform>>> cols((usize)k);
-    wide.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-        int c = column_of(cg, pi.shape->centroid().x, k);
-        cols[(usize)c].emplace_back(pi.part_id, pi.d_transf);
-    });
-    usize n_emitted = 0;
+    const int k = std::max(1, best.k);
+    const Layout wide = Layout::from_snapshot(best.sol.layout_snapshot);
+    const std::vector<std::vector<const PlacedPart*>> columns = parts_by_column(wide, cg, k);
 
     for (int c = 0; c < k; ++c) {
         if (c >= max_bins) {
-            if (!cols[(usize)c].empty())
+            if (!columns[(usize)c].empty())
                 out.ok = false;
 
             continue;
@@ -1259,78 +1294,42 @@ inline Sheets columns_to_sheets(
             part_modify(),
             cg.W
         );
-        Layout L(s.to_container());
+        Layout layout(s.to_container());
         const f32 dx = (f32)((double)c * cg.P);
 
-        for (const auto& [pid, dt0] : cols[(usize)c]) {
-            RigidTransform dt = dt0;
-            dt.tx -= dx;
-            L.place_item(inst.part(pid), dt);
+        for (const PlacedPart* p : columns[(usize)c]) {
+            RigidTransform pose = p->d_transf;
+            pose.tx -= dx;
+            layout.place_item(inst.part(p->part_id), pose);
         }
 
         const std::vector<Polygon>* holes = nullptr;
 
-        if (!per_sheet_holes.empty()) {
-            usize hi;
+        if (!per_sheet_holes.empty())
+            holes = &per_sheet_holes[std::min((usize)c, per_sheet_holes.size() - 1)];
 
-            if (c < (int)per_sheet_holes.size())
-                hi = (usize)c;
-            else
-                hi = per_sheet_holes.size() - 1;
-
-            holes = &per_sheet_holes[hi];
-        }
-
-        compact_left(L, cg.H, holes);
-
-        f32 wmax = 0.0f;
-        std::vector<Polygon> shapes;
-        usize cnt = 0;
-        L.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-            SheetPlacement p;
-            p.color_id = sub2glob[pi.part_id];
-            p.sheet = c;
-            p.verts = pi.shape->vertices;
-            p.d_transf = pi.d_transf;
-            for (Point& pt : p.verts)
-                wmax = max_f(wmax, pt.x);
-            try {
-                shapes.push_back(Polygon::create(p.verts));
-            } catch (...) {
-            }
-            out.placements.push_back(std::move(p));
-            ++cnt;
+        compact_left(layout, cg.H, holes);
+        std::vector<KeptPart> kept;
+        layout.placed_parts.for_each([&](PartKey, const PlacedPart& p) {
+            kept.push_back({sub2glob[p.part_id], p.shape->vertices, p.d_transf});
         });
-        n_emitted += cnt;
-
-        for (Polygon& sh : shapes)
-            if (sh.bbox.x_max > cg.W + 1e-2f || sh.bbox.x_min < -1e-2f ||
-                sh.bbox.y_max > cg.H + 1e-2f || sh.bbox.y_min < -1e-2f)
-                out.inf++;
-
-        for (usize i = 0; i < shapes.size(); ++i)
-            for (usize j = i + 1; j < shapes.size(); ++j)
-                if (brute_overlap(shapes[i], shapes[j]))
-                    out.bf++;
-
-        out.counts.push_back(cnt);
-        out.widths.push_back(wmax);
+        emit_sheet(
+            out,
+            c,
+            kept, {cg.W, cg.H}
+        );
     }
 
     int last_used = 0;
 
     for (const SheetPlacement& p : out.placements)
-        if (p.sheet + 1 > last_used)
-            last_used = p.sheet + 1;
+        last_used = std::max(last_used, p.sheet + 1);
 
     out.counts.resize((usize)last_used);
     out.widths.resize((usize)last_used);
     out.n_sheets = last_used;
 
-    if (n_emitted != inst.parts.size())
-        out.ok = false;
-
-    if (out.inf != 0 || out.bf != 0)
+    if (out.placements.size() != inst.parts.size() || out.inf != 0 || out.bf != 0)
         out.ok = false;
 
     return out;
