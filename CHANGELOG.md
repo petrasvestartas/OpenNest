@@ -6,6 +6,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
+
+## [Unreleased]
 - The live preview of OpenNest never shows parts of the nest before.
 
 ## [2.112.2.0] - 2026-12-27
