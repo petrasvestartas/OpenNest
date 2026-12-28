@@ -72,125 +72,119 @@ void add_trapezoid(
     out.push_back(std::move(xy));
 }
 
-} // namespace
+struct Crossing { // of an edge and a slab
+    double mid;
+    double low;
+    double high;
+};
 
-static std::vector<std::vector<double>> frame_pieces(int count, const double* xy, bool as_given) {
+// What an outline leaves of its box, in horizontal slabs.
+class FramePieces {
     std::vector<P2> v;
+    double x0 = 0;
+    double y0 = 0;
+    double x1 = 0;
+    double y1 = 0;
+    double eps = 0;
+    double area_tol = 0;
+    std::vector<std::vector<double>> out;
 
-    for (int i = 0; i < count; i++) {
-        const P2 p{xy[2 * i], xy[2 * i + 1]};
+public:
+    FramePieces(int count, const double* xy) {
+        for (int i = 0; i < count; i++) {
+            const P2 p{xy[2 * i], xy[2 * i + 1]};
 
-        if (v.empty() || !(dist(v.back(), p) < 1e-9))
-            v.push_back(p);
+            if (v.empty() || !(dist(v.back(), p) < 1e-9))
+                v.push_back(p);
+        }
+
+        if (v.size() > 1 && dist(v[0], v.back()) < 1e-9)
+            v.pop_back();
+
+        if (v.empty())
+            return;
+
+        x0 = x1 = v[0].x;
+        y0 = y1 = v[0].y;
+
+        for (const P2 p : v) {
+            x0 = std::min(x0, p.x);
+            x1 = std::max(x1, p.x);
+            y0 = std::min(y0, p.y);
+            y1 = std::max(y1, p.y);
+        }
+
+        eps = std::max(1e-7, (y1 - y0) * 1e-9);
+        area_tol = std::max(1e-4, (x1 - x0) * (y1 - y0) * 1e-9);
     }
 
-    if (v.size() > 1 && dist(v[0], v.back()) < 1e-9)
-        v.pop_back();
-
-    const size_t n = v.size();
-
-    if (n < 3)
-        return {};
-
-    double x0 = v[0].x;
-    double x1 = x0;
-    double y0 = v[0].y;
-    double y1 = y0;
-
-    for (const P2 p : v) {
-        x0 = std::min(x0, p.x);
-        x1 = std::max(x1, p.x);
-        y0 = std::min(y0, p.y);
-        y1 = std::max(y1, p.y);
+    bool empty() const {
+        return v.size() < 3 || x1 - x0 <= 1e-9 || y1 - y0 <= 1e-9;
     }
 
-    const double w = x1 - x0;
-    const double h = y1 - y0;
+    bool fills_box() const {
+        return cross_sum(v) >= (x1 - x0) * (y1 - y0) * (1.0 - 1e-6);
+    }
 
-    if (w <= 1e-9 || h <= 1e-9)
-        return {};
+    double same_height() const {
+        return std::max(x1 - x0, y1 - y0) * 1e-6;
+    }
 
     // Heights closer than a millionth of the box are one. A round outline that was offset is not
     // quite the same left and right, and each difference would give a strip too thin for the
-    // solvers. The lowest and highest height stay.
-    const double same = std::max(w, h) * 1e-6;
-    std::vector<P2*> by_height;
+    // solvers. The lowest and highest height stay. Returns whether a point moved.
+    bool level_heights() {
+        std::vector<P2*> by_height;
 
-    for (P2& p : v)
-        by_height.push_back(&p);
+        for (P2& p : v)
+            by_height.push_back(&p);
 
-    std::sort(by_height.begin(), by_height.end(), [](const P2* a, const P2* b) {
-        return a->y < b->y;
-    });
-    double moved = 0;
+        std::sort(by_height.begin(), by_height.end(), [](const P2* a, const P2* b) {
+            return a->y < b->y;
+        });
+        const size_t n = v.size();
+        double moved = 0;
 
-    for (size_t i = 0, j; i < n; i = j) {
-        for (j = i + 1; j < n && by_height[j]->y - by_height[i]->y <= same; j++) {
+        for (size_t i = 0, j; i < n; i = j) {
+            for (j = i + 1; j < n && by_height[j]->y - by_height[i]->y <= same_height(); j++) {
+            }
+
+            double level = by_height[i]->y;
+
+            if (j == n)
+                level = y1;
+
+            for (size_t k = i; k < j; k++) {
+                moved = std::max(moved, std::fabs(by_height[k]->y - level));
+                by_height[k]->y = level;
+            }
         }
 
-        double level;
-
-        if (j == n)
-            level = y1;
-        else
-            level = by_height[i]->y;
-
-        for (size_t k = i; k < j; k++) {
-            moved = std::max(moved, std::fabs(by_height[k]->y - level));
-            by_height[k]->y = level;
-        }
+        return moved > eps;
     }
 
-    const double box_area = w * h;
+    // Cut at every vertex, so each edge crosses a slab as one straight piece.
+    std::vector<std::vector<double>> cut() {
+        std::set<double> levels;
 
-    if (cross_sum(v) >= box_area * (1.0 - 1e-6))
-        return {};
+        for (const P2 p : v)
+            levels.insert(p.y);
 
-    const double eps = std::max(1e-7, h * 1e-9);
-    const double area_tol = std::max(1e-4, box_area * 1e-9);
+        for (auto it = levels.begin(), next = std::next(it); next != levels.end(); it = next++)
+            if (*next - *it > eps)
+                cut_slab(*it, *next);
 
-    // A point that moved may have moved outwards. Then the outline is first made smaller by as much
-    // as a point can move, so that no part comes nearer to the outline as given than the pieces of
-    // that outline would let it.
-    if (as_given && moved > eps) {
-        const std::vector<double> inner = offset_ring(
-            {count, xy},
-            same,
-            true,
-            0.0
-        );
-
-        if (inner.size() >= 6)
-            return frame_pieces(static_cast<int>(inner.size() / 2), inner.data(), false);
+        return std::move(out);
     }
 
-    // Cut into horizontal slabs at every vertex, so each edge crosses a slab as one straight piece.
-    std::set<double> levels;
-
-    for (const P2 p : v)
-        levels.insert(p.y);
-
-    struct Crossing {
-        double mid;
-        double low;
-        double high;
-    };
-
-    std::vector<std::vector<double>> out;
-
-    for (auto it = levels.begin(), next = std::next(it); next != levels.end(); it = next++) {
-        const double lo = *it;
-        const double hi = *next;
+private:
+    std::vector<Crossing> crossings(double lo, double hi) const {
         const double mid = 0.5 * (lo + hi);
-
-        if (hi - lo <= eps)
-            continue;
-
         std::vector<Crossing> c;
 
-        for (size_t i = 0; i < n; i++) {
+        for (size_t i = 0; i < v.size(); i++) {
             const P2 a = v[i];
-            const P2 b = v[(i + 1) % n];
+            const P2 b = v[(i + 1) % v.size()];
             const double low = std::min(a.y, b.y);
             const double high = std::max(a.y, b.y);
 
@@ -203,53 +197,104 @@ static std::vector<std::vector<double>> frame_pieces(int count, const double* xy
             c.push_back({x_at(mid), x_at(lo), x_at(hi)});
         }
 
-        if (c.size() < 2)
-            continue;
-
         std::stable_sort(c.begin(), c.end(), [](const Crossing& p, const Crossing& q) {
             return p.mid < q.mid;
         });
-        // Inside the outline between crossings 0-1, 2-3, ...; everything else belongs to the frame.
-        add_trapezoid(
-            out,
-            x0,
-            x0,
-            c[0].low,
-            c[0].high,
+
+        return c;
+    }
+
+    // Inside the outline between crossings 0-1, 2-3, ...; everything else belongs to the frame.
+    void cut_slab(double lo, double hi) {
+        const std::vector<Crossing> c = crossings(lo, hi);
+
+        if (c.size() < 2)
+            return;
+
+        const Crossing left{x0, x0, x0};
+        const Crossing right{x1, x1, x1};
+        add_piece(
+            left,
+            c[0],
             lo,
-            hi,
-            area_tol
+            hi
         );
 
         for (size_t i = 1; i + 1 < c.size(); i += 2)
-            add_trapezoid(
-                out,
-                c[i].low,
-                c[i].high,
-                c[i + 1].low,
-                c[i + 1].high,
+            add_piece(
+                c[i],
+                c[i + 1],
                 lo,
-                hi,
-                area_tol
+                hi
             );
 
+        add_piece(
+            c.back(),
+            right,
+            lo,
+            hi
+        );
+    }
+
+    void add_piece(
+        const Crossing& from,
+        const Crossing& to,
+        double lo,
+        double hi
+    ) {
         add_trapezoid(
             out,
-            c.back().low,
-            c.back().high,
-            x1,
-            x1,
+            from.low,
+            from.high,
+            to.low,
+            to.high,
             lo,
             hi,
             area_tol
         );
     }
+};
 
-    return out;
-}
+} // namespace
 
 std::vector<std::vector<double>> frame_keepouts(int count, const double* xy) {
-    return frame_pieces(count, xy, true);
+    FramePieces frame(count, xy);
+
+    if (frame.empty())
+        return {};
+
+    const bool moved = frame.level_heights();
+
+    if (frame.fills_box())
+        return {};
+
+    if (!moved)
+        return frame.cut();
+
+    // A point that moved may have moved outwards. Then the outline is first made smaller by as much
+    // as a point can move, so that no part comes nearer to the outline as given than the pieces of
+    // that outline would let it.
+    const std::vector<double> inner = offset_ring(
+        {count, xy},
+        frame.same_height(),
+        true,
+        0.0
+    );
+
+    if (inner.size() < 6)
+        return frame.cut();
+
+    FramePieces smaller(static_cast<int>(inner.size() / 2), inner.data());
+
+    if (smaller.empty())
+        return {};
+
+    smaller.level_heights();
+
+    if (smaller.fills_box())
+        return {};
+
+    return smaller.cut();
 }
 
 void sheet_grid(

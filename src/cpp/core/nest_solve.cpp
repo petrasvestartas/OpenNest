@@ -1081,116 +1081,121 @@ static size_t attempts_at_once() {
 #endif
 }
 
-void NestJob::try_attempts(
-    const std::vector<Attempt>& plan, double seconds,
-    const std::function<void(NestJob&, double)>& once
-) {
-    const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
+// One call of try_attempts: the best layout of every batch goes into job.kept.
+class NestJob::AttemptRuns {
+    using Clock = std::chrono::steady_clock;
+
+    NestJob& job;
+    const std::vector<Attempt>& plan;
+    const double seconds;
+    const std::function<void(NestJob&, double)>& once;
+    const Clock::time_point start = Clock::now();
     const nest::NfpStore::Keep polygons; // the attempts share their no-fit polygons
-    const int count = std::max(1, batches);
-
-    struct Clear {
-        NestJob& job;
-
-        ~Clear() {
-            std::lock_guard<std::mutex> lock(job.live_mutex);
-            job.kept.clear();
-            job.beside.clear();
-            job.live_attempt = 0;
-        }
-    } clear{*this};
-
+    const int count;                     // of batches
     double fitness = 0;
     int most = 0;
-    const auto keep_best = [&](const NestJob& made) {
-        most = std::max(most, made.solved);
 
-        for (int b = 0; b < count; b++) {
-            Kept now = made.kept_of(b);
+public:
+    AttemptRuns(
+        NestJob& of,
+        const std::vector<Attempt>& attempts,
+        double limit,
+        const std::function<void(NestJob&, double)>& solve
+    )
+        : job(of), plan(attempts), seconds(limit), once(solve), count(std::max(1, of.batches)) {
+    }
 
-            if (static_cast<int>(kept.size()) > b && !better(now.value, kept[b].value))
-                continue;
+    ~AttemptRuns() {
+        std::lock_guard<std::mutex> lock(job.live_mutex);
+        job.kept.clear();
+        job.beside.clear();
+        job.live_attempt = 0;
+    }
 
-            if (made.attempt.sheets != SheetOrder::as_best)
-                now.order = made.attempt.sheets;
-            else if (static_cast<int>(kept.size()) > b)
-                now.order = kept[b].order;
-            else
-                now.order = SheetOrder::given;
+    void run() {
+        size_t at_once = 1;
 
-            if (static_cast<int>(kept.size()) <= b)
-                kept.emplace_back();
+        if (seconds <= 0)
+            at_once = attempts_at_once();
 
-            kept[b] = std::move(now);
+        for (size_t a = 0, end; a < plan.size(); a = end) {
+            const double left = time_left();
 
-            if (b == count - 1)
-                fitness = made.best_fitness;
+            if (a > 0 && (job.stop_requested || (seconds > 0 && left < 0.05 * seconds)))
+                break;
+
+            end = end_of_round(a, at_once);
+            prepare(a, end);
+            run_round(a == 0, left);
+
+            if (plan.size() == 1)
+                return;
+
+            std::lock_guard<std::mutex> lock(job.live_mutex);
+            keep_best(job);
+
+            for (const std::unique_ptr<NestJob>& other : job.beside)
+                keep_best(*other);
         }
-    };
-    size_t at_once;
 
-    if (seconds > 0)
-        at_once = 1;
-    else
-        at_once = attempts_at_once();
+        write_best();
+    }
 
-    for (size_t a = 0, end; a < plan.size(); a = end) {
-        const std::chrono::duration<double> spent = std::chrono::steady_clock::now() - start;
-        // 0 would be no limit
-        double left;
+private:
+    double time_left() const {
+        if (seconds <= 0)
+            return 0.0;
 
-        if (seconds > 0)
-            left = std::max(1e-3, seconds - spent.count());
-        else
-            left = 0.0;
+        const std::chrono::duration<double> spent = Clock::now() - start;
 
-        if (a > 0 && (stop_requested || (seconds > 0 && left < 0.05 * seconds)))
-            break;
+        return std::max(1e-3, seconds - spent.count()); // 0 would be no limit
+    }
 
-        // the attempts that go on with the better order of the sheets wait until it is known
-        bool open = plan[a].sheets == SheetOrder::largest_first;
+    // The attempts that go on with the better order of the sheets wait until it is known.
+    size_t end_of_round(size_t first, size_t at_once) const {
+        bool open = plan[first].sheets == SheetOrder::largest_first;
+        size_t end = first + 1;
 
-        for (end = a + 1; end < plan.size() && end - a < at_once &&
-                          !(open && plan[end].sheets == SheetOrder::as_best);
-            end++)
+        while (end < plan.size() && end - first < at_once &&
+               !(open && plan[end].sheets == SheetOrder::as_best)) {
             open = open || plan[end].sheets == SheetOrder::largest_first;
-        {
-            std::lock_guard<std::mutex> lock(live_mutex);
-            attempt = plan[a];
-            live_attempt = static_cast<int>(a);
-            beside.clear();
-
-            for (size_t k = a + 1; k < end; k++)
-                beside.emplace_back(new NestJob(*this, plan[k]));
-
-            for (const std::unique_ptr<NestJob>& job : beside)
-                job->stop_requested = stop_requested.load();
+            end++;
         }
 
+        return end;
+    }
+
+    // The first attempt runs in the job itself, the others in copies beside it.
+    void prepare(size_t first, size_t end) {
+        std::lock_guard<std::mutex> lock(job.live_mutex);
+        job.attempt = plan[first];
+        job.live_attempt = static_cast<int>(first);
+        job.beside.clear();
+
+        for (size_t k = first + 1; k < end; k++)
+            job.beside.emplace_back(new NestJob(job, plan[k]));
+
+        for (const std::unique_ptr<NestJob>& other : job.beside)
+            other->stop_requested = job.stop_requested.load();
+    }
+
+    void run_round(bool first_round, double left) {
         std::atomic<bool> ended{false};
-        std::vector<std::exception_ptr> errors(beside.size() + 1);
+        std::vector<std::exception_ptr> errors(job.beside.size() + 1);
         std::vector<std::thread> threads;
 
-        for (size_t k = 0; k < beside.size(); k++)
+        for (size_t k = 0; k < job.beside.size(); k++)
             threads.emplace_back([&, k] {
                 // the first layout is there as early as from one attempt: until then this one has
                 // all cores
-                while (a == 0 && !ended && !stop_requested && nfp_progress() < 1)
+                while (first_round && !ended && !job.stop_requested && nfp_progress() < 1)
                     std::this_thread::sleep_for(std::chrono::milliseconds(2));
+
                 const nfp_capi::Beside own;
-                try {
-                    once(*beside[k], left);
-                } catch (...) {
-                    errors[k + 1] = std::current_exception();
-                }
+                errors[k + 1] = solve(*job.beside[k], left);
             });
 
-        try {
-            once(*this, left);
-        } catch (...) {
-            errors[0] = std::current_exception();
-        }
-
+        errors[0] = solve(job, left);
         ended = true;
 
         for (std::thread& t : threads)
@@ -1199,45 +1204,102 @@ void NestJob::try_attempts(
         for (const std::exception_ptr& e : errors)
             if (e)
                 std::rethrow_exception(e);
-
-        if (plan.size() == 1)
-            return;
-
-        std::lock_guard<std::mutex> lock(live_mutex);
-        keep_best(*this);
-
-        for (const std::unique_ptr<NestJob>& job : beside)
-            keep_best(*job);
     }
 
-    instances.clear();
-    used.clear();
-
-    for (int b = 0; b < count; b++) {
-        std::map<int, int> position;
-
-        for (int s : kept[b].sheets) {
-            position[s] = static_cast<int>(used.size());
-            used.push_back({std::min(b, sheet_sets - 1), s, b});
+    std::exception_ptr solve(NestJob& one, double left) const {
+        try {
+            once(one, left);
+        } catch (...) {
+            return std::current_exception();
         }
 
-        for (Instance i : kept[b].parts) {
-            if (i.sheet >= 0)
-                i.sheet = position[i.sheet];
+        return nullptr;
+    }
 
-            instances.push_back(i);
+    void keep_best(const NestJob& made) {
+        std::vector<Kept>& kept = job.kept;
+        most = std::max(most, made.solved);
+
+        for (int b = 0; b < count; b++) {
+            const bool first = static_cast<int>(kept.size()) <= b;
+            Kept now = made.kept_of(b);
+
+            if (!first && !better(now.value, kept[b].value))
+                continue;
+
+            if (made.attempt.sheets != SheetOrder::as_best)
+                now.order = made.attempt.sheets;
+            else if (first)
+                now.order = SheetOrder::given;
+            else
+                now.order = kept[b].order;
+
+            if (first)
+                kept.emplace_back();
+
+            kept[b] = std::move(now);
+
+            if (b == count - 1)
+                fitness = made.best_fitness;
         }
     }
 
-    solved = most;
-    best_fitness = fitness;
+    void write_best() {
+        job.instances.clear();
+        job.used.clear();
+
+        for (int b = 0; b < count; b++) {
+            std::map<int, int> position;
+
+            for (int s : job.kept[b].sheets) {
+                position[s] = static_cast<int>(job.used.size());
+                job.used.push_back({std::min(b, job.sheet_sets - 1), s, b});
+            }
+
+            for (Instance i : job.kept[b].parts) {
+                if (i.sheet >= 0)
+                    i.sheet = position[i.sheet];
+
+                job.instances.push_back(i);
+            }
+        }
+
+        job.solved = most;
+        job.best_fitness = fitness;
+    }
+};
+
+void NestJob::try_attempts(
+    const std::vector<Attempt>& plan, double seconds,
+    const std::function<void(NestJob&, double)>& once
+) {
+    AttemptRuns(
+        *this,
+        plan,
+        seconds,
+        once
+    )
+        .run();
 }
 
-void NestJob::run_collision(int batch, const on_nest_options& o) {
-    const Engines engine = collision_engine();
-    on_flat f{};
-    flatten(batch, f);
+// own: the engine's parameters when the caller set them, or null.
+static NpParams collision_params(const on_nest_options& o, const NpParams* own, int sheets) {
     NpParams p{};
+
+    if (own) {
+        p = *own;
+
+        if (p.time_budget_secs > 0 && o.time_limit > 0)
+            p.time_budget_secs = o.time_limit;
+
+        // 0 means six to the engine
+        if (p.max_sheets > 0)
+            p.max_sheets = std::min(p.max_sheets, sheets);
+        else
+            p.max_sheets = sheets;
+
+        return p;
+    }
 
     if (o.rotations > 0)
         p.num_rotations = o.rotations;
@@ -1250,96 +1312,110 @@ void NestJob::run_collision(int batch, const on_nest_options& o) {
     p.n_starts = std::max(1, o.starts);
     p.iter_mode = 1;
     p.iter_budget = std::max(1, o.rounds);
-    p.max_sheets = f.sheet_count;
+    p.max_sheets = sheets;
     p.part_holes_mode = std::clamp(o.use_holes, 0, 2);
     p.pole_max = std::max(0, o.poles);
     p.final_compact = o.compact;
     p.fit_mode = o.fit;
-    std::vector<double> tx(f.part_count);
-    std::vector<double> ty(f.part_count);
-    std::vector<double> angle(f.part_count);
-    std::vector<int> sheet(f.part_count, -1);
 
-    if (engine_own.collision) {
-        p = *engine_own.collision;
+    return p;
+}
 
-        if (p.time_budget_secs > 0 && o.time_limit > 0)
-            p.time_budget_secs = o.time_limit;
+// What Collision writes: a move, an angle and a sheet per part.
+struct CollisionLayout {
+    std::vector<double> x;
+    std::vector<double> y;
+    std::vector<double> angle;
+    std::vector<int> sheet;
 
-        // 0 means six to the engine
-        if (p.max_sheets > 0)
-            p.max_sheets = std::min(p.max_sheets, f.sheet_count);
-        else
-            p.max_sheets = f.sheet_count;
+    explicit CollisionLayout(int parts) : x(parts), y(parts), angle(parts), sheet(parts, -1) {
     }
 
-    // Tolerances meant for millimetres: a model in metres or inches is seen larger.
-    FlatBatch& k = flats[batch];
-    const double enlarged = nfp_enlargement(k.sheet_xy);
+    void shrink(double factor) {
+        for (double& v : x)
+            v /= factor;
+
+        for (double& v : y)
+            v /= factor;
+    }
+};
+
+// Tolerances meant for millimetres: a model in metres or inches is seen larger. Returns how much.
+static double enlarge_flat(FlatBatch& flat) {
+    const double enlarged = nfp_enlargement(flat.sheet_xy);
 
     if (enlarged != 1.0)
-        for (std::vector<double>* xy : {&k.part_xy,
-                 &k.part_hole_xy,
-                 &k.sheet_xy,
-                 &k.sheet_hole_xy})
+        for (std::vector<double>* xy : {&flat.part_xy,
+                 &flat.part_hole_xy,
+                 &flat.sheet_xy,
+                 &flat.sheet_hole_xy})
             for (double& v : *xy)
                 v *= enlarged;
 
+    return enlarged;
+}
+
+std::vector<Instance> NestJob::poll_collision(
+    const Engines& engine,
+    int batch,
+    int parts,
+    double enlarged
+) {
+    CollisionLayout now(parts);
+    int count = 0;
+
+    if (!engine.np_poll_layout || engine.np_poll_layout(
+                                      parts,
+                                      now.x.data(),
+                                      now.y.data(),
+                                      now.angle.data(),
+                                      now.sheet.data(),
+                                      &count
+                                  ) <= 0)
+        return {};
+
+    now.shrink(enlarged);
+
+    return place(
+        batch,
+        now.x.data(),
+        now.y.data(),
+        now.angle.data(),
+        now.sheet.data()
+    );
+}
+
+void NestJob::run_collision(int batch, const on_nest_options& o) {
+    const Engines engine = collision_engine();
+    on_flat f{};
+    flatten(batch, f);
+    const NpParams* own = nullptr;
+
+    if (engine_own.collision)
+        own = &*engine_own.collision;
+
+    NpParams p = collision_params(o, own, f.sheet_count);
+    const double enlarged = enlarge_flat(flats[batch]);
     p.simplify_tolerance *= enlarged;
-    const auto smaller = [enlarged](std::vector<double>& moves) {
-        for (double& v : moves)
-            v /= enlarged;
-    };
-    const auto poll = [&]() -> std::vector<Instance> {
-        std::vector<double> x(f.part_count);
-        std::vector<double> y(f.part_count);
-        std::vector<double> a(f.part_count);
-        std::vector<int> on(f.part_count, -1);
-        int count = 0;
-
-        if (!engine.np_poll_layout || engine.np_poll_layout(
-                                          f.part_count,
-                                          x.data(),
-                                          y.data(),
-                                          a.data(),
-                                          on.data(),
-                                          &count
-                                      ) <= 0)
-            return {};
-
-        smaller(x);
-        smaller(y);
-
-        return place(
-            batch,
-            x.data(),
-            y.data(),
-            a.data(),
-            on.data()
-        );
-    };
+    CollisionLayout out(f.part_count);
     int sheets_used = 0;
-    int code;
+    int code = 0;
     const EngineTurn turn(EngineTurn::collision, [this] {
         return !stop_requested;
     });
 
-    if (!turn) {
-        set_result(
-            batch,
-            tx.data(),
-            ty.data(),
-            angle.data(),
-            sheet.data(),
-            0
-        );
-        return;
-    } // stopped while it waited
-    {
+    if (turn) {
         const Running now(
             *this,
             engine.np_cancel,
-            poll,
+            [&] {
+                return poll_collision(
+                    engine,
+                    batch,
+                    f.part_count,
+                    enlarged
+                );
+            },
             engine.np_progress
         );
         code = engine.np_nest(
@@ -1357,14 +1433,30 @@ void NestJob::run_collision(int batch, const on_nest_options& o) {
             f.part_hole_sizes,
             f.part_hole_xy,
             &p,
-            tx.data(),
-            ty.data(),
-            angle.data(),
-            sheet.data(),
+            out.x.data(),
+            out.y.data(),
+            out.angle.data(),
+            out.sheet.data(),
             &sheets_used
         );
     }
 
+    if (turn)
+        read_quality(engine, code);
+
+    out.shrink(enlarged);
+    set_result(
+        batch,
+        out.x.data(),
+        out.y.data(),
+        out.angle.data(),
+        out.sheet.data(),
+        sheets_used
+    );
+}
+
+// Of the run of Collision that just ended with this code.
+void NestJob::read_quality(const Engines& engine, int code) {
     if (engine.np_progress) {
         std::lock_guard<std::mutex> lock(live_mutex);
         rounds_before += engine.np_progress();
@@ -1375,8 +1467,6 @@ void NestJob::run_collision(int batch, const on_nest_options& o) {
             "The solver could not use the outlines (code " + std::to_string(code) + ")."
         );
 
-    smaller(tx);
-    smaller(ty);
     int overlaps = 0;
     int demoted = 0;
     engine.np_last_quality(
@@ -1388,14 +1478,6 @@ void NestJob::run_collision(int batch, const on_nest_options& o) {
     );
     verdict.overlaps += overlaps;
     verdict.demoted += demoted;
-    set_result(
-        batch,
-        tx.data(),
-        ty.data(),
-        angle.data(),
-        sheet.data(),
-        sheets_used
-    );
 }
 
 void NestJob::run_constructive(

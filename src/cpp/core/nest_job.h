@@ -94,6 +94,8 @@ struct SheetRef {
     int batch;
 };
 
+struct Engines; // engines.h
+
 struct FlatBatch {           // input of the collision engine
     std::vector<int> groups; // group of every part
     std::vector<int> part_sizes;
@@ -401,6 +403,9 @@ private:
     bool regroup_batch(SolvePlan& plan, BatchRun& run);
     void begin_batch(int batch);
     class DrawnWork;
+    class ExactFit;
+    class AttemptRuns;
+    double area_of(const std::vector<Instance>& parts) const;
     void use_drawn(const on_nest_options& options); // makes sheets and groups of the drawn ones
     // nest_grain.cpp. Gives these sheets and parts their turns and the parts their rotations;
     // turns: steps of the others, 0 = any, angles: or the only ones they may have, in radians.
@@ -433,6 +438,13 @@ private:
     );                // nest_kerf.cpp: spacing and margin with room for the tool,
     void make_cuts(); // then the lines to cut. Both write kerf_messages
     void run_collision(int batch, const on_nest_options& options);
+    std::vector<Instance> poll_collision(
+        const Engines& engine,
+        int batch,
+        int parts,
+        double enlarged
+    );
+    void read_quality(const Engines& engine, int code);
     // go_on: the layout of the last run of the engine, in its own order; with one in it the engine
     // goes on from it.
     void run_constructive(
