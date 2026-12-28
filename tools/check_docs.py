@@ -143,6 +143,9 @@ for f in walk(files, ".ghx"):
             classes.get(b, "") for b in re.findall(r"class \w+ : (\w+)", text)
         )  # inputs of a shared base class
 
+        if "GrainInputs." in text:  # inputs that several components share
+            text += classes["GrainInputs"]
+
         if name.startswith(("NestOptions", "OpenNest")):  # inputs built from the shared option code
             text += (
                 '"Options"'

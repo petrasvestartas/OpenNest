@@ -50,7 +50,7 @@
               <items count="2">
                 <item name="Target" type_name="gh_drawing_point" type_code="30">
                   <X>80</X>
-                  <Y>95</Y>
+                  <Y>85</Y>
                 </item>
                 <item name="Zoom" type_name="gh_single" type_code="5">1</item>
               </items>
@@ -77,7 +77,7 @@
                 <item name="Author" type_name="gh_string" type_code="10">Robert McNeel &amp; Associates</item>
                 <item name="Id" type_name="gh_guid" type_code="9">00000000-0000-0000-0000-000000000000</item>
                 <item name="Name" type_name="gh_string" type_code="10">Grasshopper</item>
-                <item name="Version" type_name="gh_string" type_code="10">9.2.26342.13001</item>
+                <item name="Version" type_name="gh_string" type_code="10">8.31.26126.13431</item>
               </items>
             </chunk>
             <chunk name="Library" index="1">
@@ -87,7 +87,7 @@
                 <item name="Author" type_name="gh_string" type_code="10">Petras Vestartas</item>
                 <item name="Id" type_name="gh_guid" type_code="9">69663e7d-f412-4b90-ba83-520c906eaeec</item>
                 <item name="Name" type_name="gh_string" type_code="10">opennest_2 Info</item>
-                <item name="Version" type_name="gh_string" type_code="10">2.110.0.0</item>
+                <item name="Version" type_name="gh_string" type_code="10">2.112.0.0</item>
               </items>
             </chunk>
           </chunks>
@@ -117,13 +117,13 @@
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>90</X>
-                          <Y>187</Y>
+                          <Y>207</Y>
                           <W>50</W>
                           <H>20</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>115</X>
-                          <Y>197</Y>
+                          <Y>217</Y>
                         </item>
                       </items>
                     </chunk>
@@ -361,29 +361,30 @@
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>220</X>
                           <Y>40</Y>
-                          <W>141</W>
-                          <H>124</H>
+                          <W>158</W>
+                          <H>144</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                          <X>289</X>
-                          <Y>102</Y>
+                          <X>306</X>
+                          <Y>112</Y>
                         </item>
                       </items>
                     </chunk>
                     <chunk name="ParameterData">
-                      <items count="10">
-                        <item name="InputCount" type_name="gh_int32" type_code="3">6</item>
+                      <items count="11">
+                        <item name="InputCount" type_name="gh_int32" type_code="3">7</item>
                         <item name="InputId" index="0" type_name="gh_guid" type_code="9">d5967b9f-e8ee-436b-a8ad-29fdcecf32d5</item>
                         <item name="InputId" index="1" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
                         <item name="InputId" index="2" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
                         <item name="InputId" index="3" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
                         <item name="InputId" index="4" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
                         <item name="InputId" index="5" type_name="gh_guid" type_code="9">d5967b9f-e8ee-436b-a8ad-29fdcecf32d5</item>
+                        <item name="InputId" index="6" type_name="gh_guid" type_code="9">3e8ca6be-fda8-4aaf-b5c0-3c54c8bb7312</item>
                         <item name="OutputCount" type_name="gh_int32" type_code="3">2</item>
                         <item name="OutputId" index="0" type_name="gh_guid" type_code="9">8ec86459-bf01-4409-baee-174d0d2b13d0</item>
                         <item name="OutputId" index="1" type_name="gh_guid" type_code="9">d5967b9f-e8ee-436b-a8ad-29fdcecf32d5</item>
                       </items>
-                      <chunks count="8">
+                      <chunks count="9">
                         <chunk name="InputParam" index="0">
                           <items count="8">
                             <item name="Access" type_name="gh_int32" type_code="3">2</item>
@@ -401,11 +402,11 @@
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>222</X>
                                   <Y>42</Y>
-                                  <W>52</W>
+                                  <W>69</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>249.5</X>
+                                  <X>258</X>
                                   <Y>52</Y>
                                 </item>
                               </items>
@@ -428,11 +429,11 @@
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>222</X>
                                   <Y>62</Y>
-                                  <W>52</W>
+                                  <W>69</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>249.5</X>
+                                  <X>258</X>
                                   <Y>72</Y>
                                 </item>
                               </items>
@@ -475,11 +476,11 @@
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>222</X>
                                   <Y>82</Y>
-                                  <W>52</W>
+                                  <W>69</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>249.5</X>
+                                  <X>258</X>
                                   <Y>92</Y>
                                 </item>
                               </items>
@@ -501,11 +502,11 @@
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>222</X>
                                   <Y>102</Y>
-                                  <W>52</W>
+                                  <W>69</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>249.5</X>
+                                  <X>258</X>
                                   <Y>112</Y>
                                 </item>
                               </items>
@@ -527,11 +528,11 @@
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>222</X>
                                   <Y>122</Y>
-                                  <W>52</W>
+                                  <W>69</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>249.5</X>
+                                  <X>258</X>
                                   <Y>132</Y>
                                 </item>
                               </items>
@@ -574,14 +575,60 @@
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                                   <X>222</X>
                                   <Y>142</Y>
-                                  <W>52</W>
+                                  <W>69</W>
                                   <H>20</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>249.5</X>
+                                  <X>258</X>
                                   <Y>152</Y>
                                 </item>
                               </items>
+                            </chunk>
+                          </chunks>
+                        </chunk>
+                        <chunk name="InputParam" index="6">
+                          <items count="6">
+                            <item name="Description" type_name="gh_string" type_code="10">Direction of the grain of a sheet in the drawing, in degrees from X, counter-clockwise. Sheets of one nest may differ by 90 degrees only. 0 (default) = along X. Only counts for parts with a grain.</item>
+                            <item name="InstanceGuid" type_name="gh_guid" type_code="9">42278327-1670-42c9-867c-ddf50db84b3d</item>
+                            <item name="Name" type_name="gh_string" type_code="10">Sheet Grain</item>
+                            <item name="NickName" type_name="gh_string" type_code="10">Sheet Grain</item>
+                            <item name="Optional" type_name="gh_bool" type_code="1">true</item>
+                            <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                          </items>
+                          <chunks count="2">
+                            <chunk name="Attributes">
+                              <items count="2">
+                                <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                                  <X>222</X>
+                                  <Y>162</Y>
+                                  <W>69</W>
+                                  <H>20</H>
+                                </item>
+                                <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                                  <X>258</X>
+                                  <Y>172</Y>
+                                </item>
+                              </items>
+                            </chunk>
+                            <chunk name="PersistentData">
+                              <items count="1">
+                                <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                              </items>
+                              <chunks count="1">
+                                <chunk name="Branch" index="0">
+                                  <items count="2">
+                                    <item name="Count" type_name="gh_int32" type_code="3">1</item>
+                                    <item name="Path" type_name="gh_string" type_code="10">{0}</item>
+                                  </items>
+                                  <chunks count="1">
+                                    <chunk name="Item" index="0">
+                                      <items count="1">
+                                        <item name="number" type_name="gh_double" type_code="6">0</item>
+                                      </items>
+                                    </chunk>
+                                  </chunks>
+                                </chunk>
+                              </chunks>
                             </chunk>
                           </chunks>
                         </chunk>
@@ -598,14 +645,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>304</X>
+                                  <X>321</X>
                                   <Y>42</Y>
                                   <W>55</W>
-                                  <H>60</H>
+                                  <H>70</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>331.5</X>
-                                  <Y>72</Y>
+                                  <X>348.5</X>
+                                  <Y>77</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -625,14 +672,14 @@
                             <chunk name="Attributes">
                               <items count="2">
                                 <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                                  <X>304</X>
-                                  <Y>102</Y>
+                                  <X>321</X>
+                                  <Y>112</Y>
                                   <W>55</W>
-                                  <H>60</H>
+                                  <H>70</H>
                                 </item>
                                 <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                                  <X>331.5</X>
-                                  <Y>132</Y>
+                                  <X>348.5</X>
+                                  <Y>147</Y>
                                 </item>
                               </items>
                             </chunk>
@@ -663,13 +710,13 @@
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>220</X>
-                          <Y>184</Y>
+                          <Y>204</Y>
                           <W>169</W>
                           <H>164</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>304</X>
-                          <Y>266</Y>
+                          <Y>286</Y>
                         </item>
                       </items>
                     </chunk>
@@ -689,13 +736,13 @@
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>222</X>
-                              <Y>186</Y>
+                              <Y>206</Y>
                               <W>67</W>
                               <H>22</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>257</X>
-                              <Y>197.42857</Y>
+                              <Y>217.4286</Y>
                             </item>
                           </items>
                         </chunk>
@@ -718,13 +765,13 @@ Default: the side with pockets, else the biggest flat side. The preview shows it
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>222</X>
-                              <Y>208</Y>
+                              <Y>228</Y>
                               <W>67</W>
                               <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>257</X>
-                              <Y>220.28572</Y>
+                              <Y>240.2857</Y>
                             </item>
                           </items>
                         </chunk>
@@ -745,13 +792,13 @@ Default: the side with pockets, else the biggest flat side. The preview shows it
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>222</X>
-                              <Y>231</Y>
+                              <Y>251</Y>
                               <W>67</W>
                               <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>257</X>
-                              <Y>243.14287</Y>
+                              <Y>263.1429</Y>
                             </item>
                           </items>
                         </chunk>
@@ -792,13 +839,13 @@ True = the outline of the flat side alone. Folded bodies are taken too.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>222</X>
-                              <Y>254</Y>
+                              <Y>274</Y>
                               <W>67</W>
                               <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>257</X>
-                              <Y>266</Y>
+                              <Y>286</Y>
                             </item>
                           </items>
                         </chunk>
@@ -838,13 +885,13 @@ True = the outline of the flat side alone. Folded bodies are taken too.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>222</X>
-                              <Y>277</Y>
+                              <Y>297</Y>
                               <W>67</W>
                               <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>257</X>
-                              <Y>288.85715</Y>
+                              <Y>308.8571</Y>
                             </item>
                           </items>
                         </chunk>
@@ -885,13 +932,13 @@ True = the outline of the flat side alone. Folded bodies are taken too.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>222</X>
-                              <Y>300</Y>
+                              <Y>320</Y>
                               <W>67</W>
                               <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>257</X>
-                              <Y>311.71426</Y>
+                              <Y>331.7143</Y>
                             </item>
                           </items>
                         </chunk>
@@ -932,13 +979,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>222</X>
-                              <Y>323</Y>
+                              <Y>343</Y>
                               <W>67</W>
                               <H>23</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>257</X>
-                              <Y>334.5714</Y>
+                              <Y>354.5714</Y>
                             </item>
                           </items>
                         </chunk>
@@ -979,32 +1026,6 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>319</X>
-                              <Y>186</Y>
-                              <W>68</W>
-                              <H>20</H>
-                            </item>
-                            <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
-                              <X>353</X>
-                              <Y>196</Y>
-                            </item>
-                          </items>
-                        </chunk>
-                      </chunks>
-                    </chunk>
-                    <chunk name="param_output" index="1">
-                      <items count="6">
-                        <item name="Description" type_name="gh_string" type_code="10">What was done, one line per kind.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">437bc3aa-cb81-46ac-9768-82ef450f8259</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Report</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Report</item>
-                        <item name="Optional" type_name="gh_bool" type_code="1">false</item>
-                        <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
-                      </items>
-                      <chunks count="1">
-                        <chunk name="Attributes">
-                          <items count="2">
-                            <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
-                              <X>319</X>
                               <Y>206</Y>
                               <W>68</W>
                               <H>20</H>
@@ -1017,13 +1038,12 @@ True = they are sorted as parts and engravings like everything else.</item>
                         </chunk>
                       </chunks>
                     </chunk>
-                    <chunk name="param_output" index="2">
-                      <items count="7">
-                        <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                        <item name="Description" type_name="gh_string" type_code="10">{0} = objects that gave no part, the report says why. {1} = places to look at in drawings: closed gaps, open ends, double lines, crossings.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">c38228c5-fbb6-41cb-a4c1-7d3461c04379</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Problems</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Problems</item>
+                    <chunk name="param_output" index="1">
+                      <items count="6">
+                        <item name="Description" type_name="gh_string" type_code="10">What was done, one line per kind.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">437bc3aa-cb81-46ac-9768-82ef450f8259</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Report</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Report</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                       </items>
@@ -1044,13 +1064,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         </chunk>
                       </chunks>
                     </chunk>
-                    <chunk name="param_output" index="3">
+                    <chunk name="param_output" index="2">
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Outline and holes of every part, flat: {thickness; part}.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">4d24dbdc-4753-4178-867c-a897ea323d01</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Borders</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Borders</item>
+                        <item name="Description" type_name="gh_string" type_code="10">{0} = objects that gave no part, the report says why. {1} = places to look at in drawings: closed gaps, open ends, double lines, crossings.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">c38228c5-fbb6-41cb-a4c1-7d3461c04379</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Problems</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Problems</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                       </items>
@@ -1071,13 +1091,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         </chunk>
                       </chunks>
                     </chunk>
-                    <chunk name="param_output" index="4">
+                    <chunk name="param_output" index="3">
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Pockets, blind holes and edges on the side that lies up, and lines drawn in a part: {thickness; part}.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">0f7d91bb-665b-46df-aa23-fa21197b434c</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Engravings</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Engravings</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Outline and holes of every part, flat: {thickness; part}.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">4d24dbdc-4753-4178-867c-a897ea323d01</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Borders</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Borders</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                       </items>
@@ -1098,13 +1118,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         </chunk>
                       </chunks>
                     </chunk>
-                    <chunk name="param_output" index="5">
+                    <chunk name="param_output" index="4">
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                        <item name="Description" type_name="gh_string" type_code="10">The thickness of every branch, in model units.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">0f7a66af-985a-4c70-881b-4ea5f9ef8998</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Thickness</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Thickness</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Pockets, blind holes and edges on the side that lies up, and lines drawn in a part: {thickness; part}.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">0f7d91bb-665b-46df-aa23-fa21197b434c</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Engravings</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Engravings</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                       </items>
@@ -1125,13 +1145,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         </chunk>
                       </chunks>
                     </chunk>
-                    <chunk name="param_output" index="6">
+                    <chunk name="param_output" index="5">
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                        <item name="Description" type_name="gh_string" type_code="10">The objects from the model, sorted as Borders: {thickness; part}, one item per copy. Copy 2 of a part on the sheet is item 2 here.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">538ca8d4-3140-4383-b9f7-a503bdc51993</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Objects</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Objects</item>
+                        <item name="Description" type_name="gh_string" type_code="10">The thickness of every branch, in model units.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">0f7a66af-985a-4c70-881b-4ea5f9ef8998</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Thickness</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Thickness</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                       </items>
@@ -1152,13 +1172,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                         </chunk>
                       </chunks>
                     </chunk>
-                    <chunk name="param_output" index="7">
+                    <chunk name="param_output" index="6">
                       <items count="7">
                         <item name="Access" type_name="gh_int32" type_code="3">2</item>
-                        <item name="Description" type_name="gh_string" type_code="10">Lays every item of Objects flat, onto its outline in Borders; the inverse leads back into the model. Empty for bent parts.</item>
-                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a8a8715e-9d30-48b6-acb0-8533d83dabee</item>
-                        <item name="Name" type_name="gh_string" type_code="10">Flat</item>
-                        <item name="NickName" type_name="gh_string" type_code="10">Flat</item>
+                        <item name="Description" type_name="gh_string" type_code="10">The objects from the model, sorted as Borders: {thickness; part}, one item per copy. Copy 2 of a part on the sheet is item 2 here.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">538ca8d4-3140-4383-b9f7-a503bdc51993</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Objects</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Objects</item>
                         <item name="Optional" type_name="gh_bool" type_code="1">false</item>
                         <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
                       </items>
@@ -1174,6 +1194,33 @@ True = they are sorted as parts and engravings like everything else.</item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>353</X>
                               <Y>336</Y>
+                            </item>
+                          </items>
+                        </chunk>
+                      </chunks>
+                    </chunk>
+                    <chunk name="param_output" index="7">
+                      <items count="7">
+                        <item name="Access" type_name="gh_int32" type_code="3">2</item>
+                        <item name="Description" type_name="gh_string" type_code="10">Lays every item of Objects flat, onto its outline in Borders; the inverse leads back into the model. Empty for bent parts.</item>
+                        <item name="InstanceGuid" type_name="gh_guid" type_code="9">a8a8715e-9d30-48b6-acb0-8533d83dabee</item>
+                        <item name="Name" type_name="gh_string" type_code="10">Flat</item>
+                        <item name="NickName" type_name="gh_string" type_code="10">Flat</item>
+                        <item name="Optional" type_name="gh_bool" type_code="1">false</item>
+                        <item name="SourceCount" type_name="gh_int32" type_code="3">0</item>
+                      </items>
+                      <chunks count="1">
+                        <chunk name="Attributes">
+                          <items count="2">
+                            <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
+                              <X>319</X>
+                              <Y>346</Y>
+                              <W>68</W>
+                              <H>20</H>
+                            </item>
+                            <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
+                              <X>353</X>
+                              <Y>356</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1204,7 +1251,7 @@ True = they are sorted as parts and engravings like everything else.</item>
                       <items count="1">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>298</X>
-                          <Y>368</Y>
+                          <Y>388</Y>
                           <W>91</W>
                           <H>22</H>
                         </item>
@@ -1222,16 +1269,19 @@ True = they are sorted as parts and engravings like everything else.</item>
               </items>
               <chunks count="1">
                 <chunk name="Container">
-                  <items count="15">
+                  <items count="18">
                     <item name="Description" type_name="gh_string" type_code="10">Nests parts onto sheets with the no-fit-polygon genetic solver, keeping each part's attributes. Feed it the Sheets and Geometry components.</item>
                     <item name="InstanceGuid" type_name="gh_guid" type_code="9">283bed1e-b547-4c3b-b2f2-b98690122247</item>
                     <item name="Name" type_name="gh_string" type_code="10">OpenNest2</item>
                     <item name="NickName" type_name="gh_string" type_code="10">OpenNest2</item>
                     <item name="opt_all_rotations" type_name="gh_int32" type_code="3">1</item>
+                    <item name="opt_any_sheet_order" type_name="gh_int32" type_code="3">0</item>
                     <item name="opt_batch" type_name="gh_int32" type_code="3">1</item>
                     <item name="opt_element_holes" type_name="gh_int32" type_code="3">1</item>
+                    <item name="opt_fewer_sheets" type_name="gh_int32" type_code="3">1</item>
                     <item name="opt_font" type_name="gh_string" type_code="10">MecSoft_Font-1 1</item>
                     <item name="opt_input_order" type_name="gh_int32" type_code="3">0</item>
+                    <item name="opt_kerf" type_name="gh_double" type_code="6">0</item>
                     <item name="opt_mutation" type_name="gh_double" type_code="6">10</item>
                     <item name="opt_num_of_rotations" type_name="gh_double" type_code="6">4</item>
                     <item name="opt_placement_type" type_name="gh_int32" type_code="3">1</item>
@@ -1244,13 +1294,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                       <items count="2">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>469</X>
-                          <Y>56</Y>
+                          <Y>61</Y>
                           <W>167</W>
                           <H>168</H>
                         </item>
                         <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                           <X>544</X>
-                          <Y>128</Y>
+                          <Y>133</Y>
                         </item>
                       </items>
                     </chunk>
@@ -1270,13 +1320,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>471</X>
-                              <Y>58</Y>
+                              <Y>63</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>501.5</X>
-                              <Y>72</Y>
+                              <Y>77</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1298,13 +1348,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>471</X>
-                              <Y>86</Y>
+                              <Y>91</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>501.5</X>
-                              <Y>100</Y>
+                              <Y>105</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1325,13 +1375,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>471</X>
-                              <Y>114</Y>
+                              <Y>119</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>501.5</X>
-                              <Y>128</Y>
+                              <Y>133</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1351,13 +1401,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>471</X>
-                              <Y>142</Y>
+                              <Y>147</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>501.5</X>
-                              <Y>156</Y>
+                              <Y>161</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1398,13 +1448,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>471</X>
-                              <Y>170</Y>
+                              <Y>175</Y>
                               <W>58</W>
                               <H>28</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>501.5</X>
-                              <Y>184</Y>
+                              <Y>189</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1446,13 +1496,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>559</X>
-                              <Y>58</Y>
+                              <Y>63</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>596.5</X>
-                              <Y>68</Y>
+                              <Y>73</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1474,13 +1524,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>559</X>
-                              <Y>78</Y>
+                              <Y>83</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>596.5</X>
-                              <Y>88</Y>
+                              <Y>93</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1502,13 +1552,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>559</X>
-                              <Y>98</Y>
+                              <Y>103</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>596.5</X>
-                              <Y>108</Y>
+                              <Y>113</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1529,13 +1579,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>559</X>
-                              <Y>118</Y>
+                              <Y>123</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>596.5</X>
-                              <Y>128</Y>
+                              <Y>133</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1556,13 +1606,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>559</X>
-                              <Y>138</Y>
+                              <Y>143</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>596.5</X>
-                              <Y>148</Y>
+                              <Y>153</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1584,13 +1634,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>559</X>
-                              <Y>158</Y>
+                              <Y>163</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>596.5</X>
-                              <Y>168</Y>
+                              <Y>173</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1612,13 +1662,13 @@ True = they are sorted as parts and engravings like everything else.</item>
                           <items count="2">
                             <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                               <X>559</X>
-                              <Y>178</Y>
+                              <Y>183</Y>
                               <W>75</W>
                               <H>20</H>
                             </item>
                             <item name="Pivot" type_name="gh_drawing_pointf" type_code="31">
                               <X>596.5</X>
-                              <Y>188</Y>
+                              <Y>193</Y>
                             </item>
                           </items>
                         </chunk>
@@ -1651,7 +1701,7 @@ True = they are sorted as parts and engravings like everything else.</item>
                       <items count="4">
                         <item name="Bounds" type_name="gh_drawing_rectanglef" type_code="35">
                           <X>469</X>
-                          <Y>244</Y>
+                          <Y>249</Y>
                           <W>430</W>
                           <H>110</H>
                         </item>

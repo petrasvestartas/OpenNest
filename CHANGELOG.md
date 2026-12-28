@@ -10,9 +10,6 @@ GitHub Releases. Each entry describes what the release actually changed.
 ## [2.112.3.0] - 2026-12-28
 - The live preview of OpenNest never shows parts of the nest before.
 
-### Commits
-- Maintenance release (no functional changes).
-
 ## [2.112.2.0] - 2026-12-27
 - Example "From drawing to cutting" in C++, C# and Python: kerf, grain, the path of the tool and a check.
 - Shorter documentation: 11 example pages for code instead of 41.
