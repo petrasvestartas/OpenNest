@@ -1662,16 +1662,21 @@ private:
         );
     }
 
+    // The box around all positions of a shape's origin.
+    struct Range {
+        double x0 = 0;
+        double x1 = 0;
+        double y0 = 0;
+        double y1 = 0;
+    };
+
     // Corners of the region in which the shape's origin may lie: all positions that touch
     // something.
     std::vector<Point64> corners(
         int shape,
         int skip1,
         int skip2,
-        double& lox,
-        double& hix,
-        double& loy,
-        double& hiy
+        Range& range
     ) {
         std::vector<Point64> out;
 
@@ -1679,10 +1684,7 @@ private:
                  shape,
                  skip1,
                  skip2,
-                 lox,
-                 hix,
-                 loy,
-                 hiy
+                 range
              ))
             out.insert(out.end(), p.begin(), p.end());
 
@@ -1703,60 +1705,80 @@ private:
         int shape,
         int skip1,
         int skip2,
-        double& lox,
-        double& hix,
-        double& loy,
-        double& hiy
+        Range& range
     ) {
         const Shape& B = shapes_[shape];
-        lox = bx0_ - B.keep.left;
-        hix = bx1_ - B.keep.right;
-        loy = by0_ - B.keep.top;
-        hiy = by1_ - B.keep.bottom;
+        range.x0 = bx0_ - B.keep.left;
+        range.x1 = bx1_ - B.keep.right;
+        range.y0 = by0_ - B.keep.top;
+        range.y1 = by1_ - B.keep.bottom;
 
-        if (hix < lox - 2 || hiy < loy - 2)
+        if (range.x1 < range.x0 - 2 || range.y1 < range.y0 - 2)
             return {};
 
-        if (hix < lox)
-            hix = lox = 0.5 * (lox + hix);
+        if (range.x1 < range.x0)
+            range.x1 = range.x0 = 0.5 * (range.x0 + range.x1);
 
-        if (hiy < loy)
-            hiy = loy = 0.5 * (loy + hiy);
+        if (range.y1 < range.y0)
+            range.y1 = range.y0 = 0.5 * (range.y0 + range.y1);
 
         Clipper64 c;
         c.AddSubject(TranslatePaths(sheet_, -B.inner.x, -B.inner.y));
         c.AddClip(sheet_band(shape));
         size_t points = 0;
 
-        for (const Path64& ring : sheet_)
-            if (ring.size() > kFine)
-                points += ring.size();
+        if (!add_taken(
+                shape,
+                skip1,
+                skip2,
+                c,
+                points
+            ))
+            return {}; // no place is offered once the work is used up
 
-        for (size_t k = 0; k < items_.size(); k++) {
-            if (int(k) == skip1 || int(k) == skip2 || out_[k] || !near_search_box(items_[k]))
-                continue;
-
-            if (over())
-                return {}; // no place is offered once the work is used up
-
-            const Paths64& f = nfp(items_[k].shape, shape);
-
-            for (const Path64& p : f)
-                points += p.size();
-
-            c.AddClip(TranslatePaths(f, std::llround(items_[k].px), std::llround(items_[k].py)));
-        }
-
-        const int64_t l = int64_t(std::floor(lox)) - 1;
-        const int64_t r = int64_t(std::ceil(hix)) + 1;
-        const int64_t t = int64_t(std::floor(loy)) - 1;
-        const int64_t b = int64_t(std::ceil(hiy)) + 1;
+        const int64_t l = int64_t(std::floor(range.x0)) - 1;
+        const int64_t r = int64_t(std::ceil(range.x1)) + 1;
+        const int64_t t = int64_t(std::floor(range.y0)) - 1;
+        const int64_t b = int64_t(std::ceil(range.y1)) + 1;
         c.AddClip(Paths64{everywhere(), Path64{{l, t}, {l, b}, {r, b}, {r, t}}});
         Paths64 open;
         c.Execute(ClipType::Difference, FillRule::NonZero, open);
         work_ += double(points) * 8;
 
         return open;
+    }
+
+    // Adds the places taken by the items to the clip and counts the points of all outlines. False
+    // when the work is used up.
+    bool add_taken(
+        int shape,
+        int skip1,
+        int skip2,
+        Clipper64& c,
+        size_t& points
+    ) {
+        for (const Path64& ring : sheet_)
+            if (ring.size() > kFine)
+                points += ring.size();
+
+        for (size_t k = 0; k < items_.size(); k++) {
+            const Item& it = items_[k];
+
+            if (int(k) == skip1 || int(k) == skip2 || out_[k] || !near_search_box(it))
+                continue;
+
+            if (over())
+                return false;
+
+            const Paths64& f = nfp(it.shape, shape);
+
+            for (const Path64& p : f)
+                points += p.size();
+
+            c.AddClip(TranslatePaths(f, std::llround(it.px), std::llround(it.py)));
+        }
+
+        return true;
     }
 
     static Path64 everywhere() {
@@ -1960,18 +1982,12 @@ private:
 
     // How far item k can go along an axis.
     double free_way(int k, int dx, int dy) {
-        double lox;
-        double hix;
-        double loy;
-        double hiy;
+        Range range;
         const Paths64 free = region(
             items_[k].shape,
             k,
             k,
-            lox,
-            hix,
-            loy,
-            hiy
+            range
         );
 
         if (free.empty())
@@ -1982,14 +1998,14 @@ private:
         Point64 far(x, y);
 
         if (dx < 0)
-            far.x = int64_t(std::floor(lox)) - 2;
+            far.x = int64_t(std::floor(range.x0)) - 2;
         else if (dx > 0)
-            far.x = int64_t(std::ceil(hix)) + 2;
+            far.x = int64_t(std::ceil(range.x1)) + 2;
 
         if (dy < 0)
-            far.y = int64_t(std::floor(loy)) - 2;
+            far.y = int64_t(std::floor(range.y0)) - 2;
         else if (dy > 0)
-            far.y = int64_t(std::ceil(hiy)) + 2;
+            far.y = int64_t(std::ceil(range.y1)) + 2;
 
         // a little back first: the part may stand on the very edge of the region
         Clipper64 c;
@@ -2003,6 +2019,23 @@ private:
             closed,
             pieces
         );
+        return way_along(
+            pieces,
+            x,
+            y,
+            dx,
+            dy
+        );
+    }
+
+    // How far the piece of a line that starts at (x, y) reaches along (dx, dy).
+    static double way_along(
+        const Paths64& pieces,
+        int64_t x,
+        int64_t y,
+        int dx,
+        int dy
+    ) {
         double way = 0;
 
         for (const Path64& piece : pieces) {
@@ -2149,10 +2182,7 @@ private:
         bool held = false
     ) {
         const Shape& B = shapes_[shape];
-        double lox;
-        double hix;
-        double loy;
-        double hiy;
+        Range range;
         const double eps = 2 * tol_;
         std::vector<Spot> spots;
         double most = -1;
@@ -2161,16 +2191,13 @@ private:
                  shape,
                  skip1,
                  skip2,
-                 lox,
-                 hix,
-                 loy,
-                 hiy
+                 range
              )) {
             if (over())
                 break;
 
-            const double px = std::clamp(double(p.x), lox, hix);
-            const double py = std::clamp(double(p.y), loy, hiy);
+            const double px = std::clamp(double(p.x), range.x0, range.x1);
+            const double py = std::clamp(double(p.y), range.y0, range.y1);
 
             if (held && !in_hole(
                             B,
@@ -2834,7 +2861,6 @@ private:
     ) {
         const Item was_a = items_[ia];
         const Item was_b = items_[ib];
-        const TidyCopy& c = copies_[was_a.copy];
         PairPlace best = best_pair_place(ia, ib, turn);
 
         if (!best.spot.ok)
@@ -2866,16 +2892,12 @@ private:
             ))
             return false;
 
-        Item& a = items_[ia];
-        Item& b = items_[ib];
-        a.shape = shape_of(c.group, c.mirrored, best.angle);
-        a.angle = best.angle;
-        a.px = best.spot.px;
-        a.py = best.spot.py;
-        b.shape = shape_of(c.group, c.mirrored, best.angle + turn);
-        b.angle = best.angle + turn;
-        b.px = best.spot.px + best.pair->dx;
-        b.py = best.spot.py + best.pair->dy;
+        lay_pair(
+            ia,
+            ib,
+            best,
+            turn
+        );
 
         for (int k : {ia, ib}) { // each of the two exactly onto its neighbours
             rebuild();
@@ -2906,6 +2928,26 @@ private:
         const PairShape* pair = nullptr;
         double angle = 0;
     };
+
+    // Lays items ia and ib as a block at its place.
+    void lay_pair(
+        int ia,
+        int ib,
+        const PairPlace& at,
+        double turn
+    ) {
+        const TidyCopy& c = copies_[items_[ia].copy];
+        Item& a = items_[ia];
+        Item& b = items_[ib];
+        a.shape = shape_of(c.group, c.mirrored, at.angle);
+        a.angle = at.angle;
+        a.px = at.spot.px;
+        a.py = at.spot.py;
+        b.shape = shape_of(c.group, c.mirrored, at.angle + turn);
+        b.angle = at.angle + turn;
+        b.px = at.spot.px + at.pair->dx;
+        b.py = at.spot.py + at.pair->dy;
+    }
 
     // Where the block of items ia and ib shares most, the length between the two included.
     PairPlace best_pair_place(int ia, int ib, double turn) {
@@ -3160,10 +3202,7 @@ private:
         // the middle of its box stays where it is
         const double wx = start.px + 0.5 * double(was.left + was.right - now.left - now.right);
         const double wy = start.py + 0.5 * double(was.top + was.bottom - now.top - now.bottom);
-        double lox;
-        double hix;
-        double loy;
-        double hiy;
+        Range range;
         double px = 0;
         double py = 0;
         double nearest = -1;
@@ -3172,13 +3211,10 @@ private:
                  shape,
                  k,
                  k,
-                 lox,
-                 hix,
-                 loy,
-                 hiy
+                 range
              )) {
-            const double x = std::clamp(double(p.x), lox, hix);
-            const double y = std::clamp(double(p.y), loy, hiy);
+            const double x = std::clamp(double(p.x), range.x0, range.x1);
+            const double y = std::clamp(double(p.y), range.y0, range.y1);
 
             if (held_[k] && !in_hole(
                                 shapes_[shape],
@@ -3673,10 +3709,7 @@ private:
         int side,
         const Rect64& on
     ) {
-        double lox;
-        double hix;
-        double loy;
-        double hiy;
+        Range range;
         Behind here;
         here.item = items_[k];
 
@@ -3684,13 +3717,10 @@ private:
                  shape,
                  k,
                  k,
-                 lox,
-                 hix,
-                 loy,
-                 hiy
+                 range
              )) {
-            const double px = std::clamp(double(p.x), lox, hix);
-            const double py = std::clamp(double(p.y), loy, hiy);
+            const double px = std::clamp(double(p.x), range.x0, range.x1);
+            const double py = std::clamp(double(p.y), range.y0, range.y1);
             const double d = reach(
                 side,
                 shapes_[shape].keep,
