@@ -1,4 +1,5 @@
-// 18 fabrication: from the drawing to the path of the tool, for the panels of a kitchen.
+// 18 fabrication: the timber plates of the Annen arch, from the outlines to the path of the tool.
+// Research: IBOIS, EPFL
 #include "opennest.hpp"
 
 #include <fstream>
@@ -8,27 +9,26 @@
 int main() {
     using namespace opennest;
 
-    // 1. one cut of 8 mm between two panels, 10 mm to the edge of the board
+    // 1. a tool of 16 mm between two plates, 10 mm to the edge of the sheet
     nesting nest;
-    nest.kerf = 8;
+    nest.kerf = 16;
     nest.margin = 10;
 
-    // 2. boards, as many as needed, and panels with the grain along x
-    nest.add_sheet({{0, 0}, {2800, 0}, {2800, 2070}, {0, 2070}});
+    // 2. sheets, as many as needed, and the plates with their slots
+    nest.add_sheet({{0, 0}, {5000, 0}, {5000, 2000}, {0, 2000}});
 
-    for (polygon& panel : read_polygons("kitchen.json")) {
-        int number = nest.add_part(panel.outline, panel.holes);
-        nest.grain(number, 0);
-    }
+    for (polygon& plate : read_polygons("annen_plates.json"))
+        nest.add_part(plate.outline, plate.holes);
 
-    // 3. nest
-    nesting_result result = nest.solve(solver::opennest);
-    std::cout << result.placed() << " panels on " << result.sheets_used() << " boards\n";
+    // 3. nest, both sheets at once: better for few large parts
+    nest.fit = 2;
+    nesting_result result = nest.solve(solver::collision);
+    std::cout << result.placed() << " plates on " << result.sheets_used() << " sheets\n";
 
-    // 4. the path of the tool: half a cut outside the outlines and inside the holes
+    // 4. the path of the tool: half a cut outside the outlines and inside the slots
     std::vector<Ring> path;
-    std::ofstream file("kitchen_path.csv");
-    file << "board,panel,x,y\n";
+    std::ofstream file("annen_path.csv");
+    file << "sheet,plate,x,y\n";
 
     for (nesting_result::cut& cut : result.cuts) {
         path.push_back(cut.path);
@@ -37,7 +37,7 @@ int main() {
             file << cut.sheet << "," << cut.part << "," << point.x << "," << point.y << "\n";
     }
 
-    // 5. check before cutting
+    // 5. check before cutting: where the tool damages a plate or leaves material
     check_cuts check = result.check();
     check.lines(path);
 

@@ -26,7 +26,7 @@ SAYS = {
     "15_exact_fit": "exactFit 1: placed 4/4",
     "16_offcuts": "lines to cut on the rest",
     "17_timber_plates": "back in the model to 0.000000 mm",
-    "18_fabrication": "68 panels on 4 boards",
+    "18_fabrication": "16 plates on 2 sheets",
 }
 
 

@@ -15,8 +15,8 @@ SOURCES = {"cpp": "main.cpp", "csharp": "Program.cs"}
 # name -> title and one sentence
 PAGES = {
     "18_fabrication": (
-        "From drawing to cutting",
-        "68 panels of a kitchen on four boards: kerf, grain, the path of the tool and a check.",
+        "Kerf and fabrication",
+        "The timber plates of the Annen arch: room for the tool, its path and a check before cutting.",
     ),
     "17_timber_plates": (
         "Timber plates",
@@ -39,12 +39,16 @@ PAGES = {
 
 # what stands between the sentence and the download
 PICTURES = {
-    "18_fabrication": """<figure class="shot" markdown>
-[![Drawing of the nest: black panels, the path of the tool in pink](../img/fabrication.svg)](../img/fabrication.svg){ target=_blank }
-<figcaption>Drawing</figcaption>
+    "18_fabrication": """<figure class="shot pair" markdown>
+[![Drawing: an arch of timber plates, 16 of them black](../img/timber_arch_model.webp)](../img/timber_arch_model.webp){ target=_blank }
+[![Drawing of the nest: 16 black plates on two sheets, the path of the tool in pink](../img/fabrication.svg)](../img/fabrication.svg){ target=_blank }
 </figure>
 
-The path is the middle of the cut: set the kerf offset of your cutting software to 0. The [check](../../components/check.md) is geometry only, so make a test cut first.
+The tool is 16 mm wide and cuts upright, around the widest outline of a plate. The slanted edges are a second cut.
+
+The path is the middle of the cut: set the kerf offset of your cutting software to 0. The [check](../../components/check.md) names the inside corners that a round tool cannot reach. It is geometry only, so make a test cut first.
+
+Research: IBOIS, EPFL ([Annen](https://www.epfl.ch/labs/ibois/techtransfers/ongoing-projects/annen-head-office/)).
 """,
     "17_timber_plates": """<figure class="shot pair" markdown>
 [![Drawing: an arch of timber plates, 16 of them black](../img/timber_arch_model.webp)](../img/timber_arch_model.webp){ target=_blank }

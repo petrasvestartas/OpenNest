@@ -23,7 +23,7 @@ SLUGS = [
 # files an example reads, from examples/downloads/_data
 DATA = {
     "17_timber_plates": ["annen.txt", "folding.txt"],
-    "18_fabrication": ["kitchen.json"],
+    "18_fabrication": ["annen_plates.json"],
 }
 
 # language -> (example source filename, shared scaffolding files — same on every OS)

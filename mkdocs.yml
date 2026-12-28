@@ -119,7 +119,7 @@ nav:
       - "Overview": api/index.md
       - "C++":
           - api/cpp/index.md
-          - "From drawing to cutting": api/cpp/18_fabrication.md
+          - "Kerf and fabrication": api/cpp/18_fabrication.md
           - "Files: SVG, DXF, JSON, OBJ": api/cpp/files.md
           - "Timber plates": api/cpp/17_timber_plates.md
           - "Live animation": api/cpp/03_live.md
@@ -127,7 +127,7 @@ nav:
       - "Python": api/python/index.md
       - "C#":
           - api/csharp/index.md
-          - "From drawing to cutting": api/csharp/18_fabrication.md
+          - "Kerf and fabrication": api/csharp/18_fabrication.md
           - "All solvers with one class": api/csharp/14_all_solvers.md
           - "Offcuts, rest and report": api/csharp/16_offcuts.md
           - "Timber plates": api/csharp/17_timber_plates.md

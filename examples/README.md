@@ -27,5 +27,5 @@ On Windows the programs are in the folder `Release` of `bin`.
 ## Downloads
 
 `downloads/` has small projects in C++ and C#, one for each topic. Six of them have a page on the website, for example
-[from drawing to cutting](https://petrasvestartas.github.io/OpenNest/api/cpp/18_fabrication/); the others show single C functions and are tests.
+[kerf and fabrication](https://petrasvestartas.github.io/OpenNest/api/cpp/18_fabrication/); the others show single C functions and are tests.
 After a change: `python tools/docs/pack_examples.py`, `python tools/docs/gen_example_docs.py`.

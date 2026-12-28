@@ -1,4 +1,5 @@
-// 18 fabrication: from the drawing to the path of the tool, for the panels of a kitchen.
+// 18 fabrication: the timber plates of the Annen arch, from the outlines to the path of the tool.
+// Research: IBOIS, EPFL
 // engines: nfp_nest nest_physics nest_constructive
 using System;
 using System.Collections.Generic;
@@ -9,28 +10,26 @@ using OpenNestCore;
 
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture; // a point in every number
 
-// 1. one cut of 8 mm between two panels, 10 mm to the edge of the board
-Nesting nest = new Nesting { Kerf = 8, Margin = 10 };
+// 1. a tool of 16 mm between two plates, 10 mm to the edge of the sheet
+Nesting nest = new Nesting { Kerf = 16, Margin = 10 };
 
-// 2. boards, as many as needed, and panels with the grain along x
-nest.AddSheet(new double[] { 0, 0, 2800, 0, 2800, 2070, 0, 2070 });
+// 2. sheets, as many as needed, and the plates with their slots
+nest.AddSheet(new double[] { 0, 0, 5000, 0, 5000, 2000, 0, 2000 });
 
-foreach (Polygon panel in Polygon.Read("kitchen.json"))
-{
-    int number = nest.AddPart(panel.Outline, panel.Holes);
-    nest.Grain(number, 0);
-}
+foreach (Polygon plate in Polygon.Read("annen_plates.json"))
+    nest.AddPart(plate.Outline, plate.Holes);
 
-// 3. nest
-NestingResult result = nest.Solve(Solver.OpenNest);
-Console.WriteLine($"{result.Placed} panels on {result.SheetsUsed} boards");
+// 3. nest, both sheets at once: better for few large parts
+nest.Fit = 2;
+NestingResult result = nest.Solve(Solver.Collision);
+Console.WriteLine($"{result.Placed} plates on {result.SheetsUsed} sheets");
 
-// 4. the path of the tool, a line that two panels share is cut once
-List<double[]>[] boards = result.CutLines();
+// 4. the path of the tool: half a cut outside the outlines and inside the slots
+List<double[]>[] sheets = result.CutLines();
 
-// 5. check before cutting
+// 5. check before cutting: where the tool damages a plate or leaves material
 using CheckCuts check = result.Check();
-check.Lines(boards.SelectMany(lines => lines).ToList());
+check.Lines(sheets.SelectMany(lines => lines).ToList());
 
 foreach (Finding fault in check.Run())
     Console.WriteLine(fault.Text);
@@ -38,8 +37,8 @@ foreach (Finding fault in check.Run())
 Console.WriteLine(check.Summary);
 
 // 6. one line of the file for every line to cut
-using StreamWriter file = new StreamWriter("kitchen_path.csv");
+using StreamWriter file = new StreamWriter("annen_path.csv");
 
-for (int board = 0; board < boards.Length; board++)
-    foreach (double[] line in boards[board])
-        file.WriteLine(board + "," + string.Join(",", line));
+for (int sheet = 0; sheet < sheets.Length; sheet++)
+    foreach (double[] line in sheets[sheet])
+        file.WriteLine(sheet + "," + string.Join(",", line));
