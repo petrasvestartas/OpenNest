@@ -1194,12 +1194,7 @@ inline Sheets columns_to_sheets(
             holes = &per_sheet_holes[hi];
         }
 
-        compact_left(
-            L,
-            cg.W,
-            cg.H,
-            holes
-        );
+        compact_left(L, cg.H, holes);
 
         f32 wmax = 0.0f;
         std::vector<Polygon> shapes;

@@ -1213,12 +1213,7 @@ int main() {
         });
         const bool saved = g_final_compact;
         g_final_compact = true;
-        compact_left(
-            fast,
-            40.0f * scale,
-            9.0f * scale,
-            &holes
-        );
+        compact_left(fast, 9.0f * scale, &holes);
         g_final_compact = saved;
         plain::compact_left(slow, holes);
         fast.placed_parts.for_each([&](PartKey k, const PlacedPart& a) {

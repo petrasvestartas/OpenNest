@@ -915,401 +915,315 @@ inline bool bbox_overlap(const Rect& a, const Rect& b) {
     return a.x_min < b.x_max && b.x_min < a.x_max && a.y_min < b.y_max && b.y_min < a.y_max;
 }
 
-// STEP 1 — post-relaxation geometric COMPACTION (flag-gated by g_final_compact). BOTTOM-LEFT
-// settle: slide every placed part as far -x (then -y) as collision-free, alternating axes to a
-// fixpoint. The relaxer leaves a few-mm slack everywhere (it stops at zero pole-overlap, not at
-// contact); pulling parts into the bottom-left corner reclaims it, so fewer parts straddle x =
-// sheet_w and spill. Each slide binary-searches the maximal collision-free translation against the
-// EXACT others (brute_overlap, bbox-gated). Monotone in the gravity direction + collision-checked
-// (cannot create overlap); a fresh re-verification happens in the caller. Operates on the local
-// snapshot `live` only (no collision-engine state).
-inline void compact_left(
-    Layout& live,
-    f32 sheet_w,
-    f32 sheet_h,
-    const std::vector<Polygon>* sheet_holes = nullptr
-) {
-    if (!g_final_compact)
-        return;
+// Slides the parts of a layout towards the lower left corner until they touch: the search leaves a
+// few millimetres everywhere, and without them fewer parts lie across the end of the sheet. Every
+// slide goes to the largest free distance found by bisection, with the exact outlines, so it cannot
+// make an overlap.
+class Compaction {
+    static constexpr f32 TOL = 1e-3f;
+    static constexpr f32 UNBOUNDED = std::numeric_limits<f32>::max();
 
-    // strip width is flexible (multi-bin); the width cap is derived from current geometry
-    (void)sheet_w;
-    // Sheet-hole KEEP-OUT for the compaction slides. `sheet_holes` are this emitted sheet's holes
-    // in the SAME sheet-local / column-0 frame the relaxer used (driver.hpp greedy_fill), so a
-    // slide that would push a part into one is rejected with the SAME exact brute_overlap primitive
-    // used for parts — otherwise compaction would silently undo the relaxer's keep-out.
-    // nullptr/empty => no-op, so a run with no sheet holes is byte-identical to before.
-    const std::vector<Polygon>* SH;
-
-    if (g_compact_hole_guard && sheet_holes && !sheet_holes->empty())
-        SH = sheet_holes;
-    else
-        SH = nullptr;
-
-    // Every tried outline is the outline at the start (`first`, which belongs to the pose
-    // `first_dt`) moved ONCE, by the difference of the two poses. Moving the outline on from slide
-    // to slide rounded its vertices at every slide, while the pose was rounded on its own: after
-    // some dozen slides they were up to 0.005 apart at x = 4000, and parts that did not overlap
-    // here overlapped by that much in the pose that is returned.
-    struct PP {
+    // Every tried outline is the outline at the start (`first`, at the pose `first_pose`) moved
+    // ONCE, by the difference of the two poses. Moving the outline on from slide to slide rounded
+    // its vertices every time, while the pose was rounded on its own: after some dozen slides they
+    // were up to 0.005 apart at x = 4000, and so much overlapped in the pose that is returned.
+    struct Slider {
         PartKey key;
-        Polygon poly;
+        Polygon outline;
         Polygon first;
-        RigidTransform dt;
-        RigidTransform first_dt;
+        RigidTransform pose;
+        RigidTransform first_pose;
+
+        void outline_at(const RigidTransform& target, Polygon& out) const {
+            out.transform_from(
+                first, AffineTransform::from_translation(
+                           target.tx - first_pose.tx, target.ty - first_pose.ty
+                       )
+            );
+        }
     };
 
-    std::vector<PP> ps;
-    live.placed_parts.for_each([&](PartKey k, const PlacedPart& pi) {
-        ps.push_back(
-            {k,
-                *pi.shape,
-                *pi.shape,
-                pi.d_transf,
-                pi.d_transf}
-        );
-    });
-    int N = (int)ps.size();
-
-    // a single part slides too: where the search left it, it can stand out of its sheet by a hair
-    if (N < 1)
-        return;
-
-    auto move_to = [](const PP& p, const RigidTransform& dt, Polygon& out) {
-        out.transform_from(
-            p.first, AffineTransform::from_translation(dt.tx - p.first_dt.tx, dt.ty - p.first_dt.ty)
-        );
-    };
-    const f32 TOL = 1e-3f;
-    const int BISECT = 18;
-    // A slide is tried at up to 19 distances: only the parts and keep-outs that reach into the box
-    // part i sweeps on the way by (dx, dy) can stop it. The margin is far above the rounding of
-    // poses and outlines.
+    Layout& layout;
+    const f32 sheet_h;
+    const std::vector<Polygon>* const keepouts; // of the sheet, in the frame of the layout
+    std::vector<Slider> sliders;
     std::vector<const Polygon*> in_way;
-    auto look_ahead = [&](int i, f32 dx, f32 dy) {
-        const Rect& b = ps[i].poly.bbox;
-        const RigidTransform& p = ps[i].dt;
-        const RigidTransform& q = ps[i].first_dt;
+
+public:
+    Compaction(Layout& target, f32 height, const std::vector<Polygon>* sheet_holes)
+        : layout(target), sheet_h(height), keepouts(sheet_holes) {
+        layout.placed_parts.for_each([&](PartKey key, const PlacedPart& p) {
+            sliders.push_back(
+                {key,
+                    *p.shape,
+                    *p.shape,
+                    p.d_transf,
+                    p.d_transf}
+            );
+        });
+    }
+
+    void run(bool all_directions) {
+        // A single part slides too: where the search left it, it can stand out of its sheet by a
+        // hair.
+        if (sliders.empty())
+            return;
+
+        if (all_directions)
+            for (int sweep = 0; sweep < 16 && slide_all_ways(); ++sweep) {
+            }
+        else
+            for (int sweep = 0; sweep < 24 && slide_left_and_down(); ++sweep) {
+            }
+
+        for (Slider& s : sliders)
+            if (PlacedPart* p = layout.placed_parts.get(s.key)) {
+                *p->shape = s.outline;
+                p->d_transf = s.pose;
+            }
+    }
+
+private:
+    // Only the parts and keep-outs that reach into the box a part sweeps on its way can stop it.
+    // The margin is far above the rounding of poses and outlines.
+    void look_ahead(const Slider& moving, f32 dx, f32 dy) {
+        const Rect& b = moving.outline.bbox;
         f32 reach = 0.0f;
 
         for (f32 v : {b.x_min,
                  b.x_max,
                  b.y_min,
                  b.y_max,
-                 p.tx,
-                 p.ty,
-                 q.tx,
-                 q.ty,
+                 moving.pose.tx,
+                 moving.pose.ty,
+                 moving.first_pose.tx,
+                 moving.first_pose.ty,
                  dx,
                  dy})
             reach = max_f(reach, std::fabs(v));
 
-        const f32 m = TOL + 1e-5f * reach;
+        const f32 margin = TOL + 1e-5f * reach;
         const Rect swept(
-            b.x_min + min_f(dx, 0.0f) - m,
-            b.y_min + min_f(dy, 0.0f) - m,
-            b.x_max + max_f(dx, 0.0f) + m,
-            b.y_max + max_f(dy, 0.0f) + m
+            b.x_min + min_f(dx, 0.0f) - margin,
+            b.y_min + min_f(dy, 0.0f) - margin,
+            b.x_max + max_f(dx, 0.0f) + margin,
+            b.y_max + max_f(dy, 0.0f) + margin
         );
         in_way.clear();
 
-        for (int j = 0; j < N; ++j)
-            if (j != i && bbox_overlap(swept, ps[j].poly.bbox))
-                in_way.push_back(&ps[j].poly);
+        for (const Slider& other : sliders)
+            if (&other != &moving && bbox_overlap(swept, other.outline.bbox))
+                in_way.push_back(&other.outline);
 
-        if (SH)
-            for (const Polygon& h : *SH)
-                if (bbox_overlap(swept, h.bbox))
-                    in_way.push_back(&h);
-    };
-    auto is_free = [&](const Polygon& t) {
-        for (const Polygon* o : in_way)
-            if (bbox_overlap(t.bbox, o->bbox) && brute_overlap(t, *o))
+        if (keepouts)
+            for (const Polygon& hole : *keepouts)
+                if (bbox_overlap(swept, hole.bbox))
+                    in_way.push_back(&hole);
+    }
+
+    bool is_free(const Polygon& outline) const {
+        for (const Polygon* other : in_way)
+            if (bbox_overlap(outline.bbox, other->bbox) && brute_overlap(outline, *other))
                 return false;
 
         return true;
-    };
-
-    // After a stop no part slides any more. The layout is valid between any two slides.
-    auto stopped = [] {
-        return g_cancel.load(std::memory_order_relaxed);
-    };
-
-    if (!g_compact_multidir) {
-        // ===== BASELINE 2-direction bottom-left slide (verbatim; this path == prior `compact 1`). =====
-        const int SWEEPS = 24;
-        // Slide part i maximally along one axis (xaxis => -x, else -y). Returns the distance moved.
-        auto slide = [&](int i, bool xaxis) -> f32 {
-            f32 maxd =
-                xaxis ? ps[i].poly.bbox.x_min : ps[i].poly.bbox.y_min; // can't cross the 0 wall
-
-            if (maxd <= TOL || stopped())
-                return 0.0f;
-
-            Polygon t = ps[i].poly;
-            auto pose_at = [&](f32 d) {
-                RigidTransform dt = ps[i].dt;
-                (xaxis ? dt.tx : dt.ty) -= d;
-
-                return dt;
-            };
-            auto feasible = [&](f32 d) -> bool {
-                move_to(ps[i], pose_at(d), t);
-
-                if ((xaxis ? t.bbox.x_min : t.bbox.y_min) < -TOL)
-                    return false;
-
-                return is_free(t);
-            };
-            look_ahead(i, xaxis ? -maxd : 0.0f, xaxis ? 0.0f : -maxd);
-
-            if (!feasible(0.0f))
-                return 0.0f; // current pose already touches another (skip)
-
-            f32 lo = 0.0f;
-            f32 hi = maxd;
-            f32 best = 0.0f;
-
-            for (int it = 0; it < BISECT; ++it) {
-                f32 mid = 0.5f * (lo + hi);
-
-                if (feasible(mid)) {
-                    best = mid;
-                    lo = mid;
-                } else {
-                    hi = mid;
-                }
-            }
-
-            if (best > TOL) {
-                ps[i].dt = pose_at(best);
-                move_to(ps[i], ps[i].dt, ps[i].poly);
-
-                return best;
-            }
-
-            return 0.0f;
-        };
-
-        for (int sweep = 0; sweep < SWEEPS; ++sweep) {
-            bool moved = false;
-            // -x pass: leftmost first so each clears the way for the next
-            std::sort(ps.begin(), ps.end(), [](const PP& a, const PP& b) {
-                return a.poly.bbox.x_min < b.poly.bbox.x_min;
-            });
-
-            for (int i = 0; i < N; ++i)
-                if (slide(i, true) > TOL)
-                    moved = true;
-
-            // -y pass: bottommost first (frees vertical voids the next -x pass can exploit)
-            std::sort(ps.begin(), ps.end(), [](const PP& a, const PP& b) {
-                return a.poly.bbox.y_min < b.poly.bbox.y_min;
-            });
-
-            for (int i = 0; i < N; ++i)
-                if (slide(i, false) > TOL)
-                    moved = true;
-
-            if (!moved)
-                break;
-        }
-    } else {
-        // ===== MULTI-DIRECTIONAL exact-geometry slide-to-contact (CG-SHOP 2024 / Shadoks). Generalizes the
-        // BL slide to 4 directions: -x, -y, toward layout centroid, toward nearest neighbour. The
-        // -x/-y passes only ever REDUCE an extent; the inward passes are width-capped (a move may
-        // never push a part's x_max past the current strip width) and height-clamped (y within [0,
-        // sheet_h]). Same EXACT brute_overlap feasibility => never creates overlap, strictly
-        // non-widening; the caller re-verifies.
-        const int SWEEPS = 16;
-        const f32 INF = std::numeric_limits<f32>::max();
-        // Slide part i along unit dir (ux,uy), up to maxd; width_cap forbids pushing x_max past it.
-        // Returns dist.
-        auto slide_dir = [&](int i,
-                             f32 ux,
-                             f32 uy,
-                             f32 maxd,
-                             f32 width_cap) -> f32 {
-            Polygon t = ps[i].poly;
-            auto pose_at = [&](f32 d) {
-                RigidTransform dt = ps[i].dt;
-                dt.tx += ux * d;
-                dt.ty += uy * d;
-
-                return dt;
-            };
-            auto feasible = [&](f32 d) -> bool {
-                move_to(ps[i], pose_at(d), t);
-
-                if (t.bbox.x_min < -TOL || t.bbox.y_min < -TOL)
-                    return false; // 0 walls
-
-                if (t.bbox.y_max > sheet_h + TOL)
-                    return false; // strip-height wall
-
-                if (t.bbox.x_max > width_cap + TOL)
-                    return false; // never widen the strip
-
-                return is_free(t);
-            };
-
-            if (maxd <= TOL || stopped())
-                return 0.0f;
-
-            look_ahead(i, ux * maxd, uy * maxd);
-
-            if (!feasible(0.0f))
-                return 0.0f;
-
-            f32 lo = 0.0f;
-            f32 hi = maxd;
-            f32 best = 0.0f;
-
-            for (int it = 0; it < BISECT; ++it) {
-                f32 mid = 0.5f * (lo + hi);
-
-                if (feasible(mid)) {
-                    best = mid;
-                    lo = mid;
-                } else {
-                    hi = mid;
-                }
-            }
-
-            if (best > TOL) {
-                ps[i].dt = pose_at(best);
-                move_to(ps[i], ps[i].dt, ps[i].poly);
-
-                return best;
-            }
-
-            return 0.0f;
-        };
-
-        for (int sweep = 0; sweep < SWEEPS; ++sweep) {
-            bool moved = false;
-            // D0: -x (leftmost first); only reduces x_max => no width cap needed
-            std::sort(ps.begin(), ps.end(), [](const PP& a, const PP& b) {
-                return a.poly.bbox.x_min < b.poly.bbox.x_min;
-            });
-
-            for (int i = 0; i < N; ++i)
-                if (slide_dir(
-                        i,
-                        -1.0f,
-                        0.0f,
-                        ps[i].poly.bbox.x_min,
-                        INF
-                    ) > TOL)
-                    moved = true;
-
-            // D1: -y (bottommost first)
-            std::sort(ps.begin(), ps.end(), [](const PP& a, const PP& b) {
-                return a.poly.bbox.y_min < b.poly.bbox.y_min;
-            });
-
-            for (int i = 0; i < N; ++i)
-                if (slide_dir(
-                        i,
-                        0.0f,
-                        -1.0f,
-                        ps[i].poly.bbox.y_min,
-                        INF
-                    ) > TOL)
-                    moved = true;
-
-            // current strip width => cap for the inward passes (fill voids, but never widen)
-            f32 width_cap = 0.0f;
-
-            for (int i = 0; i < N; ++i)
-                width_cap = std::max(width_cap, ps[i].poly.bbox.x_max);
-
-            // layout centroid (mean of part centroids)
-            f32 cx = 0.0f;
-            f32 cy = 0.0f;
-
-            for (int i = 0; i < N; ++i) {
-                Point c = ps[i].poly.centroid();
-                cx += c.x;
-                cy += c.y;
-            }
-
-            cx /= (f32)N;
-            cy /= (f32)N;
-
-            // D2: toward layout centroid (pulls peripheral parts inward into voids)
-            for (int i = 0; i < N; ++i) {
-                Point c = ps[i].poly.centroid();
-                f32 dx = cx - c.x;
-                f32 dy = cy - c.y;
-                f32 len = std::sqrt(dx * dx + dy * dy);
-
-                if (len < TOL)
-                    continue;
-
-                if (slide_dir(
-                        i,
-                        dx / len,
-                        dy / len,
-                        len,
-                        width_cap
-                    ) > TOL)
-                    moved = true;
-            }
-
-            // D3: toward nearest-neighbour centroid (closes pair gaps; stops at contact)
-            for (int i = 0; i < N; ++i) {
-                Point ci = ps[i].poly.centroid();
-                int nn = -1;
-                f32 bestdd = INF;
-
-                for (int j = 0; j < N; ++j) {
-                    if (j == i)
-                        continue;
-
-                    Point cj = ps[j].poly.centroid();
-                    f32 dd = (cj.x - ci.x) * (cj.x - ci.x) + (cj.y - ci.y) * (cj.y - ci.y);
-
-                    if (dd < bestdd) {
-                        bestdd = dd;
-                        nn = j;
-                    }
-                }
-
-                if (nn < 0)
-                    continue;
-
-                Point cn = ps[nn].poly.centroid();
-                f32 dx = cn.x - ci.x;
-                f32 dy = cn.y - ci.y;
-                f32 len = std::sqrt(dx * dx + dy * dy);
-
-                if (len < TOL)
-                    continue;
-
-                if (slide_dir(
-                        i,
-                        dx / len,
-                        dy / len,
-                        len,
-                        width_cap
-                    ) > TOL)
-                    moved = true;
-            }
-
-            if (!moved)
-                break;
-        }
     }
 
-    for (PP& p : ps) {
-        PlacedPart* P = live.placed_parts.get(p.key);
-
-        if (P) {
-            *P->shape = p.poly;
-            P->d_transf = p.dt;
-        }
+    static bool inside(const Rect& box, const Rect& limits) {
+        return box.x_min >= limits.x_min - TOL && box.y_min >= limits.y_min - TOL &&
+               box.x_max <= limits.x_max + TOL && box.y_max <= limits.y_max + TOL;
     }
+
+    // Slides a part along the unit direction, at most by `most` and with its box inside `limits`.
+    // True when it moved. A part that already touches another one stays.
+    bool slide(
+        Slider& moving,
+        Point direction,
+        f32 most,
+        const Rect& limits
+    ) {
+        // After a stop no part slides any more. The layout is valid between any two slides.
+        if (most <= TOL || g_cancel.load(std::memory_order_relaxed))
+            return false;
+
+        Polygon tried = moving.outline;
+        auto pose_at = [&](f32 distance) {
+            RigidTransform pose = moving.pose;
+            pose.tx += direction.x * distance;
+            pose.ty += direction.y * distance;
+
+            return pose;
+        };
+        auto feasible = [&](f32 distance) {
+            moving.outline_at(pose_at(distance), tried);
+            return inside(tried.bbox, limits) && is_free(tried);
+        };
+        look_ahead(moving, direction.x * most, direction.y * most);
+
+        if (!feasible(0.0f))
+            return false;
+
+        f32 free = 0.0f;
+        f32 blocked = most;
+
+        for (int step = 0; step < 18; ++step) {
+            const f32 middle = 0.5f * (free + blocked);
+
+            if (feasible(middle))
+                free = middle;
+            else
+                blocked = middle;
+        }
+
+        if (free <= TOL)
+            return false;
+
+        moving.pose = pose_at(free);
+        moving.outline_at(moving.pose, moving.outline);
+
+        return true;
+    }
+
+    // Leftmost first, so that each clears the way for the next.
+    bool slide_left(const Rect& limits) {
+        std::sort(sliders.begin(), sliders.end(), [](const Slider& a, const Slider& b) {
+            return a.outline.bbox.x_min < b.outline.bbox.x_min;
+        });
+        bool moved = false;
+
+        for (Slider& s : sliders)
+            moved |= slide(
+                s,
+                Point(-1.0f, 0.0f),
+                s.outline.bbox.x_min,
+                limits
+            );
+
+        return moved;
+    }
+
+    bool slide_down(const Rect& limits) {
+        std::sort(sliders.begin(), sliders.end(), [](const Slider& a, const Slider& b) {
+            return a.outline.bbox.y_min < b.outline.bbox.y_min;
+        });
+        bool moved = false;
+
+        for (Slider& s : sliders)
+            moved |= slide(
+                s,
+                Point(0.0f, -1.0f),
+                s.outline.bbox.y_min,
+                limits
+            );
+
+        return moved;
+    }
+
+    // Only the wall a part slides towards counts.
+    bool slide_left_and_down() {
+        const bool left = slide_left(Rect(
+            0.0f,
+            -UNBOUNDED,
+            UNBOUNDED,
+            UNBOUNDED
+        ));
+        const bool down = slide_down(Rect(
+            -UNBOUNDED,
+            0.0f,
+            UNBOUNDED,
+            UNBOUNDED
+        ));
+
+        return left || down;
+    }
+
+    // Left, down, then towards the middle of the layout and towards the nearest part, never beyond
+    // the width in use (CG:SHOP 2024, Shadoks).
+    bool slide_all_ways() {
+        const Rect sheet(
+            0.0f,
+            0.0f,
+            UNBOUNDED,
+            sheet_h
+        );
+        bool moved = slide_left(sheet);
+        moved |= slide_down(sheet);
+        Rect used(
+            0.0f,
+            0.0f,
+            0.0f,
+            sheet_h
+        );
+        Point middle(0.0f, 0.0f);
+
+        for (const Slider& s : sliders) {
+            const Point c = s.outline.centroid();
+            used.x_max = std::max(used.x_max, s.outline.bbox.x_max);
+            middle.x += c.x;
+            middle.y += c.y;
+        }
+
+        middle.x /= (f32)sliders.size();
+        middle.y /= (f32)sliders.size();
+
+        for (Slider& s : sliders)
+            moved |= slide_towards(s, middle, used);
+
+        for (Slider& s : sliders)
+            if (const Slider* nearest = nearest_to(s))
+                moved |= slide_towards(s, nearest->outline.centroid(), used);
+
+        return moved;
+    }
+
+    bool slide_towards(Slider& moving, Point target, const Rect& limits) {
+        const Point c = moving.outline.centroid();
+        const f32 dx = target.x - c.x;
+        const f32 dy = target.y - c.y;
+        const f32 length = std::sqrt(dx * dx + dy * dy);
+
+        if (length < TOL)
+            return false;
+
+        return slide(
+            moving,
+            Point(dx / length, dy / length),
+            length,
+            limits
+        );
+    }
+
+    const Slider* nearest_to(const Slider& s) const {
+        const Point c = s.outline.centroid();
+        const Slider* nearest = nullptr;
+        f32 least = UNBOUNDED;
+
+        for (const Slider& other : sliders) {
+            if (&other == &s)
+                continue;
+
+            const Point o = other.outline.centroid();
+            const f32 squared = (o.x - c.x) * (o.x - c.x) + (o.y - c.y) * (o.y - c.y);
+
+            if (squared < least) {
+                least = squared;
+                nearest = &other;
+            }
+        }
+
+        return nearest;
+    }
+};
+
+// Does nothing unless g_final_compact. `sheet_holes`: keep-outs in the frame of the layout.
+inline void compact_left(Layout& layout, f32 sheet_h, const std::vector<Polygon>* sheet_holes) {
+    if (!g_final_compact)
+        return;
+
+    if (!g_compact_hole_guard)
+        sheet_holes = nullptr;
+
+    Compaction(layout, sheet_h, sheet_holes).run(g_compact_multidir);
 }
 
 // `per_sheet_dims` (optional) gives each sheet its OWN width x height. Without it every sheet is
@@ -1318,6 +1232,449 @@ inline void compact_left(
 // is what makes a mixed-size sheet set correct: the old code took the size from sheet 0 alone, so
 // every part placed on a SMALLER later sheet was reported "placed" while it hung metres outside
 // that sheet's outline (and a LARGER later sheet was packed as if it were tiny).
+// A part on a sheet: its number in the whole list, outline and pose there.
+struct KeptPart {
+    usize part;
+    std::vector<Point> verts;
+    RigidTransform transform;
+};
+
+// Adds a finished sheet and counts its faults: parts out of bounds and overlapping pairs.
+inline void emit_sheet(
+    Sheets& out,
+    int sheet,
+    const std::vector<KeptPart>& kept,
+    std::pair<f32, f32> size
+) {
+    f32 width = 0.0f;
+    std::vector<Polygon> shapes;
+
+    for (const KeptPart& k : kept) {
+        out.placements.push_back(
+            {k.verts,
+                k.part,
+                sheet,
+                k.transform}
+        );
+
+        for (const Point& p : k.verts)
+            width = max_f(width, p.x);
+
+        try {
+            shapes.push_back(Polygon::create(k.verts));
+        } catch (...) {
+        }
+    }
+
+    for (const Polygon& s : shapes)
+        if (s.bbox.x_max > size.first + 1e-2f || s.bbox.x_min < -1e-2f ||
+            s.bbox.y_max > size.second + 1e-2f || s.bbox.y_min < -1e-2f)
+            out.inf++;
+
+    for (usize i = 0; i < shapes.size(); ++i)
+        for (usize j = i + 1; j < shapes.size(); ++j)
+            if (brute_overlap(shapes[i], shapes[j]))
+                out.bf++;
+
+    out.counts.push_back(kept.size());
+    out.widths.push_back(width);
+}
+
+// One call of greedy_fill.
+class GreedyFill {
+    const std::vector<std::pair<Part, usize>>& parts;
+    const CollisionConfig& engine;
+    const std::pair<f32, f32> first_size;
+    const double total_budget;
+    const int max_sheets;
+    const std::vector<std::vector<Polygon>>& sheet_holes;
+    const uint64_t seed;
+    // Of several searches side by side only one shows its layout, otherwise the preview flickers.
+    const bool publish_live;
+    const SheetDims* const sizes;
+    const double start = now_seconds();
+    ProgressListener progress;
+    DummySolListener silent;
+    SolutionListener* listener = &silent;
+    std::vector<usize> remaining; // parts without a sheet
+    int sheet = 0;
+    Sheets out;
+
+public:
+    GreedyFill(
+        const std::vector<std::pair<Part, usize>>& all_parts,
+        const CollisionConfig& config,
+        std::pair<f32, f32> sheet_size,
+        double budget,
+        int max_bins,
+        const std::vector<std::vector<Polygon>>& per_sheet_holes,
+        uint64_t base_seed,
+        bool live,
+        const SheetDims* per_sheet_dims
+    )
+        : parts(all_parts),
+          engine(config),
+          first_size(sheet_size),
+          total_budget(budget),
+          max_sheets(max_bins),
+          sheet_holes(per_sheet_holes),
+          seed(base_seed),
+          publish_live(live),
+          sizes(per_sheet_dims) {
+        if (publish_live)
+            listener = &progress;
+
+        for (usize g = 0; g < parts.size(); ++g)
+            remaining.push_back(g);
+    }
+
+    Sheets run() {
+        if (publish_live) {
+            std::lock_guard<std::mutex> lock(g_live.mtx);
+            g_live.done.clear();
+        }
+
+        for (; !remaining.empty() && sheet < max_sheets; ++sheet) {
+            const bool cancelled = g_cancel.load(std::memory_order_relaxed);
+            const std::pair<f32, f32> size = size_of(sheet);
+            const double budget = sheet_budget(size);
+            const std::vector<usize> deferred = defer_too_tall(size.second);
+
+            if (remaining.empty()) { // nothing fits this sheet
+                out.counts.push_back(0);
+                out.widths.push_back(0.0f);
+                remaining = deferred;
+                continue;
+            }
+
+            Layout strip = pack_strip(size, budget, deferred.empty());
+
+            if (cancelled) {
+                freeze(strip, size.first);
+                return std::move(out);
+            }
+
+            compact_left(strip, size.second, holes_of_sheet());
+            const std::vector<KeptPart> kept = cut(strip, size.first);
+            emit_sheet(
+                out,
+                sheet,
+                kept,
+                size
+            );
+            publish_sheet(kept);
+            remaining.insert(remaining.end(), deferred.begin(), deferred.end());
+        }
+
+        // With several sizes a sheet can stay empty: the last one with a part counts.
+        for (const SheetPlacement& p : out.placements)
+            out.n_sheets = std::max(out.n_sheets, p.sheet + 1);
+
+        out.ok = out.inf == 0 && out.bf == 0 && remaining.empty();
+
+        return std::move(out);
+    }
+
+private:
+    std::pair<f32, f32> size_of(int number) const {
+        return dims_for(
+            sizes,
+            number,
+            first_size.first,
+            first_size.second
+        );
+    }
+
+    // Sheets beyond the given ones have the holes of the last.
+    const std::vector<Polygon>* holes_of_sheet() const {
+        if (sheet_holes.empty())
+            return nullptr;
+
+        return &sheet_holes[std::min((usize)sheet, sheet_holes.size() - 1)];
+    }
+
+    double seconds_left() const {
+        return total_budget - (now_seconds() - start);
+    }
+
+    double sheet_budget(std::pair<f32, f32> size) const {
+        if (g_time_budget_total && !g_iter_mode)
+            return share_of_time(size);
+
+        if (g_strip_full_budget && max_sheets == 1)
+            return total_budget;
+
+        if (sheet == 0)
+            return total_budget * 0.65;
+
+        return total_budget * 0.25;
+    }
+
+    // Every sheet gets its share of the time that is left, by the number of sheets the remaining
+    // parts are expected to need (their area at 75 % fill), so that all together stay within the
+    // budget. With fixed shares 20 s on nine sheets became 53 s. One sheet: 0.65 of the budget.
+    double share_of_time(std::pair<f32, f32> size) const {
+        double area = 0.0;
+
+        for (usize g : remaining)
+            area += (double)parts[g].first.area();
+
+        const double per_sheet = 0.75 * (double)size.first * (double)size.second;
+        int n_sheets = 1;
+
+        if (per_sheet > 0.0)
+            n_sheets = (int)std::ceil(area / per_sheet);
+
+        n_sheets = std::max(1, std::min(n_sheets, max_sheets - sheet));
+        const double left = std::max(seconds_left(), 0.0);
+        double most = left;
+
+        if (sheet == 0)
+            most = total_budget * 0.65;
+
+        return std::max(1e-3, std::min(most, 1.3 * left / (double)n_sheets));
+    }
+
+    // Sheets of several sizes: takes the parts out of `remaining` that are too tall for this one at
+    // any angle. One part that cannot fit spoils the search for all others. They wait for a taller
+    // sheet.
+    std::vector<usize> defer_too_tall(f32 height) {
+        std::vector<usize> deferred;
+
+        if (!sizes || sizes->empty())
+            return deferred;
+
+        std::vector<usize> fitting;
+
+        for (usize g : remaining) {
+            if (too_tall(parts[g].first, height, 90))
+                deferred.push_back(g);
+            else
+                fitting.push_back(g);
+        }
+
+        remaining.swap(fitting);
+
+        return deferred;
+    }
+
+    // What np_poll_layout needs to show the strip. It has one sheet width only, so with several
+    // sizes the preview is approximate until the sheet is finished.
+    void publish_start(f32 width) const {
+        if (!publish_live)
+            return;
+
+        std::lock_guard<std::mutex> lock(g_live.mtx);
+        g_live.sub2glob = remaining;
+        g_live.sheet_base = sheet;
+        g_live.sheet_w = width;
+        g_live.max_bins = max_sheets;
+    }
+
+    // The finished sheet stays in the preview while the next ones are solved. The strip goes: its
+    // parts are on the sheet now or wait for the next strip.
+    void publish_sheet(const std::vector<KeptPart>& kept) const {
+        if (!publish_live)
+            return;
+
+        std::lock_guard<std::mutex> lock(g_live.mtx);
+
+        for (const KeptPart& k : kept)
+            g_live.done.push_back({k.part, k.transform, sheet});
+
+        g_live.items.clear();
+        g_live.gen++;
+    }
+
+    Layout pack_strip(std::pair<f32, f32> size, double budget, bool all_offered) {
+        const std::vector<std::pair<Part, usize>> subset = subset_items(parts, remaining);
+        publish_start(size.first);
+        int passes = 2;
+
+        if (sheet == 0)
+            passes = 3;
+
+        StripResult strip = run_strip(
+            subset,
+            engine,
+            size.second,
+            size.first,
+            budget,
+            seed + (uint64_t)sheet * 7,
+            passes,
+            holes_of_sheet(),
+            listener,
+            0.0f,
+            nullptr,
+            0.0f,
+            false,
+            g_all_passes
+        );
+
+        if (g_near_fit && !g_strip_full_budget && !strip.fits && all_offered)
+            push_if_near(strip, subset, size);
+
+        return Layout::from_snapshot(strip.sol.layout_snapshot);
+    }
+
+    // More search when the parts nearly fit one sheet. If they do not in the end, the first layout
+    // stays, as if nothing had been tried; with one sheet the layout that keeps more on it.
+    void push_if_near(
+        StripResult& strip, const std::vector<std::pair<Part, usize>>& subset,
+        std::pair<f32, f32> size
+    ) {
+        f32 area = 0.0f;
+
+        for (const std::pair<Part, usize>& item : subset)
+            area += item.first.area() * (f32)item.second;
+
+        if (!may_fit_one_sheet(
+                area,
+                size.first,
+                size.second,
+                holes_of_sheet()
+            ))
+            return;
+
+        double budget = NEAR_FIT_BUDGET * total_budget;
+
+        if (!g_iter_mode) // some of the time stays for a second sheet
+            budget = std::min(budget, 0.6 * seconds_left());
+
+        if (budget <= 0.0)
+            return;
+
+        StripResult pushed = push_onto_sheet(
+            strip,
+            subset,
+            engine,
+            size.first,
+            size.second,
+            budget,
+            total_budget * 0.65 / 3.0,
+            seed + (uint64_t)sheet * 7 + 1000,
+            holes_of_sheet(),
+            listener
+        );
+
+        if (pushed.fits ||
+            (max_sheets == 1 && cut_better(score(pushed, size.first), score(strip, size.first))))
+            strip = std::move(pushed);
+    }
+
+    static CutScore score(const StripResult& strip, f32 width) {
+        return cut_score(
+            strip.sol.layout_snapshot,
+            strip.inst,
+            strip.width,
+            width
+        );
+    }
+
+    // The parts of the strip that lie on the sheet, at least the leftmost one. The others stay in
+    // `remaining`.
+    std::vector<KeptPart> cut(const Layout& strip, f32 width) {
+        usize leftmost = 0;
+        f32 least = F32_MAX;
+        bool any_inside = false;
+        strip.placed_parts.for_each([&](PartKey, const PlacedPart& p) {
+            if (p.shape->bbox.x_max < least) {
+                least = p.shape->bbox.x_max;
+                leftmost = p.part_id;
+            }
+
+            any_inside |= p.shape->bbox.x_max <= width + 1e-3f;
+        });
+        std::vector<KeptPart> kept;
+        std::vector<usize> carried;
+        strip.placed_parts.for_each([&](PartKey, const PlacedPart& p) {
+            const usize part = remaining[p.part_id];
+            const bool inside = p.shape->bbox.x_max <= width + 1e-3f;
+
+            if (inside || (!any_inside && p.part_id == leftmost))
+                kept.push_back({part, p.shape->vertices, p.d_transf});
+            else
+                carried.push_back(part);
+        });
+        remaining = std::move(carried);
+
+        return kept;
+    }
+
+    // ---- after a stop: the strip as it is, on as many sheets as it needs ----
+
+    // A column starts at the leftmost part without a sheet and takes every part that ends within
+    // the sheet; the others wait for the next. Every sheet gets a part of the strip moved as a
+    // whole, so nothing hangs over an edge or overlaps that did not in the strip. Columns at fixed
+    // multiples of the width cut through parts (35 of 1000 were lost). Parts left when the sheets
+    // run out come back unplaced, and so do those too tall for this sheet: they have no place in
+    // the strip.
+    void freeze(const Layout& strip, f32 strip_sheet_width) {
+        std::vector<const PlacedPart*> waiting;
+        strip.placed_parts.for_each([&](PartKey, const PlacedPart& p) {
+            waiting.push_back(&p);
+        });
+        std::vector<usize> counts((usize)max_sheets, 0);
+        std::vector<f32> widths((usize)max_sheets, 0.0f);
+        f32 left = 0.0f;
+
+        for (int s = sheet; s < max_sheets && !waiting.empty(); ++s) {
+            f32 width = size_of(s).first;
+
+            if (width <= 0.0f)
+                width = strip_sheet_width;
+
+            std::vector<const PlacedPart*> later;
+
+            for (const PlacedPart* p : waiting) {
+                if (p->shape->bbox.x_max > left + width + 1e-3f) {
+                    later.push_back(p);
+                    continue;
+                }
+
+                out.placements.push_back(moved_left(*p, left, s));
+                counts[(usize)s]++;
+
+                for (const Point& v : out.placements.back().verts)
+                    widths[(usize)s] = max_f(widths[(usize)s], v.x);
+            }
+
+            waiting.swap(later);
+            left = F32_MAX;
+
+            for (const PlacedPart* p : waiting)
+                left = min_f(left, p->shape->bbox.x_min);
+        }
+
+        while (out.n_sheets < max_sheets && any_part_from(counts, out.n_sheets))
+            out.n_sheets++;
+
+        out.counts.insert(out.counts.end(), counts.begin(), counts.begin() + out.n_sheets);
+        out.widths.insert(out.widths.end(), widths.begin(), widths.begin() + out.n_sheets);
+        out.ok = false; // parts may still overlap
+    }
+
+    SheetPlacement moved_left(const PlacedPart& p, f32 distance, int to_sheet) const {
+        SheetPlacement moved{p.shape->vertices,
+            remaining[p.part_id],
+            to_sheet,
+            p.d_transf};
+        moved.d_transf.tx -= distance;
+
+        for (Point& v : moved.verts)
+            v.x -= distance;
+
+        return moved;
+    }
+
+    // Whether a sheet from this number on holds a part.
+    static bool any_part_from(const std::vector<usize>& counts, int from) {
+        return std::any_of(counts.begin() + from, counts.end(), [](usize n) {
+            return n > 0;
+        });
+    }
+};
+
 inline Sheets greedy_fill(
     const std::vector<std::pair<Part, usize>>& parts,
     const CollisionConfig& engine,
@@ -1330,435 +1687,17 @@ inline Sheets greedy_fill(
     bool publish_live = true,
     const SheetDims* per_sheet_dims = nullptr
 ) {
-    Sheets out;
-    std::vector<usize> remaining;
-
-    for (usize i = 0; i < parts.size(); ++i)
-        remaining.push_back(i);
-
-    if (publish_live) {
-        std::lock_guard<std::mutex> lk(g_live.mtx);
-        g_live.done.clear();
-    }
-
-    // publish_live: in a PARALLEL multi-start portfolio only ONE start streams its layout into the
-    // shared g_live preview; the rest run silently (a no-op listener + skipping the g_live writes)
-    // so concurrent starts don't race / flicker the preview.
-    ProgressListener
-        prog; // streams the running strip layout into g_live for the host's live preview
-    DummySolListener dummy;
-    SolutionListener* listener;
-
-    if (publish_live)
-        listener = (SolutionListener*)&prog;
-    else
-        listener = (SolutionListener*)&dummy;
-
-    const double t_start = now_seconds();
-    int sheet = 0;
-
-    while (!remaining.empty() && sheet < max_bins) {
-        bool cancel_now = g_cancel.load(std::memory_order_relaxed);
-        // THIS sheet's real size (== sheet_w/sheet_h unless a per-sheet set was supplied).
-        auto [cur_w, cur_h] = dims_for(
-            per_sheet_dims,
-            sheet,
-            sheet_w,
-            sheet_h
-        );
-        double b;
-
-        if (sheet == 0)
-            b = total_budget * 0.65;
-        else
-            b = total_budget * 0.25;
-
-        int passes;
-
-        if (sheet == 0)
-            passes = 3;
-        else
-            passes = 2;
-
-        if (g_strip_full_budget && max_bins == 1)
-            b = total_budget;
-
-        if (g_time_budget_total && !g_iter_mode) {
-            // Time budgets: the shares above add up to 0.65 + 0.25 per further sheet, so a 20 s
-            // budget on nine sheets ran for 53 s of search. Here every sheet gets its share of the
-            // time that is LEFT, by the number of sheets the remaining parts are expected to need
-            // (their area at 75 % fill), so the search of all sheets together stays within the
-            // budget. One sheet: 0.65 of the budget, as before.
-            double area_left = 0.0;
-
-            for (usize g : remaining)
-                area_left += (double)parts[g].first.area();
-
-            const double per_sheet = 0.75 * (double)cur_w * (double)cur_h;
-            int n_est;
-
-            if (per_sheet > 0.0)
-                n_est = (int)std::ceil(area_left / per_sheet);
-            else
-                n_est = 1;
-
-            n_est = std::max(1, std::min(n_est, max_bins - sheet));
-            const double left = std::max(total_budget - (now_seconds() - t_start), 0.0);
-            b = std::min(sheet == 0 ? total_budget * 0.65 : left, 1.3 * left / (double)n_est);
-            b = std::max(b, 1e-3);
-        }
-
-        // MIXED SIZES: a part whose minimum width exceeds THIS sheet's height cannot fit it at any
-        // rotation. Defer it to a later (taller) sheet rather than feed it to a strip it can never
-        // satisfy — an unsatisfiable part poisons the whole relaxation for the parts that DO fit.
-        // With uniform sheets `defer` is always empty (the caller already set aside parts that fit
-        // no sheet at all), so this is a no-op there.
-        std::vector<usize> defer;
-
-        if (per_sheet_dims && !per_sheet_dims->empty()) {
-            std::vector<usize> fit_now;
-
-            for (usize g : remaining) {
-                if (too_tall(parts[g].first, cur_h, 90))
-                    defer.push_back(g);
-                else
-                    fit_now.push_back(g);
-            }
-
-            remaining.swap(fit_now);
-
-            if (remaining.empty()) { // nothing fits this sheet -> leave it empty, try the next
-                out.counts.push_back(0);
-                out.widths.push_back(0.0f);
-                remaining = defer;
-                sheet++;
-                continue;
-            }
-        }
-
-        std::vector<std::pair<Part, usize>> sub = subset_items(parts, remaining);
-        const std::vector<Polygon>* holes = nullptr;
-
-        if (!per_sheet_holes.empty()) {
-            usize hidx;
-
-            if (sheet < (int)per_sheet_holes.size())
-                hidx = (usize)sheet;
-            else
-                hidx = per_sheet_holes.size() - 1;
-
-            holes = &per_sheet_holes[hidx];
-        }
-
-        if (publish_live) { // publish the subset->global mapping + sheet context so np_poll_layout can band/fold. The
-            // preview bands by ONE width (cur_w); with mixed-size sheets the live preview is
-            // therefore approximate mid-solve — the FINAL placement below is exact either way.
-            std::lock_guard<std::mutex> lk(g_live.mtx);
-            g_live.sub2glob = remaining;
-            g_live.sheet_base = sheet;
-            g_live.sheet_w = cur_w;
-            g_live.max_bins = max_bins;
-        }
-
-        StripResult R = run_strip(
-            sub,
-            engine,
-            cur_h,
-            cur_w,
-            b,
-            base_seed + (uint64_t)sheet * 7,
-            passes,
-            holes,
-            listener,
-            0.0f,
-            nullptr,
-            0.0f,
-            false,
-            g_all_passes
-        );
-        f32 sub_area = 0.0f;
-
-        for (const auto& pr : sub)
-            sub_area += pr.first.area() * (f32)pr.second;
-
-        if (g_near_fit && !g_strip_full_budget && !R.fits && defer.empty() &&
-            may_fit_one_sheet(
-                sub_area,
-                cur_w,
-                cur_h,
-                holes
-            )) {
-            // A time budget keeps some of the time that is left for a second sheet.
-            double more;
-
-            if (g_iter_mode)
-                more = NEAR_FIT_BUDGET * total_budget;
-            else
-                more = std::min(
-                    NEAR_FIT_BUDGET * total_budget, 0.6 * (total_budget - (now_seconds() - t_start))
-                );
-
-            if (more > 0.0) {
-                StripResult pushed = push_onto_sheet(
-                    R,
-                    sub,
-                    engine,
-                    cur_w,
-                    cur_h,
-                    more,
-                    total_budget * 0.65 / 3.0,
-                    base_seed + (uint64_t)sheet * 7 + 1000,
-                    holes,
-                    listener
-                );
-
-                // Not on one sheet after all: the first layout stays, as if nothing had been tried;
-                // with one sheet the layout that keeps more on it.
-                if (pushed.fits || (max_bins == 1 && cut_better(
-                                                         cut_score(
-                                                             pushed.sol.layout_snapshot,
-                                                             pushed.inst,
-                                                             pushed.width,
-                                                             cur_w
-                                                         ),
-                                                         cut_score(
-                                                             R.sol.layout_snapshot,
-                                                             R.inst,
-                                                             R.width,
-                                                             cur_w
-                                                         )
-                                                     )))
-                    R = std::move(pushed);
-            }
-        }
-
-        Layout live = Layout::from_snapshot(R.sol.layout_snapshot);
-
-        // CANCELLED (host pressed ESC): freeze the current strip as-is. Emit every part THAT WENT
-        // INTO THIS STRIP at its current optimized position, wrapping the long strip into columns
-        // sized by the sheet each column lands on (see below), so the user sees where the
-        // solver had each of them.
-        //
-        // NOT emitted: the parts `defer` just set aside because their minimum width exceeds THIS
-        // sheet's height. They have no position in this strip — they were never packed into it — so
-        // there is nothing to freeze, and inventing one would report a part as placed on a sheet it
-        // provably cannot fit at any rotation. They therefore come back UNPLACED (sheet id -1),
-        // which is a real, visible outcome: the host lays unplaced parts out in a row beside the
-        // sheets and the quality gate counts them (np_last_quality's `unplaced`). Nothing is
-        // silently lost; a cancelled solve on a mixed-size sheet set simply nests fewer parts than
-        // a completed one, which is the point of cancelling. (With uniform sheets `defer` is always
-        // empty and this paragraph is moot.)
-        if (cancel_now) {
-            std::vector<int> band_count((usize)max_bins, 0);
-            std::vector<f32> band_wmax((usize)max_bins, 0.0f);
-
-            // Cut the strip into one column per sheet WITHOUT cutting through a part. A column
-            // starts at the left edge of the leftmost part not yet on a sheet and takes every part
-            // that ends within that sheet's width; the others wait for the next column. Each sheet
-            // so gets a subset of the strip, moved as a whole, so parts that did not overlap in the
-            // strip do not overlap on the sheets and none hangs over an edge. (Columns at fixed
-            // multiples of the sheet width cut through the parts that lay across a boundary, and
-            // those were then demoted: 35 of 1000 parts on a 20 s wall limit.) It needs a few more
-            // sheets than a finished nest; parts left when the sheets run out come back unplaced.
-            struct Frozen {
-                const PlacedPart* part;
-                f32 x_min;
-                f32 x_max;
-            };
-
-            std::vector<Frozen> waiting;
-            live.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-                waiting.push_back({&pi, pi.shape->bbox.x_min, pi.shape->bbox.x_max});
-            });
-            f32 col_start = 0.0f;
-
-            for (int sh = sheet; sh < max_bins && !waiting.empty(); ++sh) {
-                auto [w_s, h_s] = dims_for(
-                    per_sheet_dims,
-                    sh,
-                    sheet_w,
-                    sheet_h
-                );
-                (void)h_s;
-                const f32 col_end = col_start + (w_s > 0.0f ? w_s : cur_w);
-                std::vector<Frozen> later;
-
-                for (const Frozen& fz : waiting) {
-                    if (fz.x_max > col_end + 1e-3f) {
-                        later.push_back(fz);
-                        continue;
-                    }
-
-                    const PlacedPart& pi = *fz.part;
-                    const f32 dx = -col_start;
-                    std::vector<Point> v = pi.shape->vertices;
-
-                    for (Point& p : v)
-                        p.x += dx;
-
-                    RigidTransform dt = pi.d_transf;
-                    dt.tx += dx;
-                    SheetPlacement p;
-                    p.color_id = remaining[pi.part_id];
-                    p.sheet = sh;
-                    p.verts = v;
-                    p.d_transf = dt;
-
-                    for (Point& pt : v)
-                        band_wmax[(usize)sh] = max_f(band_wmax[(usize)sh], pt.x);
-
-                    band_count[(usize)sh]++;
-                    out.placements.push_back(std::move(p));
-                }
-
-                waiting.swap(later);
-
-                if (waiting.empty())
-                    break;
-
-                col_start = waiting[0].x_min; // a sheet that took nothing (too narrow) is skipped
-
-                for (const Frozen& fz : waiting)
-                    col_start = min_f(col_start, fz.x_min);
-            }
-
-            int used = 0;
-
-            for (int s = 0; s < max_bins; ++s)
-                if (band_count[(usize)s] > 0)
-                    used = s + 1;
-
-            for (int s = 0; s < used; ++s) {
-                out.counts.push_back((usize)band_count[(usize)s]);
-                out.widths.push_back(band_wmax[(usize)s]);
-            }
-
-            out.n_sheets = used;
-            out.ok = false; // cancelled snapshot: positions are as-is, may still overlap
-
-            return out;
-        }
-
-        // STEP 1: geometric left-slide compaction on the feasible layout (no-op unless
-        // g_final_compact), reclaiming the relaxer's leftover slack so fewer parts straddle x =
-        // cur_w and spill to sheet 2.
-        compact_left(
-            live,
-            cur_w,
-            cur_h,
-            holes
-        );
-
-        // partition placed parts: keep those fully within [0, cur_w], carry the rest
-        struct Keep {
-            usize gid;
-            std::vector<Point> verts;
-            RigidTransform dt;
-        };
-
-        std::vector<Keep> keep;
-        std::vector<usize> carry;
-        f32 best_xmax = F32_MAX;
-        usize best_local = 0;
-        bool any = false;
-        live.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-            usize gid = remaining[pi.part_id];
-            f32 xmax = pi.shape->bbox.x_max;
-            if (!any || xmax < best_xmax) {
-                best_xmax = xmax;
-                best_local = pi.part_id;
-                any = true;
-            }
-            if (xmax <= cur_w + 1e-3f)
-                keep.push_back({gid, pi.shape->vertices, pi.d_transf});
-            else
-                carry.push_back(gid);
-        });
-
-        // progress guarantee: if nothing fit a column (shouldn't happen, parts < sheet_w), force
-        // leftmost
-        if (keep.empty() && any) {
-            usize forced = remaining[best_local];
-            live.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-                if (pi.part_id == best_local)
-                    keep.push_back({forced, pi.shape->vertices, pi.d_transf});
-            });
-            std::vector<usize> c2;
-
-            for (usize g : carry)
-                if (g != forced)
-                    c2.push_back(g);
-
-            carry = c2;
-        }
-
-        // emit + verify this sheet
-        f32 wmax = 0.0f;
-        std::vector<Polygon> shapes;
-
-        for (Keep& k : keep) {
-            SheetPlacement p;
-            p.color_id = k.gid;
-            p.sheet = sheet;
-            p.verts = k.verts;
-            p.d_transf = k.dt;
-
-            for (Point& pt : k.verts)
-                wmax = max_f(wmax, pt.x);
-
-            out.placements.push_back(std::move(p));
-
-            try {
-                shapes.push_back(Polygon::create(k.verts));
-            } catch (...) {
-            }
-        }
-
-        for (Polygon& s : shapes)
-            if (s.bbox.x_max > cur_w + 1e-2f || s.bbox.x_min < -1e-2f ||
-                s.bbox.y_max > cur_h + 1e-2f || s.bbox.y_min < -1e-2f)
-                out.inf++;
-
-        for (usize i = 0; i < shapes.size(); ++i)
-            for (usize j = i + 1; j < shapes.size(); ++j)
-                if (brute_overlap(shapes[i], shapes[j]))
-                    out.bf++;
-
-        out.counts.push_back(keep.size());
-        out.widths.push_back(wmax);
-
-        if (publish_live) {
-            // The live layout keeps the finished sheet while the next ones are solved. The strip of
-            // this sheet goes: its parts are either on the sheet now or wait for the next strip.
-            std::lock_guard<std::mutex> lk(g_live.mtx);
-
-            for (Keep& k : keep)
-                g_live.done.push_back({k.gid, k.dt, sheet});
-
-            g_live.items.clear();
-            g_live.gen++;
-        }
-
-        // parts that didn't fit this column, plus the ones deferred above because this sheet was
-        // too short
-        remaining = carry;
-        remaining.insert(remaining.end(), defer.begin(), defer.end());
-        sheet++;
-    }
-
-    // Count sheets by the LAST one that actually holds a part: with mixed sizes a sheet can be
-    // skipped (nothing left fits it). For a uniform sheet set every iteration keeps >= 1 part
-    // (progress guarantee), so this equals the old `sheet` counter exactly.
-    int last_used = 0;
-
-    for (const SheetPlacement& p : out.placements)
-        if (p.sheet + 1 > last_used)
-            last_used = p.sheet + 1;
-
-    out.n_sheets = last_used;
-    out.ok = (out.inf == 0) && (out.bf == 0) && remaining.empty();
-
-    return out;
+    return GreedyFill(
+        parts,
+        engine, {sheet_w, sheet_h},
+        total_budget,
+        max_bins,
+        per_sheet_holes,
+        base_seed,
+        publish_live,
+        per_sheet_dims
+    )
+        .run();
 }
 
 // ===== E1: fit_mode 1 with part PRIORITIES (np_nest_prio) - ONE sheet, MANDATORY parts first, then AREA =====
@@ -1808,22 +1747,16 @@ inline thread_local int g_prio_alone_cap_tl = -1;
 
 // One call of prio_fill_one.
 class PriorityFill {
-    struct Kept {
-        usize part;
-        std::vector<Point> verts;
-        RigidTransform transform;
-    };
-
     // The parts of a strip that lie inside the sheet, and their rank.
     struct Cut {
-        std::vector<Kept> kept;
+        std::vector<KeptPart> kept;
         CutScore score;
     };
 
     // One strip run: its cut, and every part of the strip for later warm starts.
     struct Run {
         Cut cut;
-        std::vector<Kept> all;
+        std::vector<KeptPart> all;
         std::vector<char> offered;
         bool all_kept = false;
     };
@@ -1935,7 +1868,7 @@ private:
     }
 
     // Like greedy_fill: what lies inside the sheet, at least the leftmost part.
-    Cut cut_of(const std::vector<Kept>& placed) const {
+    Cut cut_of(const std::vector<KeptPart>& placed) const {
         Cut cut;
         f32 least = F32_MAX;
         usize leftmost = 0;
@@ -1960,7 +1893,7 @@ private:
 
         cut.score.missing = mandatory;
 
-        for (const Kept& k : cut.kept) {
+        for (const KeptPart& k : cut.kept) {
             cut.score.missing -= is_mandatory(k.part);
             add_to_score(cut.score, k);
         }
@@ -1968,14 +1901,14 @@ private:
         return cut;
     }
 
-    void add_to_score(CutScore& score, const Kept& added) const {
+    void add_to_score(CutScore& score, const KeptPart& added) const {
         score.kept_area += area_of(added.part);
 
         for (const Point& p : added.verts)
             score.width = max_f(score.width, p.x);
     }
 
-    Run finished_run(const std::vector<usize>& ids, std::vector<Kept> placed) const {
+    Run finished_run(const std::vector<usize>& ids, std::vector<KeptPart> placed) const {
         Run run;
         run.all = std::move(placed);
         run.cut = cut_of(run.all);
@@ -2022,12 +1955,7 @@ private:
         );
         g_prio_runs.fetch_add(1, std::memory_order_relaxed);
         Layout layout = Layout::from_snapshot(strip.sol.layout_snapshot);
-        compact_left(
-            layout,
-            sheet_w,
-            sheet_h,
-            keepouts
-        );
+        compact_left(layout, sheet_h, keepouts);
 
         return layout;
     }
@@ -2047,7 +1975,7 @@ private:
             warm,
             warm_width
         );
-        std::vector<Kept> placed;
+        std::vector<KeptPart> placed;
         layout.placed_parts.for_each([&](PartKey, const PlacedPart& p) {
             placed.push_back({ids[p.part_id], p.shape->vertices, p.d_transf});
         });
@@ -2154,10 +2082,10 @@ private:
             index_of[ids[i]] = i;
 
         std::vector<Placement> start;
-        std::vector<Kept> placed;
+        std::vector<KeptPart> placed;
         f32 width = 0.0f;
 
-        for (const Kept& k : source.all) {
+        for (const KeptPart& k : source.all) {
             if (index_of[k.part] == none)
                 continue;
 
@@ -2191,7 +2119,7 @@ private:
     std::vector<usize> missing_normals() const {
         std::vector<char> kept(parts.size(), 0);
 
-        for (const Kept& k : best.kept)
+        for (const KeptPart& k : best.kept)
             kept[k.part] = 1;
 
         std::vector<usize> ids;
@@ -2210,7 +2138,7 @@ private:
         if (holes)
             frozen = *holes;
 
-        for (const Kept& k : best.kept) {
+        for (const KeptPart& k : best.kept) {
             try {
                 frozen.push_back(Polygon::create(k.verts));
             } catch (...) {
@@ -2287,37 +2215,13 @@ private:
             best = cut;
     }
 
-    // The best cut as a sheet, checked like the sheets of greedy_fill.
     Sheets emit() const {
         Sheets out;
-        std::vector<Polygon> shapes;
-
-        for (const Kept& k : best.kept) {
-            out.placements.push_back(
-                {k.verts,
-                    k.part,
-                    0,
-                    k.transform}
-            );
-
-            try {
-                shapes.push_back(Polygon::create(k.verts));
-            } catch (...) {
-            }
-        }
-
-        for (const Polygon& s : shapes)
-            if (s.bbox.x_max > sheet_w + 1e-2f || s.bbox.x_min < -1e-2f ||
-                s.bbox.y_max > sheet_h + 1e-2f || s.bbox.y_min < -1e-2f)
-                out.inf++;
-
-        for (usize i = 0; i < shapes.size(); ++i)
-            for (usize j = i + 1; j < shapes.size(); ++j)
-                if (brute_overlap(shapes[i], shapes[j]))
-                    out.bf++;
-
-        out.counts.push_back(best.kept.size());
-        out.widths.push_back(best.score.width);
+        emit_sheet(
+            out,
+            0,
+            best.kept, {sheet_w, sheet_h}
+        );
         out.n_sheets = !best.kept.empty();
         out.ok = out.inf == 0 && out.bf == 0 && best.kept.size() == parts.size();
 

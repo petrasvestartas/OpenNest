@@ -207,7 +207,7 @@ static int compaction_overlaps() {
     prob.place_item(Placement{1, RigidTransform(0, 5.5f + cs.x, cs.y + 1.2e-7f)});
     const bool saved = g_final_compact;
     g_final_compact = true;
-    compact_left(prob.layout, 20, 10);
+    compact_left(prob.layout, 10, nullptr);
     g_final_compact = saved;
     std::vector<Polygon> placed;
     prob.layout.placed_parts.for_each([&](PartKey, const PlacedPart& pp) {
@@ -257,12 +257,7 @@ static f32 compaction_drift(bool multidir) {
     const bool directions = g_compact_multidir;
     g_final_compact = true;
     g_compact_multidir = multidir;
-    compact_left(
-        prob.layout,
-        6000,
-        1000,
-        &walls
-    );
+    compact_left(prob.layout, 1000, &walls);
     g_final_compact = compact;
     g_compact_multidir = directions;
     const PlacedPart& p = prob.layout.placed_parts[sliding];

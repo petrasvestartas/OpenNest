@@ -1079,12 +1079,7 @@ inline GfSheet gf_remnant(const GfEnv& env, const GfSheet& sh, uint64_t seed) {
             break; // a lower band will not fit either
 
         Layout live = Layout::from_snapshot(strip.sol.layout_snapshot);
-        compact_left(
-            live,
-            stock.W,
-            stock.H,
-            &holes
-        );
+        compact_left(live, stock.H, &holes);
         std::vector<GfPlaced> ps;
         live.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
             ps.push_back({ids[pi.part_id], pi.d_transf, pi.shape->vertices});
