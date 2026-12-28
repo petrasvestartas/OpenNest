@@ -11,6 +11,7 @@
 #include <stdexcept>
 
 #include "capi/nfp_nest_capi.h"
+#include "capi/solve.h"
 #include "EngineTurn.h"
 #include "NfpWorker.h"
 #include "ring_math.h"
@@ -658,8 +659,10 @@ std::vector<Instance> NestJob::nfp_batch(
     {
         std::lock_guard<std::mutex> lock(live_mutex);
 
-        if (!copy)
+        if (!copy) {
             nfp_cancel_reset();
+            nfp_capi::clearPolled(); // or the preview shows the solve before until the engine starts
+        }
 
         live_run = run;
         live_batch = batch;

@@ -1511,6 +1511,29 @@ def nfp():
     )
 
 
+def live_layout_is_of_this_job():
+    """The preview of a job never shows the layout of the job before it."""
+    sheet = [(0, 0, 0), (100, 0, 0), (100, 100, 0), (0, 100, 0), (0, 0, 0)]
+    small = [(0, 0, 0), (20, 0, 0), (20, 10, 0), (0, 20, 0), (0, 0, 0)]
+    large = [(5 * x, 10 * y, 0) for x, y, _ in sheet]
+    group, at = ints([0] * 8), (Placement * 8)()
+    looks = wrong = 0
+
+    for _ in range(150):
+        Job([[[sheet]]], [(0, [small], 8, 0, 0)]).solve(generations=1, population=3)
+        job = Job([[[sheet]]], [(0, [large], 8, 0, 0)])  # fits nowhere
+        thread = threading.Thread(target=lambda: job.solve(generations=1, population=3))
+        thread.start()
+
+        while thread.is_alive():
+            looks += 1
+            wrong += lib.on_nest_live(job.p, 8, group, at) > 0
+
+        thread.join()
+
+    check(looks > 150 and wrong == 0, f"live layout of this job only ({wrong} of {looks} looks)")
+
+
 def same(a, b):
     if isinstance(a, list) and isinstance(b, list):
         return len(a) == len(b) and all(map(same, a, b))
@@ -1614,6 +1637,7 @@ def main():
     small_rounds()
     stored_values()
     nfp()
+    live_layout_is_of_this_job()
 
     return bad > 0
 
