@@ -458,6 +458,7 @@ MEMBER OpenNestCore.CheckCuts :: Method System.Collections.Generic.List`1[OpenNe
 MEMBER OpenNestCore.CheckCuts :: Method System.String get_Summary()
 MEMBER OpenNestCore.CheckCuts :: Method Void Above(Int32, System.Collections.Generic.IList`1[System.Double[]], Double)
 MEMBER OpenNestCore.CheckCuts :: Method Void Dispose()
+MEMBER OpenNestCore.CheckCuts :: Method Void Faces(Int32, OpenNestCore.Polygon, OpenNestCore.Polygon, Double)
 MEMBER OpenNestCore.CheckCuts :: Method Void Grain(Int32, Double, Boolean)
 MEMBER OpenNestCore.CheckCuts :: Method Void Lines(System.Collections.Generic.IList`1[System.Double[]])
 MEMBER OpenNestCore.CheckCuts :: Method Void Marks(Int32, System.Collections.Generic.IList`1[System.Double[]])
@@ -530,6 +531,7 @@ MEMBER OpenNestCore.CoreNative :: Method Int32 on_check_add_sheet(CheckHandle, I
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_check_finding(CheckHandle, Int32, Finding ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_check_lines(CheckHandle, Int32, Int32[], Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_check_part_above(CheckHandle, Int32, Double[], Double)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_check_part_faces(CheckHandle, Int32, Int32, Int32[], Double[], Double[], Double)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_check_part_grain(CheckHandle, Int32, Double, Int32)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_check_part_marks(CheckHandle, Int32, Int32, Int32[], Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_check_part_name(CheckHandle, Int32, Byte[])
@@ -619,6 +621,9 @@ MEMBER OpenNestCore.CoreNative :: Method Int32 on_simplify_outline(Int32, Double
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_slit_cuts(Double, Double, Double, Double, Int32 ByRef, Int32 ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_tidy_fill(Int32, Int32)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_tidy_layout(Int32, Int32[], Int32[], Double[], Int32[], Int32, Int32[], Int32[], Double[], Int32, Int32[], Int32[], Int32[], Double[], Double[], Double[], TidySettings ByRef, TidyReport ByRef)
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_tool_path_counts(ToolPathHandle, Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_tool_path_moves(ToolPathHandle, Placement ByRef, Int32[], Int32[], Int32[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_tool_path_room(ToolPathHandle, Int32[], Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_unroll_carried(UnrollHandle, Int32[], Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_unroll_carried_all(UnrollHandle, Int32[], Double[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_unroll_counts(UnrollHandle, Int32[])
@@ -630,11 +635,13 @@ MEMBER OpenNestCore.CoreNative :: Method IntPtr on_check_summary(CheckHandle)
 MEMBER OpenNestCore.CoreNative :: Method IntPtr on_nest_error(JobHandle)
 MEMBER OpenNestCore.CoreNative :: Method IntPtr on_polygons_error(PolygonsHandle)
 MEMBER OpenNestCore.CoreNative :: Method IntPtr on_polygons_name(PolygonsHandle, Int32)
+MEMBER OpenNestCore.CoreNative :: Method IntPtr on_tool_path_error(ToolPathHandle)
 MEMBER OpenNestCore.CoreNative :: Method JobHandle on_nest_create()
 MEMBER OpenNestCore.CoreNative :: Method PlatesHandle on_bodies_solve(BodiesHandle, Int32[], Double, Double, Int32, Double, Double, Double)
 MEMBER OpenNestCore.CoreNative :: Method PlatesHandle on_plates_create(Int32, Int32[], Int32[], Int32[], Int32[], Double[], Int32[], Double[], Double[], Int32[], Double, Double, Int32, Double, Double, Double)
 MEMBER OpenNestCore.CoreNative :: Method PolygonsHandle on_polygons_read(Byte[], Double)
 MEMBER OpenNestCore.CoreNative :: Method T[] Buffer[T](Int32, Int32, System.Func`3[System.Int32,T[],System.Int32])
+MEMBER OpenNestCore.CoreNative :: Method ToolPathHandle on_tool_path_create(Int32, Int32[], Double[], Double[], Double, Double, Double, Double)
 MEMBER OpenNestCore.CoreNative :: Method UnrollHandle on_unroll_create(Int32, Int32[], Int32[], Double[], Double[], Int32[], Int32[], Double[], Int32, Int32[], Int32, Int32[], Int32[], Double[], UnrollSettings ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Void on_nest_destroy(IntPtr)
 MEMBER OpenNestCore.CoreNative :: Method Void on_nest_stop(JobHandle)
@@ -667,6 +674,7 @@ MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+SheetReport
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+SheetSource
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+TidyReport
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+TidySettings
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+ToolPathHandle
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+UnrollFace
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+UnrollHandle
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+UnrollSettings
@@ -911,6 +919,8 @@ MEMBER OpenNestCore.CoreNative+TidySettings :: Field Int32 passes
 MEMBER OpenNestCore.CoreNative+TidySettings :: Field Int32 reserved
 MEMBER OpenNestCore.CoreNative+TidySettings :: Field Int32 struct_size
 MEMBER OpenNestCore.CoreNative+TidySettings :: Method Int32 Fill(Int32, Boolean)
+MEMBER OpenNestCore.CoreNative+ToolPathHandle :: Method Boolean get_IsInvalid()
+MEMBER OpenNestCore.CoreNative+ToolPathHandle :: Property Boolean IsInvalid
 MEMBER OpenNestCore.CoreNative+UnrollFace :: Field Double area
 MEMBER OpenNestCore.CoreNative+UnrollFace :: Field Double area_error
 MEMBER OpenNestCore.CoreNative+UnrollFace :: Field Double closure
@@ -1255,6 +1265,13 @@ MEMBER OpenNestCore.Solver :: Field OpenNestCore.Solver Collision = 1
 MEMBER OpenNestCore.Solver :: Field OpenNestCore.Solver Constructive = 2
 MEMBER OpenNestCore.Solver :: Field OpenNestCore.Solver NoFitPolygon = 0
 MEMBER OpenNestCore.Solver :: Field OpenNestCore.Solver OpenNest = 0
+MEMBER OpenNestCore.ToolMove :: Constructor Void .ctor()
+MEMBER OpenNestCore.ToolMove :: Field Boolean Joined
+MEMBER OpenNestCore.ToolMove :: Field Double[][] Poses
+MEMBER OpenNestCore.ToolMove :: Field Int32 Ring
+MEMBER OpenNestCore.ToolPath :: Constructor Void .ctor(OpenNestCore.Polygon, OpenNestCore.Polygon, Double, Double, Double, Double)
+MEMBER OpenNestCore.ToolPath :: Method OpenNestCore.Polygon Room()
+MEMBER OpenNestCore.ToolPath :: Method System.Collections.Generic.List`1[OpenNestCore.ToolMove] Moves(OpenNestCore.NestedPart)
 MEMBER OpenNestCore.Unroll :: Constructor Void .ctor()
 MEMBER OpenNestCore.Unroll :: Field Boolean Separate
 MEMBER OpenNestCore.Unroll :: Field Double CurvatureLimit
@@ -2103,6 +2120,7 @@ TYPE OpenNestCore.CoreNative+SheetReport
 TYPE OpenNestCore.CoreNative+SheetSource
 TYPE OpenNestCore.CoreNative+TidyReport
 TYPE OpenNestCore.CoreNative+TidySettings
+TYPE OpenNestCore.CoreNative+ToolPathHandle
 TYPE OpenNestCore.CoreNative+UnrollFace
 TYPE OpenNestCore.CoreNative+UnrollHandle
 TYPE OpenNestCore.CoreNative+UnrollSettings
@@ -2130,6 +2148,8 @@ TYPE OpenNestCore.Prepare+Item
 TYPE OpenNestCore.Prepare+Options
 TYPE OpenNestCore.ResultSheet
 TYPE OpenNestCore.Solver
+TYPE OpenNestCore.ToolMove
+TYPE OpenNestCore.ToolPath
 TYPE OpenNestCore.Unroll
 TYPE OpenNestCore.UnrollLineKind
 TYPE OpenNestCore.UnrollResult
