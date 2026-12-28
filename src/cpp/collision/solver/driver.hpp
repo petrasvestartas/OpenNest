@@ -1806,6 +1806,525 @@ inline thread_local int g_prio_retries_tl = -1;
 // default path).
 inline thread_local int g_prio_alone_cap_tl = -1;
 
+// One call of prio_fill_one.
+class PriorityFill {
+    struct Kept {
+        usize part;
+        std::vector<Point> verts;
+        RigidTransform transform;
+    };
+
+    // The parts of a strip that lie inside the sheet, and their rank.
+    struct Cut {
+        std::vector<Kept> kept;
+        CutScore score;
+    };
+
+    // One strip run: its cut, and every part of the strip for later warm starts.
+    struct Run {
+        Cut cut;
+        std::vector<Kept> all;
+        std::vector<char> offered;
+        bool all_kept = false;
+    };
+
+    const std::vector<std::pair<Part, usize>>& parts;
+    const CollisionConfig& engine;
+    const f32 sheet_w;
+    const f32 sheet_h;
+    const std::vector<Polygon>* const holes;
+    const uint64_t seed;
+    const bool publish_live;
+    const double budget; // of the first run: greedy_fill's for sheet 0 (3 passes)
+    double retry_budget;
+    int max_retries;
+    std::vector<usize> offered; // the parts that this sheet can take
+    int mandatory = 0;
+    int mandatory_too_tall = 0; // they can never be placed: not a reason to drop others
+    ProgressListener progress;
+    DummySolListener silent;
+    Cut best;
+    std::vector<Run> runs; // every run that counted, for warm starts
+    int retries = 0;
+
+public:
+    PriorityFill(
+        const std::vector<std::pair<Part, usize>>& all_parts,
+        const CollisionConfig& config,
+        std::pair<f32, f32> sheet_size,
+        const std::vector<Polygon>* sheet_holes,
+        double first_budget,
+        uint64_t first_seed,
+        bool live
+    )
+        : parts(all_parts),
+          engine(config),
+          sheet_w(sheet_size.first),
+          sheet_h(sheet_size.second),
+          holes(sheet_holes),
+          seed(first_seed),
+          publish_live(live),
+          budget(first_budget),
+          retry_budget(first_budget),
+          max_retries(g_prio_max_retries) {
+        if (g_prio_retry_frac > 0.0)
+            retry_budget = first_budget * g_prio_retry_frac;
+
+        if (g_prio_retries_tl >= 0)
+            max_retries = g_prio_retries_tl;
+    }
+
+    Sheets run(std::vector<usize> can_take, const std::vector<usize>& too_tall_parts) {
+        offered = std::move(can_take);
+
+        for (usize g = 0; g < parts.size(); ++g)
+            mandatory += is_mandatory(g);
+
+        for (usize g : too_tall_parts)
+            mandatory_too_tall += is_mandatory(g);
+
+        Run first = pack(offered, budget, seed);
+        log("attempt 0 (plain run): offered " + std::to_string(offered.size()), first.cut);
+        best = first.cut;
+        runs.push_back(std::move(first));
+
+        if (!runs.front().all_kept)
+            drop_small_parts();
+
+        if (max_retries > 0 && holds_all_mandatory() && !cancelled())
+            insert_missing();
+
+        return emit();
+    }
+
+private:
+    static bool cancelled() {
+        return g_cancel.load(std::memory_order_relaxed);
+    }
+
+    bool is_mandatory(usize part) const {
+        return parts[part].first.priority > 0;
+    }
+
+    f32 area_of(usize part) const {
+        return parts[part].first.area();
+    }
+
+    bool holds_all_mandatory() const {
+        return best.score.missing <= mandatory_too_tall;
+    }
+
+    double percent(const Cut& cut) const {
+        return (double)(100.0f * cut.score.kept_area / (sheet_w * sheet_h));
+    }
+
+    void log(const std::string& what, const Cut& cut) const {
+        if (!g_quiet_tl)
+            std::cerr << "[np] prio " << what << " -> kept " << cut.kept.size()
+                      << ", mandatory missing " << cut.score.missing << "/" << mandatory
+                      << ", area " << std::fixed << std::setprecision(1) << percent(cut) << "%\n";
+    }
+
+    std::vector<char> marks(const std::vector<usize>& ids) const {
+        std::vector<char> marked(parts.size(), 0);
+
+        for (usize g : ids)
+            marked[g] = 1;
+
+        return marked;
+    }
+
+    // Like greedy_fill: what lies inside the sheet, at least the leftmost part.
+    Cut cut_of(const std::vector<Kept>& placed) const {
+        Cut cut;
+        f32 least = F32_MAX;
+        usize leftmost = 0;
+
+        for (usize i = 0; i < placed.size(); ++i) {
+            f32 right = -F32_MAX;
+
+            for (const Point& p : placed[i].verts)
+                right = max_f(right, p.x);
+
+            if (i == 0 || right < least) {
+                least = right;
+                leftmost = i;
+            }
+
+            if (right <= sheet_w + 1e-3f)
+                cut.kept.push_back(placed[i]);
+        }
+
+        if (cut.kept.empty() && !placed.empty())
+            cut.kept.push_back(placed[leftmost]);
+
+        cut.score.missing = mandatory;
+
+        for (const Kept& k : cut.kept) {
+            cut.score.missing -= is_mandatory(k.part);
+            add_to_score(cut.score, k);
+        }
+
+        return cut;
+    }
+
+    void add_to_score(CutScore& score, const Kept& added) const {
+        score.kept_area += area_of(added.part);
+
+        for (const Point& p : added.verts)
+            score.width = max_f(score.width, p.x);
+    }
+
+    Run finished_run(const std::vector<usize>& ids, std::vector<Kept> placed) const {
+        Run run;
+        run.all = std::move(placed);
+        run.cut = cut_of(run.all);
+        run.offered = marks(ids);
+        run.all_kept = run.cut.kept.size() == ids.size();
+
+        return run;
+    }
+
+    // Packs parts into a strip as high as the sheet and slides them to the left.
+    Layout pack_strip(
+        const std::vector<usize>& ids,
+        const std::vector<Polygon>* keepouts,
+        double run_budget,
+        uint64_t run_seed,
+        const std::vector<Placement>* warm = nullptr,
+        f32 warm_width = 0.0f
+    ) {
+        const std::vector<std::pair<Part, usize>> subset = subset_items(parts, ids);
+        SolutionListener* listener = &silent;
+
+        if (publish_live) {
+            listener = &progress;
+            std::lock_guard<std::mutex> lock(g_live.mtx);
+            g_live.sub2glob = ids;
+            g_live.sheet_base = 0;
+            g_live.sheet_w = sheet_w;
+            g_live.max_bins = 1;
+        }
+
+        const StripResult strip = run_strip(
+            subset,
+            engine,
+            sheet_h,
+            sheet_w,
+            run_budget,
+            run_seed,
+            3,
+            keepouts,
+            listener,
+            sheet_w,
+            warm,
+            warm_width
+        );
+        g_prio_runs.fetch_add(1, std::memory_order_relaxed);
+        Layout layout = Layout::from_snapshot(strip.sol.layout_snapshot);
+        compact_left(
+            layout,
+            sheet_w,
+            sheet_h,
+            keepouts
+        );
+
+        return layout;
+    }
+
+    Run pack(
+        const std::vector<usize>& ids,
+        double run_budget,
+        uint64_t run_seed,
+        const std::vector<Placement>* warm = nullptr,
+        f32 warm_width = 0.0f
+    ) {
+        const Layout layout = pack_strip(
+            ids,
+            holes,
+            run_budget,
+            run_seed,
+            warm,
+            warm_width
+        );
+        std::vector<Kept> placed;
+        layout.placed_parts.for_each([&](PartKey, const PlacedPart& p) {
+            placed.push_back({ids[p.part_id], p.shape->vertices, p.d_transf});
+        });
+
+        return finished_run(ids, std::move(placed));
+    }
+
+    // ---- drop policy: bisection over the number of small normal parts left out ----
+
+    void drop_small_parts() {
+        std::vector<usize> normals;
+        f32 offered_area = 0.0f;
+
+        for (usize g : offered) {
+            offered_area += area_of(g);
+
+            if (!is_mandatory(g))
+                normals.push_back(g);
+        }
+
+        std::stable_sort(normals.begin(), normals.end(), [&](usize a, usize b) {
+            return area_of(a) < area_of(b);
+        });
+        std::vector<f32> dropped_area{0.0f}; // of the first n parts
+
+        for (usize g : normals)
+            dropped_area.push_back(dropped_area.back() + area_of(g));
+
+        int low = 1;
+        int high = (int)normals.size();
+
+        while (low <= high && retries < max_retries && !cancelled()) {
+            const int n_drop = (low + high) / 2;
+
+            // It cannot beat the best: only dropping less can.
+            if (holds_all_mandatory() &&
+                offered_area - dropped_area[(usize)n_drop] <= best.score.kept_area) {
+                high = n_drop - 1;
+                continue;
+            }
+
+            if (retry_without({normals.begin(), normals.begin() + n_drop}))
+                high = n_drop - 1;
+            else
+                low = n_drop + 1;
+        }
+    }
+
+    // Whether everything that is still offered found a place.
+    bool retry_without(const std::vector<usize>& dropped) {
+        ++retries;
+        g_prio_retries.fetch_add(1, std::memory_order_relaxed);
+        const std::vector<char> drop = marks(dropped);
+        std::vector<usize> ids;
+
+        for (usize g : offered)
+            if (!drop[g])
+                ids.push_back(g);
+
+        const std::string name = "retry " + std::to_string(retries) + ": ";
+        Run chosen = pack(ids, retry_budget, seed);
+        log(name + "drop " + std::to_string(dropped.size()) + " smallest normal(s) (offered " +
+                std::to_string(ids.size()) + ") cold",
+            chosen.cut);
+
+        if (!chosen.all_kept && !cancelled())
+            if (const Run* source = best_run_with(ids)) {
+                Run warm = pack_from(*source, ids, name);
+
+                if (cut_better(warm.cut.score, chosen.cut.score))
+                    chosen = std::move(warm);
+            }
+
+        if (cut_better(chosen.cut.score, best.score))
+            best = chosen.cut;
+
+        runs.push_back(std::move(chosen));
+
+        return runs.back().all_kept;
+    }
+
+    // The best run so far that was offered all these parts, or none.
+    const Run* best_run_with(const std::vector<usize>& ids) const {
+        const Run* found = nullptr;
+
+        for (const Run& run : runs) {
+            const bool has_all = std::all_of(ids.begin(), ids.end(), [&](usize g) {
+                return run.offered[g];
+            });
+
+            if (has_all && (!found || cut_better(run.cut.score, found->cut.score)))
+                found = &run;
+        }
+
+        return found;
+    }
+
+    // Goes on from an earlier layout without the parts that are not offered now.
+    Run pack_from(const Run& source, const std::vector<usize>& ids, const std::string& name) {
+        const usize none = (usize)-1;
+        std::vector<usize> index_of(parts.size(), none);
+
+        for (usize i = 0; i < ids.size(); ++i)
+            index_of[ids[i]] = i;
+
+        std::vector<Placement> start;
+        std::vector<Kept> placed;
+        f32 width = 0.0f;
+
+        for (const Kept& k : source.all) {
+            if (index_of[k.part] == none)
+                continue;
+
+            start.push_back(Placement{index_of[k.part], k.transform});
+            placed.push_back(k);
+
+            for (const Point& p : k.verts)
+                width = max_f(width, p.x);
+        }
+
+        if (start.size() == ids.size() && width <= sheet_w + 1e-3f) {
+            Run run = finished_run(ids, std::move(placed));
+            log(name + "warm (subset already fits, no run)", run.cut);
+            return run;
+        }
+
+        Run run = pack(
+            ids,
+            retry_budget,
+            seed + (uint64_t)retries * 7919ull,
+            &start,
+            width * 1.00001f
+        );
+        log(name + "warm", run.cut);
+
+        return run;
+    }
+
+    // ---- insertion: missing normal parts between the parts of the best layout, which stay put ----
+
+    std::vector<usize> missing_normals() const {
+        std::vector<char> kept(parts.size(), 0);
+
+        for (const Kept& k : best.kept)
+            kept[k.part] = 1;
+
+        std::vector<usize> ids;
+
+        for (usize g : offered)
+            if (!kept[g] && !is_mandatory(g))
+                ids.push_back(g);
+
+        return ids;
+    }
+
+    // The best layout and those of `ids` that fit between its parts.
+    Cut insert(const std::vector<usize>& ids, double run_budget) {
+        std::vector<Polygon> frozen;
+
+        if (holes)
+            frozen = *holes;
+
+        for (const Kept& k : best.kept) {
+            try {
+                frozen.push_back(Polygon::create(k.verts));
+            } catch (...) {
+            }
+        }
+
+        g_prio_retries.fetch_add(1, std::memory_order_relaxed);
+        const Layout layout = pack_strip(
+            ids,
+            &frozen,
+            run_budget,
+            seed
+        );
+        Cut cut = best;
+        layout.placed_parts.for_each([&](PartKey, const PlacedPart& p) {
+            if (p.shape->bbox.x_max > sheet_w + 1e-3f)
+                return;
+
+            cut.kept.push_back({ids[p.part_id], p.shape->vertices, p.d_transf});
+            add_to_score(cut.score, cut.kept.back());
+        });
+
+        return cut;
+    }
+
+    // All together first, then each one still missing alone, the largest first: one hopeless part
+    // must not hide a small one that fits.
+    void insert_missing() {
+        std::vector<usize> ids = missing_normals();
+
+        if (ids.empty())
+            return;
+
+        const Cut together = insert(ids, retry_budget);
+
+        if (!g_quiet_tl)
+            std::cerr << "[np] prio insert: " << ids.size()
+                      << " normal part(s) into the frozen best layout -> "
+                      << together.kept.size() - best.kept.size() << " inserted, area " << std::fixed
+                      << std::setprecision(1) << percent(together) << "%\n";
+
+        if (cut_better(together.score, best.score))
+            best = together;
+
+        if (ids.size() == 1)
+            return;
+
+        ids = missing_normals();
+        std::stable_sort(ids.begin(), ids.end(), [&](usize a, usize b) {
+            return area_of(a) > area_of(b);
+        });
+
+        if (g_prio_alone_cap_tl >= 0 && ids.size() > (usize)g_prio_alone_cap_tl)
+            ids.resize((usize)g_prio_alone_cap_tl);
+
+        for (usize g : ids) {
+            if (cancelled())
+                return;
+
+            insert_alone(g);
+        }
+    }
+
+    void insert_alone(usize part) {
+        const Cut cut = insert({part}, retry_budget * 0.25);
+        const bool inserted = cut.kept.size() > best.kept.size();
+
+        if (!g_quiet_tl)
+            std::cerr << "[np] prio insert part " << part << " alone -> "
+                      << (inserted ? "inserted" : "no fit") << ", area " << std::fixed
+                      << std::setprecision(1) << percent(cut) << "%\n";
+
+        if (inserted && cut_better(cut.score, best.score))
+            best = cut;
+    }
+
+    // The best cut as a sheet, checked like the sheets of greedy_fill.
+    Sheets emit() const {
+        Sheets out;
+        std::vector<Polygon> shapes;
+
+        for (const Kept& k : best.kept) {
+            out.placements.push_back(
+                {k.verts,
+                    k.part,
+                    0,
+                    k.transform}
+            );
+
+            try {
+                shapes.push_back(Polygon::create(k.verts));
+            } catch (...) {
+            }
+        }
+
+        for (const Polygon& s : shapes)
+            if (s.bbox.x_max > sheet_w + 1e-2f || s.bbox.x_min < -1e-2f ||
+                s.bbox.y_max > sheet_h + 1e-2f || s.bbox.y_min < -1e-2f)
+                out.inf++;
+
+        for (usize i = 0; i < shapes.size(); ++i)
+            for (usize j = i + 1; j < shapes.size(); ++j)
+                if (brute_overlap(shapes[i], shapes[j]))
+                    out.bf++;
+
+        out.counts.push_back(best.kept.size());
+        out.widths.push_back(best.score.width);
+        out.n_sheets = !best.kept.empty();
+        out.ok = out.inf == 0 && out.bf == 0 && best.kept.size() == parts.size();
+
+        return out;
+    }
+};
+
 inline Sheets prio_fill_one(
     const std::vector<std::pair<Part, usize>>& parts,
     const CollisionConfig& engine,
@@ -1817,26 +2336,25 @@ inline Sheets prio_fill_one(
     bool publish_live = true,
     const SheetDims* per_sheet_dims = nullptr
 ) {
-    auto [cur_w, cur_h] = dims_for(
+    const std::pair<f32, f32> size = dims_for(
         per_sheet_dims,
         0,
         sheet_w,
         sheet_h
     );
-    // Same deferral as greedy_fill's sheet 0 (mixed sizes only): a part too tall for this sheet
-    // stays off.
-    std::vector<usize> offered0;
-    std::vector<usize> defer;
+    const bool several_sizes = per_sheet_dims && !per_sheet_dims->empty();
+    std::vector<usize> offered;
+    std::vector<usize> deferred; // too tall for this sheet, as in greedy_fill
 
     for (usize i = 0; i < parts.size(); ++i) {
-        if (per_sheet_dims && !per_sheet_dims->empty() && too_tall(parts[i].first, cur_h, 90))
-            defer.push_back(i);
+        if (several_sizes && too_tall(parts[i].first, size.second, 90))
+            deferred.push_back(i);
         else
-            offered0.push_back(i);
+            offered.push_back(i);
     }
 
-    // A cancel already pending, or nothing that fits: greedy_fill's own handling, unchanged.
-    if (g_cancel.load(std::memory_order_relaxed) || offered0.empty())
+    // A stop that already came, or nothing that fits: greedy_fill answers both.
+    if (g_cancel.load(std::memory_order_relaxed) || offered.empty())
         return greedy_fill(
             parts,
             engine,
@@ -1850,528 +2368,21 @@ inline Sheets prio_fill_one(
             per_sheet_dims
         );
 
-    const std::vector<Polygon>* holes;
+    const std::vector<Polygon>* holes = nullptr;
 
-    if (per_sheet_holes.empty())
-        holes = nullptr;
-    else
+    if (!per_sheet_holes.empty())
         holes = &per_sheet_holes[0];
 
-    ProgressListener prog;
-    DummySolListener dummy;
-    SolutionListener* listener;
-
-    if (publish_live)
-        listener = (SolutionListener*)&prog;
-    else
-        listener = (SolutionListener*)&dummy;
-
-    auto is_mand = [&](usize g) {
-        return parts[g].first.priority > 0;
-    };
-    auto area_of = [&](usize g) {
-        return parts[g].first.area();
-    };
-    int mand_total = 0;
-    int mand_deferred = 0;
-
-    for (usize g = 0; g < parts.size(); ++g)
-        if (is_mand(g))
-            mand_total++;
-
-    for (usize g : defer)
-        if (is_mand(g))
-            mand_deferred++; // can never be placed: not a reason to drop
-
-    const f32 sheet_area = cur_w * cur_h;
-    const double b_plain = total_budget * 0.65; // greedy_fill's sheet-0 budget (3 passes)
-    const double b_retry = b_plain * (g_prio_retry_frac > 0.0 ? g_prio_retry_frac : 1.0);
-    int max_retries;
-
-    if (g_prio_retries_tl >= 0)
-        max_retries = g_prio_retries_tl;
-    else
-        max_retries = g_prio_max_retries;
-
-    struct Keep {
-        usize gid;
-        std::vector<Point> verts;
-        RigidTransform dt;
-    };
-
-    struct Cand {
-        std::vector<Keep> keep;
-        CutScore s;
-    };
-
-    // One strip run: its cut, plus EVERY part of the (compacted) strip for later warm starts.
-    struct Run {
-        Cand c;
-        std::vector<Keep> all;
-        std::vector<char> in;
-        bool all_kept = false;
-    };
-
-    // Cut of a set of placed parts (global ids): greedy_fill's keep test and progress guarantee,
-    // scored by cut_better's terms.
-    auto cut_of = [&](const std::vector<Keep>& placed) -> Cand {
-        Cand c;
-        f32 best_xmax = F32_MAX;
-        usize best_i = 0;
-        bool any = false;
-
-        for (usize i = 0; i < placed.size(); ++i) {
-            f32 xmax = -F32_MAX;
-
-            for (const Point& pt : placed[i].verts)
-                xmax = max_f(xmax, pt.x);
-
-            if (!any || xmax < best_xmax) {
-                best_xmax = xmax;
-                best_i = i;
-                any = true;
-            }
-
-            if (xmax <= cur_w + 1e-3f)
-                c.keep.push_back(placed[i]);
-        }
-
-        if (c.keep.empty() && any)
-            c.keep.push_back(placed[best_i]);
-
-        int kept_mand = 0;
-
-        for (Keep& k : c.keep) {
-            if (is_mand(k.gid))
-                kept_mand++;
-
-            c.s.kept_area += area_of(k.gid);
-
-            for (Point& pt : k.verts)
-                c.s.width = max_f(c.s.width, pt.x);
-        }
-
-        c.s.missing = mand_total - kept_mand;
-
-        return c;
-    };
-    auto run_set = [&](const std::vector<usize>& off,
-                       double b,
-                       uint64_t seed,
-                       const std::vector<Placement>* warm,
-                       f32 warm_w) -> Run {
-        std::vector<std::pair<Part, usize>> sub = subset_items(parts, off);
-
-        if (publish_live) {
-            std::lock_guard<std::mutex> lk(g_live.mtx);
-            g_live.sub2glob = off;
-            g_live.sheet_base = 0;
-            g_live.sheet_w = cur_w;
-            g_live.max_bins = 1;
-        }
-
-        StripResult R = run_strip(
-            sub,
-            engine,
-            cur_h,
-            cur_w,
-            b,
-            seed,
-            3,
-            holes,
-            listener,
-            cur_w,
-            warm,
-            warm_w
-        );
-        Layout live = Layout::from_snapshot(R.sol.layout_snapshot);
-        compact_left(
-            live,
-            cur_w,
-            cur_h,
-            holes
-        );
-        Run r;
-        live.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-            r.all.push_back({off[pi.part_id], pi.shape->vertices, pi.d_transf});
-        });
-        r.c = cut_of(r.all);
-        r.in.assign(parts.size(), 0);
-
-        for (usize g : off)
-            r.in[g] = 1;
-
-        r.all_kept = (r.c.keep.size() == off.size());
-        g_prio_runs.fetch_add(1, std::memory_order_relaxed);
-
-        return r;
-    };
-    auto pct = [&](const CutScore& s) {
-        return (double)(100.0f * s.kept_area / sheet_area);
-    };
-
-    Run first = run_set(
-        offered0,
-        b_plain,
+    return PriorityFill(
+        parts,
+        engine,
+        size,
+        holes,
+        total_budget * 0.65,
         base_seed,
-        nullptr,
-        0.0f
-    );
-
-    if (!g_quiet_tl)
-        std::cerr << "[np] prio attempt 0 (plain run): offered " << offered0.size() << " -> kept "
-                  << first.c.keep.size() << ", mandatory missing " << first.c.s.missing << "/"
-                  << mand_total << ", area " << std::fixed << std::setprecision(1) << pct(first.c.s)
-                  << "%\n";
-
-    Cand best = first.c;
-    std::vector<Run> sources; // warm-start sources (every run that counted)
-    sources.push_back(std::move(first));
-
-    // Normal parts by area ascending (ties by id): dropping d means dropping the d smallest.
-    std::vector<usize> normals;
-
-    for (usize g : offered0)
-        if (!is_mand(g))
-            normals.push_back(g);
-
-    std::stable_sort(normals.begin(), normals.end(), [&](usize a, usize b) {
-        return area_of(a) < area_of(b);
-    });
-    const int k = (int)normals.size();
-    std::vector<f32> prefix((usize)k + 1, 0.0f); // area of the d smallest normals
-
-    for (int i = 0; i < k; ++i)
-        prefix[(usize)i + 1] = prefix[(usize)i] + area_of(normals[(usize)i]);
-
-    f32 offered_area = 0.0f;
-
-    for (usize g : offered0)
-        offered_area += area_of(g);
-
-    int L = 1;
-    int R = k;
-    int retries = 0;
-
-    while (!sources.front().all_kept && L <= R && retries < max_retries &&
-           !g_cancel.load(std::memory_order_relaxed)) {
-        int d = (L + R) / 2;
-
-        if (best.s.missing <= mand_deferred &&
-            offered_area - prefix[(usize)d] <= best.s.kept_area) {
-            R = d - 1; // cannot beat the best: only dropping less can
-            continue;
-        }
-
-        ++retries;
-        g_prio_retries.fetch_add(1, std::memory_order_relaxed);
-        std::vector<char> drop(parts.size(), 0);
-
-        for (int i = 0; i < d; ++i)
-            drop[normals[(usize)i]] = 1;
-
-        std::vector<usize> off;
-
-        for (usize g : offered0)
-            if (!drop[g])
-                off.push_back(g);
-
-        // cold: a fresh LBF of the reduced set (= the plain call on it when g_prio_retry_frac == 1)
-        Run rc = run_set(
-            off,
-            b_retry,
-            base_seed,
-            nullptr,
-            0.0f
-        );
-
-        if (!g_quiet_tl)
-            std::cerr << "[np] prio retry " << retries << ": drop " << d
-                      << " smallest normal(s) (offered " << off.size() << ") cold -> kept "
-                      << rc.c.keep.size() << ", mandatory missing " << rc.c.s.missing << "/"
-                      << mand_total << ", area " << std::fixed << std::setprecision(1)
-                      << pct(rc.c.s) << "%\n";
-
-        Run chosen = std::move(rc);
-
-        if (!chosen.all_kept && !g_cancel.load(std::memory_order_relaxed)) {
-            // warm: the best-ranked earlier layout whose offered set contains `off`, minus the rest
-            const Run* src = nullptr;
-
-            for (const Run& s : sources) {
-                bool sup = true;
-
-                for (usize g : off)
-                    if (!s.in[g]) {
-                        sup = false;
-                        break;
-                    }
-
-                if (sup && (!src || cut_better(s.c.s, src->c.s)))
-                    src = &s;
-            }
-
-            if (src) {
-                std::vector<usize> local(parts.size(), (usize)-1);
-
-                for (usize i = 0; i < off.size(); ++i)
-                    local[off[i]] = i;
-
-                std::vector<Placement> warm;
-                std::vector<Keep> sub_all;
-                f32 extent = 0.0f;
-
-                for (const Keep& kp : src->all) {
-                    if (local[kp.gid] == (usize)-1)
-                        continue;
-
-                    warm.push_back(Placement{local[kp.gid], kp.dt});
-                    sub_all.push_back(kp);
-
-                    for (const Point& pt : kp.verts)
-                        extent = max_f(extent, pt.x);
-                }
-
-                Run rw;
-                const char* how = "warm";
-
-                if (warm.size() == off.size() && extent <= cur_w + 1e-3f) {
-                    // the earlier layout minus the dropped parts already lies inside the sheet: no
-                    // run needed
-                    rw.all = std::move(sub_all);
-                    rw.c = cut_of(rw.all);
-                    rw.in.assign(parts.size(), 0);
-
-                    for (usize g : off)
-                        rw.in[g] = 1;
-
-                    rw.all_kept = (rw.c.keep.size() == off.size());
-                    how = "warm (subset already fits, no run)";
-                } else {
-                    rw = run_set(
-                        off,
-                        b_retry,
-                        base_seed + (uint64_t)retries * 7919ull,
-                        &warm,
-                        extent * 1.00001f
-                    );
-                }
-
-                if (!g_quiet_tl)
-                    std::cerr << "[np] prio retry " << retries << ": " << how << " -> kept "
-                              << rw.c.keep.size() << ", mandatory missing " << rw.c.s.missing << "/"
-                              << mand_total << ", area " << std::fixed << std::setprecision(1)
-                              << pct(rw.c.s) << "%\n";
-
-                if (cut_better(rw.c.s, chosen.c.s))
-                    chosen = std::move(rw);
-            }
-        }
-
-        const bool feasible = chosen.all_kept;
-
-        if (cut_better(chosen.c.s, best.s))
-            best = chosen.c;
-
-        sources.push_back(std::move(chosen));
-
-        if (feasible)
-            R = d - 1;
-        else
-            L = d + 1;
-    }
-
-    // INSERTION: the joint pack can stay infeasible with parts that DO fit into the free space of a
-    // layout holding every mandatory part (they need the big parts to stay put). Freeze the best
-    // layout as sheet keep-outs and strip-pack the normal parts it does not hold into the rest;
-    // keep those inside the sheet. First all of them in one run, then each one still missing ALONE
-    // (largest area first, the layout re-frozen after every success, a quarter of the retry budget
-    // each): one hopeless part (e.g. a long strip) in the group run must not hide a small one that
-    // fits. Every kept insertion avoids the frozen parts by construction (keep-outs) and is
-    // verified below.
-    auto insert_into = [&](const Cand& base,
-                           const std::vector<usize>& ins,
-                           double b,
-                           uint64_t seed,
-                           usize& n_in) -> Cand {
-        std::vector<Polygon> frozen;
-
-        if (holes)
-            frozen = *holes;
-
-        for (const Keep& kp : base.keep) {
-            try {
-                frozen.push_back(Polygon::create(kp.verts));
-            } catch (...) {
-            }
-        }
-
-        std::vector<std::pair<Part, usize>> sub = subset_items(parts, ins);
-
-        if (publish_live) {
-            std::lock_guard<std::mutex> lk(g_live.mtx);
-            g_live.sub2glob = ins;
-            g_live.sheet_base = 0;
-            g_live.sheet_w = cur_w;
-            g_live.max_bins = 1;
-        }
-
-        StripResult R2 = run_strip(
-            sub,
-            engine,
-            cur_h,
-            cur_w,
-            b,
-            seed,
-            3,
-            &frozen,
-            listener,
-            cur_w
-        );
-        g_prio_runs.fetch_add(1, std::memory_order_relaxed);
-        Layout live = Layout::from_snapshot(R2.sol.layout_snapshot);
-        compact_left(
-            live,
-            cur_w,
-            cur_h,
-            &frozen
-        );
-        Cand c = base;
-        n_in = 0;
-        live.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-            if (pi.shape->bbox.x_max <=
-                cur_w + 1e-3f) { // no progress guarantee here: only real fits
-                c.keep.push_back({ins[pi.part_id], pi.shape->vertices, pi.d_transf});
-                c.s.kept_area += area_of(ins[pi.part_id]);
-                for (Point& pt : pi.shape->vertices)
-                    c.s.width = max_f(c.s.width, pt.x);
-                ++n_in;
-            }
-        });
-
-        return c;
-    };
-    auto missing_normals = [&]() {
-        std::vector<char> kept(parts.size(), 0);
-
-        for (Keep& kp : best.keep)
-            kept[kp.gid] = 1;
-
-        std::vector<usize> ins;
-
-        for (usize g : offered0)
-            if (!kept[g] && !is_mand(g))
-                ins.push_back(g);
-
-        return ins;
-    };
-
-    if (max_retries > 0 && best.s.missing <= mand_deferred &&
-        !g_cancel.load(std::memory_order_relaxed)) {
-        std::vector<usize> ins = missing_normals();
-        const usize group_n = ins.size();
-
-        if (!ins.empty()) {
-            g_prio_retries.fetch_add(1, std::memory_order_relaxed);
-            usize n_in = 0;
-            Cand c = insert_into(
-                best,
-                ins,
-                b_retry,
-                base_seed,
-                n_in
-            );
-
-            if (!g_quiet_tl)
-                std::cerr << "[np] prio insert: " << ins.size()
-                          << " normal part(s) into the frozen best layout -> " << n_in
-                          << " inserted, area " << std::fixed << std::setprecision(1) << pct(c.s)
-                          << "%\n";
-
-            if (cut_better(c.s, best.s))
-                best = std::move(c);
-        }
-
-        ins = missing_normals();
-
-        if (group_n > 1 && !ins.empty()) { // a lone part was just tried by the group run
-            std::stable_sort(ins.begin(), ins.end(), [&](usize a, usize b) {
-                return area_of(a) > area_of(b);
-            });
-            int n_alone = 0;
-
-            for (usize g : ins) {
-                if (g_cancel.load(std::memory_order_relaxed))
-                    break;
-
-                if (g_prio_alone_cap_tl >= 0 && n_alone++ >= g_prio_alone_cap_tl)
-                    break;
-
-                g_prio_retries.fetch_add(1, std::memory_order_relaxed);
-                usize n_in = 0;
-                Cand c = insert_into(
-                    best,
-                    std::vector<usize>{g},
-                    b_retry * 0.25,
-                    base_seed,
-                    n_in
-                );
-
-                if (!g_quiet_tl)
-                    std::cerr << "[np] prio insert part " << g << " alone -> "
-                              << (n_in ? "inserted" : "no fit") << ", area " << std::fixed
-                              << std::setprecision(1) << pct(c.s) << "%\n";
-
-                if (n_in && cut_better(c.s, best.s))
-                    best = std::move(c);
-            }
-        }
-    }
-
-    // emit + verify the chosen sheet (as greedy_fill does)
-    Sheets out;
-    f32 wmax = 0.0f;
-    std::vector<Polygon> shapes;
-
-    for (Keep& kp : best.keep) {
-        SheetPlacement p;
-        p.color_id = kp.gid;
-        p.sheet = 0;
-        p.verts = kp.verts;
-        p.d_transf = kp.dt;
-
-        for (Point& pt : kp.verts)
-            wmax = max_f(wmax, pt.x);
-
-        out.placements.push_back(std::move(p));
-
-        try {
-            shapes.push_back(Polygon::create(kp.verts));
-        } catch (...) {
-        }
-    }
-
-    for (Polygon& s : shapes)
-        if (s.bbox.x_max > cur_w + 1e-2f || s.bbox.x_min < -1e-2f || s.bbox.y_max > cur_h + 1e-2f ||
-            s.bbox.y_min < -1e-2f)
-            out.inf++;
-
-    for (usize i = 0; i < shapes.size(); ++i)
-        for (usize j = i + 1; j < shapes.size(); ++j)
-            if (brute_overlap(shapes[i], shapes[j]))
-                out.bf++;
-
-    out.counts.push_back(best.keep.size());
-    out.widths.push_back(wmax);
-
-    if (best.keep.empty())
-        out.n_sheets = 0;
-    else
-        out.n_sheets = 1;
-
-    out.ok = (out.inf == 0) && (out.bf == 0) && best.keep.size() == parts.size();
-
-    return out;
+        publish_live
+    )
+        .run(std::move(offered), deferred);
 }
 
 // Explicit external warm repair. All demand is placed feasibly before optimize: its
