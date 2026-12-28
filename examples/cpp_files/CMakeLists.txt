@@ -61,6 +61,7 @@ if(OPENNEST_UV_ATLAS)
     include(FetchContent)
     FetchContent_Declare(tinyobjloader
         URL      https://raw.githubusercontent.com/tinyobjloader/tinyobjloader/v2.0.1/tiny_obj_loader.h
+                 https://cdn.jsdelivr.net/gh/tinyobjloader/tinyobjloader@v2.0.1/tiny_obj_loader.h
         URL_HASH SHA256=1d2179c6e2b477fffbe586d046d3fde02dcafe8dd4125eff61bd1d7201e62d15
         DOWNLOAD_NO_EXTRACT TRUE)
     FetchContent_MakeAvailable(tinyobjloader)
