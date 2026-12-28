@@ -589,8 +589,9 @@ jobs:
           $changes = git log $range --no-merges --pretty=format:"%s" |
             Where-Object { $_ -and ($_ -notmatch '^\s*Release v') -and ($_ -notmatch '\[skip ci\]') } |
             ForEach-Object { "- $_" }
-          if (-not $changes) { $changes = @("- Maintenance release (no functional changes).") }
-          $entry = "## [$ver] - $date`n" + ($changes -join "`n") + "`n`n"
+          $commits = $changes -join "`n"
+          $nothing = "- Maintenance release (no functional changes)."   # only when neither a commit nor a note says otherwise
+          $entry = "## [$ver] - $date`n" + $(if ($commits) { $commits } else { $nothing }) + "`n`n"
           $cl = "CHANGELOG.md"
           if (Test-Path $cl) {
             $raw = (Get-Content $cl -Raw) -replace "`r`n", "`n"   # the Windows checkout has CRLF; the search below needs LF
@@ -599,14 +600,15 @@ jobs:
             if ($idx -ge 0 -and $raw.IndexOf($open) -eq $idx) {   # the notes written for users become this version's entry
               $end   = $raw.IndexOf("`n## [", $idx + 5); if ($end -lt 0) { $end = $raw.Length }
               $notes = $raw.Substring($idx + $open.Length, $end - $idx - $open.Length).Trim()
-              Set-Content $cl ($raw.Substring(0, $idx + 1) + "## [$ver] - $date`n$notes`n`n### Commits`n" + ($changes -join "`n") + "`n" + $raw.Substring($end)) -NoNewline
+              if ($commits) { $notes = "$notes`n`n### Commits`n$commits".Trim() } elseif (-not $notes) { $notes = $nothing }
+              Set-Content $cl ($raw.Substring(0, $idx + 1) + "## [$ver] - $date`n$notes`n" + $raw.Substring($end)) -NoNewline
             } elseif ($idx -ge 0) {
               Set-Content $cl ($raw.Substring(0, $idx + 1) + $entry + $raw.Substring($idx + 1)) -NoNewline
             } else { Add-Content $cl ("`n" + $entry) }
           } else {
             Set-Content $cl ("# Changelog`n`n" + $entry) -NoNewline
           }
-          Write-Host "CHANGELOG updated for $ver`:"; Write-Host ($changes -join "`n")
+          Write-Host "CHANGELOG updated for $ver`:"; Write-Host $commits
 
       # ---- 10) Commit the version bump + changelog, tag, push ----
       - name: Commit + tag
