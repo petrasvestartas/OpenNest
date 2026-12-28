@@ -13,12 +13,14 @@
 
 // How it works, sheet by sheet:
 //   1. Points closer than the tolerance become one node, at the place of the first of them.
-//   2. Every edge is split at the nodes that lie on it within the tolerance. Edges on each other then consist of the
-//      same pieces, whatever their direction and length, so equal pieces are found by sorting.
-//   3. The pieces form a graph. At every node the pieces are paired, the straightest first. That gives one trail per
-//      two odd nodes, and closed loops, which are then joined to the trail they meet: the least number of starts.
-//   4. The lines are ordered: what lies inside a part before its border, and on request with short moves in between,
-//      see cut_order.h. Points on a straight run are dropped.
+//   2. Every edge is split at the nodes that lie on it within the tolerance. Edges on each other
+//      then consist of the same pieces, whatever their direction and length, so equal pieces are
+//      found by sorting.
+//   3. The pieces form a graph. At every node the pieces are paired, the straightest first. That
+//      gives one trail per two odd nodes, and closed loops, which are then joined to the trail they
+//      meet: the least number of starts.
+//   4. The lines are ordered: what lies inside a part before its border, and on request with short
+//      moves in between, see cut_order.h. Points on a straight run are dropped.
 // Nodes are always tested against the edges as they were given, so no line moves further than the
 // tolerance.
 namespace on_core {

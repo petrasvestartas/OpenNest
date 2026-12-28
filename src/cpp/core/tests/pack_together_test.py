@@ -11,10 +11,18 @@ import threading
 import time
 
 import sheet_groups_test as s
-from sheet_groups_test import Job, Settings, cut_parts
-from solve_test import Options
-from tidy_test import C, P, check, dbls, ints, lib, rect
 import tidy_test as t
+from sheet_groups_test import Job
+from sheet_groups_test import Settings
+from sheet_groups_test import cut_parts
+from solve_test import Options
+from tidy_test import C
+from tidy_test import P
+from tidy_test import check
+from tidy_test import dbls
+from tidy_test import ints
+from tidy_test import lib
+from tidy_test import rect
 
 NAMES = (
     "np_nest np_cancel np_last_quality nc_solve nc_cancel nc_last_error np_poll_layout np_progress nc_poll np_nest_multi"
@@ -36,7 +44,9 @@ class InMetres(Job):
     """The job drawn 1000 times smaller; `result` and `problem` speak of the size before."""
 
     def __init__(self, parts, sheets):
-        small = lambda ring: [(x / 1000, y / 1000) for x, y in ring]
+        def small(ring):
+            return [(x / 1000, y / 1000) for x, y in ring]
+
         s.W, s.H = s.W / 1000, s.H / 1000
         super().__init__([small(p) for p in parts], [[small(r) for r in rings] for rings in sheets])
         s.W, s.H = s.W * 1000, s.H * 1000
@@ -130,7 +140,9 @@ def main():
     )
 
     # What round corners leave of the box of a sheet are pieces of less than a square centimetre.
-    turn = lambda k: math.pi / 2 * k / 16
+    def turn(k):
+        return math.pi / 2 * k / 16
+
     centres = ((s.W - 30, 30, -1), (s.W - 30, s.H - 30, 0), (30, s.H - 30, 1), (30, 30, 2))
     rounded = [
         [

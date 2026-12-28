@@ -22,7 +22,9 @@ def steps(job):
 
 
 def solver(job):
-    from compas_nest import opennest, opennest_collision, opennest_constructive
+    from compas_nest import opennest
+    from compas_nest import opennest_collision
+    from compas_nest import opennest_constructive
 
     s, turns, order = job["set"], steps(job), ("off", "loose", "strict")[job["set"]["order"]]
     common = {
@@ -72,7 +74,9 @@ def solver(job):
 
 
 def solve(job):
-    from compas_nest import check_cuts, nest_geo, nest_sheets
+    from compas_nest import check_cuts
+    from compas_nest import nest_geo
+    from compas_nest import nest_sheets
 
     geo, sheets = nest_geo(), nest_sheets()
 
@@ -127,7 +131,9 @@ def mcp(job, repeat):
     """The worker of the MCP server and compas_nest with the settings the worker is said to use."""
     from threading import Event
 
-    from compas_nest import nest_geo, nest_sheets, opennest
+    from compas_nest import nest_geo
+    from compas_nest import nest_sheets
+    from compas_nest import opennest
     from opennest_mcp import worker
 
     s = job["set"]

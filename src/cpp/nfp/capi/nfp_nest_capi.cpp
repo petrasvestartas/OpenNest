@@ -75,13 +75,19 @@ bool web_quiet() {
 // option switched off (or on other outlines) and returns the layout; kStageSkipped hands the job to
 // the next one.
 //
-//   holes of parts    small parts into the holes of others, then the result as solid blocks      stage_holes.inc
-//   tidy              the search, then the finish that puts loose parts where they touch most    stage_tidy.inc
-//   exact fit         the search, then further searches if parts are left out or sheets wasted   stage_exact_fit.inc
-//   thin outlines     outlines with fewer points, never smaller                                  stage_thin_outlines.inc
-//   blocks            the search, then the job with pairs of equal parts as one part             stage_blocks.inc
+//   holes of parts    small parts into the holes of others, then the result as solid blocks
+//                     stage_holes.inc
+//   tidy              the search, then the finish that puts loose parts where they touch most
+//                     stage_tidy.inc
+//   exact fit         the search, then further searches if parts are left out or sheets wasted
+//                     stage_exact_fit.inc
+//   thin outlines     outlines with fewer points, never smaller
+//                     stage_thin_outlines.inc
+//   blocks            the search, then the job with pairs of equal parts as one part
+//                     stage_blocks.inc
 //   simplified search the search on enclosing outlines, then one placement on the given ones     stage_simplified_search.inc
-//   search            the genetic search itself, or the rectangle packer                         search.inc
+//   search            the genetic search itself, or the rectangle packer
+//                     search.inc
 //
 // The order matters: a stage sees the outlines of the stages above it. No stage but the search runs
 // in the faithful mode (mode 0); holes, tidy and blocks do not run with an order of parts to keep.

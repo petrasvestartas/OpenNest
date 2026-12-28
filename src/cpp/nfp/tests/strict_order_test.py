@@ -22,7 +22,11 @@ from shapely.geometry import Polygon
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 sys.path.append(str(Path(__file__).resolve().parents[2] / "core" / "tests"))
-from input_order_test import DEFAULTS, Params, ell, ngon, rect  # noqa: E402
+from input_order_test import DEFAULTS  # noqa: E402
+from input_order_test import Params  # noqa: E402
+from input_order_test import ell  # noqa: E402
+from input_order_test import ngon  # noqa: E402
+from input_order_test import rect  # noqa: E402
 from shares import mine  # noqa: E402
 
 FIELDS = "structSize inputOrder simplifiedSearch extendedSearch skipHoles tidy blocks thinOutlines exactFit".split()
@@ -34,9 +38,15 @@ class Options(C.Structure):
 
 
 def solve(lib, parts, sheets, order, options=None, **over):
-    ints = lambda v: (C.c_int * max(1, len(v)))(*v)
-    dbls = lambda v: (C.c_double * max(1, len(v)))(*v)
-    flat = lambda rings: [c for r in rings for p in r for c in p]
+    def ints(v):
+        return (C.c_int * max(1, len(v)))(*v)
+
+    def dbls(v):
+        return (C.c_double * max(1, len(v)))(*v)
+
+    def flat(rings):
+        return [c for r in rings for p in r for c in p]
+
     ph, sh = (
         [h for p in parts for h in p.get("holes", [])],
         [h for s in sheets for h in s.get("holes", [])],
@@ -85,7 +95,9 @@ def solve(lib, parts, sheets, order, options=None, **over):
 
 def placed(part, at):
     c, s = math.cos(math.radians(at[2])), math.sin(math.radians(at[2]))
-    move = lambda ring: [(c * x - s * y + at[0], s * x + c * y + at[1]) for x, y in ring]
+
+    def move(ring):
+        return [(c * x - s * y + at[0], s * x + c * y + at[1]) for x, y in ring]
 
     return Polygon(move(part["outer"]), [move(h) for h in part.get("holes", [])])
 
@@ -173,10 +185,13 @@ def unsound(parts, sheets, r, over):
 
 def job(rng, kind):
     """Random parts and sheets in millimetres."""
-    curve = lambda r, n=40: [
-        [r * math.cos(2 * math.pi * k / n), 0.6 * r * math.sin(2 * math.pi * k / n)]
-        for k in range(n)
-    ]
+
+    def curve(r, n=40):
+        return [
+            [r * math.cos(2 * math.pi * k / n), 0.6 * r * math.sin(2 * math.pi * k / n)]
+            for k in range(n)
+        ]
+
     parts = []
     plain = (
         kind == "unequal sheets" and rng.random() < 0.4
@@ -246,7 +261,9 @@ def job(rng, kind):
 
 
 def in_metres(shapes):
-    small = lambda ring: [[x / 1000, y / 1000] for x, y in ring]
+    def small(ring):
+        return [[x / 1000, y / 1000] for x, y in ring]
+
     return [
         dict(s, outer=small(s["outer"]), holes=[small(h) for h in s.get("holes", [])])
         for s in shapes
@@ -296,7 +313,7 @@ def test_strict(lib, count):
             if not mine():
                 continue
 
-            bad, out, limited_runs, left = [], 0, 0, 0
+            bad, limited_runs, left = [], 0, 0
 
             for k in range(count):
                 rng = random.Random(f"{kind} {k}")
@@ -398,13 +415,20 @@ def rare_steps(lib):
 
 def test_rules(lib):
     big, small = dict(outer=rect(100, 100)), dict(outer=rect(30, 30))
-    part = lambda w, h, qty=1: dict(outer=rect(w, h), qty=qty)
-    cut = lambda w, h, qty=1: dict(
-        outer=[[0, 0], [w, 0], [w, h - 2], [w - 2, h], [0, h]], qty=qty
-    )  # not for the rectangle packer
+
+    def part(w, h, qty=1):
+        return dict(outer=rect(w, h), qty=qty)
+
+    def cut(w, h, qty=1):
+        return dict(
+            outer=[[0, 0], [w, 0], [w, h - 2], [w - 2, h], [0, h]], qty=qty
+        )  # not for the rectangle packer
 
     for name, p in (("rectangles", part), ("other parts", cut)):
-        run = lambda parts, sheets, order=2: solve(lib, parts, sheets, order)["sheet"]
+
+        def run(parts, sheets, order=2):
+            return solve(lib, parts, sheets, order)["sheet"]
+
         check(
             run([p(90, 90), p(80, 80), p(8, 8)], [big] * 3) == [0, 1, 1],
             f"{name}: no later part goes back",
@@ -434,7 +458,9 @@ def test_rules(lib):
 def not_worse(parts, sheets, old, new, over):
     """A job whose parts have holes, order off: parts are put into the holes as blocks since, so a layout may differ
     from a base from before. Then it is sound, places no part fewer and needs no sheet more."""
-    used = lambda r: len({s for s in r["sheet"] if s >= 0})
+
+    def used(r):
+        return len({s for s in r["sheet"] if s >= 0})
 
     if (
         new["idx"] != old["idx"]
@@ -503,10 +529,10 @@ def test_base(lib, base, count):
             """Pairs or not: the largest rest on any sheet decides since 2.111, before the tidy finish, and without pairs all is as before."""
             new, old = (
                 [
-                    solve(l, parts, sheets, 0, {**options, **o}, **over)
+                    solve(engine, parts, sheets, 0, {**options, **o}, **over)
                     for o in (dict(tidy=0), dict(blocks=0))
                 ]
-                for l in (lib, base)
+                for engine in (lib, base)
             )
 
             return new[1] == old[1] and value(parts, sheets, new[0]) < value(parts, sheets, old[0])
@@ -576,7 +602,9 @@ def table(lib):
         for p in parts:
             p.pop("rotations", None)
 
-        area = lambda p: -Polygon(p["outer"]).area
+        def area(p):
+            return -Polygon(p["outer"]).area
+
         label = "as given"
 
         if j >= 6:
@@ -647,7 +675,10 @@ def main():
     )
     ap.add_argument("--table", action="store_true")
     a = ap.parse_args()
-    load = lambda path: C.CDLL(str(Path(path).resolve()))
+
+    def load(path):
+        return C.CDLL(str(Path(path).resolve()))
+
     lib = load(a.lib)
 
     if not a.only_base:

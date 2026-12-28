@@ -8,9 +8,14 @@ import os
 import shutil
 import subprocess
 import sys
-from pathlib import Path
 
-from api_test import ROOT, Comparison, Header, build, dotnet, measure, output
+from api_test import ROOT
+from api_test import Comparison
+from api_test import Header
+from api_test import build
+from api_test import dotnet
+from api_test import measure
+from api_test import output
 
 # what the output has to say, besides ending without an error
 SAYS = {

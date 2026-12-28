@@ -12,11 +12,14 @@ import threading
 import time
 
 import sheet_groups_test as s
-from shares import mine
-from sheet_groups_test import Job, cut_parts
-from solve_test import Options
-from tidy_test import check, lib, rect
 import tidy_test as t
+from shares import mine
+from sheet_groups_test import Job
+from sheet_groups_test import cut_parts
+from solve_test import Options
+from tidy_test import check
+from tidy_test import lib
+from tidy_test import rect
 
 P = C.c_void_p
 NAMES = ("OpenNest2", "OpenNestCollision", "OpenNestConstructive")

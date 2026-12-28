@@ -40,7 +40,8 @@ struct CheckedPart {
 //
 // A part has to move by about 2.6 to 3.1 times its clearance through the wall before it is reported
 // (np_bench --frames=2
-// --parts=8 --fshape=u --cl=C --poke=F; quiet up to / reported from: cl 0.1: 0.27 / 0.29, cl 1: 2.77 / 2.79, cl 5:
+// --parts=8 --fshape=u --cl=C --poke=F; quiet up to / reported from: cl 0.1: 0.27 / 0.29, cl 1:
+// 2.77 / 2.79, cl 5:
 // 13.00 / 13.05 units). That is slightly before material meets, because then the solid outline of
 // the host counts.
 inline bool lies_in_hole(const CheckedPart& inner, const Polygon& hole) {

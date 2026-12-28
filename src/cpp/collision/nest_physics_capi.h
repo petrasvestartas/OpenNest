@@ -60,7 +60,8 @@ typedef struct NpParams {
 //   sheet_outer_xy[2*sum(...)]              interleaved x,y for all sheet outers
 //   sheet_hole_counts[sheet_count]          number of holes per sheet (may be NULL => no holes)
 //   hole_vertex_counts[sum(sheet_hole_counts)]  vertex count per hole, sheet-major (may be NULL)
-//   hole_xy[2*sum(hole_vertex_counts)]      interleaved x,y for all holes, sheet-major (may be NULL)
+//   hole_xy[2*sum(hole_vertex_counts)]      interleaved x,y for all holes, sheet-major (may be
+//                                           NULL)
 //
 // Outputs (host-allocated, length part_count; indexed by ORIGINAL input part order):
 //   out_tx, out_ty       translation of the placed part (apply AFTER rotation about the origin)
@@ -139,12 +140,13 @@ NP_EXPORT int np_nest_warm_one(
 // E1: np_nest with an optional per-part PRIORITY array. Every argument is np_nest's, in the same
 // order, plus
 //   part_priority[part_count]  one int per input part (same order as part_vertex_counts):
-//                              0 = normal, >0 = MANDATORY. NULL => exactly np_nest (np_nest calls this with NULL).
+//                              0 = normal, >0 = MANDATORY. NULL => exactly np_nest (np_nest calls
+//                              this with NULL).
 // Only fit_mode 1 (ONE sheet, MAX FILL) reads it; fit modes 0 and 2 ignore it (all parts are placed
 // there).
 // With an array (even all zeros) fit_mode 1 changes its objective from placed COUNT to:
-//   1. every mandatory part on the sheet: a layout missing a mandatory part ranks below any layout that has
-//      them all - across the multi-starts and when choosing the strip layout to cut at the sheet width;
+//   1. every mandatory part on the sheet: a layout missing a mandatory part ranks below any layout
+//      that has them all - across the multi-starts and when choosing the strip layout to cut at the sheet width;
 //   2. then the most placed AREA (sum of part areas), then the narrowest used width.
 // Attempt 0 is exactly the plain fit-1 run (same budget, passes, seed, LBF), so a run that drops
 // nothing
@@ -169,12 +171,13 @@ NP_EXPORT int np_nest_warm_one(
 // Dev env: NP_PRIO_AREA=1 forces the area objective on np_nest (fit 1) without a priority array.
 // GLOBAL multi-sheet search at a fixed sheet count (solver/multi_sheet.hpp): np_nest plus
 //   warm_*           optional incumbent: warm_sheet[i] = sheet or -1, pose in the output frame; NULL = cold;
-//   flags            bit 0: later legs continue from the layout holding the largest valid subset instead of
-//                    the least-loss one;
+//   flags            bit 0: later legs continue from the layout holding the largest valid subset
+//                    instead of the least-loss one;
 //                    bit 3: iter_budget is work (samples looked at x points of their outline), and nothing is printed;
 //   legs             bounded searches run one after the other (budget in `params` each, seed + 7919 * leg);
 //   checkpoint_path  optional file: resumed from when it exists, rewritten after every leg (`legs` = total);
-//   state_*          optional outputs, part_count each: the state to continue from (overlaps allowed).
+//   state_*          optional outputs, part_count each: the state to continue from (overlaps
+//                    allowed).
 // Returns the best layout over all legs: complete and overlap-free, or else the valid subset with
 // the most
 // placed area (missing parts have sheet id -1), never less than the valid part of the incumbent.
@@ -242,8 +245,8 @@ NP_EXPORT int np_nest_prio(
 //   out_mandatory_missing  of those, how many got no sheet (should be 0)
 //   out_placed_area        sum of the placed parts' areas (model units^2)
 //   out_offered_area       sum of every buildable input part's area
-//   out_retries            drop-policy retries (drop sets evaluated) summed over the multi-starts; 0 when
-//                          attempt 0 kept everything or the priority path did not run
+//   out_retries            drop-policy retries (drop sets evaluated) summed over the multi-starts;
+//                          0 when attempt 0 kept everything or the priority path did not run
 // Any out-param may be NULL. Returns out_mandatory_missing.
 NP_EXPORT int np_last_prio(
     int* out_mandatory,
@@ -256,25 +259,29 @@ NP_EXPORT int np_last_prio(
 // Quality verdict of the LAST completed np_nest, measured by exact brute-force verification of the
 // FINAL placements (after every post-pass), so it describes precisely the layout np_nest just
 // returned:
-//   out_overlap_pairs  pairs of parts that genuinely interpenetrate on the same sheet   (should be 0).
-//                      A part sitting INSIDE another part's hole is legitimate nesting (part_holes_mode
-//                      1/2 puts it there on purpose) and is NOT counted; a part that pokes out through
-//                      the hole wall it was seated in IS counted. "Genuinely" means deeper than a thin
-//                      contact skin (a fraction of each part's own size): touching is the desired outcome
-//                      of a tight nest, so a strict edge test would fire on most good layouts.
-//   out_out_of_bounds  parts that are not on usable material of the sheet they are reported on — either
-//                      their bbox leaves the sheet, or they sit on one of that sheet's keep-out holes.
-//                      INTERNAL CONSISTENCY DIAGNOSTIC, not a user-facing condition: with the default
-//                      drop-invalid pass on, that pass has already demoted every such part to unplaced
+//   out_overlap_pairs  pairs of parts that genuinely interpenetrate on the same sheet   (should be
+//                      0). A part sitting INSIDE another part's hole is legitimate nesting
+//                      (part_holes_mode
+//                      1/2 puts it there on purpose) and is NOT counted; a part that pokes out
+//                      through the hole wall it was seated in IS counted. "Genuinely" means deeper
+//                      than a thin contact skin (a fraction of each part's own size): touching is
+//                      the desired outcome of a tight nest, so a strict edge test would fire on
+//                      most good layouts.
+//   out_out_of_bounds  parts that are not on usable material of the sheet they are reported on —
+//                      either their bbox leaves the sheet, or they sit on one of that sheet's
+//                      keep-out holes. INTERNAL CONSISTENCY DIAGNOSTIC, not a user-facing
+//                      condition: with the default drop-invalid pass on, that pass has already
+//                      demoted every such part to unplaced
 //                      using the same two predicates, so this is 0 by construction. It can only be
-//                      non-zero with the dev switch NP_DROP_INVALID=0 — which is exactly what it exists
-//                      for (A/B harnessing) — or if a future post-pass moves a part after the demotion,
-//                      which is the regression this counter is here to catch.
+//                      non-zero with the dev switch NP_DROP_INVALID=0 — which is exactly what it
+//                      exists for (A/B harnessing) — or if a future post-pass moves a part after
+//                      the demotion, which is the regression this counter is here to catch.
 //                      Hosts should report `out_demoted` / `out_unplaced` to users, never this.
-//   out_unplaced       input parts that got no sheet (host lays them outside). Includes out_demoted.
+//   out_unplaced       input parts that got no sheet (host lays them outside). Includes
+//                      out_demoted.
 //   out_cancelled      1 if the solve was stopped early (np_cancel) — that snapshot is best-effort
-//   out_demoted        of out_unplaced, how many the solver HAD placed and the drop-invalid pass took
-//                      back off a sheet because they hung outside it or sat in a sheet hole
+//   out_demoted        of out_unplaced, how many the solver HAD placed and the drop-invalid pass
+//                      took back off a sheet because they hung outside it or sat in a sheet hole
 // Any out-param may be NULL. Returns 1 when the layout is CLEAN (no overlaps, in bounds, nothing
 // unplaced, not cancelled), else 0.
 // The relaxation solver optimises against a penetration-depth proxy over inscribed poles, not exact

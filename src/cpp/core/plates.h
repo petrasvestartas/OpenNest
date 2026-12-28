@@ -110,8 +110,8 @@ struct Plates {
 // tolerance  lengths of the model: what is flat, parallel or at a right angle
 // equal      plates whose thickness and outline differ by less are equal
 // turn       plates that are equal only when one of them is turned over are equal too
-// x, y, gap  the parts lie in rows from here to the right and down, long side along x, a new row for every thickness.
-//            A plate lies with its front up and its back on z = 0. The front is the larger one of the two main faces;
+// x, y, gap  the parts lie in rows from here to the right and down, long side along x, a new row
+//            for every thickness. A plate lies with its front up and its back on z = 0. The front is the larger one of the two main faces;
 //            when they are the same size, the one that comes first in the solid.
 Plates find_plates(
     const std::vector<PlateSolid>& solids,

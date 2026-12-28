@@ -18,7 +18,9 @@ import threading
 import time
 
 from shapely import affinity
-from shapely.geometry import LineString, Polygon, box
+from shapely.geometry import LineString
+from shapely.geometry import Polygon
+from shapely.geometry import box
 from shapely.ops import split
 
 sys.path.append(
@@ -140,10 +142,12 @@ def rings_in_rings(lib, seed):
     def array(kind, values):
         return (kind * len(values))(*values)
 
-    circle = lambda r, turn=1: [
-        (r * math.cos(turn * 2 * math.pi * k / 48), r * math.sin(turn * 2 * math.pi * k / 48))
-        for k in range(48)
-    ]
+    def circle(r, turn=1):
+        return [
+            (r * math.cos(turn * 2 * math.pi * k / 48), r * math.sin(turn * 2 * math.pi * k / 48))
+            for k in range(48)
+        ]
+
     kinds = [(140, 115), (108, 80), (74, 48), (20, None)] * 2
     outer, holes = [circle(a) for a, _ in kinds], [circle(b, -1) for _, b in kinds if b]
     n, flat = (
@@ -178,9 +182,11 @@ def rings_in_rings(lib, seed):
     if code or min(sheet) < 0:
         raise RuntimeError(f"code {code}, sheets {list(sheet)}")
 
-    lay = lambda ring, k: affinity.translate(
-        affinity.rotate(Polygon(ring), angle[k], origin=(0, 0), use_radians=True), tx[k], ty[k]
-    )
+    def lay(ring, k):
+        return affinity.translate(
+            affinity.rotate(Polygon(ring), angle[k], origin=(0, 0), use_radians=True), tx[k], ty[k]
+        )
+
     full = [lay(outer[k], k) for k in range(n)]
     hole = [lay(circle(b), k) if b else None for k, (_, b) in enumerate(kinds)]
     solid = [f.difference(h) if h else f for f, h in zip(full, hole)]

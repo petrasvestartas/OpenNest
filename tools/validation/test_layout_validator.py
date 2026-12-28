@@ -460,7 +460,8 @@ class CrossCheck(unittest.TestCase):
 
     def test_random_overlap_depth_without_clearance(self):
         """Clearance 0: overlap is decided by penetration; GEOS decides by erosion of both parts."""
-        from shapely.affinity import rotate, translate
+        from shapely.affinity import rotate
+        from shapely.affinity import translate
         from shapely.geometry import Polygon
 
         rng = random.Random(9)

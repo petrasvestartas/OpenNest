@@ -612,8 +612,8 @@ Job read_job(const Value& root) {
 //    R*m).
 // 2. The solver knows no distances. Parts grow by spacing / 2 and their holes shrink by it; sheets
 //    shrink by
-//    margin - spacing / 2 and their holes grow by it. Every offset goes a little further to the safe side, by `tol` for the
-//    chords of arcs and `eps` for step 3.
+//    margin - spacing / 2 and their holes grow by it. Every offset goes a little further to the
+//    safe side, by `tol` for the chords of arcs and `eps` for step 3.
 // 3. The solver rejects outlines that touch themselves in float32, and drops such a keep-out
 //    without a word. So every outline is simplified (at most `eps` off) and tested as the solver
 //    does it. When it still touches, `eps` is doubled, up to half the offset; then the job is

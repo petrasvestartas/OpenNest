@@ -242,7 +242,10 @@ def summary(rows):
 
     for name in dict.fromkeys(r["job"] for r in rows):
         own = [r for r in rows if r["job"] == name]
-        mid = lambda k, f: st.median(r[k][f] for r in own)
+
+        def mid(k, f):
+            return st.median(r[k][f] for r in own)
+
         gains[name] = st.median(r["rows"]["filled"] - r["equal"]["filled"] for r in own)
         # rows only where the search after Collision has not run anyway: else the plain layout
         # counts

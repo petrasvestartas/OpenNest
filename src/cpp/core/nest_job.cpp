@@ -601,8 +601,8 @@ NfpOptions NestJob::nfp_options(const on_nfp_settings& settings, bool wide, int 
         options.blocks = 2;
 
     // Denser at the same processor time with the gravity placement; box and squeeze lose on some
-    // jobs (branch research, src/cpp/nfp/RESEARCH_NOTES.md, "extendedSearch in the interfaces"). The
-    // engine leaves it out with a strict order.
+    // jobs (branch research, src/cpp/nfp/RESEARCH_NOTES.md, "extendedSearch in the interfaces").
+    // The engine leaves it out with a strict order.
     const bool gravity = std::clamp(settings.placement, 0, 3) == 1;
     options.extendedSearch = options.extendedSearch || (wide && gravity);
 
@@ -639,8 +639,8 @@ NfpParams NestJob::nfp_params_of(
     params.sheetSpacing = 0;
     params.maxSheets = 0;
 
-    // With exact outlines the tolerance only drops points closer than 1 % of it to a line. That is a
-    // fixed length, too much for parts drawn in metres.
+    // With exact outlines the tolerance only drops points closer than 1 % of it to a line. That is
+    // a fixed length, too much for parts drawn in metres.
     if (params.exactNfp)
         for (int g : run.order) {
             const Box box = box_of(groups[g].rings[0]);

@@ -60,10 +60,18 @@ class Options(C.Structure):
 
 
 def solve(lib, seed, work=0):
-    ints = lambda v: (C.c_int * max(1, len(v)))(*v)
-    dbl = lambda v: (C.c_double * max(1, len(v)))(*v)
-    size = lambda rings: ints([len(r) for r in rings])
-    xy = lambda rings: dbl([c for r in rings for p in r for c in p])
+    def ints(v):
+        return (C.c_int * max(1, len(v)))(*v)
+
+    def dbl(v):
+        return (C.c_double * max(1, len(v)))(*v)
+
+    def size(rings):
+        return ints([len(r) for r in rings])
+
+    def xy(rings):
+        return dbl([c for r in rings for p in r for c in p])
+
     n = sum(q for *_, q in PARTS)
     p = Params(
         placementType=1,
@@ -196,8 +204,13 @@ def many(lib, points, copies, work, seconds):
     """240 different parts, or few in many copies: (layout, whether the clock ended the search)."""
     parts = [blob(4 + k % 7, points + k) for k in range(240 // copies)]
     n = len(parts) * copies
-    ints = lambda v: (C.c_int * max(1, len(v)))(*v)
-    dbl = lambda v: (C.c_double * max(1, len(v)))(*v)
+
+    def ints(v):
+        return (C.c_int * max(1, len(v)))(*v)
+
+    def dbl(v):
+        return (C.c_double * max(1, len(v)))(*v)
+
     p = Params(
         placementType=1,
         rotations=4,

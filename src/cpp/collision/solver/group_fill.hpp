@@ -2,17 +2,25 @@
 //
 // When a few large parts hold most of the material, which of them share a sheet decides the number
 // of sheets. Here that is chosen first, then every sheet is filled.
-//   a. Plates: parts of at least 0.05 of a sheet, at most 24. Long parts: at least 0.33 of the longest side of a sheet.
+//   a. Plates: parts of at least 0.05 of a sheet, at most 24. Long parts: at least 0.33 of the
+//   longest side of a sheet.
 //      Small parts: the rest.
-//   b. For every kind of sheet, which plates fit together on one: singles, pairs, triples, four. A group is tested only
-//      when its smaller groups fit. The number of tests is limited, not the time, so the result can be repeated.
-//   c. The plates are divided into groups that fit, on the fewest sheets whose area holds all parts and 0.06 more
-//      (branch and bound). The splits that leave the widest free band are kept. If none holds all plates, the largest ones.
-//   d. Per sheet, tightest first: its plates, long parts and small parts up to 0.90 of the area in one search, then more
+//   b. For every kind of sheet, which plates fit together on one: singles, pairs, triples, four. A
+//   group is tested only
+//      when its smaller groups fit. The number of tests is limited, not the time, so the result can
+//      be repeated.
+//   c. The plates are divided into groups that fit, on the fewest sheets whose area holds all parts
+//   and 0.06 more
+//      (branch and bound). The splits that leave the widest free band are kept. If none holds all
+//      plates, the largest ones.
+//   d. Per sheet, tightest first: its plates, long parts and small parts up to 0.90 of the area in
+//   one search, then more
 //      small parts, at last what is left over, also into holes of parts.
-//   e. The rest goes to further sheets (fit 0). The emptiest sheet is packed once more into the smallest rectangle.
-//   f. The best splits run at once on n_threads threads, then fit 2 (fit 0 for sheets of several sizes) as a rival. Best:
-//      fewest parts left out, fewest sheets, least sheet area, least material on the emptiest sheet.
+//   e. The rest goes to further sheets (fit 0). The emptiest sheet is packed once more into the
+//   smallest rectangle. f. The best splits run at once on n_threads threads, then fit 2 (fit 0 for
+//   sheets of several sizes) as a rival. Best:
+//      fewest parts left out, fewest sheets, least sheet area, least material on the emptiest
+//      sheet.
 // A stop at any moment gives the best checked layout so far. The numbers above are the NP_FM3_
 // switches.
 #pragma once
@@ -476,7 +484,8 @@ inline uint64_t gf_hash(uint64_t seed, int type, const std::vector<usize>& ids) 
     return h;
 }
 
-// ---------------------------------------------------------------------------------------------- group tests
+// ----------------------------------------------------------------------------------------------
+// group tests
 // A sheet type and the plates on it, one bit for each entry of GfEnv::plates.
 typedef std::pair<int, uint32_t> GfGroupKey;
 
@@ -693,7 +702,8 @@ inline GfTests gf_group_tests(const GfEnv& env, int n_threads, uint64_t seed) {
     return GfGroupTesting(env, n_threads, seed).run();
 }
 
-// ---------------------------------------------------------------------------------------------- cover (B&B)
+// ----------------------------------------------------------------------------------------------
+// cover (B&B)
 inline int gf_lowest_bit(uint32_t mask) {
     int bit = 0;
 
@@ -1251,7 +1261,8 @@ inline int gf_missing(const std::vector<usize>& ids, const std::vector<GfPlaced>
     return missing;
 }
 
-// ---------------------------------------------------------------------------------------------- one chain
+// ----------------------------------------------------------------------------------------------
+// one chain
 // Fills the sheets of one partition, one after another.
 class GfChain {
     struct OpenSheet {
@@ -1864,7 +1875,8 @@ private:
     }
 };
 
-// ---------------------------------------------------------------------------------------------- portfolio
+// ----------------------------------------------------------------------------------------------
+// portfolio
 struct GfRank {
     int unplaced = 0;
     int sheets = 0;

@@ -11,11 +11,13 @@
 namespace constructive::detail {
 // Layouts in the order of the parts (Config::part_order): part after part, copies of one part
 // together.
-// loose:  a copy goes to the first sheet with room for it, so it may fill a gap on an earlier sheet.
+// loose:  a copy goes to the first sheet with room for it, so it may fill a gap on an earlier
+//         sheet.
 // strict: a copy goes to the sheet being filled. Without room there the parts of that sheet are
 // placed once more
-//         together with the copy, largest first; when that fails too the copy opens the next sheet, and no later
-//         copy goes back. A part that fits on no empty sheet is left out and closes none (all sheets are equal).
+//         together with the copy, largest first; when that fails too the copy opens the next sheet,
+//         and no later copy goes back. A part that fits on no empty sheet is left out and closes
+//         none (all sheets are equal).
 // The first two layouts take for every copy the orientation that ends nearest to the origin,
 // counted along x or along y. Every further one keeps the first copies of the best layout, up to a
 // random one, and continues with some orientations chosen at random.

@@ -13,11 +13,13 @@ import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+from fair_time import Clock
+from fair_time import load
 from shapely import affinity
-from shapely.geometry import LineString, Polygon, box
+from shapely.geometry import LineString
+from shapely.geometry import Polygon
+from shapely.geometry import box
 from shapely.ops import unary_union
-
-from fair_time import Clock, load
 from shares import mine
 
 lib = C.CDLL(sys.argv[1])
@@ -115,11 +117,14 @@ def tidy(
         work,
     )
     report = Report()
-    flat = lambda owners: (
-        ints([len(o) for o in owners]),
-        ints([len(r) for o in owners for r in o]),
-        dbls([v for o in owners for r in o for p in r for v in p]),
-    )
+
+    def flat(owners):
+        return (
+            ints([len(o) for o in owners]),
+            ints([len(r) for o in owners for r in o]),
+            dbls([v for o in owners for r in o for p in r for v in p]),
+        )
+
     code = lib.on_tidy_layout(
         len(groups),
         *flat(groups),
@@ -143,10 +148,12 @@ def tidy(
 def shape(rings, copy):
     _, _, mirrored, angle, tx, ty = copy
     s, c = math.sin(angle), math.cos(angle)
-    turn = lambda ring: [
-        (c * (-x if mirrored else x) - s * y + tx, s * (-x if mirrored else x) + c * y + ty)
-        for x, y in ring
-    ]
+
+    def turn(ring):
+        return [
+            (c * (-x if mirrored else x) - s * y + tx, s * (-x if mirrored else x) + c * y + ty)
+            for x, y in ring
+        ]
 
     return Polygon(turn(rings[0]), [turn(r) for r in rings[1:]])
 
@@ -431,9 +438,10 @@ def direct():
         [[rect(1000, 320)]],
     )
     copies = [(0, 0, 0, 0.0, 10.0, 10.0), (1, 0, 0, 0.0, 700.0, 60.0)]
-    inside = lambda out: Polygon(shape(groups[0], out[0]).exterior).contains(
-        shape(groups[1], out[1])
-    )
+
+    def inside(out):
+        return Polygon(shape(groups[0], out[0]).exterior).contains(shape(groups[1], out[1]))
+
     code, out, _ = tidy(groups, sheets, copies)
     filled = code > 0 and inside(out) and not problem(groups, sheets, copies, out)
     code, out, _ = tidy(groups, sheets, copies, solid=1)
@@ -487,9 +495,12 @@ class Job:
         out = []
 
         for g, s, a in zip(group[:n], sheet[:n], at[:n]):
-            turn = lambda ring: [
-                (a.m00 * x + a.m01 * y + a.tx, a.m10 * x + a.m11 * y + a.ty) for x, y in ring
-            ]
+
+            def turn(ring):
+                return [
+                    (a.m00 * x + a.m01 * y + a.tx, a.m10 * x + a.m11 * y + a.ty) for x, y in ring
+                ]
+
             rings = self.groups[g][0]
             out.append(
                 (
@@ -554,9 +565,9 @@ def jobs():
     )
     a, b = plain.polygons(), done.polygons()
     text = layout_problem(a, b, Polygon(sheet[0]))
-    lone = lambda polygons: (
-        12
-        - sum(
+
+    def lone(polygons):
+        return 12 - sum(
             any(
                 p is not q
                 and abs(p[2].union(q[2]).area - 40000) < 1
@@ -567,7 +578,7 @@ def jobs():
             for p in polygons
             if p[0] == 2
         )
-    )
+
     on = Polygon(sheet[0])
     check(
         not text and length_shared(b, on) >= length_shared(a, on) and lone(b) <= lone(a),
@@ -657,7 +668,10 @@ def free_places():
             >= 0
         )
         lib.on_nest_assemble(job.p)
-        read = lambda: [(g, s, p, a) for g, s, p, a in job.polygons()]
+
+        def read():
+            return [(g, s, p, a) for g, s, p, a in job.polygons()]
+
         a = read()
         settings = Tidy(C.sizeof(Tidy), 0, 1, mode, 0.0, 0.0, 0.0, 0.0)
         assert lib.on_nest_tidy(job.p, C.byref(settings), turns, None) >= 0
@@ -685,7 +699,8 @@ def free_places():
 
         return a, b, used, wrong
 
-    on = lambda parts: [p[1] for p in parts]
+    def on(parts):
+        return [p[1] for p in parts]
 
     # a free corner on the first sheet and one part alone on the second
     groups, copies = (
@@ -754,7 +769,10 @@ def free_places():
         [(0, 0, 0), (0, 400, 0), (0, 0, 300), (0, 800, 0), (0, 1500, 0)],
         2,
     )
-    length = lambda parts: max(p[2].bounds[2] for p in parts) - min(p[2].bounds[0] for p in parts)
+
+    def length(parts):
+        return max(p[2].bounds[2] for p in parts) - min(p[2].bounds[0] for p in parts)
+
     check(
         not wrong and length(b) < 1201,
         f"free places: the front part goes back, length {length(a):.0f} -> {length(b):.0f} {wrong}",
@@ -1156,7 +1174,10 @@ def blocks():
     )
 
     for unit, name in ((1.0, "mm"), (0.001, "m")):
-        scaled = lambda ring: [(x * unit, y * unit) for x, y in ring]
+
+        def scaled(ring):
+            return [(x * unit, y * unit) for x, y in ring]
+
         groups = [
             ([scaled(trap)], 10, 2),
             ([scaled([(0, 0), (200, 0), (100, 170)])], 8, 2),
@@ -1235,10 +1256,12 @@ def blocks():
 def thin_outlines():
     """NfpOptions.thinOutlines: circles and curves are searched with fewer points. The positions hold for the outlines as
     given: no overlap, nothing off the sheet, straight edges where they are, in millimetres and in metres."""
-    disc = lambda r, n=257: [
-        (r + r * math.cos(2 * math.pi * i / n), r + r * math.sin(2 * math.pi * i / n))
-        for i in range(n)
-    ]
+
+    def disc(r, n=257):
+        return [
+            (r + r * math.cos(2 * math.pi * i / n), r + r * math.sin(2 * math.pi * i / n))
+            for i in range(n)
+        ]
 
     def rounded(w, h, r, n=48):
         out = []
@@ -1400,12 +1423,15 @@ def arc(cx, cy, r, a0, a1, n=24):
 
 def exact_grids():
     """Parts that fill their sheet as a plain grid are all placed, in millimetres, metres and inches, with and without a distance."""
-    rounded = lambda w, h, r: (
-        arc(w - r, r, r, -90, 0, 48)
-        + arc(w - r, h - r, r, 0, 90, 48)
-        + arc(r, h - r, r, 90, 180, 48)
-        + arc(r, r, r, 180, 270, 48)
-    )
+
+    def rounded(w, h, r):
+        return (
+            arc(w - r, r, r, -90, 0, 48)
+            + arc(w - r, h - r, r, 0, 90, 48)
+            + arc(r, h - r, r, 90, 180, 48)
+            + arc(r, r, r, 180, 270, 48)
+        )
+
     half_round = (
         [(0.0, 0.0)] + arc(200, 100, 100, -90, 90, 48) + [(0.0, 200.0)]
     )  # reaches x = 300 at one point
@@ -1782,13 +1808,15 @@ def other_solvers(engines):
         print("skip  other solvers: no collision or constructive library given")
         return
 
-    arc = lambda cx, cy, r, a0: [
-        (
-            cx + r * math.cos(math.radians(a0 + 90 * i / 24)),
-            cy + r * math.sin(math.radians(a0 + 90 * i / 24)),
-        )
-        for i in range(25)
-    ]
+    def arc(cx, cy, r, a0):
+        return [
+            (
+                cx + r * math.cos(math.radians(a0 + 90 * i / 24)),
+                cy + r * math.sin(math.radians(a0 + 90 * i / 24)),
+            )
+            for i in range(25)
+        ]
+
     kinds = {
         "straight": rect(300, 200),
         "rounded": arc(260, 40, 40, -90)
@@ -1938,14 +1966,33 @@ def other_solvers(engines):
 
         return len(placed), off, over, [q[3] for q in placed]
 
-    exact = lambda job, rotations=4, seconds=0.0, seed=30: lib.on_nest_exact_fit(
-        job.p,
-        0,
-        C.byref(
-            Nfp(C.sizeof(Nfp), rotations, 1, seed, 10, 10, 20, 1, 1, 1, 1, 0, 0, 2, 0.0, 0.0, 360.0)
-        ),
-        D(seconds),
-    )
+    def exact(job, rotations=4, seconds=0.0, seed=30):
+        return lib.on_nest_exact_fit(
+            job.p,
+            0,
+            C.byref(
+                Nfp(
+                    C.sizeof(Nfp),
+                    rotations,
+                    1,
+                    seed,
+                    10,
+                    10,
+                    20,
+                    1,
+                    1,
+                    1,
+                    1,
+                    0,
+                    0,
+                    2,
+                    0.0,
+                    0.0,
+                    360.0,
+                )
+            ),
+            D(seconds),
+        )
 
     for solver in ("collision", "constructive"):
         off_sheet, missed = [], []
@@ -2055,20 +2102,26 @@ def other_solvers(engines):
 
     # The plug-ins always give a limit, 0.25 s at least: the plain grids are found within it,
     # whichever way the part is drawn.
-    corner = lambda cx, cy, a0: [
-        (
-            cx + 20 * math.cos(math.radians(a0 + 90 * i / 8)),
-            cy + 20 * math.sin(math.radians(a0 + 90 * i / 8)),
+    def corner(cx, cy, a0):
+        return [
+            (
+                cx + 20 * math.cos(math.radians(a0 + 90 * i / 8)),
+                cy + 20 * math.sin(math.radians(a0 + 90 * i / 8)),
+            )
+            for i in range(9)
+        ]
+
+    def coarse(w, h):
+        return (
+            corner(w - 20, 20, -90)
+            + corner(w - 20, h - 20, 0)
+            + corner(20, h - 20, 90)
+            + corner(20, 20, 180)
         )
-        for i in range(9)
-    ]
-    coarse = lambda w, h: (
-        corner(w - 20, 20, -90)
-        + corner(w - 20, h - 20, 0)
-        + corner(20, h - 20, 90)
-        + corner(20, 20, 180)
-    )
-    digits = lambda ring: [(round(x, 9), round(y, 9)) for x, y in ring]
+
+    def digits(ring):
+        return [(round(x, 9), round(y, 9)) for x, y in ring]
+
     missed, slowest = [], 0.0
 
     for kind, part in {
@@ -2143,11 +2196,14 @@ def long_parts():
     for name, (outlines, sheet, places) in jobs.items():
         groups, copies = [[o] for o in outlines], [(g, 0, 0, *at) for g, at in enumerate(places)]
         code, after, _ = tidy(groups, [[sheet]], copies)
-        deep = lambda layout: max(
-            a.buffer(-0.002).intersection(b.buffer(-0.002)).area
-            for i, a in enumerate(layout)
-            for b in layout[:i]
-        )
+
+        def deep(layout):
+            return max(
+                a.buffer(-0.002).intersection(b.buffer(-0.002)).area
+                for i, a in enumerate(layout)
+                for b in layout[:i]
+            )
+
         before, now = deep(shapes(groups, copies)), deep(shapes(groups, after))
         check(
             code >= 0 and before == 0 and now == 0,
@@ -2192,11 +2248,14 @@ def rotation_limits():
 def busy_computer():
     """The work ends the finish, not the clock: many at once on one core give the layout of one alone."""
     r = random.Random(4)
-    star = lambda n: [
-        (rad * math.cos(2 * math.pi * i / n), rad * math.sin(2 * math.pi * i / n))
-        for i in range(n)
-        for rad in [60 * r.uniform(0.6, 1.0)]
-    ]
+
+    def star(n):
+        return [
+            (rad * math.cos(2 * math.pi * i / n), rad * math.sin(2 * math.pi * i / n))
+            for i in range(n)
+            for rad in [60 * r.uniform(0.6, 1.0)]
+        ]
+
     groups, sheets = [[star(24)] for _ in range(12)], [[rect(1200, 1200)]]
     copies = [(k % 12, 0, 0, 0.0, 75 + 150.0 * (k % 8), 75 + 150.0 * (k // 8)) for k in range(64)]
     alone = tidy(groups, sheets, copies)
@@ -2225,10 +2284,16 @@ def round_parts():
     """Outlines with very many points: the finish ends in time, leaves round parts alone and still tidies the others."""
 
     for points in (500, 2000):
-        disc = lambda r, x=0.0, y=0.0: [
-            (x + r * math.cos(2 * math.pi * i / points), y + r * math.sin(2 * math.pi * i / points))
-            for i in range(points)
-        ]
+
+        def disc(r, x=0.0, y=0.0):
+            return [
+                (
+                    x + r * math.cos(2 * math.pi * i / points),
+                    y + r * math.sin(2 * math.pi * i / points),
+                )
+                for i in range(points)
+            ]
+
         groups = [
             [disc(80)],  # disc
             [disc(80), disc(48)[::-1]],  # ring
@@ -2449,7 +2514,9 @@ def edge_cases(units=(1.0, 0.001), pairs=((4, 0), (6, 0), (6, 1), (6, 2.9), (6, 
                 if u != 1.0 and (gap, edge) not in ((4, 0), (6, 2.9)):
                     continue
 
-                times = lambda rings: [[(x * u, y * u) for x, y in r] for r in rings]
+                def times(rings):
+                    return [[(x * u, y * u) for x, y in r] for r in rings]
+
                 yield (
                     f"{name}, gap {gap} edge {edge}, {'mm' if u == 1.0 else 'm'}",
                     times(sheet),
@@ -2462,7 +2529,10 @@ def edge_cases(units=(1.0, 0.001), pairs=((4, 0), (6, 0), (6, 1), (6, 2.9), (6, 
 
 def prepared(sheet, parts, gap, edge):
     """What a solver without distances of its own is given: parts grown by half the gap, the sheet drawn in by the edge distance."""
-    ring = lambda r: [tuple(p) for p in r.coords[:-1]]
+
+    def ring(r):
+        return [tuple(p) for p in r.coords[:-1]]
+
     grown = []
 
     for rings, n, k in parts:
@@ -2615,9 +2685,16 @@ def edge_faults(sheet, groups, before, after, gap, edge, u):
     distance between parts. Nothing may be worse than before the finish or than asked for."""
     on = Polygon(sheet[0], sheet[1:])
     old, new = [shape(groups[c[0]], c) for c in before], [shape(groups[c[0]], c) for c in after]
-    off = lambda shapes: max(p.area - p.intersection(on).area for p in shapes)
-    near = lambda shapes: min(p.distance(on.boundary) for p in shapes)
-    apart = lambda shapes: min(p.distance(q) for i, p in enumerate(shapes) for q in shapes[:i])
+
+    def off(shapes):
+        return max(p.area - p.intersection(on).area for p in shapes)
+
+    def near(shapes):
+        return min(p.distance(on.boundary) for p in shapes)
+
+    def apart(shapes):
+        return min(p.distance(q) for i, p in enumerate(shapes) for q in shapes[:i])
+
     text = []
 
     if off(new) > max(off(old), 0.0) + 1e-3 * u * u:
@@ -2954,13 +3031,17 @@ def part_holes():
     """Parts that fit into the holes of other parts go there, several to a hole, tightly: four frames with sixteen
     parts for their holes need one sheet. Through the engine as it is (no options, eight angles from the genes) and
     through the job as the plug-ins call it; with distance and without, round holes, several sizes, metres."""
-    circle = lambda r, cx, cy, n: [
-        (cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n))
-        for k in range(n)
-    ]
+
+    def circle(r, cx, cy, n):
+        return [
+            (cx + r * math.cos(2 * math.pi * k / n), cy + r * math.sin(2 * math.pi * k / n))
+            for k in range(n)
+        ]
 
     def cases(u):
-        S = lambda ring: [(x * u, y * u) for x, y in ring]
+        def S(ring):
+            return [(x * u, y * u) for x, y in ring]
+
         frame = [S(rect(480, 480)), S(rect(400, 400, 40, 40))]
 
         return {
@@ -3037,17 +3118,20 @@ def part_holes():
         for g, (rings, q) in enumerate(groups):
             for _ in range(q):
                 if sid[k] >= 0:
-                    turn = lambda ring: [
-                        (
-                            math.cos(math.radians(an[k])) * x
-                            - math.sin(math.radians(an[k])) * y
-                            + tx[k],
-                            math.sin(math.radians(an[k])) * x
-                            + math.cos(math.radians(an[k])) * y
-                            + ty[k],
-                        )
-                        for x, y in ring
-                    ]
+
+                    def turn(ring):
+                        return [
+                            (
+                                math.cos(math.radians(an[k])) * x
+                                - math.sin(math.radians(an[k])) * y
+                                + tx[k],
+                                math.sin(math.radians(an[k])) * x
+                                + math.cos(math.radians(an[k])) * y
+                                + ty[k],
+                            )
+                            for x, y in ring
+                        ]
+
                     out.append((g, sid[k], Polygon(turn(rings[0]), [turn(r) for r in rings[1:]])))
 
                 k += 1
@@ -3190,10 +3274,13 @@ def filled_holes():
 def empty_holes():
     """Parts on open ground go into the holes of other parts: four squares into a square hole that they fill exactly, a disc into a
     round one, a triangle into a slanted one it only fits turned. With distance and without. A part that may not turn stays outside."""
-    disc = lambda r, x, y, n: [
-        (x + r * math.cos(2 * math.pi * k / n), y + r * math.sin(2 * math.pi * k / n))
-        for k in range(n)
-    ]
+
+    def disc(r, x, y, n):
+        return [
+            (x + r * math.cos(2 * math.pi * k / n), y + r * math.sin(2 * math.pi * k / n))
+            for k in range(n)
+        ]
+
     r, wrong = random.Random(9), []
 
     for number in range(16):
@@ -3208,7 +3295,10 @@ def empty_holes():
             [disc(85, 0, 0, 40)],
             [[(0, 0), (130, 0), (0, 170)]],
         ]
-        at = lambda g, x, y: (g, 0, 0, 0.0, x + r.uniform(0, 6), y + r.uniform(0, 6))
+
+        def at(g, x, y):
+            return (g, 0, 0, 0.0, x + r.uniform(0, 6), y + r.uniform(0, 6))
+
         copies = (
             [at(0, 8, 8), at(1, 330, 8), at(2, 652, 8)]
             + [at(3, 30 + 110 * k, 420) for k in range(4)]

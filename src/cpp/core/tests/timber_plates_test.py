@@ -14,9 +14,13 @@ from pathlib import Path
 
 import sheet_groups_test as s
 import tidy_test as t
-from sheet_groups_test import Job, Settings
 from shapely.geometry import Polygon
-from tidy_test import P, check, lib, rect
+from sheet_groups_test import Job
+from sheet_groups_test import Settings
+from tidy_test import P
+from tidy_test import check
+from tidy_test import lib
+from tidy_test import rect
 
 ENGINES = (
     "np_nest np_cancel np_last_quality nc_solve nc_cancel nc_last_error np_poll_layout np_progress nc_poll np_nest_multi"

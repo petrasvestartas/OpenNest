@@ -93,8 +93,10 @@ std::vector<Vec> raw_offset(const std::vector<Vec>& p, double d, double excess) 
 }
 
 // Reduces the vertices of an outline that may only grow. Two moves, cheap ones first:
-//   fill      a vertex of an inner corner goes, when it lies at most the allowance below the line between its neighbours
-//   collapse  an edge between two outer corners goes: the edges beside it are extended until they meet
+//   fill      a vertex of an inner corner goes, when it lies at most the allowance below the line
+//             between its neighbours
+//   collapse  an edge between two outer corners goes: the edges beside it are extended until they
+//             meet
 class Reducer {
 public:
     Reducer(

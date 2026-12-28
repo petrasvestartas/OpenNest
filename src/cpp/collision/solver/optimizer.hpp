@@ -658,8 +658,8 @@ inline std::vector<PartKey> parts_contained_in(const Layout& layout, PartKey pk_
     return out;
 }
 
-// The parts with the largest hulls: those that hold the first share (percentile of the config) of the
-// hull area of all.
+// The parts with the largest hulls: those that hold the first share (percentile of the config) of
+// the hull area of all.
 inline std::vector<PartKey> large_parts(const StripProblem& problem, f32 share) {
     std::vector<std::pair<f32, usize>> hulls; // area, copies
     f32 total = 0.0f;
@@ -797,8 +797,10 @@ inline void perturb_layout(Relaxer& relaxer, const ExplorationConfig& config) {
 
 // ===================== conservative minimum strip width (sparrow PR #162) =====================
 // NP_MIN_WIDTH_STOP (0 = off): a width below which no layout can exist; the search stops there.
-//   1 = the larger of: total area / height; the narrowest width of any part with fixed angles that fits the height.
-//   2 = also parts with any angle: least width over 3600 angles, less diameter * step / 2, so that no angle between them
+//   1 = the larger of: total area / height; the narrowest width of any part with fixed angles that
+//   fits the height.
+//   2 = also parts with any angle: least width over 3600 angles, less diameter * step / 2, so that
+//   no angle between them
 //       is narrower.
 // Holes are ignored and 1e-4 taken off, so the bound is never too large.
 inline int g_min_width_stop = 0;

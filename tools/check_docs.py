@@ -25,13 +25,23 @@ import align_grasshopper  # noqa: E402
 import check_players  # noqa: E402
 import ghx_version  # noqa: E402
 import pack_grasshopper_examples  # noqa: E402
-from pack_examples import DATA, SLUGS  # noqa: E402
+from pack_examples import DATA  # noqa: E402
+from pack_examples import SLUGS  # noqa: E402
 
 DOCS = os.path.join(ROOT, "docs")
 errors = []
-rel = lambda p: os.path.relpath(p, ROOT)
-read = lambda p: open(p, "rb").read()
-unix = lambda b: b.replace(b"\r\n", b"\n")
+
+
+def rel(p):
+    return os.path.relpath(p, ROOT)
+
+
+def read(p):
+    return open(p, "rb").read()
+
+
+def unix(b):
+    return b.replace(b"\r\n", b"\n")
 
 
 def walk(top, *ext):
@@ -126,9 +136,9 @@ for f in walk(os.path.join(ROOT, "src", "api", "dotnet"), ".cs") + walk(
 
 for f in walk(files, ".ghx"):
     for o in (c for c in ET.parse(f).getroot().iter("chunk") if c.get("name") == "Object"):
-        get = lambda c, n: next(
-            (i.text for i in c.findall("./items/item") if i.get("name") == n), ""
-        )
+
+        def get(c, n):
+            return next((i.text for i in c.findall("./items/item") if i.get("name") == n), "")
 
         if get(o, "Lib") != "69663e7d-f412-4b90-ba83-520c906eaeec":
             continue

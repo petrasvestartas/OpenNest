@@ -199,7 +199,8 @@ inline std::vector<Piece> mergeConvex(
             if (ia == A.size() || ib == B.size())
                 continue;
 
-            // A: ... u v ...   B: ... v u ...   merged: A from v round to u, then B after u up to before v
+            // A: ... u v ...   B: ... v u ...   merged: A from v round to u, then B after u up to
+            //                  before v
             Piece merged;
             merged.reserve(A.size() + B.size() - 2);
 

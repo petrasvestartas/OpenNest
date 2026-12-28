@@ -692,7 +692,9 @@ def main():
         "--jobs", type=int, default=2, help="tests at a time, and compiler processes (default 2)"
     )
     a = ap.parse_args()
-    pick = lambda: [t for t in tests(a.full, a.base) if a.only in t[0]]
+
+    def pick():
+        return [t for t in tests(a.full, a.base) if a.only in t[0]]
 
     if a.list:
         print("\n".join(t[0] for t in pick()))

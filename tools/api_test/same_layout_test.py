@@ -23,7 +23,11 @@ import shutil
 import subprocess
 import sys
 
-from api_test import HERE, ROOT, build, dotnet, output
+from api_test import HERE
+from api_test import ROOT
+from api_test import build
+from api_test import dotnet
+from api_test import output
 
 PLATE = [[(0, 0), (300, 0), (300, 200), (0, 200)], [(50, 40), (250, 40), (250, 160), (50, 160)]]
 TRIANGLE, ELL = (
@@ -124,7 +128,10 @@ def jobs(compas):
 
 def words(job):
     """The job as numbers, for the C++ and C# programs."""
-    rings = lambda all: [len(all)] + [v for r in all for v in [len(r), *(c for p in r for c in p)]]
+
+    def rings(all):
+        return [len(all)] + [v for r in all for v in [len(r), *(c for p in r for c in p)]]
+
     s = job["set"]
     out = [
         job["solver"],

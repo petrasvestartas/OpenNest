@@ -17,9 +17,10 @@
 // The nearest next line first, then changes that shorten the way, until none is left:
 //   - a run of lines is cut the other way round, or at another time;
 //   - a closed line starts at another of its corners;
-//   - two lines that meet trade their second halves. In a connected drawing with 2k odd nodes the least number of lines
-//     is k, whichever nodes they join. A run of lines becomes a loop when its last end is connected with its first
-//     start, and every loop can be cut on the way past a node it has in common with another line.
+//   - two lines that meet trade their second halves. In a connected drawing with 2k odd nodes the
+//     least number of lines is k, whichever nodes they join. A run of lines becomes a loop when its
+//     last end is connected with its first start, and every loop can be cut on the way past a node
+//     it has in common with another line.
 // The number of lines and the length to cut never change, and what lies inside a part stays before
 // its border.
 namespace on_core {

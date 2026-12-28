@@ -14,16 +14,20 @@
 #include "clearance.h"
 
 // How it works, sheet by sheet, on a whole-number grid:
-//   1. Where the reference point of a part may lie is the sheet minus the no-fit polygons of all other parts. Its
-//      corners are the positions in which the part touches something. The no-fit polygons are built for the part drawn
-//      in by two grid units, so that a slot the part fits exactly keeps a width and is not lost.
-//   2. A corner is rated by the length the part shares there with other parts and with the sheet edge. The part moves
-//      to the best corner if that is more than it shares now, and is then seated: moved by the few grid units that
-//      bring its longest shared edges exactly onto their neighbours.
-//   3. Two loose copies of one part are also tried as one block: the two put together where they share most.
+//   1. Where the reference point of a part may lie is the sheet minus the no-fit polygons of all
+//      other parts. Its corners are the positions in which the part touches something. The no-fit
+//      polygons are built for the part drawn in by two grid units, so that a slot the part fits
+//      exactly keeps a width and is not lost.
+//   2. A corner is rated by the length the part shares there with other parts and with the sheet
+//      edge. The part moves to the best corner if that is more than it shares now, and is then
+//      seated: moved by the few grid units that bring its longest shared edges exactly onto their
+//      neighbours.
+//   3. Two loose copies of one part are also tried as one block: the two put together where they
+//      share most.
 // The box around the parts of a sheet is never left. Every accepted move raises the shared length,
 // so it ends.
-//   4. With TidySettings::fill, then: parts of the sheet with the largest rest go into free places of the others.
+//   4. With TidySettings::fill, then: parts of the sheet with the largest rest go into free places
+//      of the others.
 // Holes of parts come first: parts on open ground go into them where they fit, before 2 and after
 // every round, and what lies in a hole stays in holes, whatever it would share elsewhere. Open
 // ground is worth more.

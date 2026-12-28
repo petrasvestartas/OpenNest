@@ -7,12 +7,13 @@ import json
 import shutil
 import sys
 from itertools import combinations
-from pathlib import Path
 
-from shapely.geometry import LineString, Polygon
+from api_test import build
+from api_test import dotnet
+from api_test import output
+from shapely.geometry import LineString
+from shapely.geometry import Polygon
 from shapely.ops import unary_union
-
-from api_test import HERE, build, dotnet, output
 
 OFFCUT = Polygon([(100, 50), (500, 50), (500, 250), (250, 250), (250, 450), (100, 450)])
 SHEET = Polygon(
@@ -29,7 +30,10 @@ def ring(xy):
 
 def check(layout):
     faults = []
-    expect = lambda ok, text: ok or faults.append(text)
+
+    def expect(ok, text):
+        return ok or faults.append(text)
+
     sheets = [Polygon(ring(s[0]), [ring(h) for h in s[1:]]) for s in layout["sheets"]]
 
     if layout["counted"]:

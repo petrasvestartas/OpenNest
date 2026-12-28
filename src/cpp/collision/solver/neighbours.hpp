@@ -324,8 +324,10 @@ struct Neighbours {
     }
 
     // Lower bound of the weighted loss if the two collide, summed over pairs of circles.
-    //   * Largest circles: the depth R - d is at least (R^2 - d^2) / 2R, which needs no root and no division per pair.
-    //   * All others: at least epsilon^2 / (2 epsilon + d) times the smaller radius, with d = the diagonal of both boxes.
+    //   * Largest circles: the depth R - d is at least (R^2 - d^2) / 2R, which needs no root and no
+    //     division per pair.
+    //   * All others: at least epsilon^2 / (2 epsilon + d) times the smaller radius, with d = the
+    //     diagonal of both boxes.
     // `certain`: two of the largest circles overlap by more than any rounding.
     f32 lower_bound(
         const Detail& o,
@@ -515,8 +517,8 @@ struct Neighbours {
         }
     }
 
-    // The sum of the losses while a position is judged. `open`: lower bounds of the certain collisions
-    // whose loss is not known yet.
+    // The sum of the losses while a position is judged. `open`: lower bounds of the certain
+    // collisions whose loss is not known yet.
     struct Sum {
         const f32 bound;
         f32 known = 0.0f;

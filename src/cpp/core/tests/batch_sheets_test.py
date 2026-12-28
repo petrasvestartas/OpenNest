@@ -16,7 +16,10 @@ import sys
 import tempfile
 
 from shares import mine
-from solve_test import Job, load, options, rectangle
+from solve_test import Job
+from solve_test import load
+from solve_test import options
+from solve_test import rectangle
 
 NAMES = "OpenNest2", "Collision", "Constructive"
 EPS = 1e-4

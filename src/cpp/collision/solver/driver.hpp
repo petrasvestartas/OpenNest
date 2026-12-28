@@ -27,10 +27,11 @@ namespace nest_physics {
 // the threads that share the attempts are counted separately (worker_threads). A time budget never
 // repeats exactly: there one attempt per thread, so that a small computer still gets through its
 // rounds.
-//   STRIP_ATTEMPTS       strip runs of the normal mode: 12 gave no denser layouts with the same rounds, for twice the work
+//   STRIP_ATTEMPTS       strip runs of the normal mode: 12 gave no denser layouts with the same
+//                        rounds, for twice the work
 //   ROUND_ATTEMPTS       all others
-//   ONE_SHEET_ATTEMPTS   where they decide about a sheet: all parts could be on one, and the first pass has not put
-//                        them there (run_strip); the global bin pack (Fit 2)
+//   ONE_SHEET_ATTEMPTS   where they decide about a sheet: all parts could be on one, and the first
+//                        pass has not put them there (run_strip); the global bin pack (Fit 2)
 #ifdef OPENNEST_WEB
 inline constexpr unsigned STRIP_ATTEMPTS = 1, ROUND_ATTEMPTS = 1,
                           ONE_SHEET_ATTEMPTS = 1; // figures of the documentation
@@ -853,11 +854,14 @@ inline constexpr f32 PACKER_SLACK = 1e-3f;
 // and the two excursions differ ~7x in relative terms. The pair that does work (both --parts=12
 // --sheets=4 --seed=100):
 //     --scale=1     --shift=0.1005    -> excursion 0.545971   units = 0.0273% of the sheet span
-//                                        -> DEMOTED (demoted=1, unplaced=1, VERDICT: UNPLACED-SPILL)
+//                                        -> DEMOTED (demoted=1, unplaced=1, VERDICT:
+//                                        UNPLACED-SPILL)
 //     --scale=0.001 --shift=0.100223  -> excursion 0.000545965 units = 0.0273% of the sheet span
-//                                        -> KEPT (clean=1, out_of_bounds=0, demoted=0): it SHIPS hanging
-//                                           outside the sheet, and only np_bench's own measurement sees
-//                                           it ("VERDICT: OUT-OF-BOUNDS *** GATE DISAGREES ***")
+//                                        -> KEPT (clean=1, out_of_bounds=0, demoted=0): it SHIPS
+//                                        hanging
+//                                           outside the sheet, and only np_bench's own measurement
+//                                           sees it ("VERDICT: OUT-OF-BOUNDS *** GATE DISAGREES
+//                                           ***")
 // Same relative defect to three significant figures, opposite verdicts, and the floor is the only
 // difference between them. (Append --dropinvalid=0 to the first command to read its excursion: the
 // demotion removes the part before the harness can measure it.) The analytic width of that blind
@@ -873,23 +877,25 @@ inline constexpr f32 PACKER_SLACK = 1e-3f;
 // the floor rather than claiming invariance.
 //
 // AUDIT of the other absolute epsilons, since this class of bug hides in all of them:
-//   * real_overlap's OVERLAP_EPS_FRAC (capi) shrinks each polygon by a fraction of ITS OWN size — that
-//     part was always relative, but the SHRINK ITSELF was wrong: it scaled toward the area centroid,
-//     which is not an erosion for a concave part (a U/C centroid is outside the material). Replaced with
-//     a genuine miter inward offset, verified to be a subset. Scale-relative and now also shape-correct.
+//   * real_overlap's OVERLAP_EPS_FRAC (capi) shrinks each polygon by a fraction of ITS OWN size —
+//     that part was always relative, but the SHRINK ITSELF was wrong: it scaled toward the area
+//     centroid, which is not an erosion for a concave part (a U/C centroid is outside the
+//     material). Replaced with a genuine miter inward offset, verified to be a subset.
+//     Scale-relative and now also shape-correct.
 //   * the 1e-3f slacks in compact_left (above), greedy_fill's keep test, fill_cavities,
-//     precompute_hole_pairs and fill_sheet_gaps are all PERMISSIVE — they only widen what a pass will
-//     ADMIT, and every admitted candidate is then exactly re-verified (brute_overlap) before it commits.
-//     They can make the packer slightly more generous at small model scale; they cannot ship overlapping
-//     or escaped geometry, because this tolerance guards the exit.
-//   * greedy_fill's out.inf test (1e-2f) IS scale-blind, but it feeds only out.ok -> the multi-start
-//     score, i.e. which candidate layout is preferred. Anything it waves through still meets
-//     drop_invalid_placements, which now uses THIS tolerance and is strictly tighter at metre scale. Left
-//     absolute deliberately: changing it perturbs multi-start selection and would move layouts that are
-//     required to stay byte-identical.
-//   * dims_uniform's 1e-4f only decides whether sheets count as interchangeable for renumbering — and
-//     size alone was NOT a sufficient test, see sheets_interchangeable() in the capi: keep-out holes are
-//     indexed by sheet id, so identically-sized sheets with different holes are not interchangeable.
+//     precompute_hole_pairs and fill_sheet_gaps are all PERMISSIVE — they only widen what a pass
+//     will ADMIT, and every admitted candidate is then exactly re-verified (brute_overlap) before
+//     it commits. They can make the packer slightly more generous at small model scale; they cannot
+//     ship overlapping or escaped geometry, because this tolerance guards the exit.
+//   * greedy_fill's out.inf test (1e-2f) IS scale-blind, but it feeds only out.ok -> the
+//     multi-start score, i.e. which candidate layout is preferred. Anything it waves through still
+//     meets drop_invalid_placements, which now uses THIS tolerance and is strictly tighter at metre
+//     scale. Left absolute deliberately: changing it perturbs multi-start selection and would move
+//     layouts that are required to stay byte-identical.
+//   * dims_uniform's 1e-4f only decides whether sheets count as interchangeable for renumbering —
+//     and size alone was NOT a sufficient test, see sheets_interchangeable() in the capi: keep-out
+//     holes are indexed by sheet id, so identically-sized sheets with different holes are not
+//     interchangeable.
 inline f32 bounds_tol(f32 sheet_w, f32 sheet_h, f32 part_diag) {
     f32 ref = sheet_w + sheet_h;
 
@@ -1753,34 +1759,42 @@ inline Sheets greedy_fill(
         .run();
 }
 
-// ===== E1: fit_mode 1 with part PRIORITIES (np_nest_prio) - ONE sheet, MANDATORY parts first, then AREA =====
+// ===== E1: fit_mode 1 with part PRIORITIES (np_nest_prio) - ONE sheet, MANDATORY parts first, then
+// AREA =====
 // greedy_fill's one-sheet run keeps whatever the narrowest strip leaves inside x <= sheet_w, so a
 // big part that happens to sit across the cut is dropped while smaller ones stay (the COUNT
 // objective). Here:
-//   attempt 0  = EXACTLY the plain fit-1 run (greedy_fill's sheet 0: 65% of the budget, 3 warm-restart passes,
-//                same seed, same LBF), so a priority run that drops nothing equals the plain call. Only the
-//                choice of layout to cut differs: run_strip returns the feasible layout whose CUT ranks best
-//                (cut_better: fewest mandatory parts lost, then most kept area, then narrowest); when the strip
-//                fits the sheet that is the plain run's own layout.
-//   drop policy = if attempt 0 does not keep everything offered, BISECTION over d = how many of the NORMAL
-//                parts, sorted by area ascending, are dropped (a mandatory part is never dropped). The first
-//                retry drops the smaller half; a retry that keeps every part it was offered is FEASIBLE and
-//                the next one re-adds half of the dropped ones (smaller d), an infeasible one drops half of
-//                what remains (larger d). Each retry runs:
-//                  cold  a fresh LBF of the reduced set with the plain run's seed and g_prio_retry_frac x the
-//                        plain run's budget (default 1.0 => exactly the plain call on that reduced set), then,
-//                        only if cold did not keep everything,
-//                  warm  the best-ranked earlier layout whose offered set contains the reduced set, minus the
-//                        parts not offered now, on a strip fitted to them (if those already lie inside the
-//                        sheet that IS the answer, no run), same budget; the better of the two counts.
-//                A d whose whole offered area cannot beat the best cut that already holds every mandatory part
-//                is skipped as if feasible (only smaller d can win). At most g_prio_max_retries retries.
-//   insertion  = finally, if the best layout holds every mandatory part but not every normal one, it is frozen
-//                as sheet keep-outs and the normal parts it lacks are strip-packed into the free space (one
-//                run, retry budget), then every part still missing alone (largest first, quarter budget,
-//                re-frozen after each success); those inside the sheet are added (each run counts as a retry;
-//                off when g_prio_max_retries == 0). The joint pack can fail with parts that fit once the big
-//                parts stay put, which is what this recovers.
+//   attempt 0  = EXACTLY the plain fit-1 run (greedy_fill's sheet 0: 65% of the budget, 3
+//              warm-restart passes,
+//                same seed, same LBF), so a priority run that drops nothing equals the plain call.
+//                Only the choice of layout to cut differs: run_strip returns the feasible layout
+//                whose CUT ranks best (cut_better: fewest mandatory parts lost, then most kept
+//                area, then narrowest); when the strip fits the sheet that is the plain run's own
+//                layout.
+//   drop policy = if attempt 0 does not keep everything offered, BISECTION over d = how many of the
+//   NORMAL
+//                parts, sorted by area ascending, are dropped (a mandatory part is never dropped).
+//                The first retry drops the smaller half; a retry that keeps every part it was
+//                offered is FEASIBLE and the next one re-adds half of the dropped ones (smaller d),
+//                an infeasible one drops half of what remains (larger d). Each retry runs:
+//                  cold  a fresh LBF of the reduced set with the plain run's seed and
+//                        g_prio_retry_frac x the plain run's budget (default 1.0 => exactly the
+//                        plain call on that reduced set), then, only if cold did not keep
+//                        everything,
+//                  warm  the best-ranked earlier layout whose offered set contains the reduced set,
+//                        minus the parts not offered now, on a strip fitted to them (if those
+//                        already lie inside the sheet that IS the answer, no run), same budget; the
+//                        better of the two counts.
+//                A d whose whole offered area cannot beat the best cut that already holds every
+//                mandatory part is skipped as if feasible (only smaller d can win). At most
+//                g_prio_max_retries retries.
+//   insertion  = finally, if the best layout holds every mandatory part but not every normal one,
+//              it is frozen
+//                as sheet keep-outs and the normal parts it lacks are strip-packed into the free
+//                space (one run, retry budget), then every part still missing alone (largest first,
+//                quarter budget, re-frozen after each success); those inside the sheet are added (each run counts as a retry;
+//                off when g_prio_max_retries == 0). The joint pack can fail with parts that fit
+//                once the big parts stay put, which is what this recovers.
 // The best cut over every run (all mandatory parts first, then the largest area) is emitted and
 // verified exactly like greedy_fill. Only np_nest_prio (fit 1) calls this; without it nothing here
 // runs. NP_PRIO_RETRY_BUDGET (fraction, default 1.0) / NP_PRIO_MAX_RETRIES (default 6) are read by
@@ -2167,7 +2181,8 @@ private:
         return run;
     }
 
-    // ---- insertion: missing normal parts between the parts of the best layout, which stay put ----
+    // ---- insertion: missing normal parts between the parts of the best layout, which stay put
+    // ----
 
     std::vector<usize> missing_normals() const {
         std::vector<char> kept(parts.size(), 0);

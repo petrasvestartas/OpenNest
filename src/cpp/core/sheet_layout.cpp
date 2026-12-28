@@ -690,7 +690,8 @@ private:
         source.row_end.assign(source.row.back() + 1, right);
     }
 
-    // First the copies that will likely be used, together for every source, then the others in turn.
+    // First the copies that will likely be used, together for every source, then the others in
+    // turn.
     std::vector<Copy> order_of_copies() const {
         std::vector<Copy> order;
         std::vector<int> next; // the sheets that are there already count

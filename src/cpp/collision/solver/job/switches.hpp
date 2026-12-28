@@ -132,7 +132,8 @@ inline void read_pass_switches(const NpParams& params, bool legacy) {
 #endif
 }
 
-// Retries of the priority search (prio_fill_one): the budget of each as a share of the plain run, and how many.
+// Retries of the priority search (prio_fill_one): the budget of each as a share of the plain run,
+// and how many.
 inline void read_priority_switches() {
     g_prio_retry_frac = 1.0;
 

@@ -738,9 +738,9 @@ NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOption
     return cfg;
 }
 
-// Limits for the heavy loops of one search (no-fit polygons, placements, compaction): with them a time limit or
-// nfp_cancel() holds inside a generation too. Between generations alone the first one, with many vertices and exact
-// polygons, took more than ten times a limit of 5 s.
+// Limits for the heavy loops of one search (no-fit polygons, placements, compaction): with them a
+// time limit or nfp_cancel() holds inside a generation too. Between generations alone the first
+// one, with many vertices and exact polygons, took more than ten times a limit of 5 s.
 struct SearchLimits {
     explicit SearchLimits(double seconds) {
         NfpWorker::Abort =
@@ -778,8 +778,9 @@ struct SearchLimits {
     SearchLimits& operator=(const SearchLimits&) = delete;
 };
 
-// Generations without a better layout after which a search ends, 0 = never (NfpParams::stagnationGens). With a time
-// limit 30 by default: the time of a solve is then the time until it finds nothing better, and not the whole limit.
+// Generations without a better layout after which a search ends, 0 = never
+// (NfpParams::stagnationGens). With a time limit 30 by default: the time of a solve is then the
+// time until it finds nothing better, and not the whole limit.
 int patienceOf(const NfpParams* params) {
     if (params->stagnationGens == 0)
         return params->timeBudgetSecs > 0 ? 30 : 0;
@@ -843,8 +844,8 @@ struct SearchProfile {
     }
 };
 
-// Mode 2: independent parallel seeds, the best one is kept. The seed loops obey the time limit and nfp_cancel(), and end
-// when nothing improves.
+// Mode 2: independent parallel seeds, the best one is kept. The seed loops obey the time limit and
+// nfp_cancel(), and end when nothing improves.
 int searchSeeds(
     const NestingContext& ctx,
     const std::vector<int>& instancePart,
@@ -892,8 +893,9 @@ void searchGenerations(
     long population,
     long generations
 ) {
-    // Mode 1 places the candidates of a generation side by side on the shared cache. The result is that of one after
-    // the other (the environment variable is for checking this); workers with a cache each were measured slower.
+    // Mode 1 places the candidates of a generation side by side on the shared cache. The result is
+    // that of one after the other (the environment variable is for checking this); workers with a
+    // cache each were measured slower.
     const bool whole =
         params->mode == 1 && params->useParallel != 0 && std::getenv("NFP_FORCE_SERIAL") == nullptr;
     // steps of a generation
@@ -946,8 +948,8 @@ void searchGenerations(
 
 } // namespace
 
-// One search with the job as it is: rectangles alone go to the rectangle packer, everything else to the genetic
-// search. Returns the number of placed copies.
+// One search with the job as it is: rectangles alone go to the rectangle packer, everything else to
+// the genetic search. Returns the number of placed copies.
 int search(
     const Job& job,
     const NfpParams* params,

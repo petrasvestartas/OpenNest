@@ -13,7 +13,7 @@ import os
 import time
 from pathlib import Path
 
-I, D, P = C.c_int, C.c_double, C.c_void_p
+I, D, P = C.c_int, C.c_double, C.c_void_p  # noqa: E741
 OPENNEST2, COLLISION, CONSTRUCTIVE = SOLVERS = ("opennest2", "collision", "constructive")
 LIBRARIES = {"nfp": "nfp_nest", "physics": "nest_physics", "constructive": "nest_constructive"}
 NEEDS = {OPENNEST2: ("nfp",), COLLISION: ("nfp", "physics"), CONSTRUCTIVE: ("nfp", "constructive")}

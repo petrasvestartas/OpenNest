@@ -15,13 +15,13 @@ import sys
 import threading
 import time
 
-from shapely.geometry import Point, Polygon
+from shapely.geometry import Point
+from shapely.geometry import Polygon
 from shapely.ops import unary_union
-
 from shares import mine
 
 core, constructive, physics = (C.CDLL(p) for p in sys.argv[1:4])
-D, I, P = C.c_double, C.c_int, C.c_void_p
+D, I, P = C.c_double, C.c_int, C.c_void_p  # noqa: E741
 core.on_nest_create.restype = P
 core.on_nest_error.restype = C.c_char_p
 constructive.nc_last_error.restype = C.c_char_p
@@ -311,9 +311,10 @@ def nest(solver, sheets, parts, margin=0.0, spacing=0.0, work=None, tolerance=TO
     placed = []
 
     for g, s, m in zip(group, sheet, at):
-        move = lambda r: [
-            (m.m00 * x + m.m01 * y + m.tx, m.m10 * x + m.m11 * y + m.ty) for x, y in r
-        ]
+
+        def move(r):
+            return [(m.m00 * x + m.m01 * y + m.tx, m.m10 * x + m.m11 * y + m.ty) for x, y in r]
+
         placed.append(
             (
                 g,

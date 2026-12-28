@@ -4,7 +4,8 @@
 // point.
 //
 // Conventions
-//   * Plain arrays only. Points are interleaved x,y (or x,y,z where stated). Rings are closed implicitly:
+//   * Plain arrays only. Points are interleaved x,y (or x,y,z where stated). Rings are closed
+//     implicitly:
 //     do not repeat the first vertex at the end.
 //   * Results of unknown size go into caller buffers. The return value is the count written, or the
 //     NEGATED required count when the buffer is too small (call again with a bigger one).
@@ -409,7 +410,8 @@ ON_API int on_pack_boxes(
 // A job holds the sheets and parts of one nest in world coordinates and hands back world
 // transforms.
 //   NFP engine:          add sheets and groups, on_nest_solve_nfp, read the result.
-//   Collision engine:    on_nest_flatten, np_nest, on_nest_set_result for every batch, on_nest_assemble.
+//   Collision engine:    on_nest_flatten, np_nest, on_nest_set_result for every batch,
+//                        on_nest_assemble.
 //   Constructive engine: on_nest_constructive, nc_solve, on_nest_place_constructive.
 //   All of them, with every step around the engine: on_nest_solve.
 // Rings are handed over as they are: xyz, closing point included. Only on_nest_stop,
@@ -1051,10 +1053,13 @@ typedef struct on_cut_report {
 // 1/10000 of the middle part size (bounding-box diagonal), at least 0.00003 units, at most 1/500 of
 // that size.
 //   sizes, xy   points per polyline, and all points one after the other
-//   kinds       0 closed part outline or hole, 1 open line, 2 sheet outline: only used to leave out what lies on it,
-//               3 sheet outline: only tells which sheet a part is on, every part is cut all around. Null: all 0
-//   sheets      sheet number per polyline, 0 or more; lines of different sheets are never joined. Null: a polyline
-//               belongs to the sheet outline (kind 2 or 3, counted without those inside another) around its middle
+//   kinds       0 closed part outline or hole, 1 open line, 2 sheet outline: only used to leave out
+//               what lies on it,
+//               3 sheet outline: only tells which sheet a part is on, every part is cut all around.
+//               Null: all 0
+//   sheets      sheet number per polyline, 0 or more; lines of different sheets are never joined.
+//               Null: a polyline belongs to the sheet outline (kind 2 or 3, counted without those
+//               inside another) around its middle
 //   order       1: short moves between the lines. 0: as the parts were given. In both cases sheet
 //               after sheet, and everything inside a closed part before its border
 // Line k has out_sizes[k] points. out_points holds their positions in the input, so that the caller
@@ -1097,8 +1102,10 @@ typedef struct on_label {
 // Finds the place for a name or number on every part, before or after nesting: inside the material,
 // a quarter of the text height clear of edges and holes, as drawn where that fits (dx = 1) and
 // otherwise turned. The text is as high as wanted or smaller where the part needs it.
-//   line_counts, sizes, xy   polylines per part, points per polyline, all points one after the other
-//   kinds         0 outline or hole, 1 line to keep clear of where there is room, for example an engraving. Null: all 0
+//   line_counts, sizes, xy   polylines per part, points per polyline, all points one after the
+//                            other
+//   kinds         0 outline or hole, 1 line to keep clear of where there is room, for example an
+//                 engraving. Null: all 0
 //   text_boxes    width and height of every part's text when it is 1 high. No width = no label
 //   height        wanted text height. 0 or less: 0.12 x the square root of the middle part area
 //   min_height    smaller labels get state 0. 0 or less: a quarter of the wanted height
@@ -1158,11 +1165,13 @@ ON_API int on_sheets_of_rings(
 );
 
 // Numbers about a finished layout of any solver.
-//   parts   every placed or left-out copy where it lies now: outlines and holes per copy, points per polyline, all points
-//           x,y. part_sheets: its sheet, below 0 = left out. Null: the sheet around its middle, or left out
+//   parts   every placed or left-out copy where it lies now: outlines and holes per copy, points
+//           per polyline, all points x,y. part_sheets: its sheet, below 0 = left out. Null: the
+//           sheet around its middle, or left out
 //   sheets  outlines and holes per sheet
-//   cuts    the lines to cut, open or closed (first point again at the end). They count on the sheet around their middle.
-//           cut_count below 0: the outlines and holes of the placed parts, one start each
+//   cuts    the lines to cut, open or closed (first point again at the end). They count on the
+//           sheet around their middle. cut_count below 0: the outlines and holes of the placed
+//           parts, one start each
 // out receives one report per sheet; out_sheets (may be null) the sheet of every copy, -1 = left
 // out; total (may be null) the sum over the sheets that hold parts, with the largest of their empty
 // rectangles and without width and height. The empty rectangle never reaches into a part. It is the
@@ -1192,7 +1201,8 @@ ON_API int on_nest_report(
 //   smallest   a narrower rest is waste. 0 = a tenth of the short side of the sheet
 //   gap        distance between the last part and the cut
 //   out_sizes  per sheet: points of its rest, 0 = nothing to keep, or no part on the sheet
-//   out_xy     the outlines after each other, counter-clockwise, closed implicitly. A hole of the sheet is never in a rest
+//   out_xy     the outlines after each other, counter-clockwise, closed implicitly. A hole of the
+//              sheet is never in a rest
 // Returns the number of points, negated when max_out is too small.
 ON_API int on_sheet_rest(
     int part_count,
@@ -1212,9 +1222,11 @@ ON_API int on_sheet_rest(
 );
 
 // The same as text, UTF-8 without a closing zero.
-//   kind         0 lines to read, 1 the same without the list of parts, 2 CSV: a table of the sheets that hold parts, an
-//                empty line, a table with the copies of every part per sheet. Comma between columns, point in numbers
-//   sheets       from on_nest_report; part_sheets its out_sheets; part_groups the part every copy belongs to
+//   kind         0 lines to read, 1 the same without the list of parts, 2 CSV: a table of the
+//                sheets that hold parts, an empty line, a table with the copies of every part per
+//                sheet. Comma between columns, point in numbers
+//   sheets       from on_nest_report; part_sheets its out_sheets; part_groups the part every copy
+//                belongs to
 //   names        one per group, each closed by a zero
 //   first_sheet  number of the first sheet, 0 or 1
 // Returns the length in bytes, negated when max_out is too small.
@@ -1239,12 +1251,15 @@ typedef struct on_plates on_plates;
 // Lays flat plates down: front and back, thickness, outline with holes, equal plates, groups of one
 // thickness.
 //   solids   faces per solid. face_planar per face 1 = flat, 0 = curved
-//   loops    per face, points per loop (closed without a last point), all points x,y,z after each other. Two faces with
-//            a common edge need the same points on it
-//   normals  points on the face with their normal to the outside, per face: 1 for a flat one, some for a curved one
-//   kinds    one per solid: plates of different kinds are never equal, for example because they carry other engravings.
+//   loops    per face, points per loop (closed without a last point), all points x,y,z after each
+//            other. Two faces with a common edge need the same points on it
+//   normals  points on the face with their normal to the outside, per face: 1 for a flat one, some
+//            for a curved one
+//   kinds    one per solid: plates of different kinds are never equal, for example because they
+//            carry other engravings.
 //            Null = all of one kind
-//   tolerance  length for flat, parallel and at a right angle; equal: plates that differ by less are equal
+//   tolerance  length for flat, parallel and at a right angle; equal: plates that differ by less
+//              are equal
 //   turn     1 = plates that are equal only when one is turned over are equal too
 //   x, y, gap  the parts lie in rows from here to the right and down, a new row for every thickness
 // Null when the input is wrong. Free the result with on_plates_destroy.
@@ -1272,8 +1287,9 @@ ON_API void on_plates_destroy(on_plates* plates);
 ON_API int on_plates_counts(const on_plates* plates, int* out4);
 
 // Per solid:
-//   out_state      0 plate; 1 plate with slanted or rounded edges, the outline is the larger one; no plate: 2 nothing flat to
-//                  lie on, 3 not flat, 4 pocket or step, 5 hole or groove in its edge, 6 thicker than wide
+//   out_state      0 plate; 1 plate with slanted or rounded edges, the outline is the larger one;
+//                  no plate: 2 nothing flat to lie on, 3 not flat, 4 pocket or step, 5 hole or
+//                  groove in its edge, 6 thicker than wide
 //   out_part       the part it is a copy of, -1 = no plate
 //   out_thickness  0 = no plate
 //   out_moves      4 x 4, row by row: from the model to where the part lies, back on z = 0
@@ -1398,11 +1414,15 @@ typedef struct on_drawing on_drawing;
 // Joins loose lines and arcs to closed outlines, removes double ones, closes small gaps, sorts
 // outlines, holes and engravings.
 //   kinds    per piece: 0 = line, 1 = arc or circle, 2 = other curve
-//   closed   per piece: pieces with the same number, one after the other, are one closed curve; -1 = loose
-//   sizes    points per piece, along it: 2 for a line, for the others so many that the chords stay well inside the tolerance.
-//            An arc has its middle in the middle. xy: all points after each other
-//   tolerance  ends this close are together, lines this close are the same; gap: ends not farther apart are joined
-//   keep_notes 0 = paper frames with their title block, pointer lines and centre marks get roles of their own; 1 = they are sorted
+//   closed   per piece: pieces with the same number, one after the other, are one closed curve; -1
+//            = loose
+//   sizes    points per piece, along it: 2 for a line, for the others so many that the chords stay
+//            well inside the tolerance. An arc has its middle in the middle. xy: all points after
+//            each other
+//   tolerance  ends this close are together, lines this close are the same; gap: ends not farther
+//              apart are joined
+//   keep_notes 0 = paper frames with their title block, pointer lines and centre marks get roles of
+//   their own; 1 = they are sorted
 //            as outlines and engravings like everything else
 // Null when the input is wrong. Free the result with on_drawing_destroy.
 ON_API on_drawing* on_drawing_create(
@@ -1419,16 +1439,21 @@ ON_API void on_drawing_destroy(on_drawing* drawing);
 
 // Counts: chains, pieces of all chains, marks.
 ON_API int on_drawing_counts(const on_drawing* drawing, int* out3);
-// Per chain:  out_roles     0 outline, 1 hole, 2 engraving, 3 open and in no outline, 4 crosses itself,
+// Per chain:  out_roles     0 outline, 1 hole, 2 engraving, 3 open and in no outline, 4 crosses
+//             itself,
 //                           5 frame or title block of the paper, 6 pointer line or centre mark
-//             out_outlines  the outline it belongs to, as number of its chain, -1 = none; out_sizes: pieces
+//             out_outlines  the outline it belongs to, as number of its chain, -1 = none;
+//                           out_sizes: pieces
 // Per piece:  out_kinds     as kinds, plus 4 when it runs the other way round
-//                           and plus 8 when it was made longer, shorter or was divided: a line or an arc
+//                           and plus 8 when it was made longer, shorter or was divided: a line or
+//                           an arc
 //             out_sources   the piece it comes from, -1 = a line that closes a gap
 //             out_xy6       start, middle and end in the direction of the chain
-// Per mark:   out_marks     0 double, 1 overlap merged, 2 gap closed, 3 open end, 4 crossing, 5 more than two lines at a point,
+// Per mark:   out_marks     0 double, 1 overlap merged, 2 gap closed, 3 open end, 4 crossing, 5
+//             more than two lines at a point,
 //                           6 one rectangle holds everything, with parts in holes of it: the paper?
-//                           7 corner of a frame that was left out, 8 dashed outline, see on_drawing_dashes
+//                           7 corner of a frame that was left out, 8 dashed outline, see
+//                           on_drawing_dashes
 //             out_places    x, y
 ON_API int on_drawing_result(
     const on_drawing* drawing,
@@ -1474,12 +1499,14 @@ typedef struct on_tidy_report {
 // sheets and used length stay. The same input gives the same output. It ends by a count of its
 // work, not by the clock; with settings->work above the default, after a second at the latest.
 // Round parts and fine curves stay as they are.
-//   groups   parts as drawn: rings per group (outer first, then holes), points per ring, all points x,y.
-//            group_rotations: N > 0 = a copy may only turn by steps of 360 / N degrees, 0 = any angle. Null: all 0
+//   groups   parts as drawn: rings per group (outer first, then holes), points per ring, all points
+//            x,y.
+//            group_rotations: N > 0 = a copy may only turn by steps of 360 / N degrees, 0 = any
+//            angle. Null: all 0
 //   sheets   rings per sheet (outer first, then holes), in the coordinates the copies are placed in
-//   copies   group, sheet (below 0 = not placed, left alone) and mirrored (null: none) of every copy. A copy lies at
-//            x' = R(angle) * (mirrored ? (-x, y) : (x, y)) + (tx, ty), angle in radians. angle, tx and ty are read
-//            and, for copies that move, written.
+//   copies   group, sheet (below 0 = not placed, left alone) and mirrored (null: none) of every
+//            copy. A copy lies at x' = R(angle) * (mirrored ? (-x, y) : (x, y)) + (tx, ty), angle
+//            in radians. angle, tx and ty are read and, for copies that move, written.
 // Parts that touch may overlap by rounding, by less than a millionth of the size of the sheet.
 // Returns the number of copies moved.
 ON_API int on_tidy_layout(
@@ -1624,17 +1651,21 @@ typedef struct on_unroll_face {
 // Lays faces flat without stretching: planes, cylinders, cones and tangent surfaces exactly, to the
 // tolerance. Faces that bend in two directions are refused, with the measured numbers in
 // on_unroll_face.
-//   faces    degrees and counts: 2 numbers per face, in u and in v. Degree 0 = a planar face without a surface (a face of a
-//            mesh): its loop points are x, y, z. Otherwise a rational B-spline surface: knots in u, then in v (count + degree
+//   faces    degrees and counts: 2 numbers per face, in u and in v. Degree 0 = a planar face
+//            without a surface (a face of a mesh): its loop points are x, y, z. Otherwise a
+//            rational B-spline surface: knots in u, then in v (count + degree
 //            + 1 each, need not be clamped), then count_u * count_v control points x, y, z, w with index i * count_v + j;
 //            x, y, z is the position itself, not multiplied by the weight w
-//   loops    per face, points per loop, 3 numbers per point: u, v, 0 in the parameter plane of the surface. The outer loop
-//            first, then holes, closed without a last point. Between two points the edge is a straight line in u, v: an
-//            untrimmed face takes 4 points, a curved trim as many as its accuracy needs
-//   joints   8 numbers each: face, loop, first point and number of points of the same edge in two faces, the points in the
-//            order of the loop and around its end. Joined faces stay together where their flat edges agree within the
-//            join tolerance (always along a straight crease) and nothing comes to overlap; otherwise they part
-//   carried  polylines and single points in space, each on the face carried_faces names; they are laid flat with it
+//   loops    per face, points per loop, 3 numbers per point: u, v, 0 in the parameter plane of the
+//            surface. The outer loop first, then holes, closed without a last point. Between two
+//            points the edge is a straight line in u, v: an untrimmed face takes 4 points, a curved
+//            trim as many as its accuracy needs
+//   joints   8 numbers each: face, loop, first point and number of points of the same edge in two
+//            faces, the points in the order of the loop and around its end. Joined faces stay
+//            together where their flat edges agree within the join tolerance (always along a
+//            straight crease) and nothing comes to overlap; otherwise they part
+//   carried  polylines and single points in space, each on the face carried_faces names; they are
+//            laid flat with it
 // Null when the input is wrong. Free the result with on_unroll_destroy.
 ON_API on_unroll* on_unroll_create(
     int face_count,
@@ -1748,8 +1779,9 @@ typedef struct on_kerf_report {
 // sheets as there. Which ring is a hole follows from what lies inside what. Closed parts become the
 // lines to cut, open lines stay, and of the sheets only the place counts (kind 2 becomes 3). A kerf
 // of 0 changes nothing.
-//   out_states   one per polyline given, may be null. Sum of: 1 = a hole the tool does not fit into, not cut; 2 = material
-//                stays in a notch or inside corner; 4 = the part is closer than the kerf to another one, one is damaged
+//   out_states   one per polyline given, may be null. Sum of: 1 = a hole the tool does not fit
+//                into, not cut; 2 = material stays in a notch or inside corner; 4 = the part is
+//                closer than the kerf to another one, one is damaged
 //   out_sources  the polyline every line comes from, for its sheet and colour; out_kinds as kinds
 // Closed lines do not repeat their first point. Returns the number of lines, negated when a buffer
 // is too small.

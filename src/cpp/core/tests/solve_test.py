@@ -679,7 +679,7 @@ def few_parts(lib):
 
             (plain, left_plain, _), (job, left, _) = nest(fewer_sheets=0), nest()
             before, placed = plain.drawn_result()[0], job.drawn_result()[0]
-            used = [len({p[2] for p in l if p[2] >= 0}) for l in (before, placed)]
+            used = [len({p[2] for p in layout if p[2] >= 0}) for layout in (before, placed)]
             case = (
                 f"{name}, few parts a sheet, {'steps of 90' if steps else 'any angle'}, seed {seed}"
             )

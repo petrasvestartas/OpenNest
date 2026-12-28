@@ -12,13 +12,20 @@ import random
 import sys
 
 from shapely import affinity
-from shapely.geometry import MultiPolygon, Polygon, box
+from shapely.geometry import Polygon
+from shapely.geometry import box
 from shapely.ops import unary_union
 
 sys.dont_write_bytecode = True
-import constructive_job_test as nc
-import tidy_test as t
-from tidy_test import C, P, check, dbls, ints, lib, rect
+import constructive_job_test as nc  # noqa: E402
+import tidy_test as t  # noqa: E402
+from tidy_test import C  # noqa: E402
+from tidy_test import P  # noqa: E402
+from tidy_test import check  # noqa: E402
+from tidy_test import dbls  # noqa: E402
+from tidy_test import ints  # noqa: E402
+from tidy_test import lib  # noqa: E402
+from tidy_test import rect  # noqa: E402
 
 QUICK = "--quick" in sys.argv
 physics = C.CDLL(sys.argv[3])
@@ -159,7 +166,10 @@ def cuts():
             continue
 
         smallest, gap = rnd.choice([0, 50, 200]), rnd.choice([0, 0, 7])
-        small = lambda p: affinity.scale(p, u, u, origin=(0, 0))
+
+        def small(p):
+            return affinity.scale(p, u, u, origin=(0, 0))
+
         rest = rests(
             [small(p) for p in parts], [small(sheet)], smallest * u, gap * u, on=[0] * len(parts)
         )[0]
@@ -291,7 +301,10 @@ def constructive(job, copies, seconds=0.5, order=0, only_first=False):
 
 def nest(solver, sheets, parts, order=0, copies_too=False):
     """sheets: polygons, parts: (polygon, copies). Returns {sheet or -1: [placed polygon]}."""
-    loops = lambda p: [list(r.coords)[:-1] for r in (p.exterior, *p.interiors)]
+
+    def loops(p):
+        return [list(r.coords)[:-1] for r in (p.exterior, *p.interiors)]
+
     job, copies = (
         t.Job([loops(s) for s in sheets], [(loops(p), n, 0) for p, n in parts]),
         sum(n for _, n in parts),
@@ -381,7 +394,9 @@ def fault(sheets, parts, layout, slack):
 
 
 def circle(solver, u):
-    small = lambda p: affinity.scale(p, u, u, origin=(0, 0))
+    def small(p):
+        return affinity.scale(p, u, u, origin=(0, 0))
+
     full = [small(box(1300 * k, 0, 1300 * k + 1200, 800)) for k in range(5)]
     shapes = [
         Polygon(r)
