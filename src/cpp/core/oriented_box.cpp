@@ -101,10 +101,55 @@ std::vector<Vec2> hull2(std::vector<Vec2> p) {
     return h;
 }
 
+Rect rectangle_of_line(const Vec2& p, const Vec2& q) {
+    Rect r;
+    const double dx = q.x - p.x;
+    const double dy = q.y - p.y;
+    const double l = std::sqrt(dx * dx + dy * dy);
+
+    if (l > 1e-15) {
+        r.ux = dx / l;
+        r.uy = dy / l;
+    }
+
+    r.cx = (p.x + q.x) * 0.5;
+    r.cy = (p.y + q.y) * 0.5;
+    r.hu = l * 0.5;
+
+    return r;
+}
+
+// Around the points, with one side in the direction ax, ay.
+Rect rectangle_along(const std::vector<Vec2>& points, double ax, double ay) {
+    const double bx = -ay;
+    const double by = ax;
+    double amin = BIG;
+    double amax = -BIG;
+    double bmin = BIG;
+    double bmax = -BIG;
+
+    for (const Vec2& p : points) {
+        const double a = p.x * ax + p.y * ay;
+        const double b = p.x * bx + p.y * by;
+        amin = std::min(amin, a);
+        amax = std::max(amax, a);
+        bmin = std::min(bmin, b);
+        bmax = std::max(bmax, b);
+    }
+
+    const double ca = (amin + amax) * 0.5;
+    const double cb = (bmin + bmax) * 0.5;
+
+    return {ca * ax + cb * bx,
+        ca * ay + cb * by,
+        ax,
+        ay, (amax - amin) * 0.5, (bmax - bmin) * 0.5};
+}
+
 // Minimum-area rectangle; one side lies on a hull edge. Points and lines give zero extents.
 Rect min_area_rectangle(const std::vector<Vec2>& points) {
-    Rect r;
     const std::vector<Vec2> h = hull2(points);
+    Rect r;
 
     if (h.empty())
         return r;
@@ -116,22 +161,8 @@ Rect min_area_rectangle(const std::vector<Vec2>& points) {
         return r;
     }
 
-    if (h.size() == 2) {
-        const double dx = h[1].x - h[0].x;
-        const double dy = h[1].y - h[0].y;
-        const double l = std::sqrt(dx * dx + dy * dy);
-
-        if (l > 1e-15) {
-            r.ux = dx / l;
-            r.uy = dy / l;
-        }
-
-        r.cx = (h[0].x + h[1].x) * 0.5;
-        r.cy = (h[0].y + h[1].y) * 0.5;
-        r.hu = l * 0.5;
-
-        return r;
-    }
+    if (h.size() == 2)
+        return rectangle_of_line(h[0], h[1]);
 
     double best = BIG;
 
@@ -144,37 +175,12 @@ Rect min_area_rectangle(const std::vector<Vec2>& points) {
         if (l < 1e-15)
             continue;
 
-        const double ax = ex / l;
-        const double ay = ey / l;
-        const double bx = -ay;
-        const double by = ax;
-        double amin = BIG;
-        double amax = -BIG;
-        double bmin = BIG;
-        double bmax = -BIG;
+        const Rect own = rectangle_along(h, ex / l, ey / l);
+        const double area = (2 * own.hu) * (2 * own.hv);
 
-        for (const Vec2& p : h) {
-            const double a = p.x * ax + p.y * ay;
-            const double b = p.x * bx + p.y * by;
-            amin = std::min(amin, a);
-            amax = std::max(amax, a);
-            bmin = std::min(bmin, b);
-            bmax = std::max(bmax, b);
-        }
-
-        const double w = amax - amin;
-        const double d = bmax - bmin;
-
-        if (w * d < best) {
-            best = w * d;
-            const double ca = (amin + amax) * 0.5;
-            const double cb = (bmin + bmax) * 0.5;
-            r = {ca * ax + cb * bx,
-                ca * ay + cb * by,
-                ax,
-                ay,
-                w * 0.5,
-                d * 0.5};
+        if (area < best) {
+            best = area;
+            r = own;
         }
     }
 

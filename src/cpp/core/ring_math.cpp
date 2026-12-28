@@ -377,8 +377,55 @@ double round_sagitta_target(double distance, double units_per_mm) {
     return (s > hi ? hi : s);
 }
 
+namespace {
+
+// Keeps the largest loop. When a shrink splits a ring, dropping the other lobes turns lost hole
+// area into solid material, which is the safe side.
+const Clipper2Lib::Path64& largest_loop(const Clipper2Lib::Paths64& loops) {
+    size_t best = 0;
+    double best_area = -1.0;
+
+    for (size_t i = 0; i < loops.size(); i++) {
+        const double a = std::fabs(Clipper2Lib::Area(loops[i]));
+
+        if (a > best_area) {
+            best_area = a;
+            best = i;
+        }
+    }
+
+    return loops[best];
+}
+
+Clipper2Lib::Paths64 inflated(
+    const Clipper2Lib::Path64& path,
+    double distance,
+    bool shrink,
+    double arc_tolerance
+) {
+    Clipper2Lib::Paths64 paths{path};
+    Clipper2Lib::JoinType join = Clipper2Lib::JoinType::Miter;
+
+    if (shrink) {
+        paths = shrinkable(path);
+        distance = -distance;
+    }
+
+    if (arc_tolerance > 0)
+        join = Clipper2Lib::JoinType::Round;
+
+    return Clipper2Lib::InflatePaths(
+        paths,
+        distance,
+        join,
+        Clipper2Lib::EndType::Polygon,
+        2.0,
+        arc_tolerance
+    );
+}
+
 // offset_ring on a grid of `scale` steps a unit.
-static std::vector<double> offset_on_grid(
+std::vector<double> offset_on_grid(
     RingView r,
     double d,
     bool shrink,
@@ -416,46 +463,26 @@ static std::vector<double> offset_on_grid(
     if (!in_ccw)
         std::reverse(path.begin(), path.end());
 
-    path = blunt_needles(path, shrink);
-
     // The chord budget is divided by 2.25, as before: the fillets are never coarser than
     // round_sagitta.
-    const bool round = round_sagitta > 0.0;
-    double arc_tol;
+    double arc_tolerance = 0.0;
 
-    if (round)
-        arc_tol = std::max(1.0, round_sagitta / 2.25 * scale);
-    else
-        arc_tol = 0.0;
+    if (round_sagitta > 0.0)
+        arc_tolerance = std::max(1.0, round_sagitta / 2.25 * scale);
 
-    const Clipper2Lib::Paths64 loops = Clipper2Lib::InflatePaths(
-        shrink ? shrinkable(path) : Clipper2Lib::Paths64{path}, (shrink ? -d : d) * scale,
-        round ? Clipper2Lib::JoinType::Round : Clipper2Lib::JoinType::Miter,
-        Clipper2Lib::EndType::Polygon,
-        2.0,
-        arc_tol
+    const Clipper2Lib::Paths64 loops = inflated(
+        blunt_needles(path, shrink),
+        d * scale,
+        shrink,
+        arc_tolerance
     );
 
     if (loops.empty())
         return {};
 
-    // Keep the largest loop. When a shrink splits a ring, dropping the other lobes turns lost hole
-    // area into solid material, which is the safe side.
-    size_t best = 0;
-    double best_area = -1.0;
-
-    for (size_t i = 0; i < loops.size(); i++) {
-        const double a = std::fabs(Clipper2Lib::Area(loops[i]));
-
-        if (a > best_area) {
-            best_area = a;
-            best = i;
-        }
-    }
-
     // Clipper2 leaves kinks of one grid unit where chords of a fine arc meet; they only cost
     // vertices.
-    Clipper2Lib::Path64 big = Clipper2Lib::SimplifyPath(loops[best], 1.0);
+    Clipper2Lib::Path64 big = Clipper2Lib::SimplifyPath(largest_loop(loops), 1.0);
 
     if (big.size() < 3)
         return {};
@@ -473,6 +500,8 @@ static std::vector<double> offset_on_grid(
 
     return out;
 }
+
+} // namespace
 
 std::vector<double> offset_ring(
     RingView r,
@@ -802,22 +831,13 @@ std::vector<double> sheet_ring(RingView r, double distance, bool hole) {
     return out;
 }
 
-std::vector<int> rdp_ring(RingView r, double eps, const unsigned char* locked) {
-    const int n = std::max(0, r.n);
-    std::vector<int> all(n);
+namespace {
 
-    for (int i = 0; i < n; i++)
-        all[i] = i;
-
-    if (!r.xy || n <= 3 || !(eps > 0.0))
-        return all;
-
-    // Fixed vertices: the first one, the one furthest from it, and the locked ones.
-    std::vector<char> keep(n, 0);
+int furthest_from_first(RingView r) {
     int far = 0;
     double far_d = -1.0;
 
-    for (int i = 1; i < n; i++) {
+    for (int i = 1; i < r.n; i++) {
         const double dx = r.x(i) - r.x(0);
         const double dy = r.y(i) - r.y(0);
         const double d = dx * dx + dy * dy;
@@ -828,29 +848,23 @@ std::vector<int> rdp_ring(RingView r, double eps, const unsigned char* locked) {
         }
     }
 
-    keep[0] = keep[far] = 1;
+    return far;
+}
 
-    if (locked)
-        for (int i = 0; i < n; i++)
-            if (locked[i])
-                keep[i] = 1;
-
-    std::vector<std::pair<int, int>> spans;
-
-    for (int i = 0, prev = -1; i <= n; i++) {
-        if (i < n && !keep[i])
-            continue;
-
-        if (prev >= 0)
-            spans.emplace_back(prev, i);
-
-        prev = i;
-    }
+// Keeps the point between a and b that is furthest from their line, and so on in both halves,
+// until none is further than eps.
+void keep_furthest(
+    RingView r,
+    double eps,
+    std::pair<int, int> span,
+    std::vector<char>& keep
+) {
+    std::vector<std::pair<int, int>> spans{span};
 
     while (!spans.empty()) {
         const auto [a, b] = spans.back();
         spans.pop_back();
-        const int bi = b % n;
+        const int bi = b % r.n;
         double worst = -1.0;
         int at = -1;
 
@@ -875,6 +889,38 @@ std::vector<int> rdp_ring(RingView r, double eps, const unsigned char* locked) {
             spans.emplace_back(at, b);
             spans.emplace_back(a, at);
         }
+    }
+}
+
+} // namespace
+
+std::vector<int> rdp_ring(RingView r, double eps, const unsigned char* locked) {
+    const int n = std::max(0, r.n);
+    std::vector<int> all(n);
+
+    for (int i = 0; i < n; i++)
+        all[i] = i;
+
+    if (!r.xy || n <= 3 || !(eps > 0.0))
+        return all;
+
+    // Fixed vertices: the first one, the one furthest from it, and the locked ones.
+    std::vector<int> fixed;
+    const int far = furthest_from_first(r);
+
+    for (int i = 0; i < n; i++)
+        if (i == 0 || i == far || (locked && locked[i]))
+            fixed.push_back(i);
+
+    std::vector<char> keep(n, 0);
+
+    for (size_t k = 0; k < fixed.size(); k++) {
+        keep[fixed[k]] = 1;
+        keep_furthest(
+            r,
+            eps, {fixed[k], k + 1 < fixed.size() ? fixed[k + 1] : n},
+            keep
+        );
     }
 
     std::vector<int> res;

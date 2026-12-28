@@ -125,19 +125,18 @@ Pt tip_of(const Turn& t, double by) {
     return {t.p.x + far * (t.n1.x + t.n2.x), t.p.y + far * (t.n1.y + t.n2.y)};
 }
 
-// The loops of one ring. rounded: corners that must not be sharp.
-Paths64 loops_of(
+// The ring moved by half a kerf, before the union: it crosses itself at some corners. rounded:
+// corners that must not be sharp.
+Path64 raw_loop(
     const Grid& grid,
     const std::vector<Turn>& turns,
     bool hole,
     const std::vector<char>& rounded
 ) {
-    double by;
+    double by = grid.half;
 
     if (hole)
         by = -grid.half;
-    else
-        by = grid.half;
 
     Path64 raw;
     const auto add = [&raw](double x, double y) {
@@ -172,17 +171,30 @@ Paths64 loops_of(
         }
     }
 
-    const std::vector<double> drawn = [&grid] {
-        std::vector<double> xy;
+    return raw;
+}
 
-        for (const Point64& p : grid.path) {
-            xy.push_back(static_cast<double>(p.x));
-            xy.push_back(static_cast<double>(p.y));
-        }
+// The loops of one ring.
+Paths64 loops_of(
+    const Grid& grid,
+    const std::vector<Turn>& turns,
+    bool hole,
+    const std::vector<char>& rounded
+) {
+    std::vector<double> drawn;
 
-        return xy;
-    }();
+    for (const Point64& p : grid.path) {
+        drawn.push_back(static_cast<double>(p.x));
+        drawn.push_back(static_cast<double>(p.y));
+    }
+
     RingIndex ring(view(drawn));
+    const Path64 raw = raw_loop(
+        grid,
+        turns,
+        hole,
+        rounded
+    );
     Paths64 out;
 
     for (const Path64& loop : Clipper2Lib::Union(Paths64{raw}, Clipper2Lib::FillRule::Positive)) {

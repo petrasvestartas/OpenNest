@@ -114,6 +114,79 @@ void NestJob::turn_given(int turns) {
     given_groups = std::exchange(groups, std::move(turned));
 }
 
+[[noreturn]] static void reject_part(int number, const std::string& why) {
+    throw std::invalid_argument("Part " + std::to_string(number) + ": " + why);
+}
+
+// Whether a part without a grain has the same angles on every sheet, turned or not.
+static bool keeps_limit(
+    const GroupEntry& part,
+    const std::vector<SheetEntry>& sheets,
+    int turns,
+    const std::vector<double>& angles
+) {
+    if (part.rotations > 0)
+        turns = part.rotations;
+    else if (!angles.empty())
+        // the list holds when it has the same angles after the turn
+        return std::all_of(sheets.begin(), sheets.end(), [&](const SheetEntry& s) {
+            return std::all_of(angles.begin(), angles.end(), [&](double a) {
+                return std::any_of(angles.begin(), angles.end(), [&](double b) {
+                    return multiple((a - b) * 180 / PI + s.turn, 360);
+                });
+            });
+        });
+
+    return turns <= 0 || std::all_of(sheets.begin(), sheets.end(), [&](const SheetEntry& s) {
+        return multiple(s.turn, 360.0 / turns);
+    });
+}
+
+// Turns a part to the grain `along`, where its own limit against the drawing allows it.
+static void turn_part(
+    GroupEntry& part,
+    const std::vector<SheetEntry>& sheets,
+    double along,
+    int number
+) {
+    double limit = 0;
+
+    if (part.rotations > 0)
+        limit = 360.0 / part.rotations;
+
+    part.turn = reduced(along - part.grain, part.one_way ? 360 : 180);
+    int allowed = -1; // which of the two directions keep the limit, on every sheet
+
+    for (const SheetEntry& s : sheets) {
+        int here = 0;
+
+        for (int half = 0; half < (part.one_way ? 1 : 2); half++)
+            if (limit == 0 || multiple(part.turn + 180 * half - s.turn, limit))
+                here |= 1 << half;
+
+        if (allowed >= 0 && here != allowed)
+            reject_part(
+                number, "its rotation limit cannot be kept on sheets with different grain."
+            );
+
+        allowed = here;
+    }
+
+    if (allowed == 0)
+        reject_part(number, "its rotation limit and its grain leave no angle.");
+
+    if (allowed == 2)
+        part.turn += 180;
+
+    if (allowed == 3)
+        part.rotations = 2;
+    else
+        part.rotations = 1;
+
+    // A part turned over has its grain mirrored at the y axis.
+    part.no_mirror = !multiple(along, 90) || (part.one_way && multiple(along, 180));
+}
+
 void NestJob::turn_to_grain(
     std::vector<SheetEntry>& to,
     std::vector<GroupEntry>& parts,
@@ -137,78 +210,26 @@ void NestJob::turn_to_grain(
     }
 
     for (size_t p = 0; p < parts.size(); p++) {
-        GroupEntry& part = parts[p];
-        const std::string name =
-            "Part " + std::to_string(by_rank ? part.rank : static_cast<int>(p)) + ": ";
-        // of the part itself, against the drawing
-        double limit;
+        const int number = by_rank ? parts[p].rank : static_cast<int>(p);
 
-        if (part.rotations > 0)
-            limit = 360.0 / part.rotations;
-        else
-            limit = 0;
-
-        if (std::isnan(part.grain)) {
-            const bool listed = part.rotations <= 0 && !angles.empty();
-            int steps;
-
-            if (part.rotations > 0)
-                steps = part.rotations;
-            else if (listed)
-                steps = 0;
-            else
-                steps = turns;
-
-            // the list holds on a turned sheet when it has the same angles after that turn
-            const auto kept = [&](double turn) {
-                return std::all_of(angles.begin(), angles.end(), [&](double a) {
-                    return std::any_of(angles.begin(), angles.end(), [&](double b) {
-                        return multiple((a - b) * 180 / PI + turn, 360);
-                    });
-                });
-            };
-
-            for (const SheetEntry& s : to)
-                if ((steps > 0 && !multiple(s.turn, 360.0 / steps)) || (listed && !kept(s.turn)))
-                    throw std::invalid_argument(
-                        name + "its rotation limit cannot be kept on sheets with different grain."
-                    );
-
-            continue;
-        }
-
-        part.turn = reduced(along - part.grain, part.one_way ? 360 : 180);
-        // which of the two directions keep the limit, on every sheet
-        int allowed = -1;
-
-        for (const SheetEntry& s : to) {
-            int here = 0;
-
-            for (int half = 0; half < (part.one_way ? 1 : 2); half++)
-                if (limit == 0 || multiple(part.turn + 180 * half - s.turn, limit))
-                    here |= 1 << half;
-
-            if (allowed >= 0 && here != allowed)
-                throw std::invalid_argument(
-                    name + "its rotation limit cannot be kept on sheets with different grain."
+        if (std::isnan(parts[p].grain)) {
+            if (!keeps_limit(
+                    parts[p],
+                    to,
+                    turns,
+                    angles
+                ))
+                reject_part(
+                    number, "its rotation limit cannot be kept on sheets with different grain."
                 );
-
-            allowed = here;
+        } else {
+            turn_part(
+                parts[p],
+                to,
+                along,
+                number
+            );
         }
-
-        if (allowed == 0)
-            throw std::invalid_argument(name + "its rotation limit and its grain leave no angle.");
-
-        if (allowed == 2)
-            part.turn += 180;
-
-        if (allowed == 3)
-            part.rotations = 2;
-        else
-            part.rotations = 1;
-
-        // A part turned over has its grain mirrored at the y axis.
-        part.no_mirror = !multiple(along, 90) || (part.one_way && multiple(along, 180));
     }
 }
 

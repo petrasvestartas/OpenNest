@@ -1397,6 +1397,56 @@ void NestJob::set_result(
     engine_results[batch] = std::move(r);
 }
 
+std::vector<char> NestJob::shown_sheets(int batch, const std::vector<int>& own, bool copied) const {
+    const EngineResult& r = engine_results[batch];
+    const bool one = batches <= 1;
+    std::vector<char> shown(own.size(), !copied);
+
+    if (!one)
+        for (size_t s = 0; s < own.size(); s++)
+            if (sheets[own[s]].spare)
+                shown[s] = 0;
+
+    int last = std::max(1, r.sheets_used) - 1;
+
+    for (const Instance& i : r.parts) {
+        if (i.sheet < 0)
+            continue;
+
+        last = std::max(last, i.sheet);
+        shown[i.sheet] = 1;
+    }
+
+    if (one)
+        for (size_t s = last + 1; s < own.size(); s++)
+            shown[s] = 0;
+
+    return shown;
+}
+
+void NestJob::add_result(int batch, const std::vector<int>& position) {
+    const EngineResult& r = engine_results[batch];
+
+    if (r.given) {
+        solved++;
+
+        for (Instance i : r.parts) {
+            if (i.sheet >= 0)
+                i.sheet = position[i.sheet];
+
+            instances.push_back(i);
+        }
+
+        return;
+    }
+
+    for (int g = 0; g < static_cast<int>(groups.size()); g++)
+        if (groups[g].batch == batch)
+            instances.insert(
+                instances.end(), std::max(1, groups[g].copies), Instance{g, -1, IDENTITY}
+            );
+}
+
 void NestJob::assemble() {
     instances.clear();
     used.clear();
@@ -1409,36 +1459,12 @@ void NestJob::assemble() {
 
     for (int b = 0; b < count; b++) {
         const std::vector<int> own = sheets_of_batch(b);
-        const int available = static_cast<int>(own.size());
-        const EngineResult& r = engine_results[b];
-        // One nest shows the sheets up to the last used one, batches show all of theirs, but only
-        // the copies and the spare sheets in use.
         const bool copied = b >= sheet_sets || (rows && count > 1);
-        std::vector<char> shown(available, !copied);
-
-        if (count > 1)
-            for (int s = 0; s < available; s++)
-                if (sheets[own[s]].spare)
-                    shown[s] = 0;
-
-        int last = std::max(1, r.sheets_used) - 1;
-
-        for (const Instance& i : r.parts) {
-            if (i.sheet < 0)
-                continue;
-
-            last = std::max(last, i.sheet);
-            shown[i.sheet] = 1;
-        }
-
-        if (count == 1)
-            for (int s = last + 1; s < available; s++)
-                shown[s] = 0;
-
-        std::vector<int> position(available, -1);
+        const std::vector<char> shown = shown_sheets(b, own, copied);
+        std::vector<int> position(own.size(), -1);
         const Point3 move = batch_move(b);
 
-        for (int s = 0; s < available; s++) {
+        for (size_t s = 0; s < own.size(); s++) {
             const Box box = box_of(outline_as_drawn(own[s]));
 
             if (shown[s] || !(copied || sheets[own[s]].spare)) {
@@ -1451,25 +1477,10 @@ void NestJob::assemble() {
                 continue;
 
             position[s] = offset++;
-            used.push_back({std::min(b, sheet_sets - 1), s, b});
+            used.push_back({std::min(b, sheet_sets - 1), static_cast<int>(s), b});
         }
 
-        if (r.given) {
-            solved++;
-
-            for (Instance i : r.parts) {
-                if (i.sheet >= 0)
-                    i.sheet = position[i.sheet];
-
-                instances.push_back(i);
-            }
-        } else {
-            for (int g = 0; g < static_cast<int>(groups.size()); g++)
-                if (groups[g].batch == b)
-                    instances.insert(
-                        instances.end(), std::max(1, groups[g].copies), Instance{g, -1, IDENTITY}
-                    );
-        }
+        add_result(b, position);
     }
 
     assembled = true;
@@ -1783,14 +1794,61 @@ void NestJob::constructive(
 
 namespace {
 
-bool box_fits(
-    double w,
-    double h,
-    double width,
-    double height
-) {
-    const double grace = 1e-7 * std::max(width, height);
-    return w <= width + grace && h <= height + grace;
+struct Size {
+    double width;
+    double height;
+
+    bool fits(const Size& sheet) const {
+        const double grace = 1e-7 * std::max(sheet.width, sheet.height);
+        return width <= sheet.width + grace && height <= sheet.height + grace;
+    }
+};
+
+std::vector<Point3> hull_of(const std::vector<Point3>& ring) {
+    std::vector<double> xyz;
+
+    for (const Point3& p : ring) {
+        xyz.push_back(p.x);
+        xyz.push_back(p.y);
+        xyz.push_back(0.0);
+    }
+
+    std::vector<Point3> out;
+
+    for (int i : convex_hull(static_cast<int>(ring.size()), xyz.data()))
+        out.push_back(ring[i]);
+
+    return out;
+}
+
+// Turned by the angle with the cosine c and the sine s.
+Size turned_size(const std::vector<Point3>& hull, double c, double s) {
+    Box b;
+
+    for (const Point3& p : hull)
+        b.add(Point3{c * p.x - s * p.y, s * p.x + c * p.y, 0.0});
+
+    return {b.hi.x - b.lo.x, b.hi.y - b.lo.y};
+}
+
+Size smallest_rectangle(const std::vector<Point3>& hull) {
+    Size smallest{INFINITY, INFINITY};
+
+    for (size_t i = 0; i < hull.size(); i++) {
+        const Point3& p = hull[i];
+        const Point3& q = hull[(i + 1) % hull.size()];
+        const double length = std::hypot(q.x - p.x, q.y - p.y);
+
+        if (length <= 0)
+            continue;
+
+        const Size size = turned_size(hull, (q.x - p.x) / length, -(q.y - p.y) / length);
+
+        if (size.width * size.height < smallest.width * smallest.height)
+            smallest = size;
+    }
+
+    return smallest;
 }
 
 // Angles for a part that is free to turn but fits the sheet at none of the engine's angles: at none
@@ -1802,69 +1860,23 @@ std::vector<double> tilted_angles(
     double width,
     double height
 ) {
-    std::vector<double> xyz;
-
-    for (const Point3& p : ring) {
-        xyz.push_back(p.x);
-        xyz.push_back(p.y);
-        xyz.push_back(0.0);
-    }
-
-    const std::vector<int> hull = convex_hull(static_cast<int>(ring.size()), xyz.data());
+    const std::vector<Point3> hull = hull_of(ring);
+    const Size room{width, height};
 
     if (hull.size() < 3)
         return {};
 
-    auto size_at = [&](double c, double s) {
-        Box b;
+    for (int k = 0; k < steps; k++)
+        if (turned_size(hull, std::cos(2 * PI * k / steps), std::sin(2 * PI * k / steps))
+                .fits(room))
+            return {};
 
-        for (int i : hull)
-            b.add(Point3{c * ring[i].x - s * ring[i].y, s * ring[i].x + c * ring[i].y, 0.0});
+    if (steps % 4 == 0) {
+        const Size size = smallest_rectangle(hull);
 
-        return std::pair<double, double>(b.hi.x - b.lo.x, b.hi.y - b.lo.y);
-    };
-
-    for (int k = 0; k < steps; k++) {
-        const auto [w, h] = size_at(std::cos(2 * PI * k / steps), std::sin(2 * PI * k / steps));
-
-        if (box_fits(
-                w,
-                h,
-                width,
-                height
-            ))
+        if (size.fits(room) || Size{size.height, size.width}.fits(room))
             return {};
     }
-
-    std::pair<double, double> smallest{INFINITY, INFINITY};
-
-    for (size_t i = 0; i < hull.size(); i++) {
-        const Point3& p = ring[hull[i]];
-        const Point3& q = ring[hull[(i + 1) % hull.size()]];
-        const double length = std::hypot(q.x - p.x, q.y - p.y);
-
-        if (length <= 0)
-            continue;
-
-        const std::pair<double, double> size = size_at((q.x - p.x) / length, -(q.y - p.y) / length);
-
-        if (size.first * size.second < smallest.first * smallest.second)
-            smallest = size;
-    }
-
-    if (steps % 4 == 0 && (box_fits(
-                               smallest.first,
-                               smallest.second,
-                               width,
-                               height
-                           ) ||
-                              box_fits(
-                                  smallest.second,
-                                  smallest.first,
-                                  width,
-                                  height
-                              )))
-        return {};
 
     nest::NFP part;
     nest::NFP sheet;
@@ -1946,6 +1958,34 @@ bool NestJob::same_sheet(int a, int b) const {
     return true;
 }
 
+std::vector<int> NestJob::next_sheets(
+    const std::vector<int>& own,
+    size_t first,
+    double area,
+    int& expected
+) const {
+    std::vector<int> on;
+    double room = 0;
+    expected = 0;
+
+    for (size_t s = first; s < own.size() && (on.empty() || expected == 1 || 0.8 * room < area);
+        s++) {
+        if (s == first || !same_sheet(own[s - 1], own[s])) {
+            if (expected > 0 && 0.8 * room >= area)
+                break;
+
+            expected++;
+        }
+
+        if (expected == 1)
+            on.push_back(own[s]);
+
+        room += net_area(sheets[own[s]]);
+    }
+
+    return on;
+}
+
 int NestJob::constructive_run(
     int batch, const on_constructive_settings& settings, on_constructive_batch& out
 ) {
@@ -1999,26 +2039,13 @@ int NestJob::constructive_run(
     if (copies == 0 || run.next >= static_cast<int>(own.size()))
         return 0;
 
-    // Runs until the sheets hold the parts, when they get four fifths full.
-    std::vector<int> on;
     int expected = 0;
-    double room = 0;
-
-    for (size_t s = run.next; s < own.size() && (on.empty() || expected == 1 || 0.8 * room < left);
-        s++) {
-        if (s == static_cast<size_t>(run.next) || !same_sheet(own[s - 1], own[s])) {
-            if (expected > 0 && 0.8 * room >= left)
-                break;
-
-            expected++;
-        }
-
-        if (expected == 1)
-            on.push_back(own[s]);
-
-        room += net_area(sheets[own[s]]);
-    }
-
+    const std::vector<int> on = next_sheets(
+        own,
+        run.next,
+        left,
+        expected
+    );
     build_constructive(
         batch,
         on,

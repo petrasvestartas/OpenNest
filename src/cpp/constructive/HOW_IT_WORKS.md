@@ -40,6 +40,7 @@ coordinates (`on_nest_constructive_run`, one call for every run of equal sheets)
 | `include/layout_phase.hpp`, `layout_options.hpp` | the layout search on several threads, and its options |
 | `include/hole_pass.hpp` | the last pass: parts move into holes |
 | `include/layout_search.hpp` | local search over whole layouts |
+| `include/set_plan.hpp` | which large parts share a sheet, by what is known of every set of them |
 | `include/row_starts.hpp` | regular rows of many equal parts on an empty sheet, from `src/cpp/core/regular_rows.h` |
 | `include/ordered_search.hpp` | the search for a given order of parts (loose, strict) |
 | `include/sheet_patterns.hpp`, `prefix_archive.hpp`, `coverage_archive.hpp` | finished sheets and first sheets that later constructions reuse |

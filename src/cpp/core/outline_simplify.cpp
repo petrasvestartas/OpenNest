@@ -268,49 +268,32 @@ Ring reduce(const Ring& r, double amount) {
     return out;
 }
 
-// Grows the outline with round corners; the largest loop of the result. Clipper2's own offset cuts
-// the arcs into up to 1.5 times as many chords, so the raw outline is built here and only united by
-// Clipper2.
-Ring dilate(const Ring& r, double distance) {
-    struct Normal {
-        double x;
-        double y;
-    };
+struct Normal {
+    double x;
+    double y;
+};
 
-    Path64 path = to_grid(r);
-    path.erase(std::unique(path.begin(), path.end()), path.end());
+Normal normal_of(const Path64& path, size_t edge) {
+    const Point64& a = path[edge];
+    const Point64& b = path[(edge + 1) % path.size()];
+    const double dx = static_cast<double>(b.x - a.x);
+    const double dy = static_cast<double>(b.y - a.y);
+    const double f = 1.0 / std::sqrt(dx * dx + dy * dy);
 
-    while (path.size() > 1 && path.front() == path.back())
-        path.pop_back();
+    return Normal{dy * f, -(dx * f)};
+}
 
-    const size_t n = path.size();
-
-    if (n < 3)
-        return {};
-
-    if (Clipper2Lib::Area(path) < 0)
-        std::reverse(path.begin(), path.end());
-
-    const double d = distance * GRID;
+// The outline moved out by d, with arcs around its corners; it crosses itself at inner corners.
+Path64 raw_dilation(const Path64& path, double d) {
     const double sagitta = std::min(std::max(1.0, 0.1 * d), 0.25 * d);
     const double step = 2.0 * std::acos(1.0 - sagitta / d);
     const double c = std::cos(step);
     const double s = std::sin(step);
-    const auto normal = [&](size_t i) {
-        const Point64& a = path[i];
-        const Point64& b = path[(i + 1) % n];
-        const double dx = static_cast<double>(b.x - a.x);
-        const double dy = static_cast<double>(b.y - a.y);
-        const double f = 1.0 / std::sqrt(dx * dx + dy * dy);
-
-        return Normal{dy * f, -(dx * f)};
-    };
-
     Path64 raw;
-    Normal in = normal(n - 1);
+    Normal in = normal_of(path, path.size() - 1);
 
-    for (size_t i = 0; i < n; i++) {
-        const Normal out = normal(i);
+    for (size_t i = 0; i < path.size(); i++) {
+        const Normal out = normal_of(path, i);
         const auto add = [&](const Normal& v) {
             raw.emplace_back(
                 std::llround(static_cast<double>(path[i].x) + v.x * d),
@@ -341,9 +324,28 @@ Ring dilate(const Ring& r, double distance) {
         in = out;
     }
 
+    return raw;
+}
+
+// Grows the outline with round corners; the largest loop of the result. Clipper2's own offset cuts
+// the arcs into up to 1.5 times as many chords, so the raw outline is built here and only united by
+// Clipper2.
+Ring dilate(const Ring& r, double distance) {
+    Path64 path = to_grid(r);
+    path.erase(std::unique(path.begin(), path.end()), path.end());
+
+    while (path.size() > 1 && path.front() == path.back())
+        path.pop_back();
+
+    if (path.size() < 3)
+        return {};
+
+    if (Clipper2Lib::Area(path) < 0)
+        std::reverse(path.begin(), path.end());
+
     Clipper2Lib::Clipper64 clipper;
     clipper.PreserveCollinear(false);
-    clipper.AddSubject({raw});
+    clipper.AddSubject({raw_dilation(path, distance * GRID)});
     Paths64 loops;
     clipper.Execute(Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::Positive, loops);
     const Path64* best = largest(loops);

@@ -929,6 +929,46 @@ bool laid_flat(const UnrollFaceReport& report) {
     return report.state == UNROLLED || report.state == UNROLLED_NEARLY;
 }
 
+// Exact: lengths and area are those of the face, and the total curvature is within its limit or the
+// picture does not depend on the way. Up to NEARLY a face is laid flat too, but marked, because
+// modelled surfaces are often not exact. Beyond, refused.
+int judged(const Work& work, const Limits& limits) {
+    const double CLOSURE = 1e-4; // of the size of the face: a tenth of a millimetre per metre
+    // 1 % in length or area: what sheet material takes up when it is bent, and far below a sphere
+    // (tens of percent) or a saddle (several)
+    const double NEARLY = 0.01;
+    const UnrollFaceReport& report = work.report;
+    double outline = 0;
+
+    for (const FlatLoop& loop : work.flat)
+        outline += closed_length(loop.fine);
+
+    // On a small face the tolerance of the outline alone is a visible share of its length and area:
+    // that is not distortion. An outline that is off by the tolerance changes the area by the
+    // tolerance times its length.
+    const double length_share = limits.tolerance / report.size;
+    const double area_share = limits.tolerance * outline / report.area;
+    const bool distorted = report.length_error > limits.curvature + length_share ||
+                           report.area_error > limits.curvature + area_share;
+    const bool curved = report.total_curvature > limits.curvature;
+    const bool bent_twice =
+        curved && report.closure > std::max(limits.tolerance, CLOSURE * report.size);
+
+    if (!distorted && !bent_twice)
+        return UNROLLED;
+
+    if (std::max(
+            {report.length_error - length_share, report.area_error - area_share,
+                report.closure / report.size}
+        ) <= NEARLY)
+        return UNROLLED_NEARLY;
+
+    if (curved)
+        return UNROLL_DOUBLE_CURVED;
+
+    return UNROLL_SINGULAR;
+}
+
 // Measures the face and lays it flat.
 void develop(Work& work, const Limits& limits) {
     UnrollFaceReport& report = work.report;
@@ -976,39 +1016,7 @@ void develop(Work& work, const Limits& limits) {
 
     report.length_error = length_error(work, map);
     report.area_error = std::fabs(flat_area(work) - measure.area) / measure.area;
-    // Exact: lengths and area are those of the face, and the total curvature is within its limit or
-    // the picture does not depend on the way. Up to NEARLY a face is laid flat too, but marked,
-    // because modelled surfaces are often not exact. Beyond, refused.
-    const double CLOSURE = 1e-4; // of the size of the face: a tenth of a millimetre per metre
-    const double NEARLY =
-        0.01; // 1 % in length or area: what sheet material takes up when it is bent,
-              // and far below a sphere (tens of percent) or a saddle (several)
-    // On a small face the tolerance of the outline alone is a visible share of its length and area:
-    // that is not distortion. An outline that is off by the tolerance changes the area by the
-    // tolerance times its length.
-    double outline = 0;
-
-    for (const FlatLoop& loop : work.flat)
-        outline += closed_length(loop.fine);
-
-    const bool distorted =
-        report.length_error > limits.curvature + limits.tolerance / report.size ||
-        report.area_error > limits.curvature + limits.tolerance * outline / measure.area;
-    const bool bent_twice = measure.total_curvature > limits.curvature &&
-                            report.closure > std::max(limits.tolerance, CLOSURE * report.size);
-    const double deviation = std::max(
-        {report.length_error - limits.tolerance / report.size,
-            report.area_error - limits.tolerance * outline / measure.area,
-            report.closure / report.size}
-    );
-
-    if (!distorted && !bent_twice)
-        report.state = UNROLLED;
-    else if (deviation <= NEARLY)
-        report.state = UNROLLED_NEARLY;
-    else
-        report.state =
-            measure.total_curvature > limits.curvature ? UNROLL_DOUBLE_CURVED : UNROLL_SINGULAR;
+    report.state = judged(work, limits);
 }
 
 // ---- joints -------------------------------------------------------------------------------------
@@ -1184,6 +1192,47 @@ bool attach(
     return false;
 }
 
+struct Sides {
+    Run a;
+    Run b;
+};
+
+// The two sides of a joint, the side of `face` first.
+Sides sides_of(const UnrollJoint& q, int face) {
+    const Run a{q.face_a,
+        q.loop_a,
+        q.first_a,
+        q.count_a};
+    const Run b{q.face_b,
+        q.loop_b,
+        q.first_b,
+        q.count_b};
+
+    if (a.face == face)
+        return {a, b};
+
+    return {b, a};
+}
+
+std::vector<std::vector<int>> joints_of_faces(
+    const std::vector<Work>& works, const std::vector<UnrollJoint>& joints
+) {
+    std::vector<std::vector<int>> of_face(works.size());
+
+    for (size_t j = 0; j < joints.size(); j++) {
+        const Sides sides = sides_of(joints[j], joints[j].face_a);
+
+        if (!run_exists(works, sides.a) || !run_exists(works, sides.b) ||
+            sides.a.face == sides.b.face)
+            continue;
+
+        of_face[sides.a.face].push_back(static_cast<int>(j));
+        of_face[sides.b.face].push_back(static_cast<int>(j));
+    }
+
+    return of_face;
+}
+
 // Groups the faces into parts: from the largest face on, neighbours are laid on across the joints.
 std::vector<std::vector<int>> group_faces(
     std::vector<Work>& works,
@@ -1191,26 +1240,10 @@ std::vector<std::vector<int>> group_faces(
     bool separate,
     const Limits& limits
 ) {
-    std::vector<std::vector<int>> of_face(works.size()); // joints of every face
+    std::vector<std::vector<int>> of_face(works.size());
 
     if (!separate)
-        for (size_t j = 0; j < joints.size(); j++) {
-            const UnrollJoint& q = joints[j];
-            const Run a{q.face_a,
-                q.loop_a,
-                q.first_a,
-                q.count_a};
-            const Run b{q.face_b,
-                q.loop_b,
-                q.first_b,
-                q.count_b};
-
-            if (!run_exists(works, a) || !run_exists(works, b) || a.face == b.face)
-                continue;
-
-            of_face[a.face].push_back(static_cast<int>(j));
-            of_face[b.face].push_back(static_cast<int>(j));
-        }
+        of_face = joints_of_faces(works, joints);
 
     std::vector<int> order;
 
@@ -1221,7 +1254,6 @@ std::vector<std::vector<int>> group_faces(
     std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
         return works[a].report.area > works[b].report.area;
     });
-
     std::vector<std::vector<int>> parts;
     std::vector<char> placed(works.size(), 0);
 
@@ -1235,30 +1267,20 @@ std::vector<std::vector<int>> group_faces(
 
         for (size_t next = 0; next < part.size(); next++)
             for (int j : of_face[part[next]]) {
-                const UnrollJoint& q = joints[j];
-                Run a{q.face_a,
-                    q.loop_a,
-                    q.first_a,
-                    q.count_a};
-                Run b{q.face_b,
-                    q.loop_b,
-                    q.first_b,
-                    q.count_b};
+                const Sides sides = sides_of(joints[j], part[next]);
+                const int other = sides.b.face;
 
-                if (a.face != part[next])
-                    std::swap(a, b);
-
-                if (placed[b.face] || !attach(
-                                          works,
-                                          part,
-                                          a,
-                                          b,
-                                          limits
-                                      ))
+                if (placed[other] || !attach(
+                                         works,
+                                         part,
+                                         sides.a,
+                                         sides.b,
+                                         limits
+                                     ))
                     continue;
 
-                placed[b.face] = 1;
-                part.push_back(b.face);
+                placed[other] = 1;
+                part.push_back(other);
             }
 
         parts.push_back(std::move(part));
@@ -1338,14 +1360,7 @@ void find_creases(
     UnrollPart& out
 ) {
     for (const UnrollJoint& q : joints) {
-        const Run a{q.face_a,
-            q.loop_a,
-            q.first_a,
-            q.count_a};
-        const Run b{q.face_b,
-            q.loop_b,
-            q.first_b,
-            q.count_b};
+        const auto [a, b] = sides_of(q, q.face_a);
 
         if (!run_exists(works, a) || !run_exists(works, b) || a.face == b.face)
             continue;

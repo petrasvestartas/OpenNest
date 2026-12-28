@@ -342,6 +342,56 @@ std::vector<double> reduce_ring(RingView r, double allowance, bool hole) {
     return flat(out, centre);
 }
 
+namespace {
+
+// Around its centre, without points on top of each other.
+std::vector<Vec> clean_ring(RingView r, const Vec& centre, double step) {
+    std::vector<Vec> ring;
+
+    for (int i = 0; i < r.n; i++) {
+        const Vec q = Vec{r.x(i), r.y(i)} - centre;
+
+        if (ring.empty() || std::hypot(q.x - ring.back().x, q.y - ring.back().y) > step)
+            ring.push_back(q);
+    }
+
+    while (
+        ring.size() > 1 && std::hypot(ring[0].x - ring.back().x, ring[0].y - ring.back().y) <= step)
+        ring.pop_back();
+
+    return ring;
+}
+
+// The largest loop of the exact offset, for a ring that runs to the left. Empty when none is left.
+std::vector<Vec> grown(
+    const std::vector<Vec>& ring,
+    double reach,
+    double sagitta,
+    double scale
+) {
+    Path64 path;
+
+    for (const Vec& q : raw_offset(ring, reach, sagitta))
+        path.emplace_back(std::llround(q.x * scale), std::llround(q.y * scale));
+
+    const Paths64 loops = Clipper2Lib::Union(Paths64{path}, Clipper2Lib::FillRule::Positive);
+    const Path64* best = nullptr;
+
+    for (const Path64& loop : loops)
+        if (!best || std::fabs(Clipper2Lib::Area(loop)) > std::fabs(Clipper2Lib::Area(*best)))
+            best = &loop;
+
+    std::vector<Vec> out;
+
+    if (best && best->size() >= 3)
+        for (const Point64& q : *best)
+            out.push_back(Vec{static_cast<double>(q.x), static_cast<double>(q.y)} * (1.0 / scale));
+
+    return out;
+}
+
+} // namespace
+
 std::vector<double> clearance_ring(
     RingView r,
     double distance,
@@ -376,18 +426,7 @@ std::vector<double> clearance_ring(
     if (!std::isfinite(scale))
         return {};
 
-    std::vector<Vec> ring;
-
-    for (int i = 0; i < r.n; i++) {
-        const Vec q = Vec{r.x(i), r.y(i)} - centre;
-
-        if (ring.empty() || std::hypot(q.x - ring.back().x, q.y - ring.back().y) > step)
-            ring.push_back(q);
-    }
-
-    while (
-        ring.size() > 1 && std::hypot(ring[0].x - ring.back().x, ring[0].y - ring.back().y) <= step)
-        ring.pop_back();
+    std::vector<Vec> ring = clean_ring(r, centre, step);
 
     if (ring.size() < 3)
         return {};
@@ -404,25 +443,15 @@ std::vector<double> clearance_ring(
     // Parts and gaps that add up to exactly the sheet must fit: rounding here or in a solver must
     // not cost a sheet.
     const double reach = d - std::max(1e-6 * d, 4.0 * step);
-    Path64 path;
+    std::vector<Vec> out = grown(
+        ring,
+        shrink ? -reach : reach,
+        0.98 * excess,
+        scale
+    );
 
-    for (const Vec& q : raw_offset(ring, shrink ? -reach : reach, 0.98 * excess))
-        path.emplace_back(std::llround(q.x * scale), std::llround(q.y * scale));
-
-    const Paths64 loops = Clipper2Lib::Union(Paths64{path}, Clipper2Lib::FillRule::Positive);
-    const Path64* best = nullptr;
-
-    for (const Path64& loop : loops)
-        if (!best || std::fabs(Clipper2Lib::Area(loop)) > std::fabs(Clipper2Lib::Area(*best)))
-            best = &loop;
-
-    if (!best || best->size() < 3)
+    if (out.empty())
         return {};
-
-    std::vector<Vec> out;
-
-    for (const Point64& q : *best)
-        out.push_back(Vec{static_cast<double>(q.x), static_cast<double>(q.y)} * step);
 
     // The reducer lets an outline grow to its right, so a hole goes in clockwise.
     if (shrink)

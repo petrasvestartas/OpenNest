@@ -307,6 +307,10 @@ public:
         bool typed = false
     );
     void assemble();
+    // One nest shows the sheets up to the last used one, batches show all of theirs, but only the
+    // copies and the spare sheets in use.
+    std::vector<char> shown_sheets(int batch, const std::vector<int>& own, bool copied) const;
+    void add_result(int batch, const std::vector<int>& position);
     // The finish of tidy_layout.h on the result. rotations: steps of the groups without their own
     // number, 0 = any angle.
     TidyReport tidy(const TidySettings& settings, int rotations);
@@ -331,6 +335,14 @@ public:
     void constructive_batch(
         int batch, const on_constructive_settings& settings, on_constructive_batch& out
     );
+    // The sheets from the first on that are alike; expected: how many kinds it takes to hold parts
+    // of this area, when they get four fifths full.
+    std::vector<int> next_sheets(
+        const std::vector<int>& own,
+        size_t first,
+        double area,
+        int& expected
+    ) const;
     int constructive_run(
         int batch, const on_constructive_settings& settings, on_constructive_batch& out
     );
