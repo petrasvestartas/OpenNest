@@ -245,24 +245,60 @@ int NestJob::add_drawn_part(GroupEntry part) {
     return static_cast<int>(drawn_parts.size()) - 1;
 }
 
-void NestJob::use_drawn(const on_nest_options& o) {
-    const double half = 0.5 * std::max(0.0, o.spacing);
-    const double edge = sheet_distance(o.spacing, o.margin);
-    sheets.clear();
-    groups.clear();
-    sheet_numbers.clear();
-    problems.clear();
-    batches = sheet_sets = 0;
-    sheet_edge = std::max(0.0, edge);
-    all_sheets = drawn_sheets;
-    std::vector<GroupEntry> parts = drawn_parts;
+// Makes sheets and groups of the drawn ones.
+class NestJob::DrawnWork {
+    NestJob& job;
+    const on_nest_options& o;
+    const double half; // of the spacing: parts grow by it
+    const double edge; // sheets shrink by it
+    std::vector<GroupEntry> parts;
+    std::vector<std::vector<std::vector<double>>> xy; // rings of all sheets
+    std::vector<char> usable;                         // per sheet
+    int last_set = 0;
 
-    if (has_grain()) {
+public:
+    DrawnWork(NestJob& of, const on_nest_options& options)
+        : job(of),
+          o(options),
+          half(0.5 * std::max(0.0, options.spacing)),
+          edge(sheet_distance(options.spacing, options.margin)),
+          parts(of.drawn_parts) {
+    }
+
+    void run() {
+        job.sheets.clear();
+        job.groups.clear();
+        job.sheet_numbers.clear();
+        job.problems.clear();
+        job.batches = 0;
+        job.sheet_sets = 0;
+        job.sheet_edge = std::max(0.0, edge);
+        job.all_sheets = job.drawn_sheets;
+
+        if (job.has_grain())
+            turn_parts_to_grain();
+
+        find_problems();
+
+        for (int set = 0; set <= last_set; set++)
+            copy_sheets(set);
+
+        add_sheets();
+        add_parts();
+    }
+
+private:
+    void turn_parts_to_grain() {
+        int turns = turns_of(o);
+
+        if (o.edge_angles && turns != 1)
+            turns = 0;
+
         turn_to_grain(
-            all_sheets,
+            job.all_sheets,
             parts,
-            o.edge_angles && turns_of(o) != 1 ? 0 : turns_of(o),
-            allowed_angles,
+            turns,
+            job.allowed_angles,
             false
         );
 
@@ -272,164 +308,196 @@ void NestJob::use_drawn(const on_nest_options& o) {
         }
     }
 
-    std::vector<std::vector<std::vector<double>>> xy;
-    int last_set = 0;
-
-    for (const SheetEntry& s : all_sheets) {
-        xy.emplace_back();
+    static std::vector<std::vector<double>> flat_rings(const SheetEntry& s) {
+        std::vector<std::vector<double>> out;
 
         for (const Ring& r : s.rings)
-            xy.back().push_back(flat(r));
+            out.push_back(flat(r));
 
-        problems.push_back(sheet_problem(xy.back(), edge));
-        last_set = std::max(last_set, s.set);
+        return out;
     }
 
-    if (std::find(problems.begin(), problems.end(), 0) == problems.end())
-        throw std::invalid_argument(
-            "No sheet can be used: there is no room left inside the margin, or a hole cannot be grown by it."
-        );
+    void find_problems() {
+        for (const SheetEntry& s : job.all_sheets) {
+            xy.push_back(flat_rings(s));
+            job.problems.push_back(sheet_problem(xy.back(), edge));
+            usable.push_back(job.problems.back() == 0);
+            last_set = std::max(last_set, s.set);
+        }
 
-    std::vector<char> usable;
+        if (std::find(usable.begin(), usable.end(), 1) == usable.end())
+            throw std::invalid_argument(
+                "No sheet can be used: there is no room left inside the margin, or a hole cannot be grown by it."
+            );
+    }
 
-    for (int p : problems)
-        usable.push_back(p == 0);
-
-    // copies of the sheets without a number, set after set, as many as the largest of its batches
-    // needs
-    for (int set = 0; set <= last_set; set++) {
+    // The sheets of a set without a number: as many copies as the largest of its batches needs.
+    void copy_sheets(int set) {
         std::vector<char> open;
 
-        for (size_t s = 0; s < all_sheets.size(); s++)
-            open.push_back(all_sheets[s].set == set && all_sheets[s].spare && usable[s]);
+        for (size_t s = 0; s < job.all_sheets.size(); s++)
+            open.push_back(job.all_sheets[s].set == set && job.all_sheets[s].spare && usable[s]);
 
         if (std::find(open.begin(), open.end(), 1) == open.end())
-            continue;
+            return;
+
+        int last_batch = set;
+
+        if (set == last_set) // it also serves the batches behind it
+            last_batch = std::max(set, job.drawn_parts.back().batch);
 
         std::vector<SheetCopy> most;
 
-        for (int batch = set;
-            batch <= (set == last_set ? std::max(set, drawn_parts.back().batch) : set); batch++) {
-            std::vector<double> boxes;
-            std::vector<int> copies;
-
-            for (const GroupEntry& p : parts) {
-                if (p.batch != batch)
-                    continue;
-
-                const auto [x0, x1] = std::minmax_element(
-                    p.rings[0].begin(), p.rings[0].end(), [](const Point3& a, const Point3& b) {
-                        return a.x < b.x;
-                    }
-                );
-                const auto [y0, y1] = std::minmax_element(
-                    p.rings[0].begin(), p.rings[0].end(), [](const Point3& a, const Point3& b) {
-                        return a.y < b.y;
-                    }
-                );
-                boxes.insert(boxes.end(), {x1->x - x0->x + 2 * half, y1->y - y0->y + 2 * half});
-                copies.push_back(p.copies);
-            }
-
-            if (copies.empty())
-                continue;
-
-            std::vector<SheetCopy> found = sheets_as_needed(
-                xy,
-                open,
-                std::vector<double>(xy.size(), -1.0),
-                edge,
-                static_cast<int>(copies.size()),
-                boxes.data(),
-                copies.data(),
-                o.order == 2
-            );
+        for (int batch = set; batch <= last_batch; batch++) {
+            std::vector<SheetCopy> found = copies_for(batch, open);
 
             if (found.size() > most.size())
                 most = std::move(found);
         }
 
-        const std::vector<SheetEntry> before = all_sheets;
+        place_copies(most);
+    }
 
-        for (size_t i = 0; i < most.size(); i++) {
-            SheetEntry copy = before[most[i].sheet];
+    static std::pair<double, double> size_of(const Ring& ring) {
+        const auto [x0, x1] =
+            std::minmax_element(ring.begin(), ring.end(), [](const Point3& a, const Point3& b) {
+                return a.x < b.x;
+            });
+        const auto [y0, y1] =
+            std::minmax_element(ring.begin(), ring.end(), [](const Point3& a, const Point3& b) {
+                return a.y < b.y;
+            });
+
+        return {x1->x - x0->x, y1->y - y0->y};
+    }
+
+    std::vector<SheetCopy> copies_for(int batch, const std::vector<char>& open) const {
+        std::vector<double> boxes;
+        std::vector<int> copies;
+
+        for (const GroupEntry& p : parts) {
+            if (p.batch != batch)
+                continue;
+
+            const auto [width, height] = size_of(p.rings[0]);
+            boxes.push_back(width + 2 * half);
+            boxes.push_back(height + 2 * half);
+            copies.push_back(p.copies);
+        }
+
+        if (copies.empty())
+            return {};
+
+        return sheets_as_needed(
+            xy,
+            open,
+            std::vector<double>(xy.size(), -1.0),
+            edge,
+            static_cast<int>(copies.size()),
+            boxes.data(),
+            copies.data(),
+            o.order == 2
+        );
+    }
+
+    void place_copies(const std::vector<SheetCopy>& copies) {
+        const std::vector<SheetEntry> before = job.all_sheets;
+
+        for (size_t i = 0; i < copies.size(); i++) {
+            SheetEntry copy = before[copies[i].sheet];
 
             for (Ring& r : copy.rings)
                 for (Point3& p : r) {
-                    p.x += most[i].dx;
-                    p.y += most[i].dy;
+                    p.x += copies[i].dx;
+                    p.y += copies[i].dy;
                 }
 
-            if (i == all_sheets.size()) {
-                all_sheets.emplace_back();
+            if (i == job.all_sheets.size()) {
+                job.all_sheets.emplace_back();
                 xy.emplace_back();
                 usable.push_back(1);
             }
 
             copy.spare = copy.spare && i < before.size(); // a copy is not copied again
-            all_sheets[i] = copy;
-            xy[i].clear();
-
-            for (const Ring& r : copy.rings)
-                xy[i].push_back(flat(r));
+            job.all_sheets[i] = copy;
+            xy[i] = flat_rings(copy);
         }
     }
 
-    std::vector<int> taken(last_set + 1, 0);
+    void add_sheets() {
+        std::vector<int> taken(last_set + 1, 0);
 
-    for (size_t s = 0; s < all_sheets.size(); s++) {
-        if (!usable[s] || (o.max_sheets > 0 && taken[all_sheets[s].set]++ >= o.max_sheets))
-            continue;
+        for (size_t s = 0; s < job.all_sheets.size(); s++) {
+            const SheetEntry& given = job.all_sheets[s];
 
-        SheetEntry sheet{{}, all_sheets[s].set};
+            if (!usable[s] || (o.max_sheets > 0 && taken[given.set]++ >= o.max_sheets))
+                continue;
 
-        for (size_t r = 0; r < xy[s].size(); r++)
-            sheet.rings.push_back(
-                closed(margin_ring(view(xy[s][r]), edge, r > 0), all_sheets[s].rings[r])
-            );
+            SheetEntry sheet{{}, given.set};
 
-        sheet.turn = all_sheets[s].turn;
-        sheet.about = all_sheets[s].rings[0][0];
-        turn_rings(sheet, sheet.turn, sheet.about);
-        add_sheet(std::move(sheet));
-        sheet_numbers.push_back(static_cast<int>(s));
+            for (size_t r = 0; r < xy[s].size(); r++)
+                sheet.rings.push_back(
+                    closed(margin_ring(view(xy[s][r]), edge, r > 0), given.rings[r])
+                );
+
+            sheet.turn = given.turn;
+            sheet.about = given.rings[0][0];
+            turn_rings(sheet, sheet.turn, sheet.about);
+            job.add_sheet(std::move(sheet));
+            job.sheet_numbers.push_back(static_cast<int>(s));
+        }
+
+        job.sheet_sets = last_set + 1; // also when no sheet of the last sets can be used
     }
 
-    sheet_sets = last_set + 1; // also when no sheet of the last sets can be used
-    const bool free =
-        !allowed_angles.empty() || (o.edge_angles && turns_of(o) != 1); // no equal steps
+    void add_parts() {
+        int turns = turns_of(o);
 
-    for (size_t p = 0; p < parts.size(); p++) {
-        const GroupEntry& given = parts[p];
-        GroupEntry part{{},
-            given.batch,
-            given.copies,
-            given.rotations > 0 ? given.rotations
-            : free              ? 0
-                                : turns_of(o),
-            given.rank};
-        part.turn = given.turn;
-        part.about = given.about;
-        part.no_mirror = given.no_mirror;
+        if (!job.allowed_angles.empty() || (o.edge_angles && turns != 1))
+            turns = 0; // no equal steps
 
-        for (size_t r = 0; r < given.rings.size(); r++) {
-            std::vector<double> ring = flat(given.rings[r]);
+        for (size_t p = 0; p < parts.size(); p++) {
+            const GroupEntry& given = parts[p];
+            GroupEntry part{grown_rings(p),
+                given.batch,
+                given.copies,
+                given.rotations,
+                given.rank};
+            part.turn = given.turn;
+            part.about = given.about;
+            part.no_mirror = given.no_mirror;
+
+            if (part.rotations <= 0)
+                part.rotations = turns;
+
+            job.add_group(std::move(part));
+        }
+    }
+
+    std::vector<Ring> grown_rings(size_t part) const {
+        std::vector<Ring> out;
+
+        for (const Ring& given : parts[part].rings) {
+            const bool hole = &given != &parts[part].rings[0];
+            std::vector<double> ring = flat(given);
 
             if (half > 0)
-                ring = clearance_ring(view(ring), half, r > 0);
+                ring = clearance_ring(view(ring), half, hole);
 
             if (ring.size() >= 6)
-                part.rings.push_back(
-                    closed(ring, given.rings[r])
-                ); // a hole that closes is material
-            else if (r == 0)
+                out.push_back(closed(ring, given)); // a hole that closes is material
+            else if (!hole)
                 throw std::invalid_argument(
-                    "Part " + std::to_string(p) + " has no usable outline."
+                    "Part " + std::to_string(part) + " has no usable outline."
                 );
         }
 
-        add_group(std::move(part));
+        return out;
     }
+};
+
+void NestJob::use_drawn(const on_nest_options& o) {
+    DrawnWork(*this, o).run();
 }
 
 NestJob::DrawnResult NestJob::drawn_result() const {

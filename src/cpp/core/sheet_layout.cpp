@@ -446,102 +446,104 @@ bool overlap(const Placed& a, const Placed& b) {
            1e-6 * std::min(std::fabs(Clipper2Lib::Area(pa)), std::fabs(Clipper2Lib::Area(pb)));
 }
 
-} // namespace
-
-std::vector<double> sheet_places(
-    const std::vector<std::vector<double>>& rings, int kept, const std::vector<SheetSource>& sources
-) {
-    struct State {
+// One call of sheet_places.
+class SheetPlacing {
+    struct Source {
+        const SheetSource& wanted;
         int first_ring = 0;
         int first_move = 0;
-        bool beside = false;    // copies go to the right of everything
-        std::vector<double> dx; // the rows of the source; row_end: right end of a row there
-        std::vector<double> dy;
-        std::vector<double> row_end;
-        std::vector<int> row;
+        bool beside = false;      // copies go to the right of everything
+        std::vector<double> dx{}; // the places in the rows, from the first sheet
+        std::vector<double> dy{};
+        std::vector<int> row{};
+        std::vector<double> row_end{}; // right end of each row beside everything
     };
 
-    std::vector<State> state(sources.size());
-    std::multimap<double, Placed>
-        placed; // by right end, so that a sheet is only compared with those near it
+    using Copy = std::pair<int, int>; // source, number
+
+    const std::vector<std::vector<double>>& rings;
+    std::vector<Source> sources;
+    std::vector<double> moves;
+    // by right end, so that a sheet is only compared with those near it
+    std::multimap<double, Placed> placed;
     double widest = 0;
-    const auto put = [&](const Placed& p) {
-        placed.emplace(p.x1, p);
-        widest = std::max(widest, p.x1 - p.x0);
-    };
-    const auto near = [&](const Placed& p, auto&& visit) {
-        for (auto o = placed.lower_bound(p.x0); o != placed.end() && o->first <= p.x1 + widest; ++o)
-            visit(o->second);
-    };
+    double right = -INFINITY; // of all given sheets
 
-    for (int k = 0; k < kept; k++)
-        put(place_ring(
-            rings[k],
+public:
+    SheetPlacing(
+        const std::vector<std::vector<double>>& outlines, int kept,
+        const std::vector<SheetSource>& wanted
+    )
+        : rings(outlines) {
+        int ring = kept;
+        int move = 0;
+
+        for (const SheetSource& w : wanted) {
+            sources.push_back({w, ring, move});
+            ring += w.offcuts + w.sheets;
+            move += w.offcuts + std::max(w.sheets, w.count);
+        }
+
+        moves.assign(2 * static_cast<size_t>(move), 0.0);
+
+        for (int k = 0; k < kept; k++)
+            put(as_given(rings[k]));
+
+        for (const std::vector<double>& r : rings)
+            right = std::max(right, as_given(r).x1);
+    }
+
+    std::vector<double> run() {
+        for (const auto& [s, k] : keep_given_sheets())
+            move_crowded(sources[s], k);
+
+        for (Source& source : sources)
+            if (source.wanted.sheets > 0 && source.wanted.count > source.wanted.sheets)
+                make_rows(source);
+
+        for (const auto& [s, k] : order_of_copies())
+            place_copy(s, k);
+
+        return std::move(moves);
+    }
+
+private:
+    static Placed as_given(const std::vector<double>& ring) {
+        return place_ring(
+            ring,
             0,
             0,
             -1
-        ));
-
-    int ring = kept;
-    int moves_count = 0;
-
-    for (size_t s = 0; s < sources.size(); s++) {
-        state[s].first_ring = ring;
-        state[s].first_move = moves_count;
-        ring += sources[s].offcuts + sources[s].sheets;
-        moves_count += sources[s].offcuts + std::max(sources[s].sheets, sources[s].count);
-    }
-
-    std::vector<double> moves(2 * static_cast<size_t>(moves_count), 0.0);
-
-    // What is there: it stays, unless it lies on a sheet of another source.
-    std::vector<std::pair<int, int>> crowded; // source, number among its rings
-
-    for (size_t s = 0; s < sources.size(); s++) {
-        for (int k = 0; k < sources[s].offcuts + sources[s].sheets; k++) {
-            const Placed p = place_ring(
-                rings[state[s].first_ring + k],
-                0,
-                0,
-                static_cast<int>(s)
-            );
-            bool free = true;
-            near(p, [&](const Placed& o) {
-                free = free && (o.source == p.source || !overlap(p, o));
-            });
-
-            if (free)
-                put(p);
-            else
-                crowded.push_back({static_cast<int>(s), k});
-        }
-    }
-
-    double right = -INFINITY;
-
-    for (const std::vector<double>& r : rings)
-        right = std::max(
-            right, place_ring(
-                       r,
-                       0,
-                       0,
-                       -1
-                   )
-                       .x1
         );
+    }
+
+    void put(const Placed& p) {
+        placed.emplace(p.x1, p);
+        widest = std::max(widest, p.x1 - p.x0);
+    }
+
+    void keep_move(int index, const Placed& p) {
+        moves[2 * index] = p.dx;
+        moves[2 * index + 1] = p.dy;
+    }
+
+    bool lies_on_another_source(const Placed& p) const {
+        for (auto o = placed.lower_bound(p.x0); o != placed.end() && o->first <= p.x1 + widest; ++o)
+            if (o->second.source != p.source && overlap(p, o->second))
+                return true;
+
+        return false;
+    }
 
     // To the right from x on, one gap behind whatever is in the way.
-    const auto beside = [&](const std::vector<double>& outline,
-                            double x,
-                            double y,
-                            double gap,
-                            int source) {
-        const Placed given = place_ring(
-            outline,
-            0,
-            0,
-            source
-        );
+    Placed put_beside(
+        const std::vector<double>& outline,
+        double x,
+        double y,
+        double gap,
+        int source
+    ) {
+        const Placed given = as_given(outline);
 
         for (;;) {
             const Placed p = place_ring(
@@ -551,10 +553,11 @@ std::vector<double> sheet_places(
                 source
             );
             double next = x;
-            near(p, [&](const Placed& o) {
-                if (boxes_overlap(p, o))
-                    next = std::max(next, o.x1 + gap);
-            });
+
+            for (auto o = placed.lower_bound(p.x0); o != placed.end() && o->first <= p.x1 + widest;
+                ++o)
+                if (boxes_overlap(p, o->second))
+                    next = std::max(next, o->second.x1 + gap);
 
             if (!(next > x)) {
                 put(p);
@@ -563,157 +566,167 @@ std::vector<double> sheet_places(
 
             x = next;
         }
-    };
-    const auto keep_move = [&](int index, const Placed& p) {
-        moves[2 * index] = p.dx;
-        moves[2 * index + 1] = p.dy;
-    };
-
-    for (const auto& [s, k] : crowded) {
-        const std::vector<double>& outline = rings[state[s].first_ring + k];
-        keep_move(
-            state[s].first_move + k, beside(
-                                         outline,
-                                         right + sources[s].gap_x,
-                                         place_ring(
-                                             outline,
-                                             0,
-                                             0,
-                                             s
-                                         )
-                                             .y0,
-                                         sources[s].gap_x,
-                                         -1
-                                     )
-        );
     }
 
-    int most = 0;
+    // What is there stays, unless it lies on a sheet of another source. Returns those that do.
+    std::vector<Copy> keep_given_sheets() {
+        std::vector<Copy> crowded;
 
-    for (size_t s = 0; s < sources.size(); s++) {
-        const SheetSource& source = sources[s];
-        State& at = state[s];
+        for (int s = 0; s < static_cast<int>(sources.size()); s++)
+            for (int k = 0; k < sources[s].wanted.offcuts + sources[s].wanted.sheets; k++) {
+                const Placed p = place_ring(
+                    rings[sources[s].first_ring + k],
+                    0,
+                    0,
+                    s
+                );
 
-        if (source.sheets < 1 || source.count <= source.sheets)
-            continue;
+                if (lies_on_another_source(p))
+                    crowded.push_back({s, k});
+                else
+                    put(p);
+            }
 
-        most = std::max(most, source.count);
+        return crowded;
+    }
+
+    void move_crowded(const Source& source, int k) {
+        const std::vector<double>& outline = rings[source.first_ring + k];
+        const double gap = source.wanted.gap_x;
+        const Placed p = put_beside(
+            outline,
+            right + gap,
+            as_given(outline).y0,
+            gap,
+            -1
+        );
+        keep_move(source.first_move + k, p);
+    }
+
+    void make_rows(Source& source) const {
+        const SheetSource& wanted = source.wanted;
         std::vector<double> widths;
         std::vector<double> heights;
 
-        for (int k = 0; k < source.sheets; k++) {
-            const Placed p = place_ring(
-                rings[at.first_ring + source.offcuts + k],
-                0,
-                0,
-                -1
-            );
-            widths.push_back(p.x1 - p.x0 + source.gap_x);
-            heights.push_back(p.y1 - p.y0 + source.gap_y);
+        for (int k = 0; k < wanted.sheets; k++) {
+            const Placed p = as_given(rings[source.first_ring + wanted.offcuts + k]);
+            widths.push_back(p.x1 - p.x0 + wanted.gap_x);
+            heights.push_back(p.y1 - p.y0 + wanted.gap_y);
         }
 
-        at.beside = source.as_drawn;
-        int cells;
+        source.beside = wanted.as_drawn;
+        int cells = wanted.count;
 
-        if (source.as_drawn)
-            cells = source.count - source.sheets;
-        else
-            cells = source.count;
+        if (wanted.as_drawn)
+            cells -= wanted.sheets;
 
-        at.dx.resize(cells);
-        at.dy.resize(cells);
+        std::vector<int> rows = wanted.rows;
+
+        if (rows.empty())
+            rows = {cells};
+
+        source.dx.resize(cells);
+        source.dy.resize(cells);
         sheet_grid(
             widths,
             heights,
-            source.gap_x,
-            source.rows.empty() ? std::vector<int>{cells} : source.rows,
+            wanted.gap_x,
+            rows,
             cells,
-            at.dx.data(),
-            at.dy.data(),
+            source.dx.data(),
+            source.dy.data(),
             true
         );
+        source.row.push_back(0);
 
-        for (int i = 0; i < cells; i++)
-            at.row.push_back(i == 0 ? 0 : at.row.back() + (at.dy[i] != at.dy[i - 1]));
+        for (int i = 1; i < cells; i++)
+            source.row.push_back(source.row.back() + (source.dy[i] != source.dy[i - 1]));
 
-        at.row_end.assign(at.row.back() + 1, right);
+        source.row_end.assign(source.row.back() + 1, right);
     }
 
-    // First the copies that will likely be used, together for every source, then the others in
-    // turn.
-    std::vector<std::pair<int, int>> order; // source, number among its copies
+    // First the copies that will likely be used, together for every source, then the others in turn.
+    std::vector<Copy> order_of_copies() const {
+        std::vector<Copy> order;
+        std::vector<int> next; // the sheets that are there already count
+        int most = 0;
 
-    for (size_t s = 0; s < sources.size(); s++)
-        for (int k = 0; sources[s].sheets + k < std::min(sources[s].likely, sources[s].count); k++)
-            order.push_back({static_cast<int>(s), k});
+        for (int s = 0; s < static_cast<int>(sources.size()); s++) {
+            const SheetSource& wanted = sources[s].wanted;
+            next.push_back(wanted.sheets);
 
-    for (int k = 0; k < most; k++)
-        for (size_t s = 0; s < sources.size(); s++)
-            if (sources[s].sheets + k >= sources[s].likely)
-                order.push_back({static_cast<int>(s), k});
+            if (wanted.sheets < 1)
+                continue;
 
-    for (const auto& [s, k] : order) {
-        const SheetSource& source = sources[s];
-        State& at = state[s];
-        const int i = source.sheets + k;
-        int cell;
+            most = std::max(most, wanted.count - wanted.sheets);
 
-        if (source.as_drawn)
-            cell = k;
-        else
-            cell = i;
+            while (next[s] < std::min(wanted.likely, wanted.count))
+                order.push_back({s, next[s]++});
+        }
 
-        if (source.sheets < 1 || i >= source.count)
-            continue;
+        for (int k = 0; k < most; k++)
+            for (int s = 0; s < static_cast<int>(sources.size()); s++) {
+                const SheetSource& wanted = sources[s].wanted;
+                const int i = wanted.sheets + k;
 
-        const std::vector<double>& outline =
-            rings[at.first_ring + source.offcuts + i % source.sheets];
-        const Placed first = place_ring(
-            rings[at.first_ring + source.offcuts],
-            0,
-            0,
-            -1
-        );
-        const Placed given = place_ring(
-            outline,
-            0,
-            0,
-            -1
-        );
-        const double y = first.y0 - at.dy[cell];
-        const int index = at.first_move + source.offcuts + i;
+                if (wanted.sheets > 0 && i >= next[s] && i < wanted.count)
+                    order.push_back({s, i});
+            }
 
-        if (!at.beside) {
+        return order;
+    }
+
+    // Sheet number i of a source: to its place in the rows, or beside everything.
+    void place_copy(int s, int i) {
+        Source& source = sources[s];
+        const SheetSource& wanted = source.wanted;
+        const int first_sheet = source.first_ring + wanted.offcuts;
+        const std::vector<double>& outline = rings[first_sheet + i % wanted.sheets];
+        const Placed first = as_given(rings[first_sheet]);
+        const Placed given = as_given(outline);
+        const int index = source.first_move + wanted.offcuts + i;
+        int cell = i;
+
+        if (wanted.as_drawn)
+            cell -= wanted.sheets;
+
+        const double y = first.y0 - source.dy[cell];
+
+        if (!source.beside) {
             const Placed p = place_ring(
                 outline,
-                first.x0 + at.dx[cell] - given.x1,
+                first.x0 + source.dx[cell] - given.x1,
                 y - given.y0,
                 s
             );
-            near(p, [&](const Placed& o) {
-                at.beside = at.beside || (o.source != p.source && overlap(p, o));
-            });
+            source.beside = lies_on_another_source(p);
 
-            if (!at.beside) {
+            if (!source.beside) {
                 put(p);
                 keep_move(index, p);
-                continue;
+                return;
             }
         }
 
-        double& end = at.row_end[at.row[cell]];
-        const Placed p = beside(
+        double& end = source.row_end[source.row[cell]];
+        const Placed p = put_beside(
             outline,
-            end + source.gap_x,
+            end + wanted.gap_x,
             y,
-            source.gap_x,
+            wanted.gap_x,
             s
         );
         keep_move(index, p);
         end = p.x1;
     }
+};
 
-    return moves;
+} // namespace
+
+std::vector<double> sheet_places(
+    const std::vector<std::vector<double>>& rings, int kept, const std::vector<SheetSource>& sources
+) {
+    return SheetPlacing(rings, kept, sources).run();
 }
 
 std::vector<SheetCopy> sheets_as_needed(

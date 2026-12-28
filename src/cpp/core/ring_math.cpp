@@ -535,84 +535,62 @@ std::vector<double> margin_ring(RingView r, double distance, bool hole) {
     );
 }
 
-// Below 0 what is forbidden, a hole or the outside of the outline, is made smaller by e =
-// -distance, and the parts' own growth has to bring it back. At its corners it does not: the corner
-// of the smaller region lies further than e from the real one (0.41 e further at a right angle),
-// and a part could end that much inside the hole. So the smaller region gets a spike at every such
-// corner, up to e from it. The straight edges stay where they are and parts still fit exactly. Then
-// the result is checked. If growing it again leaves anything of the region open, as where a narrow
-// neck closed, everything moves less, at last not at all.
-std::vector<double> sheet_ring(RingView r, double distance, bool hole) {
-    using namespace Clipper2Lib;
+namespace {
 
-    if (!(distance < 0.0))
-        return distance > 0.0 ? offset_ring(
-                                    r,
-                                    distance,
-                                    !hole,
-                                    0.0
-                                )
-                              : std::vector<double>(r.xy, r.xy + 2 * std::max(0, r.n));
-
-    double cx;
-    double cy;
-    double ext;
-
-    if (!ring_frame(
-            r,
-            cx,
-            cy,
-            ext
-        ))
-        return {};
-
-    const std::vector<double> same(r.xy, r.xy + 2 * r.n);
-    const double scale = grid_scale(ext, -distance);
-    const double e = -distance * scale;
-    const double tol = 2e-5 * e + 3.0;
-    Path64 ring;
-
-    for (int i = 0; i < r.n; i++)
-        ring.emplace_back(std::llround((r.x(i) - cx) * scale), std::llround((r.y(i) - cy) * scale));
-
-    ring = TrimCollinear(ring);
-
-    if (ring.size() < 3)
-        return same;
-
-    const bool ccw = Area(ring) >= 0.0;
-
-    if (!ccw)
-        std::reverse(ring.begin(), ring.end());
-
-    const Paths64 drawn{ring};
-    // the forbidden region is on the left of a hole's ring, on the right of an outline
-    double side;
-
-    if (hole)
-        side = 1.0;
-    else
-        side = -1.0;
-
-    // point, direction into the region, direction and length of the edge before
+// One call of sheet_ring with a distance below 0, on the grid. What is forbidden, a hole or the
+// outside of the outline, is made smaller by e, and the parts' own growth has to bring it back. At
+// its corners it does not: the corner of the smaller region lies further than e from the real one
+// (0.41 e further at a right angle), and a part could end that much inside the hole. So the smaller
+// region gets a spike at every such corner, up to e from it. The straight edges stay where they are
+// and parts still fit exactly.
+class ForbiddenRegion {
     struct Corner {
         double x;
         double y;
-        double ux;
+        double ux; // direction into the region
         double uy;
-        double ax;
+        double ax; // direction and length of the edge before
         double ay;
         double edge;
-        double far;
+        double far; // length of the spike by a distance of 1, 0 = no spike
     };
 
-    const size_t n = ring.size();
-    std::vector<Corner> corners(n);
+    const Clipper2Lib::Paths64 drawn; // one ring, counter-clockwise
+    const double e;
+    const double tol;
+    const bool hole;
+    double side = -1.0; // 1: the region is on the left of the ring
+    std::vector<Corner> corners;
 
-    for (size_t i = 0; i < n; i++) {
-        const Point64& p = ring[(i + n - 1) % n];
-        const Point64& v = ring[i];
-        const Point64& q = ring[(i + 1) % n];
+public:
+    ForbiddenRegion(const Clipper2Lib::Path64& ring, double distance, bool is_hole)
+        : drawn{ring}, e(distance), tol(2e-5 * distance + 3.0), hole(is_hole) {
+        if (hole)
+            side = 1.0;
+
+        for (size_t i = 0; i < ring.size(); i++)
+            corners.push_back(corner(
+                ring[(i + ring.size() - 1) % ring.size()], ring[i], ring[(i + 1) % ring.size()]
+            ));
+    }
+
+    // The ring moved by e. Where growing it again would leave anything of the region open, as where
+    // a narrow neck closed, everything moves less; empty when only the drawn ring is safe.
+    Clipper2Lib::Path64 smaller() const {
+        for (double by = e; by > 0.03 * e; by *= 0.85) {
+            Clipper2Lib::Path64 ring = moved(by);
+
+            if (ring.size() >= 3 && closed_again(ring))
+                return ring;
+        }
+
+        return {};
+    }
+
+private:
+    Corner corner(
+        const Clipper2Lib::Point64& p, const Clipper2Lib::Point64& v, const Clipper2Lib::Point64& q
+    ) const {
         const double px = double(v.x - p.x);
         const double py = double(v.y - p.y);
         const double qx = double(q.x - v.x);
@@ -623,44 +601,55 @@ std::vector<double> sheet_ring(RingView r, double distance, bool hole) {
         const double nx = -(py / la + qy / lb) * side;
         const double ny = (px / la + qx / lb) * side;
         const double len = std::hypot(nx, ny);
-        const bool spike =
-            (px * qy - py * qx) * side > 0.0 && len > 1e-3 && (2.0 / len - 1.0) * e > 0.5 * tol;
-        corners[i] = {double(v.x),
+        Corner c{double(v.x),
             double(v.y),
-            spike ? nx / len : 0.0,
-            spike ? ny / len : 0.0,
+            0.0,
+            0.0,
             px / la,
             py / la,
             la,
-            spike ? 2.0 / len : 0.0};
+            0.0};
+
+        if ((px * qy - py * qx) * side > 0.0 && len > 1e-3 && (2.0 / len - 1.0) * e > 0.5 * tol) {
+            c.ux = nx / len;
+            c.uy = ny / len;
+            c.far = 2.0 / len;
+        }
+
+        return c;
     }
 
-    for (double by = e; by > 0.03 * e; by *= 0.85) {
-        Paths64 spikes;
-        const auto add = [&](Path64 spike) {
-            if (Area(spike) < 0.0)
-                std::reverse(spike.begin(), spike.end());
+    // From the corner: `along` its direction, and `dx`, `dy` aside.
+    static Clipper2Lib::Point64 at(
+        const Corner& c,
+        double along,
+        double dx = 0.0,
+        double dy = 0.0
+    ) {
+        return Clipper2Lib::Point64(
+            std::llround(c.x + c.ux * along + dx), std::llround(c.y + c.uy * along + dy)
+        );
+    }
 
-            spikes.push_back(std::move(spike));
-        };
-        // from the corner: `along` its direction, and `dx`, `dy` aside
-        const auto at = [](const Corner& c,
-                            double along,
-                            double dx = 0.0,
-                            double dy = 0.0) {
-            return Point64(
-                std::llround(c.x + c.ux * along + dx), std::llround(c.y + c.uy * along + dy)
-            );
-        };
-        // On a round edge, with short sides and shallow corners, the spikes run together.
-        const auto joined = [&](const Corner& c, const Corner& d) {
-            return d.edge < 2.0 * by && c.far > 0.0 && d.far > 0.0 && std::max(c.far, d.far) < 1.02;
-        };
+    static void add(Clipper2Lib::Paths64& spikes, Clipper2Lib::Path64 spike) {
+        if (Clipper2Lib::Area(spike) < 0.0)
+            std::reverse(spike.begin(), spike.end());
+
+        spikes.push_back(std::move(spike));
+    }
+
+    // On a round edge, with short sides and shallow corners, the spikes run together.
+    static bool joined(const Corner& c, const Corner& d, double by) {
+        return d.edge < 2.0 * by && c.far > 0.0 && d.far > 0.0 && std::max(c.far, d.far) < 1.02;
+    }
+
+    Clipper2Lib::Paths64 spikes_of(double by) const {
+        Clipper2Lib::Paths64 spikes;
+        const size_t n = corners.size();
 
         for (size_t i = 0; i < n; i++) {
             const Corner& c = corners[i];
             const Corner& next = corners[(i + 1) % n];
-            const Corner& last = corners[(i + n - 1) % n];
 
             if (!(c.far > 0.0))
                 continue;
@@ -669,28 +658,35 @@ std::vector<double> sheet_ring(RingView r, double distance, bool hole) {
             const double w = 0.5 * (far - by);
             const double root = far + w + 4.0;
 
-            if (joined(c, next))
-                add({at(c, by),
-                    at(c, root),
-                    at(next, by * (1.5 * next.far - 0.5) + 4.0),
-                    at(next, by)});
+            if (joined(c, next, by))
+                add(spikes, {at(c, by),
+                                at(c, root),
+                                at(next, by * (1.5 * next.far - 0.5) + 4.0),
+                                at(next, by)});
             else
-                add({at(c, by), at(c, root),
-                    at(c,
-                        far + 3.0,
-                        next.ax * w,
-                        next.ay * w)});
+                add(spikes, {at(c, by), at(c, root),
+                                at(c,
+                                    far + 3.0,
+                                    next.ax * w,
+                                    next.ay * w)});
 
-            if (!joined(last, c))
-                add({at(c, by), at(c, root),
-                    at(c,
-                        far + 3.0,
-                        -c.ax * w,
-                        -c.ay * w)});
+            if (!joined(corners[(i + n - 1) % n], c, by))
+                add(spikes, {at(c, by), at(c, root),
+                                at(c,
+                                    far + 3.0,
+                                    -c.ax * w,
+                                    -c.ay * w)});
         }
 
+        return spikes;
+    }
+
+    // The largest piece of the region made smaller by `by`, with its spikes.
+    Clipper2Lib::Path64 moved(double by) const {
+        using namespace Clipper2Lib;
+        const Paths64 spikes = spikes_of(by);
         Paths64 made = InflatePaths(
-            hole ? shrinkable(ring) : drawn,
+            hole ? shrinkable(drawn[0]) : drawn,
             -side * by,
             JoinType::Miter,
             EndType::Polygon
@@ -707,12 +703,17 @@ std::vector<double> sheet_ring(RingView r, double distance, bool hole) {
                 return Area(a) < Area(b);
             });
 
-        if (largest == made.end() || largest->size() < 3)
-            continue;
+        if (largest == made.end())
+            return {};
 
-        Path64 best = *largest;
+        return *largest;
+    }
+
+    // Whether growing the ring by e covers the whole region again.
+    bool closed_again(const Clipper2Lib::Path64& ring) const {
+        using namespace Clipper2Lib;
         const Paths64 back = InflatePaths(
-            Paths64{best},
+            Paths64{ring},
             side * (e + tol),
             JoinType::Round,
             EndType::Polygon,
@@ -726,29 +727,79 @@ std::vector<double> sheet_ring(RingView r, double distance, bool hole) {
         else
             open = Difference(back, drawn, FillRule::NonZero);
 
-        if (!open.empty() && !InflatePaths(
-                                 open,
-                                 -1.0,
-                                 JoinType::Miter,
-                                 EndType::Polygon
-                             )
-                                 .empty())
-            continue;
+        if (open.empty())
+            return true;
 
-        if (!ccw)
-            std::reverse(best.begin(), best.end());
+        return InflatePaths(
+            open,
+            -1.0,
+            JoinType::Miter,
+            EndType::Polygon
+        )
+            .empty();
+    }
+};
 
-        std::vector<double> out;
+} // namespace
 
-        for (const Point64& p : best) {
-            out.push_back(double(p.x) / scale + cx);
-            out.push_back(double(p.y) / scale + cy);
-        }
+std::vector<double> sheet_ring(RingView r, double distance, bool hole) {
+    if (distance > 0.0)
+        return offset_ring(
+            r,
+            distance,
+            !hole,
+            0.0
+        );
 
-        return out;
+    const std::vector<double> same(r.xy, r.xy + 2 * std::max(0, r.n));
+
+    if (!(distance < 0.0))
+        return same;
+
+    double cx;
+    double cy;
+    double ext;
+
+    if (!ring_frame(
+            r,
+            cx,
+            cy,
+            ext
+        ))
+        return {};
+
+    const double scale = grid_scale(ext, -distance);
+    Clipper2Lib::Path64 ring;
+
+    for (int i = 0; i < r.n; i++)
+        ring.emplace_back(std::llround((r.x(i) - cx) * scale), std::llround((r.y(i) - cy) * scale));
+
+    ring = Clipper2Lib::TrimCollinear(ring);
+
+    if (ring.size() < 3)
+        return same;
+
+    const bool ccw = Clipper2Lib::Area(ring) >= 0.0;
+
+    if (!ccw)
+        std::reverse(ring.begin(), ring.end());
+
+    Clipper2Lib::Path64 moved = ForbiddenRegion(ring, -distance * scale, hole).smaller();
+
+    if (moved.empty())
+        return same;
+
+    if (!ccw)
+        std::reverse(moved.begin(), moved.end());
+
+    std::vector<double> out;
+
+    for (const Clipper2Lib::Point64& p : moved) {
+        out.push_back(double(p.x) / scale + cx);
+        out.push_back(double(p.y) / scale + cy);
     }
 
-    return same;
+    return out;
 }
 
 std::vector<int> rdp_ring(RingView r, double eps, const unsigned char* locked) {

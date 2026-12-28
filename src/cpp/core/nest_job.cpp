@@ -178,21 +178,6 @@ int append_all(const std::vector<Point3>& ring, std::vector<double>& xy) {
     return static_cast<int>(ring.size());
 }
 
-struct NfpInput {
-    std::vector<int> part_sizes;
-    std::vector<int> quantities;
-    std::vector<int> rotations;
-    std::vector<int> hole_counts;
-    std::vector<int> hole_sizes;
-    std::vector<int> sheet_sizes;
-    std::vector<int> sheet_hole_counts;
-    std::vector<int> sheet_hole_sizes;
-    std::vector<double> part_xy;
-    std::vector<double> hole_xy;
-    std::vector<double> sheet_xy;
-    std::vector<double> sheet_hole_xy;
-};
-
 NfpParams nfp_params(const on_nfp_settings& s, int seed, double enlarged) {
     NfpParams p{};
     p.placementType = std::clamp(s.placement, 0, 3);
@@ -485,19 +470,37 @@ LayoutValue SearchInput::value(int batch, const std::vector<Instance>& parts) co
     );
 }
 
-// One batch through the NFP engine: an entry per copy, group after group, on the sheets of the
-// batch as numbered there.
-std::vector<Instance> NestJob::nfp_batch(
+struct NestJob::NfpInput {
+    std::vector<int> part_sizes;
+    std::vector<int> quantities;
+    std::vector<int> rotations;
+    std::vector<int> hole_counts;
+    std::vector<int> hole_sizes;
+    std::vector<int> sheet_sizes;
+    std::vector<int> sheet_hole_counts;
+    std::vector<int> sheet_hole_sizes;
+    std::vector<double> part_xy;
+    std::vector<double> hole_xy;
+    std::vector<double> sheet_xy;
+    std::vector<double> sheet_hole_xy;
+
+    void enlarge(double factor) {
+        for (std::vector<double>* xy : {&part_xy,
+                 &hole_xy,
+                 &sheet_xy,
+                 &sheet_hole_xy})
+            for (double& v : *xy)
+                v *= factor;
+    }
+};
+
+// An entry per kind of part, group after group.
+void NestJob::add_nfp_parts(
     int batch,
     const on_nfp_settings& settings,
-    bool wide,
-    double seconds,
-    int work,
-    const std::set<int>* only
-) {
-    NfpRun run;
-    NfpInput in;
-
+    NfpRun& run,
+    NfpInput& in
+) const {
     for (int g = 0; g < static_cast<int>(groups.size()); g++)
         if (groups[g].batch == batch && groups[g].copies > 0 && groups[g].rings[0].size() > 2)
             run.order.push_back(g);
@@ -507,19 +510,23 @@ std::vector<Instance> NestJob::nfp_batch(
             return groups[a].rank < groups[b].rank;
         });
 
+    // One step means not turned, not even to the directions of a part's own edges (smartRotations).
+    int rotations = settings.rotations;
+
+    if (rotations != 1 && allowed_angles.empty())
+        rotations = 0;
+
     for (int g : run.order) {
         const GroupEntry& group = groups[g];
         const Point3& first = group.rings[0][0];
         in.part_sizes.push_back(append_open(group.rings[0], first, in.part_xy));
         in.quantities.push_back(group.copies);
-        // One step means not turned, not even to the directions of a part's own edges
-        // (smartRotations).
-        in.rotations.push_back(
-            group.rotations > 0       ? group.rotations
-            : settings.rotations == 1 ? 1
-            : allowed_angles.empty()  ? 0
-                                      : settings.rotations
-        );
+
+        if (group.rotations > 0)
+            in.rotations.push_back(group.rotations);
+        else
+            in.rotations.push_back(rotations);
+
         in.hole_counts.push_back(static_cast<int>(group.rings.size()) - 1);
 
         for (size_t h = 1; h < group.rings.size(); h++)
@@ -527,7 +534,15 @@ std::vector<Instance> NestJob::nfp_batch(
 
         run.instance_count += group.copies;
     }
+}
 
+// The sheets as numbered in the batch. only: leave out the others.
+void NestJob::add_nfp_sheets(
+    int batch,
+    const std::set<int>* only,
+    NfpRun& run,
+    NfpInput& in
+) const {
     const std::vector<int> own = sheets_of_batch(batch);
     run.sheets = sheet_order(batch);
 
@@ -551,12 +566,10 @@ std::vector<Instance> NestJob::nfp_batch(
         for (size_t i = 0; i + 1 < rings[0].size(); i++)
             box.add(rings[0][i]);
 
-        Point3 corner;
+        Point3 corner{0, 0, 0};
 
         if (rings[0].size() > 1)
             corner = box.lo;
-        else
-            corner = Point3{0, 0, 0};
 
         run.corner.push_back({corner.x + move.x, corner.y + move.y, corner.z});
         in.sheet_sizes.push_back(append_open(rings[0], corner, in.sheet_xy));
@@ -565,35 +578,21 @@ std::vector<Instance> NestJob::nfp_batch(
         for (size_t h = 1; h < rings.size(); h++)
             in.sheet_hole_sizes.push_back(append_open(rings[h], corner, in.sheet_hole_xy));
     }
+}
 
-    if (run.order.empty() || run.sheets.empty())
-        return read_nfp(run, {}, {}, {}, {}, {});
-
-    run.enlarged = nfp_enlargement(in.sheet_xy);
-
-    if (run.enlarged != 1.0)
-        for (std::vector<double>* xy : {&in.part_xy,
-                 &in.hole_xy,
-                 &in.sheet_xy,
-                 &in.sheet_hole_xy})
-            for (double& v : *xy)
-                v *= run.enlarged;
-
-    const int n = run.instance_count;
+NfpOptions NestJob::nfp_options(const on_nfp_settings& settings, bool wide, int work) const {
     NfpOptions options{}; // fields appended later keep their default (0)
+
+    if (wide && engine_own.nfp_options)
+        options = *engine_own.nfp_options;
+
+    const bool own_options = wide && engine_own.nfp_options;
+    const bool rows = !own_options || options.blocks;
     options.structSize = static_cast<int>(sizeof(NfpOptions));
 
-    if (settings.input_order == 2)
-        options.inputOrder = 2;
-    else
-        options.inputOrder = settings.input_order != 0;
-
-    options.skipHoles = settings.use_holes == 0;
-    options.tidy = (settings.tidy & 1) != 0;
-
-    // the regular rows of equal parts hardly depend on the start: once per order of the sheets is
-    // enough
-    if (!(settings.tidy & 2))
+    // The regular rows of equal parts hardly depend on the start: once per order of the sheets is
+    // enough.
+    if (!(settings.tidy & 2) || !rows)
         options.blocks = 0;
     else if (attempt.sheets != SheetOrder::as_best)
         options.blocks = 1;
@@ -601,53 +600,110 @@ std::vector<Instance> NestJob::nfp_batch(
         options.blocks = 2;
 
     // Denser at the same processor time with the gravity placement; box and squeeze lose on some
-    // jobs
-    // (branch research, src/cpp/nfp/RESEARCH_NOTES.md, "extendedSearch in the interfaces"). The
+    // jobs (branch research, src/cpp/nfp/RESEARCH_NOTES.md, "extendedSearch in the interfaces"). The
     // engine leaves it out with a strict order.
-    options.extendedSearch = wide && std::clamp(settings.placement, 0, 3) == 1;
-    options.exactFit = 1; // parts that fill the sheet exactly are placed
-    options.workLimit = work;
-    options.thinOutlines =
-        1; // circles and free curves are searched with fewer points, never smaller
-
-    if (wide && engine_own.nfp_options) {
-        const NfpOptions made = options;
-        options = *engine_own.nfp_options;
-        options.structSize = made.structSize;
-        options.extendedSearch = made.extendedSearch || options.extendedSearch;
-
-        if (options.blocks)
-            options.blocks = made.blocks;
-        else
-            options.blocks = 0;
-
-        options.workLimit = 0;
-    }
+    const bool gravity = std::clamp(settings.placement, 0, 3) == 1;
+    options.extendedSearch = options.extendedSearch || (wide && gravity);
 
     options.startOrder = attempt.parts;
-    NfpParams params = nfp_params(settings, attempt.seed, run.enlarged);
 
-    if (wide && engine_own.nfp) {
-        params = *engine_own.nfp;
-        params.seed = attempt.seed;
-        params.spacing = params.sheetSpacing = 0;
-        params.maxSheets = 0;
-
-        // With exact outlines the tolerance only drops points closer than 1 % of it to a line. That
-        // is a fixed length, too much for parts drawn in metres.
-        if (params.exactNfp)
-            for (int g : run.order) {
-                const Box box = box_of(groups[g].rings[0]);
-                params.curveTolerance = std::min(
-                    params.curveTolerance,
-                    1e-3 * std::hypot(box.hi.x - box.lo.x, box.hi.y - box.lo.y)
-                );
-            }
-
-        params.curveTolerance *= run.enlarged;
+    if (own_options) {
+        options.workLimit = 0;
+        return options;
     }
 
+    options.inputOrder = settings.input_order != 0;
+
+    if (settings.input_order == 2)
+        options.inputOrder = 2;
+
+    options.skipHoles = settings.use_holes == 0;
+    options.tidy = (settings.tidy & 1) != 0;
+    options.exactFit = 1; // parts that fill the sheet exactly are placed
+    options.workLimit = work;
+    options.thinOutlines = 1; // circles and free curves with fewer points, never smaller
+
+    return options;
+}
+
+NfpParams NestJob::nfp_params_of(
+    const on_nfp_settings& settings, bool wide, const NfpRun& run
+) const {
+    if (!wide || !engine_own.nfp)
+        return nfp_params(settings, attempt.seed, run.enlarged);
+
+    NfpParams params = *engine_own.nfp;
+    params.seed = attempt.seed;
+    params.spacing = 0;
+    params.sheetSpacing = 0;
+    params.maxSheets = 0;
+
+    // With exact outlines the tolerance only drops points closer than 1 % of it to a line. That is a
+    // fixed length, too much for parts drawn in metres.
+    if (params.exactNfp)
+        for (int g : run.order) {
+            const Box box = box_of(groups[g].rings[0]);
+            params.curveTolerance = std::min(
+                params.curveTolerance, 1e-3 * std::hypot(box.hi.x - box.lo.x, box.hi.y - box.lo.y)
+            );
+        }
+
+    params.curveTolerance *= run.enlarged;
+
+    return params;
+}
+
+// From now on the preview looks at this run.
+void NestJob::show_live(int batch, bool wide, const NfpRun& run) {
+    std::lock_guard<std::mutex> lock(live_mutex);
+
+    if (!copy) {
+        nfp_cancel_reset();
+        nfp_capi::clearPolled(); // or the preview shows the solve before until the engine starts
+    }
+
+    live_run = run;
+    live_batch = batch;
+    live_after = !wide;
+    running = true;
+}
+
+// One batch through the NFP engine.
+std::vector<Instance> NestJob::nfp_batch(
+    int batch,
+    const on_nfp_settings& settings,
+    bool wide,
+    double seconds,
+    int work,
+    const std::set<int>* only
+) {
+    NfpRun run;
+    NfpInput in;
+    add_nfp_parts(
+        batch,
+        settings,
+        run,
+        in
+    );
+    add_nfp_sheets(
+        batch,
+        only,
+        run,
+        in
+    );
+
+    if (run.order.empty() || run.sheets.empty())
+        return read_nfp(run, {}, {}, {}, {}, {});
+
+    run.enlarged = nfp_enlargement(in.sheet_xy);
+
+    if (run.enlarged != 1.0)
+        in.enlarge(run.enlarged);
+
+    const NfpOptions options = nfp_options(settings, wide, work);
+    NfpParams params = nfp_params_of(settings, wide, run);
     params.timeBudgetSecs = std::max(0.0, seconds); // 0: the generations alone end the search
+    const int n = run.instance_count;
     std::vector<double> tx(n);
     std::vector<double> ty(n);
     std::vector<double> angle(n);
@@ -656,19 +712,7 @@ std::vector<Instance> NestJob::nfp_batch(
     int sheets_used = 0;
     int code;
     double fit = 0.0;
-    {
-        std::lock_guard<std::mutex> lock(live_mutex);
-
-        if (!copy) {
-            nfp_cancel_reset();
-            nfp_capi::clearPolled(); // or the preview shows the solve before until the engine starts
-        }
-
-        live_run = run;
-        live_batch = batch;
-        live_after = !wide;
-        running = true;
-    }
+    show_live(batch, wide, run);
 
     struct Finish {
         NestJob& job;

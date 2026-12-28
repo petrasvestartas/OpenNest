@@ -400,6 +400,7 @@ private:
 
     bool regroup_batch(SolvePlan& plan, BatchRun& run);
     void begin_batch(int batch);
+    class DrawnWork;
     void use_drawn(const on_nest_options& options); // makes sheets and groups of the drawn ones
     // nest_grain.cpp. Gives these sheets and parts their turns and the parts their rotations;
     // turns: steps of the others, 0 = any, angles: or the only ones they may have, in radians.
@@ -445,6 +446,8 @@ private:
         int instance_count = 0;
         double enlarged = 1.0; // how much larger than the model the engine sees it
     };
+
+    struct NfpInput; // the arrays of nfp_nest
 
     const char* unequal_sheets(const std::vector<int>& which) const;
     bool same_sheet(int a, int b) const;
@@ -498,6 +501,21 @@ private:
         int batch
     ) const; // numbers within the batch, in the order of the attempt
     bool rows_may_help(int batch, const std::vector<Instance>& parts) const;
+    void add_nfp_parts(
+        int batch,
+        const on_nfp_settings& settings,
+        NfpRun& run,
+        NfpInput& in
+    ) const;
+    void add_nfp_sheets(
+        int batch,
+        const std::set<int>* only,
+        NfpRun& run,
+        NfpInput& in
+    ) const;
+    NfpOptions nfp_options(const on_nfp_settings& settings, bool wide, int work) const;
+    NfpParams nfp_params_of(const on_nfp_settings& settings, bool wide, const NfpRun& run) const;
+    void show_live(int batch, bool wide, const NfpRun& run);
     // wide: the wider search. Only when OpenNest2 is the solver asked for, see exact_fit.
     std::vector<Instance> nfp_batch(
         int batch,
