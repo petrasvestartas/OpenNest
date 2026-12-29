@@ -14,11 +14,13 @@ struct Engines {
     decltype(&::nc_solve) nc_solve = nullptr;
     decltype(&::nc_cancel) nc_cancel = nullptr;
     decltype(&::nc_last_error) nc_last_error = nullptr;
-    // for a look at a solve that runs; may be missing
+
+    /// For a look at a solve that runs; may be missing.
     decltype(&::np_poll_layout) np_poll_layout = nullptr;
     decltype(&::np_progress) np_progress = nullptr;
     decltype(&::nc_poll) nc_poll = nullptr;
-    // may be missing in an older library: pack_together.h
+
+    /// May be missing in an older library: pack_together.h.
     decltype(&::np_nest_multi) np_nest_multi = nullptr;
 };
 

@@ -622,7 +622,7 @@ void NestingEngine::beginGeneration(const std::vector<NestItem>& parts) {
     }
 }
 
-// The sheets, one copy each, which every candidate only reads.
+/// The sheets, one copy each, which every candidate only reads.
 DataInfo NestingEngine::sheetData(const std::vector<NestItem>& parts) const {
     DataInfo data;
 
@@ -647,7 +647,7 @@ DataInfo NestingEngine::sheetData(const std::vector<NestItem>& parts) const {
     return data;
 }
 
-// The settings of one candidate: its placement rule and, now and then, its plain angles.
+/// The settings of one candidate: its placement rule and, now and then, its plain angles.
 NestConfig NestingEngine::configFor(const PopulationItem& individual, int index) const {
     NestConfig c = config;
     plainAngles(c, index);
@@ -700,9 +700,9 @@ void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
     background.BackgroundStart(data);
 }
 
-// GA individuals share the same shared_ptr<NFP> objects (mutate/mate copy the vector, not the
-// polygons), and evaluateCandidate writes Rotation/Id/source on them, so each parallel candidate
-// MUST own private clones.
+/// GA individuals share the same shared_ptr<NFP> objects (mutate/mate copy the vector, not the
+/// polygons), and evaluateCandidate writes Rotation/Id/source on them, so each parallel candidate
+/// MUST own private clones.
 std::vector<DataInfo> NestingEngine::pendingCandidates(const DataInfo& sheets) {
     std::vector<DataInfo> datas;
 
@@ -758,12 +758,12 @@ static DbCacheKey cacheKey(const NfpPair& pair) {
     return key;
 }
 
-// The union of the outer part-pair NFPs of candidates `from` to `to`, computed in ONE batch on all
-// cores. The outer-NFP cache key is order-sensitive (NFP(A,B) != NFP(B,A)); GA permutes part order,
-// so each candidate would otherwise recompute its own permuted-order pairs serially. Computing the
-// union once (in parallel) means every candidate's placeParts then reads a warm cache. process() is
-// the same function the serial path uses, so the cache — and the final result — are identical to
-// serial.
+/// The union of the outer part-pair NFPs of candidates `from` to `to`, computed in ONE batch on all
+/// cores. The outer-NFP cache key is order-sensitive (NFP(A,B) != NFP(B,A)); GA permutes part
+/// order, so each candidate would otherwise recompute its own permuted-order pairs serially.
+/// Computing the union once (in parallel) means every candidate's placeParts then reads a warm
+/// cache. process() is the same function the serial path uses, so the cache — and the final result
+/// — are identical to serial.
 void NestingEngine::prewarm(const std::vector<DataInfo>& datas, int from, int to) {
     const bool symmetric = NfpWorker::SymmetricNfp && !config.faithful;
     std::vector<NfpWorker::PairRequest> symRequests;
@@ -836,8 +836,8 @@ void NestingEngine::prewarm(const std::vector<DataInfo>& datas, int from, int to
     }
 }
 
-// Places candidates `from` to `to` side by side. Outer NFPs are warm (cache reads); the few
-// inner sheet-NFPs are computed lazily but distributed across candidate threads.
+/// Places candidates `from` to `to` side by side. Outer NFPs are warm (cache reads); the few inner
+/// sheet-NFPs are computed lazily but distributed across candidate threads.
 void NestingEngine::evaluate(
     const std::vector<DataInfo>& datas,
     int from,

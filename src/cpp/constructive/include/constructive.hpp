@@ -32,7 +32,8 @@ struct Variant {
     Shape shape;
     Bounds bounds;
     double area = 0;
-    // extra: 1 an added orientation of a large part (Config::large_share)
+
+    /// extra: 1 an added orientation of a large part (Config::large_share).
     int extra = 0;
 };
 
@@ -63,8 +64,9 @@ struct Problem {
     std::vector<Shape> defects; // same keep-outs on each rectangular stock sheet
     double width = 0;
     double height = 0;
-    // a layout of the same problem to go on from: only the layout search runs. Unknown angles: as
-    // without
+
+    /// A layout of the same problem to go on from: only the layout search runs. Unknown angles: as
+    /// without.
     std::vector<Start> start;
 };
 
@@ -87,9 +89,10 @@ struct Config {
     // Appended search options. Off reproduces the earlier search exactly.
     /// A part that found no position on a sheet is not retried as the sheet fills.
     bool skip_known_failures = true;
-    // every fourth restart keeps the densest sheets of the best layout and rebuilds the rest
+
+    /// Every fourth restart keeps the densest sheets of the best layout and rebuilds the rest.
     bool rebuild_worst = false;
-    /// quarter-turn copies of a part reuse one no-fit polygon per relative rotation.
+    /// Quarter-turn copies of a part reuse one no-fit polygon per relative rotation.
     bool share_rotated_nfp = false;
     /// An incomplete layout with more placed area beats one with more placed parts.
     bool area_first = false;
@@ -97,33 +100,38 @@ struct Config {
     /// Beam states are selected by the area a greedy completion of the sheet reaches.
     bool completion_guide = false;
     // Appended by the layout-search work. Zero reproduces the earlier search exactly.
-    // 0: sheets (the smaller of used width and used height is the remnant measure);
-    // 1: strip along x (positions column by column, used length along x is the measure); 2: strip
-    // along y
+    /// 0: sheets, the smaller of used width and used height counts. 1: strip along x, column by
+    /// column, its used length counts. 2: strip along y.
     int pack_axis = 0;
-    // >0: share of the time limit for the local search over whole layouts that follows the
-    // constructions (1: no constructions at all). Without a time limit the search runs layout_moves
-    // moves.
+
+    /// Above 0: share of the time limit for the local search over whole layouts that follows the
+    /// constructions (1: no constructions). Without a time limit it runs layout_moves moves.
     double layout_search = 0;
-    // upper bound on layout-search moves; 0: 100 per requested copy without a time limit, unbounded
-    // with one
+
+    /// Most moves of the layout search. 0: 100 per requested copy, or no bound with a time limit.
     long long layout_moves = 0;
-    // orientation choice of the layout search: 0 nearest far edge of the bounding box, 1 nearest
-    // near edge
+
+    /// Orientation choice of the layout search: 0 nearest far edge of the bounding box, 1 nearest
+    /// near edge.
     int layout_rule = 0;
-    /// A part drawn tilted also gets the uniform rotations that start where its.
+
+    /// A part drawn tilted also gets the uniform rotations that start where its smallest bounding
+    /// rectangle is axis-parallel. Explicit angle lists stay as given.
     bool align_rotations = false;
-    // minimum-area bounding rectangle is axis-parallel (explicit angle lists stay as given)
+
     /// Proxy outlines leave the exact outline to the outside only and keep straight edges and
     /// notches exactly (no inflation); implies proxies.
     bool tight_proxies = false;
-    // largest distance between proxy and exact outline, model units; 0: min(width,height)/2000
+
+    /// Largest distance between proxy and exact outline, model units; 0: min(width, height) / 2000.
     double proxy_tolerance = 0;
-    // layout search, forced entry: a stalled search lets a waiting part enter among the first
+
+    /// A stalled layout search lets a waiting part enter among the first `layout_force` places of a
+    /// sheet, whatever it displaces. 0 off, -1 the default of the search.
     int layout_force = -1;
-    // `layout_force` places of a sheet, whatever it displaces; 0 off, -1 the default of the search
-    // a plain greedy layout of all sheets comes before the first construction, so that a caller who
-    // watches the solve, or stops it early, soon has every part on a sheet
+
+    /// A plain greedy layout of all sheets comes before the first construction, so that a caller
+    /// who watches or stops the solve early soon has every part on a sheet.
     bool quick_start = false;
     // Large parts first. Zero reproduces the earlier search exactly.
     /// >0: a part without an angle list whose outline covers at least this share of the sheet also
@@ -136,16 +144,20 @@ struct Config {
     double large_grid = 0.17453292519943295;
     /// Largest share of the layout-search time that placing the large parts alone may take.
     double large_time = 0.3;
-    // a hole that another part fits into is cut out of the no-fit polygons, and a position inside
-    // a hole comes before open ground (the smallest hole first); false: the earlier search
+
+    /// A hole that another part fits into is cut out of the no-fit polygons, and a position inside
+    /// a hole comes before open ground (the smallest hole first); false: the earlier search.
     bool hole_places = true;
-    // after the search, parts on open ground move into free holes of other parts, and the parts
+
+    /// After the search, parts on open ground move into free holes of other parts, and the parts.
     bool fill_holes = true;
-    // left out are tried again (part_order: only on the part's own sheet, nothing is added)
-    // 0: the search chooses the order of the parts. 1 loose, 2 strict: see ordered_search.hpp. Then
+
+    /// Left out are tried again (part_order: only on the part's own sheet, nothing is added) 0: the
+    /// search chooses the order of the parts. 1 loose, 2 strict: see ordered_search.hpp. Then.
     int part_order = 0;
-    // the constructions and the layout search do not run
-    // many equal parts: layouts that start with regular rows come before the first construction
+
+    /// The constructions and the layout search do not run many equal parts: layouts that start with
+    /// regular rows come before the first construction.
     bool rows = false;
 };
 
@@ -209,22 +221,18 @@ struct Result {
     int tail_rebuilds = 0;
     int retained_sheets = 0;
     int refill_added = 0;
-    int hole_moves = 0,
-        hole_added = 0;      // after the search: parts moved from open ground into holes, and parts
-                             // that were left out and found a place afterwards
+    int hole_moves = 0, hole_added = 0; // after the search: parts moved or added into holes
     double hole_reserve = 0; // seconds of the time limit kept for that pass (0: none, or no limit)
     long long layout_moves = 0; // layout search: evaluated moves, new best layouts
     long long layout_improvements = 0;
     long long layout_entries = 0; // layout search: forced entries of parts that stayed out
-    int large_requested = 0,
-        large_placed = 0; // large parts first: copies of large parts, and how many of them
-                          // the first phase placed alone (0, 0: the phase did not run)
+    int large_requested = 0, large_placed = 0; // copies of large parts, placed alone at first
     bool cancelled = false;
     double elapsed = 0;
     GeometryStats geometry;
 };
 
-// Called with every new best layout, one call at a time, while the search goes on. It only reads.
+/// Called with every new best layout, one call at a time, while the search goes on. It only reads.
 using Watch = std::function<void(const std::vector<Placement>&, const Geometry&)>;
 
 /// Fresh constructive beam search, randomized strategy portfolio and tail rebuilding.

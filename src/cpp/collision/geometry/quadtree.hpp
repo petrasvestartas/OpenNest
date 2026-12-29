@@ -539,9 +539,10 @@ struct QuadtreeNode {
     std::unique_ptr<std::array<QuadtreeNode, 4>> children;
     QuadtreeObstacleVec obstacles;
     uint8_t cd_threshold = 0;
-    // The boxes of the four children, copied here when the node is split, so that the quadrant test
-    // reads this node only: a solve visits about 113 million nodes, and most descend into one
-    // child. Valid only while `children` is set.
+
+    /// The boxes of the four children, copied here when the node is split, so that the quadrant
+    /// test reads this node only: a solve visits about 113 million nodes, and most descend into one
+    /// child. Valid only while `children` is set.
     std::array<Rect, 4> child_bboxes{};
 
     QuadtreeNode() = default;

@@ -16,8 +16,9 @@ extern "C" {
 
 typedef struct NpParams {
     int num_rotations; // number of start angles; parts end at any angle. 1 = parts are not turned
-    // IGNORED: offset is applied upstream (host offsets parts/sheets before solving). Kept for ABI
-    // stability.
+
+    /// IGNORED: offset is applied upstream (host offsets parts/sheets before solving). Kept for ABI
+    /// stability.
     double spacing;
     double simplify_tolerance; // geometry simplification tolerance (<=0 keeps the lean default)
     int seed;                  // base RNG seed (>=0)

@@ -13,8 +13,8 @@ namespace constructive::detail {
 
 class Restarts {
 public:
-    // For Result: restarts that kept sheets of an earlier layout, how many sheets those were, and
-    // the parts that were added after a construction had ended.
+    /// For Result: restarts that kept sheets of an earlier layout, how many sheets those were, and
+    /// the parts that were added after a construction had ended.
     std::atomic<int> tail_rebuilds{0};
     std::atomic<int> retained_sheets{0};
     std::atomic<int> refill_added{0};

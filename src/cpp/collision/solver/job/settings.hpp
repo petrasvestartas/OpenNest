@@ -7,7 +7,8 @@ namespace nest_physics {
 struct SolveSettings {
     double started; // now_seconds() at the start of the solve
     int fit;        // NpParams.fit_mode
-    // so few rounds that a quick look is wanted: fewer workers and circles, under a second
+
+    /// So few rounds that a quick look is wanted: fewer workers and circles, under a second.
     bool preview;
     bool by_priority; // fit 1: the mandatory parts first, then the most area
     bool fill_holes;  // parts may lie in the holes of others

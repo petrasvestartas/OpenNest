@@ -153,9 +153,7 @@ struct Input {
     std::vector<double> hole_xy;
     std::vector<double> outline;
     std::vector<double> keep_xy;
-    std::vector<int>
-        // what is no part of the sheet within its box: its holes, and what the outline leaves
-        keep_sizes;
+    std::vector<int> keep_sizes; // of what is no sheet within its box: holes, outside the outline
 };
 
 /// A hair larger, or touching parts end a hair inside each other.

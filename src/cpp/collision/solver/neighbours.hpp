@@ -111,8 +111,9 @@ struct Neighbours {
     f32 edge_margin;
     Rect outer; // the container
     bool outer_is_rect;
-    // The arrays are kept for the next part, so that their memory is reused; `begin` fills them
-    // again.
+
+    /// The arrays are kept for the next part, so that their memory is reused; `begin` fills them
+    /// again.
     std::vector<Obst> obst;        // sorted by box.x_min
     std::vector<f32> x_max_so_far; // largest box.x_max of obst[0..i]: where the scan can start
     std::vector<Detail> details;

@@ -50,7 +50,8 @@ inline bool is_plate(int state) {
 struct BodyInput {
     /// Open lines of points; an edge that is seen from above is a mark.
     std::vector<std::vector<Point3a>> edges;
-    // the side that is to lie up: a point on or near it, its direction, or both
+
+    /// The side that is to lie up: a point on or near it, its direction, or both.
     bool has_point = false;
     bool has_normal = false;
     bool mesh = false;    // the edges are single lines of a mesh

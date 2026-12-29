@@ -417,7 +417,8 @@ private:
     const PartRings& sheet;
     const std::vector<const PartRings*>& parts;
     Box box; // around the sheet
-    // parts that only touch a line of the grid, up to rounding, do not block the cells behind it
+
+    /// Parts that only touch a line of the grid, up to rounding, do not block the cells behind it.
     double slack = 0;
     std::vector<double> xs;
     std::vector<double> ys;

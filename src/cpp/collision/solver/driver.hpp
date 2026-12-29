@@ -1354,7 +1354,8 @@ class GreedyFill {
     const int max_sheets;
     const std::vector<std::vector<Polygon>>& sheet_holes;
     const uint64_t seed;
-    // Of several searches side by side only one shows its layout, otherwise the preview flickers.
+
+    /// Of several searches side by side only one shows its layout, otherwise the preview flickers.
     const bool publish_live;
     const SheetDims* const sizes;
     const double start = now_seconds();

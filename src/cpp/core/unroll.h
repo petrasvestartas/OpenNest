@@ -44,10 +44,12 @@ struct UnrollSettings {
     /// Length the flat outlines may be off. 0 = a hundred-thousandth of the size of the model.
     double tolerance = 0;
     double join_tolerance = 0; // two flat edges this close are one crease. 0 = 10 x tolerance
-    /// A face with a larger total curvature (radians) is refused, if two ways across it also.
+
+    /// A face with a larger total curvature (radians) is refused if two ways across it also
+    /// disagree in the flat pattern by more than the tolerance and a ten-thousandth of its size.
+    /// 0 = 0.001.
     double curvature_limit = 0;
-    // disagree in the flat pattern by more than the tolerance and a ten-thousandth of its size. 0 =
-    // 0.001
+
     /// Distance between the parts in their row. Below 0 = a twentieth of the largest part.
     double gap = -1;
     bool separate = false; // every face alone, joints are not used
@@ -59,9 +61,7 @@ enum UnrollState {
     UNROLL_DOUBLE_CURVED = 1, // bends in two directions: it cannot lie flat without stretching
     UNROLL_SINGULAR = 2,      // a kink inside the face or a parametrisation that breaks down
     UNROLL_BAD_FACE = 3,      // unusable surface or loops, or a planar face that is not flat
-    UNROLLED_NEARLY =
-        4, // laid flat although it is not exactly developable: up to 1 % off in length or area,
-           // see closure, length_error and area_error
+    UNROLLED_NEARLY = 4,      // laid flat, up to 1 % off in length or area
 };
 
 enum UnrollLine {

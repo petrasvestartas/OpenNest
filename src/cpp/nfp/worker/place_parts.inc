@@ -189,12 +189,15 @@ namespace {
 struct Individual {
     NfpWorker& worker;
     const NestConfig& config;
-    // The parts as drawn, by instance Id (unique per individual): a candidate angle turns the part
-    // as drawn by an absolute angle, never the copy at the angle of the gene by a further step.
+
+    /// The parts as drawn, by instance Id (unique per individual): a candidate angle turns the part
+    /// as drawn by an absolute angle, never the copy at the angle of the gene by a further step.
     std::unordered_map<int, std::shared_ptr<NFP>> unrotatedById;
-    // source -> k: the part maps onto itself after a turn of 360/k (see skipEquivalentRotations)
+
+    /// Source -> k: the part maps onto itself after a turn of 360/k (see skipEquivalentRotations).
     std::unordered_map<int, int> symmetryOf;
-    // width and height of every sheet of the job, for computeFitSteps
+
+    /// Width and height of every sheet of the job, for computeFitSteps.
     std::vector<std::pair<double, double>> sheetSizes;
 };
 
@@ -207,9 +210,10 @@ struct GridSweep {
     int count; // 0: the part's own angles were tried instead
     float step;
     int partRotations; // the part's own number of steps, 0 = none
-    // A limited part must stay on its own 360/N grid when the cap of 8 applies: 45 degree steps are
-    // not multiples of 360/18 or 360/36. The grid angles nearest to the even spread are taken
-    // instead.
+
+    /// A limited part must stay on its own 360/N grid when the cap of 8 applies: 45 degree steps
+    /// are not multiples of 360/18 or 360/36. The grid angles nearest to the even spread are taken
+    /// instead.
     bool capOnGrid;
 
     float stepAfter(int k) const {
@@ -522,14 +526,16 @@ namespace {
 struct OpenSheet {
     std::vector<std::shared_ptr<NFP>> placed; // at their angles
     std::vector<PlacementItem> placements;    // one per placed part
-    // The union of the no-fit polygons with placed[0..index], by (source, angle) of the part that
-    // asks. It only grows with the sheet: the next part at that angle adds the parts placed since.
+
+    /// The union of the no-fit polygons with placed[0..index], by (source, angle) of the part that
+    /// asks. It only grows with the sheet: the next part at that angle adds the parts placed since.
     std::unordered_map<uint64_t, ClipCacheItem> clipCache;
     ClipperSheets regions;   // inner-fit regions of this sheet
     PlacedEdges placedEdges; // contact scoring: grows with `placed`
-    // (source, angle) keys that have no free position on this sheet. Parts are only added to a
-    // sheet, so the free region of an orientation only shrinks: once empty, it stays empty, and
-    // further copies of that part need no union and no difference here.
+
+    /// (source, angle) keys that have no free position on this sheet. Parts are only added to a
+    /// sheet, so the free region of an orientation only shrinks: once empty, it stays empty, and
+    /// further copies of that part need no union and no difference here.
     std::unordered_set<uint64_t> noRoom;
 
     void add(const std::shared_ptr<NFP>& part, const PlacementItem& at) {

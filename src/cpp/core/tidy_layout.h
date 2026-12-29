@@ -37,7 +37,9 @@ struct TidySheet {
 /// they fit.
 enum class TidyFill {
     none, // sheets and used length stay
-    // no part changes its sheet (strict order of parts): the sheet with the rest is closed up only
+
+    /// No part changes its sheet (strict order of parts): the sheet with the rest is closed up
+    /// only.
     own,
     earlier, // parts go to earlier sheets only (loose order)
     any
@@ -59,9 +61,11 @@ struct TidySettings {
     /// 4e6, some tenths of a second. It decides when the finish ends, so the same input gives the
     /// same output.
     double work = 0;
-    // emergency stop by the clock, should the work count be far off; 0 = 60 s, or 1 s when `work`
+
+    /// Emergency stop by the clock, should the work count be far off; 0 = 60 s, or 1 s when `work`
+    /// is set above its default.
     double seconds = 0;
-    // is set above its default. Reached with the default only if something is wrong.
+
     /// Asked often; true ends the finish at once with the moves made so far.
     std::function<bool()> stopped;
 };

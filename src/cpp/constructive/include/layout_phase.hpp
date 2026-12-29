@@ -14,7 +14,7 @@ namespace constructive::detail {
 
 class LayoutPhase {
 public:
-    // Sums over all searches, for Result.
+    /// Sums over all searches, for Result.
     std::atomic<long long> moves{0};
     std::atomic<long long> improvements{0};
     std::atomic<long long> entries{0};

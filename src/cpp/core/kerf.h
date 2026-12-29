@@ -24,8 +24,8 @@ int kerf_room(
 );
 
 struct KerfLoop {
-    // closed implicitly, with the part on its left: outside ones counter-clockwise, in holes
-    // clockwise
+    /// Closed implicitly, with the part on its left: outside ones counter-clockwise, in holes
+    /// clockwise.
     std::vector<double> xy;
     int part = 0;
     int ring = 0;
@@ -78,8 +78,9 @@ struct KerfReport {
     double tolerance = 0;      // for cut_lines: small enough for the kerf
     std::vector<KerfGap> gaps; // a, b: outlines, as input polylines
     int cores = 0;             // holes with a small loose piece
-    // of every input polyline, sum of: 1 = hole not cut, 2 = narrow places, 4 = closer than the
-    // kerf to another part
+
+    /// Of every input polyline, sum of: 1 = hole not cut, 2 = narrow places, 4 = closer than the
+    /// kerf to another part.
     std::vector<int> states;
 };
 

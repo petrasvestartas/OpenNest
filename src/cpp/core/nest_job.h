@@ -149,8 +149,9 @@ struct SearchInput {
     int batches = 0;
     int sheet_sets = 0;
     double sheet_edge = 0; // what was taken off at the edges of drawn sheets
-    // With rows the copies of further batches go below all sheets, one row per batch, and only
-    // sheets with parts are listed.
+
+    /// With rows the copies of further batches go below all sheets, one row per batch, and only
+    /// sheets with parts are listed.
     bool rows = false;
     std::vector<Kept> kept; // of the attempts before, per batch
     /// Radians, of the groups without their own number; empty = even steps.

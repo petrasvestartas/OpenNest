@@ -19,10 +19,12 @@ struct MultiSeed {
     const double* tx;
     const double* ty;
     const double* angle;
-    // bit 0: the state to continue from is the layout with the largest valid subset, not the
-    // least-loss one
+
+    /// Bit 0: the state to continue from is the layout with the largest valid subset, not the
+    /// least-loss one.
     int flags;
-    // no search: that state of the search before (g_ms_resume) goes through the output pipeline
+
+    /// No search: that state of the search before (g_ms_resume) goes through the output pipeline.
     bool emit;
 };
 

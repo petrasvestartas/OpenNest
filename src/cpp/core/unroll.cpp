@@ -302,9 +302,10 @@ struct Work {
     std::vector<FlatLoop> flat;
     UnrollFaceReport report;
     Move move; // from the face's own flat picture to where its part lies
-    // Per loop and per edge of the input loop: its points where the part lies, both ends included.
-    // An edge that is a crease takes the points of the neighbour, so that the two faces meet
-    // exactly.
+
+    /// Per loop and per edge of the input loop: its points where the part lies, both ends included.
+    /// An edge that is a crease takes the points of the neighbour, so that the two faces meet
+    /// exactly.
     std::vector<std::vector<Ring>> pieces;
 };
 

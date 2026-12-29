@@ -118,7 +118,8 @@ public:
     /// variable is not set; both are cleared by profReset() at the start of a solve.
     enum ProfCounter {
         kSteps, // (part, sheet) placement attempts after the first part of a sheet
-        // ... that found no position (all their unions and differences were wasted)
+
+        /// ... that found no position (all their unions and differences were wasted).
         kStepsNoPosition,
         kRotationCands,   // orientations evaluated (one union + one difference each)
         kUnionSeeded,     // unions that started from a cached union of the same (source, rotation)
@@ -252,8 +253,9 @@ public:
     void prewarmSymmetric(const std::vector<PairRequest>& requests);
     /// Unrotated source parts (cacheMutex_).
     std::unordered_map<int, std::shared_ptr<NFP>> sourceGeom;
-    // Largest k for which the part of a source maps onto itself after a turn of 360/k (1 = none);
-    // see NestConfig::skipEquivalentRotations. Filled on first use (cacheMutex_).
+
+    /// Largest k for which the part of a source maps onto itself after a turn of 360/k (1 = none);
+    /// see NestConfig::skipEquivalentRotations. Filled on first use (cacheMutex_).
     std::unordered_map<int, int> sourceSymmetry;
     static int rotationalSymmetry(const NFP& part, double tolerance);
 

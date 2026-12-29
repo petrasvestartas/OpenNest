@@ -889,14 +889,17 @@ class Exploration {
     const f32 least_width; // no layout can be narrower, 0 when off
     f32 width;
     f32 best_width;
-    // g_expl_bisect: the step grows after a success and is halved after a failure, up to
-    // MOST_HALVINGS times from the best layout, before the layout is disturbed. Off: always
-    // shrink_step.
+
+    /// g_expl_bisect: the step grows after a success and is halved after a failure, up to
+    /// MOST_HALVINGS times from the best layout, before the layout is disturbed. Off: always
+    /// shrink_step.
     f32 step;
     int halvings = 0;
-    // Above the width g_coarse_above: begin with a large step and halve it after every failure down
-    // to the normal one. Dunnock (arXiv:2612.29492) goes from 4 % to 0.2 %; Umetani & Murakami
-    // (arXiv:2104.04525) shrink 2 % on success. sparrow's 0.1 % is meant for runs of 20 minutes.
+
+    /// Above the width g_coarse_above: begin with a large step and halve it after every failure
+    /// down to the normal one. Dunnock (arXiv:2612.29492) goes from 4 % to 0.2 %; Umetani &
+    /// Murakami (arXiv:2104.04525) shrink 2 % on success. sparrow's 0.1 % is meant for runs of 20
+    /// minutes.
     bool coarse;
     std::vector<StripSolution> feasible;
     std::vector<std::pair<StripSolution, f32>> pool; // layouts with overlap, the least first

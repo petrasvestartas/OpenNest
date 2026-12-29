@@ -90,7 +90,8 @@ inline Pt centroid(const Rings& rings) {
 struct Shape {
     int state = PLATE_NO_FACES;
     double thickness = 0;
-    // frame on the front, z to the outside
+
+    /// Frame on the front, z to the outside.
     Point3a origin{};
     Point3a x{};
     Point3a y{};

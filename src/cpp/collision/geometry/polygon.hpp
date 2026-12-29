@@ -460,7 +460,8 @@ private:
         uint64_t path;
         uint8_t level;
         bool free; // centre inside the outline and outside the circles seen so far
-        // the outline does not enter the box: 1 = all inside, -1 = all outside, 0 = not known
+
+        /// The outline does not enter the box: 1 = all inside, -1 = all outside, 0 = not known.
         signed char side;
 
         f32 width() const {

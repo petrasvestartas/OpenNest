@@ -59,7 +59,8 @@ struct Finding {
     int ring = -1; // of `part`
     int edge = -1;
     int count = 1; // ON_CHECK_CORNER: so many places of the part, the largest one is given
-    // x, y lie on the sheet, for every copy on that of the first one; false: in the drawing
+
+    /// x, y lie on the sheet, for every copy on that of the first one; false: in the drawing.
     bool placed = true;
     double x = 0;
     double y = 0;

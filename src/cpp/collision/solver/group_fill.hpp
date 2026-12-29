@@ -131,9 +131,10 @@ struct GfEnv {
     int prio_retries = 2;
     double target = 0.90;
     int knap_max = 24;
-    // contact-skin shrink of a placed outline (the C ABI's shrink_verified), so the pack re-check
-    // below speaks the final verification's "touching is not overlapping"; empty => strict
-    // brute_overlap.
+
+    /// contact-skin shrink of a placed outline (the C ABI's shrink_verified), so the pack re-check
+    /// below speaks the final verification's "touching is not overlapping"; empty => strict
+    /// brute_overlap.
     std::function<std::optional<Polygon>(const Polygon&)> shrink;
 
     const Part& part(usize g) const {
@@ -725,10 +726,11 @@ class GfCovering {
     std::vector<GfGroup> groups;
     int largest_group = 1;                       // number of plates
     std::vector<std::vector<int>> starting_with; // per plate the groups with it as the first one
-    // A plate that fits no sheet alone is not in it: it would block every way.
+
+    /// A plate that fits no sheet alone is not in it: it would block every way.
     std::vector<usize> coverable;
 
-    // the search that runs
+    /// The search that runs.
     int most_sheets = 0;
     uint32_t wanted = 0; // the plates to cover
     long long nodes = 0;

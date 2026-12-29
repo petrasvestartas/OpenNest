@@ -268,7 +268,7 @@ private:
     }
 
     struct Sample {
-        // a place of the tool; from just inside the nearest edge to where the outline has to be
+        /// A place of the tool; from just inside the nearest edge to where the outline has to be.
         Point2a far{};
         Point2a in{};
         Point2a tip{};

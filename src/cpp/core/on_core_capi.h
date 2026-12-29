@@ -116,7 +116,8 @@ ON_API double on_ring_distance(
 typedef struct on_sampling {
     double step_angle;       // turn per chord, radians
     double sagitta_fraction; // chord deviation budget as a fraction of the segment's size
-    // the same as a fraction of the whole ring's size; the smaller one wins
+
+    /// The same as a fraction of the whole ring's size; the smaller one wins.
     double chord_fraction_of_ring;
     double allowance_safety; // factor on a measured escape
     int max_divisions;       // most chords per curve segment
@@ -469,32 +470,34 @@ ON_API int on_nest_add_group(
     int rank
 );
 
+/// Settings of on_nest_nfp.
 typedef struct on_nfp_settings {
     int struct_size; // sizeof(on_nfp_settings), required
-    int rotations; // orientations for parts without their own number; 1 = not turned. Above 1 the directions of
-                   // a part's own edges are tried as well
+
+    /// Steps of a full turn for parts without their own number; 1 = not turned. Above 1 the
+    /// directions of a part's own edges are tried as well.
+    int rotations;
     int placement; // 0 box, 1 gravity, 2 squeeze, 3 bottom left
     int seed;      // of the first attempt; every further attempt adds one
     int mutation, population, generations;
-    // complete searches from different orders of the parts; the best layout is kept, see
-    // on_nest_options
-    int attempts;
-    int all_rotations, exact_nfp,
-        use_holes; // bool. use_holes = 0: nothing is put into the holes of parts
-    int simplify;  // no longer used: parts are never nested as convex hulls
-    int input_order; // 0 off. 1 loose: the groups are placed one after another by rank, gaps on earlier sheets
-                     // may still be filled. 2 strict: no later group goes to an earlier sheet
-                     // (NfpOptions.inputOrder)
-    int tidy; // 1: when the search is done, loose parts are put where they touch most (on_tidy_layout).
-              // 2: pairs before the search, two equal parts are also offered as one block
-              // (NfpOptions.blocks). 3: both. 0: neither
+    int attempts; // complete searches, the best layout is kept; see on_nest_options
+    int all_rotations, exact_nfp, use_holes; // bool. use_holes = 0: holes of parts stay empty
+    int simplify; // no longer used: parts are never nested as convex hulls
+
+    /// 0 off. 1 loose: groups by rank, gaps on earlier sheets may still be filled. 2 strict: no
+    /// later group goes to an earlier sheet.
+    int input_order;
+
+    /// Sum of: 1 = at the end loose parts are put where they touch most (on_tidy_layout), 2 = two
+    /// equal parts are also offered as one block.
+    int tidy;
     double spacing;
-    // 0 = outlines as drawn. Exact mode drops vertices closer than 1 % of it to a line;
+
+    /// 0 = outlines as drawn. With exact_nfp corners closer than 1 % of it to a line are dropped;
+    /// without it outlines are simplified by up to 4 times it and grown as much.
     double curve_tolerance;
-    // without exact_nfp outlines are simplified by up to 4 times it and grown as much.
     double rotation_limit;
-    // Since version 23; a shorter struct is accepted:
-    int sheet_order; // as in on_nest_options
+    int sheet_order; // as in on_nest_options. Since version 23; a shorter struct is accepted
 } on_nfp_settings;
 
 /// Solves every batch in turn and blocks until done or stopped. Returns the number of batches
@@ -670,11 +673,14 @@ typedef struct on_constructive_settings {
     int struct_size; // sizeof(on_constructive_settings), required
     int rotations; // even steps of a full turn for groups without their own number; 1 = not turned
     int mirror, use_holes; // bool. use_holes = 0: nothing is put into the holes of parts
-    // bool: a group without its own number that fits the sheet at none of the steps gets the
+
+    /// Bool: a group without its own number that fits the sheet at none of the steps gets the
+    /// angles at which it fits. Meant for a solve with value 16384 (aligned rotations).
     int extra_angles;
-    // angles at which it fits. Meant for a solve with value 16384 (aligned rotations).
-    int input_order; // not 0: the groups are handed over by rank, for a solve with value 131072 (loose) or
-                     // 262144 (strict). Read only when struct_size covers it
+
+    /// Not 0: the groups are handed over by rank, for a solve with value 131072 (loose) or 262144
+    /// (strict). Read only when struct_size covers it.
+    int input_order;
 } on_constructive_settings;
 
 typedef struct on_constructive_batch {
@@ -754,98 +760,100 @@ ON_API int on_nest_set_mirrored(
 // ---- a whole solve ------------------------------------------------------------------------------
 // Add sheets and groups, then one call does every step, with any of the solvers and for all batches
 // (since version 17):
-//   on_nest_options o; o.struct_size = sizeof o; on_nest_options_default(ON_SOLVER_COLLISION, &o); on_nest_solve(job, &o);
+//   on_nest_options o; o.struct_size = sizeof o;
+//   on_nest_options_default(ON_SOLVER_COLLISION, &o); on_nest_solve(job, &o);
 // Read the result with on_nest_result and on_nest_result_sheets.
 
 #define ON_SOLVER_NFP 0 // OpenNest1 and OpenNest2
 #define ON_SOLVER_COLLISION 1
 #define ON_SOLVER_CONSTRUCTIVE 2
 
+/// Settings of a whole solve. The number at the start of a comment is the default.
 typedef struct on_nest_options {
-    // sizeof(on_nest_options), required. Fields a shorter struct does not have keep their default
-    int struct_size;
-    int solver;    // ON_SOLVER_...
-    // -1: steps of a full turn for groups without their own number: 4, and any angle with
-    // Collision. 0 = the solver
+    int struct_size; // sizeof(on_nest_options), required. Fields not covered keep their default
+    int solver;      // ON_SOLVER_...
+
+    /// -1. Steps of a full turn for groups without their own number: -1 = 4, or any angle with
+    /// Collision; 0 = the solver decides; 1 = not turned. A part that fits at none of the given
+    /// steps is left out.
     int rotations;
-    // decides, and with Collision parts end at any angle. 1 = not turned. A part that fits at none
-    // of the given steps is left out
-    int order; // 0: off. 1 loose: the groups by rank, gaps on earlier sheets may still be filled. 2 strict: no part
-               // goes back to an earlier sheet. Not with Collision
-    int use_holes,
-        tidy; // 1, 1: bool. Small parts may lie in holes of others, use_holes = 2 with Collision: they go there first;
-              // loose parts are put where they touch most
-    // 1: bool. Collision, Constructive: also try the search of NFP when parts or sheets are left
-    // over; after
+
+    /// 0 off. 1 loose: groups by rank, gaps on earlier sheets may still be filled. 2 strict: no
+    /// part goes back to an earlier sheet. Not with Collision.
+    int order;
+    int use_holes; // 1. Small parts may lie in holes of others; 2 = there first (Collision)
+    int tidy;      // 1, bool: at the end loose parts are put where they touch most
+
+    /// 1, bool. Collision, Constructive: also the search of NFP when parts or sheets are left over,
+    /// and after Collision regular rows of many equal parts (on_nest_exact_fit).
     int exact_fit;
-    // Collision also regular rows of many equal parts, for a larger rest (on_nest_exact_fit)
     int seed;        // 1
     int generations; // 10. NFP
-    // 1. NFP: 0 smallest rectangle, 1 towards one side, 2 smallest convex hull, 3 bottom left
+
+    /// 1. NFP: 0 smallest rectangle, 1 towards one side, 2 smallest convex hull, 3 bottom left.
     int placement;
     int mutation, population; // 10, 10. NFP: percent, layouts per generation
-    int all_rotations;        // 1: bool. NFP: several angles are compared at every placement
-    int rounds;               // 4000. Collision, below 500 = a quick look
-    int starts, poles; // 1, 0. Collision: runs with other seeds; inscribed circles per part, 0 = 48
-    int compact;       // 1. Collision: 0 off, 1 down and left, 2 in several directions
-    int fit; // 0. Collision: 0 fewest sheets, 1 one sheet, 2 all sheets at once, 3 group and fill
-    int threads;       // 2. Constructive
-    int mirror;        // 0: bool. Constructive: parts may be turned over
-    int layout_search; // 1: bool. Constructive: most of the time goes into improving whole layouts
-    // 0. Constructive: 0 = until the seconds are over; N = so many constructions, no time limit
-    int restarts;
-    // 0 = 10. Constructive, at least 1, for every batch. Above 0 it is a limit for fewer_sheets too
+    int all_rotations;        // 1, bool. NFP: several angles are compared at every placement
+    int rounds;               // 4000. Collision; below 500 = a quick look
+    int starts;               // 1. Collision: runs with other seeds
+    int poles;                // 0. Collision: inscribed circles per part, 0 = 48
+    int compact; // 1. Collision: 0 off, 1 down and left, 2 in several directions
+    int fit;     // 0. Collision: 0 fewest sheets, 1 one sheet, 2 all at once, 3 group and fill
+    int threads; // 2. Constructive
+    int mirror;  // 0, bool. Constructive: parts may be turned over
+    int layout_search; // 1, bool. Constructive: most of the time improves whole layouts
+    int restarts;      // 0. Constructive: so many constructions without a time limit; 0 = `seconds`
+
+    /// 0 = 10. Constructive: at least 1, for every batch. Above 0 also a limit for fewer_sheets.
     double seconds;
-    // Since version 19, and only for sheets and parts as drawn:
+
+    // Since version 19, only for sheets and parts as drawn:
     double spacing; // 0. Between parts
-    double margin;  // -1: as spacing. Between parts and the edge and holes of a sheet
+    double margin;  // -1 = as spacing. Between parts and the edge and holes of a sheet
+
     // Since version 20:
-    // 0 = 3, and 1 for more than 1000 copies. NFP: complete searches from different orders of the
-    // parts. Every
+    /// 0 = 3, or 1 for more than 1000 copies. NFP: complete searches from different orders of the
+    /// parts. Every batch keeps its best layout: more parts placed, then less sheet area, then the
+    /// larger rest behind one straight cut.
     int attempts;
-    // batch keeps its best layout: more parts placed, then less sheet area, then the larger rest
-    // behind one straight cut
-    // 0: the sheets are filled in the given order. 1: any order. Then the largest sheets first are
-    // tried as well,
+
+    /// 0: the sheets are filled in the given order. 1: any order; when they differ in size one more
+    /// search starts with the largest. NFP, without an order of the parts.
     int sheet_order;
-    // in one more search when sheets differ in size. NFP, without an order of the parts
-    // 0 = none. NFP: seconds for all attempts and batches together. The first attempt is always
-    // made.
+
+    /// 0 = none. NFP: seconds for all attempts and batches together; the first attempt is always
+    /// made. This limit and `seconds` also hold for the searches after the solve: they take at most
+    /// as long again, and on_nest_message says when the time ended them.
     double time_limit;
-    // A time that is given, here or in seconds of Constructive, also holds for the search for exact
-    // rows and for one sheet less: it takes at most as long again, and on_nest_message says when
-    // the time ended it Since version 21:
-    // 1: bool. When all sheets are equal and hold up to about 13 parts each, or 30 when the parts
-    // fill them without
+
+    // Since version 21:
+    /// 1, bool. After the solve, for equal sheets with up to about 13 parts each (30 without
+    /// waste): searches which parts share a sheet, then Collision moves all parts onto one sheet
+    /// fewer. Typically 40 seconds more, at most about 100; it ends by work, so the same seed gives
+    /// the same layout. Not with an order of the parts, nor with fit 1 and 2 of Collision.
     int fewer_sheets;
-    // waste, a search over which parts share a sheet, also for a single sheet, comes after the
-    // whole solve: typically 30, at most about 90 seconds of one processor more, a few when by area
-    // no sheet can be saved. Then, since version 24, Collision moves all parts at once onto one
-    // sheet fewer, typically 10 seconds more, longer with outlines of many points. Both end by
-    // work, so the same seed gives the same layout. Only a time limit that is given (seconds above
-    // 0 of Constructive, time_limit) is divided between the solve and the search; below 5 seconds
-    // the solve gets all of it. Not with an order of the parts, nor with fit 1 and 2 of Collision.
-    // It turns parts to any angle with rotations 0, which gains most, and with edge_angles and
-    // rotations above 2; otherwise in the steps of rotations
     int reserved; // 0
+
     // Since version 23:
-    // 0. Sheets as drawn: at most so many of those of a set that can be used, the first ones; 0 =
-    // all
-    int max_sheets;
-    int edge_angles; // 0: bool. NFP, Constructive: groups without their own number also turn to the directions of their edges,
-                     // and `tidy` may turn them freely
+    int max_sheets; // 0 = all. Sheets as drawn: only the first so many usable ones of a set
+
+    /// 0, bool. NFP, Constructive: groups without their own number also turn to the directions of
+    /// their edges, and `tidy` may turn them freely.
+    int edge_angles;
     int strip;       // 0. Constructive, one long sheet: 1 = save length in x, 2 = in y
     int angle_count; // 0. Constructive: so many `angles`
-    // null. The only angles, in degrees, of groups without their own number, in place of rotations
+
+    /// Null. The only angles, in degrees, of groups without their own number; replaces rotations.
     const double* angles;
-    // 0 = 3600. Collision: angles in which a part starts; it ends at any angle unless rotations
-    // says otherwise
+
+    /// 0 = 3600. Collision: angles in which a part starts. It ends at any angle unless rotations
+    /// says otherwise.
     int start_angles;
-    // Since version 25, the same:
-    // 0. Full width of the cut. Spacing is at least the kerf and margin half of it; a margin of -1
-    // is
+
+    // Since version 25:
+    /// 0. Full width of the cut. Spacing is at least the kerf and margin half of it; a margin of -1
+    /// is the spacing asked for. See on_nest_cuts.
     double kerf;
-    // the spacing asked for. See on_nest_cuts
 } on_nest_options;
 
 /// Writes the defaults above. struct_size has to be set before; no more than that is written.
@@ -989,7 +997,8 @@ typedef struct on_engines {
     void* np_poll_layout;
     void* np_progress;
     void* nc_poll; // since version 23
-    // since version 24: the step of fewer_sheets in which Collision moves all parts at once
+
+    /// Since version 24: the step of fewer_sheets in which Collision moves all parts at once.
     void* np_nest_multi;
 } on_engines;
 
@@ -1500,11 +1509,11 @@ typedef struct on_tidy_settings {
     int struct_size; // sizeof(on_tidy_settings), required
     int passes;      // rounds over all parts, 0 = 3
     int pairs;       // bool: also move two equal parts as one block
-    // sum of: 1 = holes of parts are not used, no copy is put into a hole of another part;
+
+    /// Sum of: 1 = no copy is put into a hole of another part. on_nest_tidy only, which free places
+    /// are filled at the end: 0 none, 2 parts stay on their sheet (strict order), 4 parts go to
+    /// earlier sheets (loose order), 6 to any sheet; 8 = parts left out may also go to empty sheets.
     int reserved;
-    // on_nest_tidy only, which free places are filled at the end: 0 none, 2 parts stay on their
-    // sheet (strict order), 4 parts go to earlier sheets (loose order), 6 to any sheet;
-    // 8 = parts left out may also go to sheets nothing lies on
     double gap;       // distance the parts keep from each other
     double edge_gap;  // distance to the sheet edge and to sheet holes
     double tolerance; // edges this close share their length; 0 = as on_cut_lines
@@ -1580,16 +1589,17 @@ typedef struct on_groups_settings {
     int rotations;   // steps of the groups without their own number, 0 = any angle
     int input_order; // not 0: the order of the parts matters, nothing happens
     int solid_parts; // 1: the holes of parts stay empty
-    // sum of: 1 = afterwards the poorest sheet is dropped and Collision (nest_physics) moves all
-    // parts on the
+
+    /// Sum of: 1 = afterwards the poorest sheet is dropped and Collision moves all parts onto the
+    /// others, again while it succeeds; typically ten seconds (since version 24).
     int reserved;
-    // others at once, again while it succeeds; typically ten seconds (since version 24)
-    // > 0: the end by the clock when that comes first (then the same seed need not give the same
-    // layout)
+
+    /// Above 0: an end by the clock too; then the same seed need not give the same layout.
     double seconds;
-    // where the search ends: geometry work, 0 = default, typically 30, at most about 90 seconds.
-    // Also with a time limit
+
+    /// Limit of the geometry work. 0 = default, typically 30, at most about 90 seconds.
     double work;
+
     /// Address of nc_solve of nest_constructive, used as a second filler, or null.
     const void* nc_solve;
 } on_groups_settings;
@@ -1639,27 +1649,31 @@ typedef struct on_unroll_settings {
     int separate;    // bool: every face alone, joints are not used
     int rulings;     // straight lines of the surface drawn on every curved face, 0 = none
     int reserved;    // 0
-    // length the flat outlines may be off. 0 = a hundred-thousandth of the size of the model
+
+    /// Length the flat outlines may be off. 0 = a hundred-thousandth of the size of the model.
     double tolerance;
     double join_tolerance; // two flat edges this close are one crease. 0 = 10 x tolerance
-    // a face with a larger total curvature (radians) is refused, if two ways across it also
+
+    /// A face with a larger total curvature (radians) is refused if two ways across it also
+    /// disagree in the flat pattern by more than the tolerance and a ten-thousandth of its size.
+    /// 0 = 0.001.
     double curvature_limit;
-    // disagree in the flat pattern by more than the tolerance and a ten-thousandth of its size. 0 =
-    // 0.001
+
     /// Distance between the parts in their row. Below 0 = a twentieth of the largest part.
     double gap;
 } on_unroll_settings;
 
 typedef struct on_unroll_face {
-    // 0 unrolled; not unrolled: 1 bends in two directions, 2 kink inside the face or a
-    // parametrisation
+    /// 0 unrolled, 4 unrolled but up to 1 % off (the numbers below say how far). Not unrolled:
+    /// 1 bends in two directions, 2 kink inside the face or a parametrisation that breaks down,
+    /// 3 unusable input or a planar face that is not flat.
     int state;
-    // that breaks down, 3 unusable input or a planar face that is not flat. 4 unrolled although not
-    // exactly developable: up to 1 % off, the numbers below say how far
     int part;    // the part it lies in, -1 = none
     double size; // diagonal of the box around the face
     double area; // in space
-    // integral of the absolute Gaussian curvature, radians, without unit: 0 on a face that unrolls
+
+    /// Integral of the absolute Gaussian curvature, radians, without unit: 0 on a face that
+    /// unrolls.
     double total_curvature;
     double ruling_bend;  // largest turn of the surface along its rulings over its size, radians
     double closure;      // a length: how far two ways across the face disagree in the flat pattern
@@ -1750,8 +1764,8 @@ ON_API int on_unroll_carried_all(const on_unroll* unrolled, int* out_sizes, doub
 /// outlines and holes as they are placed. One entry per ring of every placed copy. A narrow neck
 /// may divide a ring, a hole without room has none; see ON_MESSAGE_KERF_....
 typedef struct on_cut_ring {
-    // sizeof(on_cut_ring), required in the first one: the distance between two of them. Later
-    // fields come at the end
+    /// sizeof(on_cut_ring), required in the first one: the distance between two of them. Later
+    /// fields come at the end.
     int struct_size;
     int part, copy, sheet; // as in on_nest_result_drawn
     int hole;              // 1 = inside a hole of the part
@@ -1783,13 +1797,14 @@ ON_API int on_kerf_room(
 typedef struct on_kerf_report {
     int struct_size; // sizeof(on_kerf_report), required
     int reserved;    // 0
-    // for on_cut_lines with these lines: the usual one, but at most a tenth of the kerf
+
+    /// For on_cut_lines with these lines: the usual one, but at most a tenth of the kerf.
     double tolerance;
     int lines, points; // sizes the output needs
-    // between two parts of a sheet. Two kerfs when none is smaller, 0 without a kerf. Between one
-    // and
+
+    /// Between two parts of a sheet; two kerfs when none is smaller, 0 without a kerf. Between one
+    /// and two kerfs a thin strip stays there or is lost.
     double smallest_gap;
-    // two kerfs a thin strip stays there, or is lost
     double gap_x, gap_y; // where it is
     int gap_a,
         gap_b; // and the outlines of the two parts, as input polylines; -1 when there is none
@@ -1865,11 +1880,13 @@ typedef struct on_finding {
         // of the part, 0 = the outline; an edge runs from its point to the next one. -1 = none
         edge;
     int count;  // ON_CHECK_CORNER: number of places, the largest one is given. Otherwise 1
-    // 1 = x, y lie on the sheet, for every copy on that of the first one. 0 = in the drawing of the
-    // part
+
+    /// 1 = x, y lie on the sheet, for every copy on that of the first one. 0 = in the drawing of
+    /// the part.
     int placed;
     double x, y, amount;
-    // one or more sentences, valid until the next call of on_check_run or on_check_destroy
+
+    /// One or more sentences, valid until the next call of on_check_run or on_check_destroy.
     const char* text;
 } on_finding;
 

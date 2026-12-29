@@ -165,8 +165,8 @@ private:
     std::vector<char> visited_;
     std::vector<std::vector<Connector>> table_;
 
-    // Buffers change owner by pointer. The shared empty buffer can end up being filled that way;
-    // the original does the same.
+    /// Buffers change owner by pointer. The shared empty buffer can end up being filled that way;
+    /// the original does the same.
     std::vector<std::unique_ptr<Buffer>> buffers_;
     std::vector<Buffer*> free_buffers_;
     Buffer* empty_;

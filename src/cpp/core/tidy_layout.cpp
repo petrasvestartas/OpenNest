@@ -59,13 +59,15 @@ struct Shape {
     /// The part grown by the edge distance, filled when that is below half the gap: `rings` against
     /// a sheet grown by the difference is no test at holes and inward corners.
     Paths64 edge;
-    // the same with fewer points and never smaller: what the no-fit polygons are built from
+
+    /// The same with fewer points and never smaller: what the no-fit polygons are built from.
     Paths64 slim;
     std::vector<Rect64> boxes; // of the rings
     std::vector<double> areas;
     double net = 0;       // area without the holes
     bool movable = false; // it has a straight edge worth laying against something
-    // the outer ring drawn in by two units, negated: the moving side of a no-fit polygon
+
+    /// The outer ring drawn in by two units, negated: the moving side of a no-fit polygon.
     Path64 pattern;
     Point64 inner{0, 0}; // a point of the drawn-in ring
     Rect64 box;

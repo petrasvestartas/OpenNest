@@ -99,9 +99,9 @@ inline thread_local std::vector<int>
 inline thread_local std::vector<int> g_lastOrder; // see readOutputs
 inline thread_local std::vector<float>
     g_seedRotations; // consumed by the next solve (exact pass of simplifiedSearch)
-// true while the job with blocks is solved: its parts are not those of the caller,
+// true while the job with blocks is solved: its parts are not those of the caller, so the live
+// preview keeps the layout before it
 inline thread_local bool g_quiet = false;
-// so the live preview keeps the layout before it
 inline thread_local bool g_inStage = false; // true while simplifiedSearch runs its two solves
 // true while exactFit runs its searches: the generations end them, also under a time limit
 inline thread_local bool g_generationsEnd = false;

@@ -2093,7 +2093,7 @@ private:
     bool stopped = false;     // cap, file or signal: the run ends after the current stage
     bool exact_taken = false; // the best layout is that of the exact fit
 
-    // shared with the monitor thread
+    /// Shared with the monitor thread.
     std::mutex mu;
     std::condition_variable cv;
     bool done = false;

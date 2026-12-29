@@ -509,7 +509,8 @@ class SheetPlacing {
     const std::vector<std::vector<double>>& rings;
     std::vector<Source> sources;
     std::vector<double> moves;
-    // by right end, so that a sheet is only compared with those near it
+
+    /// By right end, so that a sheet is only compared with those near it.
     std::multimap<double, Placed> placed;
     double widest = 0;
     double right = -INFINITY; // of all given sheets

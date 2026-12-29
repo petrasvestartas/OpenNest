@@ -876,7 +876,8 @@ private:
     const std::vector<int> first; // copy of every part
     Worth best;                   // of the layout in `out`
     int placed;                   // copies in it
-    // for the rows
+
+    /// For the rows.
     Worth usual;               // of the layout before them
     std::optional<Worth> last; // of the layout compared last
     double least = std::numeric_limits<double>::infinity();

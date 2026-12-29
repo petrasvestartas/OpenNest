@@ -1115,16 +1115,19 @@ struct IntegerShape {
     I min_y = 0;
     I max_x = 0;
     I max_y = 0;
-    // per material ring: +1 counter-clockwise (outline), -1 clockwise (hole), 0 without area
+
+    /// Per material ring: +1 counter-clockwise (outline), -1 clockwise (hole), 0 without area.
     std::vector<signed char> ring_sign;
     mutable std::once_flag decompose_once;
     mutable Paths64 convex;
-    // Holes that another part of the job fits into (set by Geometry): indices into `material` and
-    // their boxes.
+
+    /// Holes that another part of the job fits into (set by Geometry): indices into `material` and
+    /// their boxes.
     std::vector<size_t> open_holes;
     std::vector<std::array<I, 4>> open_boxes;
-    // open holes are cut out as stand-ins that lie inside them by at most this, grid units; 0:
-    // exactly
+
+    /// Open holes are cut out as stand-ins that lie inside them by at most this, grid units; 0:
+    /// exactly.
     double hole_tolerance = 0;
     mutable std::once_flag hollow_once;
     mutable Paths64 hollow;
@@ -1436,8 +1439,9 @@ struct Geometry::Impl {
     std::vector<Variant> variants;
     std::vector<std::vector<int>> by_part;
     std::vector<std::shared_ptr<IntegerShape>> shapes; // variants followed by stock defects
-    // Quarter-turn families: variant = `turns` quarter turns of variant `canon`; turned[canon][k]
-    // is that variant or -1.
+
+    /// Quarter-turn families: variant = `turns` quarter turns of variant `canon`; turned[canon][k]
+    /// is that variant or -1.
     std::vector<int> canon;
     std::vector<int> turns;
     std::vector<std::array<int, 4>> turned;
@@ -1445,9 +1449,10 @@ struct Geometry::Impl {
     std::map<std::pair<int, int>, std::shared_ptr<const Paths64>> cache;
     std::atomic<uint64_t> hits{0};
     std::atomic<uint64_t> misses{0};
-    // The free area of a sheet whose outline has many points, slightly smaller (simplify_inward);
-    // empty: the keep-outs are taken one by one. `islands`: the keep-outs inside it, which are
-    // holes of the sheet.
+
+    /// The free area of a sheet whose outline has many points, slightly smaller (simplify_inward);
+    /// empty: the keep-outs are taken one by one. `islands`: the keep-outs inside it, which are
+    /// holes of the sheet.
     Paths64 ground;
     std::vector<size_t> islands;
 
@@ -1501,8 +1506,8 @@ struct Geometry::Impl {
 
             double base = 0;
             size_t aligned_first = 0;
-            size_t aligned_count =
-                0; // angles[aligned_first..+aligned_count) come from the aligned base
+            // angles[aligned_first..+aligned_count) come from the aligned base
+            size_t aligned_count = 0;
             // angles[extra_first..) are the extra orientations of a large part;
             // [hull_first..+hull_count) of them lay a hull edge along an axis
             size_t extra_first = std::numeric_limits<size_t>::max();
@@ -2948,9 +2953,10 @@ struct CavityTask {
     Point64 offset; // of the fixed shape
     GridBox range;  // of the moving shape, by the boxes
     bool inner_moves;
-    // The hole is cut out of the no-fit polygon and the inner shape has play in it, so the free
-    // region already yields its places; a few alignments remain as a net for shapes that fit
-    // without play.
+
+    /// The hole is cut out of the no-fit polygon and the inner shape has play in it, so the free
+    /// region already yields its places; a few alignments remain as a net for shapes that fit
+    /// without play.
     bool covered;
 
     const Path64& inner() const {
@@ -3586,7 +3592,8 @@ struct Geometry::Impl::SpreadOrders {
     OnDemand<long double> farthest;
     long double used_x = 0;
     long double used_y = 0;
-    // Squared distance of every candidate to the nearest chosen position.
+
+    /// Squared distance of every candidate to the nearest chosen position.
     std::vector<long double> closest;
     size_t measured = 0;
 

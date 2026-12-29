@@ -108,18 +108,21 @@ struct MsParams {
     usize tries = 6;       // squeeze: relaxations (pool restarts + moves) per target width
     f32 widen = 0.03f;     // squeeze: widening step while no overlap-free start exists
     f32 widen_max = 0.35f; // squeeze: largest extra column width (also the gap between columns)
-    // squeeze schedule: 0 = grow on success / halve on failure, 1 = coarse-to-fine with kicks
+
+    /// Squeeze schedule: 0 = grow on success / halve on failure, 1 = coarse-to-fine with kicks.
     int sched = 0;
     f32 cut0 = 0.04f; // schedule 1: first cut, smallest cut, kick widening (of W)
     f32 cut_min = 0.002f;
     f32 kick = 0.08f;
     usize kick_every = 4; // schedule 1: a kick on every n-th failure, swaps per kick
     usize kick_swaps = 3;
-    // squeeze: probability of emptying and re-packing two sheets after a failed cut (0 = off)
+
+    /// squeeze: probability of emptying and re-packing two sheets after a failed cut (0 = off).
     f32 repack = 0.0f;
     /// squeeze: probability of a load move between sheets after a failed cut (0 = off).
     f32 load = 0.0f;
-    // seeded runs search on outlines drawn in by this many float steps of the strip (0 = off)
+
+    /// Seeded runs search on outlines drawn in by this many float steps of the strip (0 = off).
     f32 inset = 1.5f;
     f32 areaw = 0.0f; // > 0: area-aware separation (see MsChain::area_bias); 0 = off
     f32 big = 1e9f; // parts above this share of a sheet change sheet only through a swap move (off)
@@ -828,9 +831,9 @@ struct MsChain {
     unsigned long long round0 = 0;
     double t0 = 0.0;
 
-    // squeeze strategy: column c currently ends at walls[c] (>= cg.W); `feas_x` / `feas_sol` /
-    // `feas_walls`
-    // = the overlap-free complete layout of least total excess width so far (infinity = none yet)
+    /// Squeeze strategy: column c currently ends at walls[c] (>= cg.W); `feas_x` / `feas_sol` /
+    /// `feas_walls` = the overlap-free complete layout of least total excess width so far (infinity
+    /// = none yet).
     std::vector<f32> walls;
     const std::vector<std::vector<Polygon>>* sheet_holes = nullptr;
     const MsSeedInfo* seed_info = nullptr;

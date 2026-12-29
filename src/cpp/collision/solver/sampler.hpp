@@ -538,8 +538,9 @@ struct CDConfig {
     f32 r_step_init;
     f32 r_step_limit;
     bool wiggle;
-    // NP_SMART_ROT_BIG: clamp the rotation to +-clamp_tilt around the smart angle nearest the
-    // start.
+
+    /// NP_SMART_ROT_BIG: clamp the rotation to +-clamp_tilt around the smart angle nearest the
+    /// start.
     const std::vector<std::pair<f32, Rect>>* clamp_set = nullptr;
     f32 clamp_tilt = 0.0f;
 };

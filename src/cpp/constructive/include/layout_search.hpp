@@ -72,14 +72,15 @@ public:
     };
 
     struct Options {
-        // decode directions a sheet may use (bit 0 right, bit 1 top, bit 2 column-major)
+        /// Decode directions a sheet may use (bit 0 right, bit 1 top, bit 2 column-major).
         std::vector<int> directions{0};
         std::vector<int> corners; // directions a single part may be given by a move; empty: none
         /// Orientation choice: 0 nearest far edge of the bounding box, 1 nearest near edge.
         int variant_rule = 0;
         double temperature = 0.25; // start temperature, in mean part areas
         double cooling = 40;       // start temperature / end temperature
-        // moves without a new best before the search returns to the best layout; 0: automatic
+
+        /// Moves without a new best before the search returns to the best layout; 0: automatic.
         int patience = 0;
         double square_weight = 0.25;
         /// Chance that an entering part moves one more place towards the front.
@@ -96,29 +97,34 @@ public:
         double wish_corner = 0;
         /// >0: a stalled search continues from the best layout after one large random change.
         double kick = 0;
-        // chance that an entering part goes directly behind a part of the same shape, turned the
-        // same way (off: against no rule it lost on 7 of 12 generated jobs and won on 1)
+
+        /// Chance that an entering part goes directly behind a part of the same shape, turned the
+        /// same way. Off: it lost on 7 of 12 generated jobs and won on 1.
         double follow = 0;
         bool certificates = true;
-        // ask the geometry for the first position from the corners of the free region only
+
+        /// Asks the geometry for the first position from the corners of the free region only.
         bool corner_query = true;
         int starts = 3; // greedy start orders tried: area, length, area x length
-        // >=0: start from this greedy order alone (0 area, 1 length, 2 area x length), whatever the
-        // constructions gave
+
+        /// 0 or more: starts from this greedy order alone (0 area, 1 length, 2 area x length),
+        /// whatever the constructions gave.
         int start_rank = -1;
-        // >0: the `hold` highest-ranked parts that the start places are never given up by a move
+
+        /// The so many highest-ranked parts that the start places are never given up by a move.
         int hold = 0;
-        // >0: a stalled search lets a waiting part enter among the first `force` places of a sheet,
-        // whatever it displaces, and keeps it until the next stall (the entries are taken in the
-        // order of their cost)
+
+        /// Above 0: a stalled search lets a waiting part enter among the first `force` places of a
+        /// sheet, whatever it displaces, and keeps it until the next stall.
         int force = 0;
-        // >0: orientations the greedy rule asks before it settles for one that has a position
+
+        /// Orientations the greedy rule asks before it settles for one that has a position; 0:
+        /// Config::variant_limit.
         int variants = 0;
-        // (0: Config::variant_limit)
         bool trace = false; // partition() reports every set it tests on stderr
-        /// large_first(): the greedy rule samples among all orientations of a large part. false:
-        /// among the usual ones, extra orientations being wishes only (cheaper per query; a set
-        /// that needs a turned part is then found by a wish or not at all).
+
+        /// large_first(): the greedy rule samples among all orientations of a large part. False:
+        /// among the usual ones only, which is cheaper but finds turned parts by a wish or not.
         bool rich_choice = true;
     };
 
@@ -442,7 +448,7 @@ private:
     /// only: strict, the wished orientation or no place at all; narrow, the greedy rule asks the
     /// usual orientations even while large_first() runs.
     struct Sheet {
-        // prefix[i]: hash of the first i+1 placements
+        /// prefix[i]: hash of the first i+1 placements.
         std::vector<Placement> placed;
         std::vector<Item> items;
         std::vector<Key> prefix;
@@ -2617,7 +2623,8 @@ private:
     std::vector<int> twin_; // smallest part index of the same shape
     std::vector<std::vector<double>> ranks_;
     const std::vector<double>* rank_ = nullptr;
-    // orientations that fit the sheet: all, and those that are not extra
+
+    /// Orientations that fit the sheet: all, and those that are not extra.
     std::unordered_map<int, std::vector<int>> fitting_;
     std::unordered_map<int, std::vector<int>> base_;
     std::vector<char> large_; // per part: it has extra orientations and is placed by large_first()

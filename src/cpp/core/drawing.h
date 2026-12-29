@@ -29,7 +29,9 @@ enum ChainRole {
     CHAIN_OPEN = 3,
     CHAIN_CROSSING = 4,
     CHAIN_FRAME = 5, // border of the paper, its ticks and title block
-    // pointer to a hole or a text, centre mark: explains the drawing, is not to be cut or engraved
+
+    /// Pointer to a hole or a text, centre mark: explains the drawing, is not to be cut or
+    /// engraved.
     CHAIN_NOTE = 6
 };
 

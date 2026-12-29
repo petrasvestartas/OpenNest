@@ -10,12 +10,12 @@ namespace on_core {
 
 struct ToolRoom {
     std::string error; // empty = fine
-    // The outline, then the openings another part may lie in. The outline is the plate seen from
-    // above, larger only where the tool goes further than its diameter away from it. Nest it with a
-    // spacing and a margin of one tool diameter.
-    // A ring that needs no room is the ring as given, bit for bit, and so is every point of a
-    // larger one that needs none.
-    // An opening is left out, that is filled, when an edge in it is slanted.
+
+    /// The outline, then the openings another part may lie in. The outline is the plate seen from
+    /// above, larger only where the tool goes further than its diameter away from it. Nest it with
+    /// a spacing and a margin of one tool diameter. A ring that needs no room is the ring as given,
+    /// bit for bit, and so is every point of a larger one that needs none. An opening is left out,
+    /// that is filled, when an edge in it is slanted.
     std::vector<std::vector<Point2a>> rings;
     std::vector<int> ring; // of the plate, for each of them
     /// So far at most the tool goes beyond its diameter from the plate; 0 = no room needed.

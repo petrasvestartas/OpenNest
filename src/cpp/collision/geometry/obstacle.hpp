@@ -20,11 +20,13 @@ enum class ObstacleKind {
 
 struct ObstacleRef {
     ObstacleKind kind = ObstacleKind::Exterior;
-    // PlacedPart
+
+    /// PlacedPart.
     usize id = 0;
     RigidTransform dt;
     PartKey pk = NULL_KEY;
-    // Hole / QualityZone
+
+    /// Hole / QualityZone.
     usize idx = 0;
     usize quality = 0;
 

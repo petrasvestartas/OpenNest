@@ -23,26 +23,30 @@ struct SpectralParams {
     bool sort_by_volume = true;  // greedy largest-first
     size_t nthreads = 1;         // pocketfft threads per transform
     int clearance_voxels = 0;    // >0 => keep this many empty voxels between parts (and from walls)
-    // Optional: per part, the voxels to keep free of other parts, `clearance_voxels` larger on
-    // every side than the part's own grid. Without them the part's voxels are grown by the
-    // clearance.
+
+    /// Optional: per part, the voxels to keep free of other parts, `clearance_voxels` larger on
+    /// every side than the part's own grid. Without them the part's voxels are grown by the
+    /// clearance.
     std::vector<Grid> keep_free;
-    // Optional: the container may end inside its last voxel. Then the true size of the parts
-    // decides at the far walls.
-    /// Of the parts from the low corner of their voxels, in voxels.
+
+    /// Size of every part from the low corner of its voxels, in voxels. Optional: decides at the
+    /// far walls when the container ends inside its last voxel.
     std::vector<std::array<double, 3>> extents;
-    // how far a part may reach: the container less the clearance
+
+    /// How far a part may reach: the container less the clearance.
     std::array<double, 3> reach = {1e300, 1e300, 1e300};
 };
 
 struct ItemPlacement {
     int item_index = -1; // index into the original input list
     bool placed = false;
-    // tray voxel coord of the rotated item's min corner
+
+    /// Tray voxel coord of the rotated item's min corner.
     int pos[3] = {0, 0, 0};
     int orient = 0; // index into cube_rotations()
     Mat3 R = MAT_IDENTITY;
-    // shift produced when the item grid was rotated (for the world pose)
+
+    /// Shift produced when the item grid was rotated (for the world pose).
     int rotmin[3] = {0, 0, 0};
     double score = 0.0;
 };
@@ -101,7 +105,8 @@ struct Turned {
     int orient = 0;
     int rotmin[3] = {0, 0, 0};
     Grid solid, footprint; // footprint = solid grown by the clearance
-    // largest position of the footprint at which the part keeps off the far walls
+
+    /// Largest position of the footprint at which the part keeps off the far walls.
     double last[3] = {1e300, 1e300, 1e300};
 };
 

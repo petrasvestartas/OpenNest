@@ -17,8 +17,9 @@ struct PreparedParts {
     std::vector<std::pair<Part, usize>> parts;
     std::vector<Point> centre; // the point of the given outline that lies on the origin
     std::vector<int> input_index;
-    // Beside the parts and not in them: for the search a part is solid. Only the passes that seat
-    // parts in holes and the final check read them. Empty unless parts may lie in holes.
+
+    /// Beside the parts and not in them: for the search a part is solid. Only the passes that seat
+    /// parts in holes and the final check read them. Empty unless parts may lie in holes.
     std::vector<std::vector<Polygon>> holes;
 };
 

@@ -10,7 +10,7 @@ namespace nest_physics {
 constexpr int N_POLE_LIMITS = 3;
 
 struct SurrogateConfig {
-    // (max_poles, coverage_threshold) limits at increasing coverage levels.
+    /// (max_poles, coverage_threshold) limits at increasing coverage levels.
     std::array<std::pair<usize, f32>, N_POLE_LIMITS> n_pole_limits{};
     usize n_ff_poles = 0; // number of poles tested during fail-fast
     usize n_ff_piers = 0; // number of piers tested during fail-fast

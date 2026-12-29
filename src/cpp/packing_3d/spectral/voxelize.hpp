@@ -15,12 +15,15 @@ namespace nsp {
 
 struct VoxelizeResult {
     Grid grid; // binary occupancy, dims derived from the mesh bbox and pitch
-    // clearance > 0: voxels closer to the part than that, with ceil(clearance) more on every side
+
+    /// Clearance > 0: voxels closer to the part than that, with ceil(clearance) more on every side.
     Grid near;
-    // world coord of voxel (0,0,0)'s min corner (= mesh bbox min)
+
+    /// World coord of voxel (0,0,0)'s min corner (= mesh bbox min).
     double origin[3] = {0, 0, 0};
     double pitch = 1.0; // model units per voxel edge
-    // size of the part's bounding box, in voxels
+
+    /// Size of the part's bounding box, in voxels.
     double extent[3] = {0, 0, 0};
 };
 

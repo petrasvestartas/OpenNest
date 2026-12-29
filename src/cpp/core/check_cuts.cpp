@@ -1456,7 +1456,8 @@ private:
     std::vector<Copy> copies_;                  // as in in_.placed
     std::set<std::pair<int, int>> close_;       // pairs of copies that near() has named
     std::map<std::pair<int, int>, double> gap_; // between two copies less than two kerfs apart
-    // by the tool on its way round a part, at a share of the thickness
+
+    /// By the tool on its way round a part, at a share of the thickness.
     std::map<std::pair<int, double>, std::vector<std::vector<Point2a>>> covered_;
     std::map<int, std::string> skipped_;
     CheckResult out_;

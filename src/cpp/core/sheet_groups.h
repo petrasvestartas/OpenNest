@@ -39,15 +39,17 @@ inline double solver_seconds(double limit) {
 }
 
 struct GroupSearchSettings {
-    // the end of the search: geometry work, about the number of edge pairs looked at; 0 = by
-    // GROUP_WORK
+    /// The end of the search: geometry work, about the number of edge pairs looked at; 0 = by
+    /// GROUP_WORK.
     double work = 0;
-    // > 0: the end by the clock, when that comes first; only then the computer decides about the
-    // layout
+
+    /// > 0: the end by the clock, when that comes first; only then the computer decides about the
+    /// layout.
     double seconds = 0;
     /// No search at the fewest sheets by area, where only the rest could get larger.
     bool only_fewer = false;
-    // so many there are, when copies wait and some are empty; 0 = only those that hold something
+
+    /// So many there are, when copies wait and some are empty; 0 = only those that hold something.
     int sheets = 0;
     int seed = 1;
     SheetFill other; // asked beside the filler below; the one that places more area is taken

@@ -200,8 +200,8 @@ public:
     }
 
 private:
-    // Largest width / largest height anywhere in the free set (they may come from different
-    // rects, so this is only an upper bound — sound for rejection, never for acceptance).
+    /// Largest width / largest height anywhere in the free set (they may come from different rects,
+    /// so this is only an upper bound — sound for rejection, never for acceptance).
     double capW = 0;
     double capH = 0;
 
@@ -543,7 +543,8 @@ private:
     std::vector<MaxRectsBin> bins_;
     std::vector<Extent> extents_;
     RectPass out_;
-    // strict order: the items of the last bin, their area, and that of the smallest one refused
+
+    /// Strict order: the items of the last bin, their area, and that of the smallest one refused.
     std::vector<RectToPack> onBin_;
     double onBinArea_ = 0;
     double refusedArea_ = std::numeric_limits<double>::infinity();

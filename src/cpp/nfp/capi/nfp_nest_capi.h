@@ -102,86 +102,91 @@ NFP_API int nfp_nest(
 /// grow at its end.
 typedef struct NfpOptions {
     int structSize; // sizeof(NfpOptions) as the caller compiled it (REQUIRED)
-    // Order of the parts. 0, off (default): the solver chooses it.
-    // 1, loose: parts are placed one after another in the order they are supplied, copies of one
-    // part together; only rotation and position are optimised. A later part may still fill a gap on
-    // an earlier sheet. A part that fits nowhere is left out and the sequence goes on.
-    // 2, strict: as 1, but the sheet number never falls along the order. A part without room on the
-    // sheet being filled goes to the next sheet that can take it, and no later part goes back.
-    // Sheets that are too small for the part stay empty. A part that no remaining sheet can take is
-    // left out and closes no sheet.
-    // Both usually need more material, strict the most. Any other value but 0 is taken as 1.
-    // Left-out parts have out_sheet_id -1.
+
+    /// Order of the parts. 0, off (default): the solver chooses it. 1, loose: parts are placed one
+    /// after another in the order they are supplied, copies of one part together; only rotation and
+    /// position are optimised. A later part may still fill a gap on an earlier sheet. A part that
+    /// fits nowhere is left out and the sequence goes on. 2, strict: as 1, but the sheet number
+    /// never falls along the order. A part without room on the sheet being filled goes to the next
+    /// sheet that can take it, and no later part goes back. Sheets that are too small for the part
+    /// stay empty. A part that no remaining sheet can take is left out and closes no sheet. Both
+    /// usually need more material, strict the most. Any other value but 0 is taken as 1. Left-out
+    /// parts have out_sheet_id -1.
     int inputOrder;
-    // bool. Search on simplified outlines, then place exactly (default: false = search on the
-    // outlines as given). True: every part outline is first replaced by a simpler one that ENCLOSES
-    // it, stays within 0.5 % of the part's bounding-box diagonal (and within 5 % of the smallest
-    // part's short side) and keeps every notch deeper than that at its full width; curves drawn
-    // with many points lose most of them. The search runs on these outlines, then the best order
-    // and rotations are placed once more with the outlines as given, and the better of the two
-    // layouts is returned. Both are free of overlap on the given outlines. Much faster for parts
-    // with many vertices; no effect on parts that are already simple.
+
+    /// bool. Search on simplified outlines, then place exactly (default: false = search on the
+    /// outlines as given). True: every part outline is first replaced by a simpler one that
+    /// ENCLOSES it, stays within 0.5 % of the part's bounding-box diagonal (and within 5 % of the
+    /// smallest part's short side) and keeps every notch deeper than that at its full width; curves
+    /// drawn with many points lose most of them. The search runs on these outlines, then the best
+    /// order and rotations are placed once more with the outlines as given, and the better of the
+    /// two layouts is returned. Both are free of overlap on the given outlines. Much faster for
+    /// parts with many vertices; no effect on parts that are already simple.
     int simplifiedSearch;
-    // bool. Wider search (default: false = the classic search). True: every part also carries its
-    // own
-    // placement rule (compact, or shortest layout), layouts are ranked by used length, an
-    // individual is
-    // never evaluated twice and whole-part moves are added to the mutation. Same number of
-    // evaluations.
-    // Measured better with placementType 1 (gravity), not with 0 and 2. Without effect with a
-    // strict order (inputOrder 2).
+
+    /// bool. Wider search (default: false = the classic search). True: every part also carries its
+    /// own placement rule (compact, or shortest layout), layouts are ranked by used length, an
+    /// individual is never evaluated twice and whole-part moves are added to the mutation. Same
+    /// number of evaluations. Measured better with placementType 1 (gravity), not with 0 and 2.
+    /// Without effect with a strict order (inputOrder 2).
     int extendedSearch;
-    // bool. Leave the holes of parts empty (default: false = small parts may be placed in them).
+
+    /// bool. Leave the holes of parts empty (default: false = small parts may be placed in them).
     int skipHoles;
-    // bool. Tidy finish (default: false). True: when the search is done, loose parts are put where
-    // they share the greatest length with other parts and the sheet edge, two equal parts also as
-    // one block (two right triangles as a rectangle). No part leaves the box around the parts of
-    // its sheet: sheets and used length stay. Rotation limits hold. Not with inputOrder and not in
-    // mode 0.
+
+    /// bool. Tidy finish (default: false). True: when the search is done, loose parts are put where
+    /// they share the greatest length with other parts and the sheet edge, two equal parts also as
+    /// one block (two right triangles as a rectangle). No part leaves the box around the parts of
+    /// its sheet: sheets and used length stay. Rotation limits hold. Not with inputOrder and not in
+    /// mode 0.
     int tidy;
-    // Pairs and rows before the search. 0: off (default), 1: both, 2: pairs only, for a further
-    // search of the same job, since the rows hardly depend on its start.
-    // Pairs: two copies of a part that fill a box together much better than one alone (two right
-    // triangles as a rectangle, two L as a block) are also offered to the search as one part, and
-    // two such pairs as a row of four where that fills still better. With a spacing the parts of a
-    // block lie at exactly that distance. The usual search runs with all its generations; the job
-    // with these blocks runs after it with a third of them (measured: about 10 % more time). The
-    // layout with fewer parts left out is returned, then the one with less sheet area, then the one
-    // with the larger rest behind a straight cut across a sheet. A time budget is shared: five
-    // sixths and one sixth. The output is one position per copy as always. Rotation limits hold.
-    // Parts with holes are not paired. Not with inputOrder and not in mode 0.
-    // Rows: six or more copies of a part that is no rectangle (at most 400 points) and that cover a
-    // quarter of the first sheet, or of what the job needs of it, are also tried in regular rows:
-    // up to eight more searches with a third of the generations each. On sheets that are no
-    // rectangles, or have holes, the rows are laid over the sheet and stay there (two
-    // searches), and with other parts in the job the eight follow. When the first two are both more
-    // than 1 % behind the usual layout, no more are tried. The same comparison decides. Parts in
-    // the holes of parts that lie
-    // in rows come from the stage that fills holes first.
+
+    /// Pairs and rows before the search. 0: off (default), 1: both, 2: pairs only, for a further
+    /// search of the same job, since the rows hardly depend on its start. Pairs: two copies of a
+    /// part that fill a box together much better than one alone (two right triangles as a
+    /// rectangle, two L as a block) are also offered to the search as one part, and two such pairs
+    /// as a row of four where that fills still better. With a spacing the parts of a block lie at
+    /// exactly that distance. The usual search runs with all its generations; the job with these
+    /// blocks runs after it with a third of them (measured: about 10 % more time). The layout with
+    /// fewer parts left out is returned, then the one with less sheet area, then the one with the
+    /// larger rest behind a straight cut across a sheet. A time budget is shared: five sixths and
+    /// one sixth. The output is one position per copy as always. Rotation limits hold. Parts with
+    /// holes are not paired. Not with inputOrder and not in mode 0. Rows: six or more copies of a
+    /// part that is no rectangle (at most 400 points) and that cover a quarter of the first sheet,
+    /// or of what the job needs of it, are also tried in regular rows: up to eight more searches
+    /// with a third of the generations each. On sheets that are no rectangles, or have holes, the
+    /// rows are laid over the sheet and stay there (two searches), and with other parts in the job
+    /// the eight follow. When the first two are both more than 1 % behind the usual layout, no more
+    /// are tried. The same comparison decides. Parts in the holes of parts that lie in rows come
+    /// from the stage that fills holes first.
     int blocks;
-    // bool. Fewer points for the search (default: false). True: outlines with many points (circles,
-    // free curves) are nested in a form with fewer points that is never smaller than the part;
-    // holes never larger. Parts can therefore not overlap; curved parts may lie apart by up to the
-    // allowance, which is 0.1 % of the part's diagonal and never more than curveTolerance where
-    // that is set. Straight edges and corners stay where they are. Positions are returned for the
-    // outlines as given.
+
+    /// bool. Fewer points for the search (default: false). True: outlines with many points
+    /// (circles, free curves) are nested in a form with fewer points that is never smaller than the
+    /// part; holes never larger. Parts can therefore not overlap; curved parts may lie apart by up
+    /// to the allowance, which is 0.1 % of the part's diagonal and never more than curveTolerance
+    /// where that is set. Straight edges and corners stay where they are. Positions are returned
+    /// for the outlines as given.
     int thinOutlines;
-    // 1: when the usual search leaves parts out, or uses more sheets than the area of the parts
-    // asks for, further searches follow in which parts that fill a sheet exactly are placed (a part
-    // as wide as the sheet, or as the room left beside its neighbours, has no room to spare) and
-    // the layout of the plain angles is tried. Their result is taken only with fewer parts left out
-    // or fewer sheets; otherwise the layout is the one without the option. No part lies off the
-    // sheet for it: positions are moved back onto the sheet in full precision.
+
+    /// 1: when the usual search leaves parts out, or uses more sheets than the area of the parts
+    /// asks for, further searches follow in which parts that fill a sheet exactly are placed (a
+    /// part as wide as the sheet, or as the room left beside its neighbours, has no room to spare)
+    /// and the layout of the plain angles is tried. Their result is taken only with fewer parts
+    /// left out or fewer sheets; otherwise the layout is the one without the option. No part lies
+    /// off the sheet for it: positions are moved back onto the sheet in full precision.
     int exactFit;
-    // Thousands of steps of work (default: 0 = off). > 0: the limits that timeBudgetSecs sets are
-    // counted in work instead of time, so that the same seed gives the same layout on every
-    // computer, however busy. A thousand steps take about a millisecond of one processor.
-    // timeBudgetSecs, if it is set, stays the end by the clock, for a job far larger than thought.
+
+    /// Thousands of steps of work (default: 0 = off). > 0: the limits that timeBudgetSecs sets are
+    /// counted in work instead of time, so that the same seed gives the same layout on every
+    /// computer, however busy. A thousand steps take about a millisecond of one processor.
+    /// timeBudgetSecs, if it is set, stays the end by the clock, for a job far larger than thought.
     int workLimit;
-    // The order the search starts from; it changes it as it goes. 0: largest area first (default),
-    // 1: longest part first, 2: longest outline first. None is better in general, but trying
-    // several finds better layouts than several seeds do (branch research,
-    // src/cpp/nfp/RESEARCH_NOTES.md, "Several attempts"). Not with inputOrder.
+
+    /// The order the search starts from; it changes it as it goes. 0: largest area first (default),
+    /// 1: longest part first, 2: longest outline first. None is better in general, but trying
+    /// several finds better layouts than several seeds do (branch research,
+    /// src/cpp/nfp/RESEARCH_NOTES.md, "Several attempts"). Not with inputOrder.
     int startOrder;
 } NfpOptions;
 

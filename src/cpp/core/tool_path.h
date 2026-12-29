@@ -11,9 +11,9 @@ namespace on_core {
 using Point2a = std::array<double, 2>;
 
 struct ToolPathInput {
-    // The two faces, seen from above, lower face on z = 0: outline first, then the openings,
-    // without a repeated last point. Both faces have the same rings with the same points: point i
-    // below and point i above are the ends of one corner line.
+    /// The two faces, seen from above, lower face on z = 0: outline first, then the openings,
+    /// without a repeated last point. Both faces have the same rings with the same points: point i
+    /// below and point i above are the ends of one corner line.
     std::vector<std::vector<Point2a>> below;
     std::vector<std::vector<Point2a>> above;
     double thickness = 0;
@@ -33,13 +33,15 @@ struct ToolPose {
 enum ToolMoveKind {
     TOOL_EDGE = 0,   // along an edge, the axis turning from one corner line to the next
     TOOL_CORNER = 1, // round the line of an outer corner
-    // from one edge to another one in an inner corner, over edges that are too short for the tool
+
+    /// From one edge to another one in an inner corner, over edges that are too short for the tool.
     TOOL_LINK = 2,
 };
 
 struct ToolMove {
     int kind = TOOL_EDGE;
-    // edge i goes from point i to i + 1. Corner: the edge before it, in the direction of the tool
+
+    /// Edge i goes from point i to i + 1. Corner: the edge before it, in the direction of the tool.
     int ring = 0;
     int edge = 0;
     double from = 0; // TOOL_EDGE: shares of the edge as given
@@ -69,16 +71,10 @@ struct ToolGap {
 
 /// Why the tool cannot go on where it leaves an edge.
 enum ToolHoldReason {
-    TOOL_HOLD_NARROW =
-        1, // another edge is too near: a slot, a notch or an opening is narrower than the tool
-    // an edge here is shorter than the tool on one face and at least twice as long on the other
-    // one: it
-    TOOL_HOLD_POINT = 2,
-    // runs to a point, and beside it the tool enters the next edge
-    // an edge round an outer corner leans so differently that a tool along this one enters it
-    TOOL_HOLD_LEAN = 3,
-    TOOL_HOLD_ROUND =
-        4, // the edges are cut, but the tool cannot get round the outer corner between them
+    TOOL_HOLD_NARROW = 1, // a slot, a notch or an opening is narrower than the tool
+    TOOL_HOLD_POINT = 2,  // the edge runs to a point on one face, the tool enters the next edge
+    TOOL_HOLD_LEAN = 3,   // round an outer corner the tool would enter an edge that leans otherwise
+    TOOL_HOLD_ROUND = 4,  // the edges are cut, but the tool cannot get round the corner between
 };
 
 /// Here the way of the tool is open: the part stays joined to the sheet, or the waste in an opening
@@ -100,8 +96,9 @@ struct ToolHold {
 struct ToolPath {
     std::string error;           // empty = fine
     std::vector<ToolMove> moves; // openings first, the part on the left of the tool
-    // all that the tool covers between z = 0 and the thickness, seen from above; holes are
-    // clockwise. Never less than it covers, at most three tolerances more
+
+    /// All that the tool covers between z = 0 and the thickness, seen from above; holes are
+    /// clockwise. Never less than it covers, at most three tolerances more.
     std::vector<std::vector<Point2a>> area;
     std::vector<ToolGap> gaps;   // what the round tool leaves
     std::vector<ToolHold> holds; // empty = the way goes all round, on every height

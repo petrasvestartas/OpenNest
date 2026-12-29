@@ -109,13 +109,13 @@ Edge edge(Vec a, Vec b) {
 /// A part as drawn, material on the left of every ring.
 struct Part {
     std::vector<std::vector<Vec>> rings;
-    std::vector<Edge>
-        // edges a neighbour can be laid against, of the outline with small bends straightened
-        guide;
+
+    /// Edges a neighbour can be laid against, of the outline with small bends straightened.
+    std::vector<Edge> guide;
     bool bent = false; // the guides are not the outline itself
-    double area = 0;   // reach: largest distance of two corners
+    double area = 0;
     double perimeter = 0;
-    double reach = 0;
+    double reach = 0; // largest distance of two corners
     int rotations = 0;
     int points = 0;
     Vec inner;                  // a point in the material
@@ -2098,7 +2098,8 @@ class GroupedCopies {
     Filler filler;
     GroupSearch search;
     GroupSearchReport report;
-    // per group, on an empty sheet; -1 = not asked. What does not fit is no part of the search
+
+    /// Per group, on an empty sheet; -1 = not asked. What does not fit is no part of the search.
     std::vector<int> fits;
     int count = 0;
     double area = 0;

@@ -186,7 +186,7 @@ struct Seat {
 /// Parts of which each stands for a block: copies of the caller's parts in a fixed position to each
 /// other.
 struct BlockList : PartList {
-    // Of every part, per copy. One entry: the same for all copies.
+    /// Of every part, per copy. One entry: the same for all copies.
     std::vector<std::vector<std::vector<Seat>>> seats;
     int blocks = 0; // parts that stand for more than one copy
 

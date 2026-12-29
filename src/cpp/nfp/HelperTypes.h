@@ -76,17 +76,20 @@ struct PopulationItem {
     bool processing = false; // C# uses 'object processing = null'; we use bool flag
     std::optional<double> fitness;
     std::vector<float> Rotation;
-    // NestConfig::inputOrder only (all 0 otherwise), parallel to Rotation. 0 = the placement picks
-    // the best of all candidate angles; 1 = the gene's angle is used whenever the part fits at it.
-    // With the order fixed and tryAllRotations on, this is what makes candidates differ from each
-    // other.
+
+    /// NestConfig::inputOrder only (all 0 otherwise), parallel to Rotation. 0 = the placement picks
+    /// the best of all candidate angles; 1 = the gene's angle is used whenever the part fits at it.
+    /// With the order fixed and tryAllRotations on, this is what makes candidates differ from each
+    /// other.
     std::vector<char> rotationLocked;
     std::vector<std::shared_ptr<NFP>> placements;
-    // Placement-policy gene (NestConfig::policyGene): index into the engine's table of height
-    // weights for the gravity score; -1 = the configured one.
+
+    /// Placement-policy gene (NestConfig::policyGene): index into the engine's table of height
+    /// weights for the gravity score; -1 = the configured one.
     int policy = -1;
-    // Same, one per part (policyGene == 2); empty = not used. Travels with the part like its
-    // rotation.
+
+    /// Same, one per part (policyGene == 2); empty = not used. Travels with the part like its
+    /// rotation.
     std::vector<signed char> partPolicy;
 };
 
@@ -175,9 +178,10 @@ private:
     uint64_t getKey(const DbCacheKey& obj) const;
 
     NfpCache* window;
-    // shared_mutex: concurrent has()/find() (the placeParts hot path) take a shared lock and run in
-    // parallel; only insert() takes an exclusive lock. Critical for the parallel-population place
-    // phase.
+
+    /// shared_mutex: concurrent has()/find() (the placeParts hot path) take a shared lock and run
+    /// in parallel; only insert() takes an exclusive lock. Critical for the parallel-population
+    /// place phase.
     std::shared_mutex lockobj;
 };
 
