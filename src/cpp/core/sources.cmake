@@ -48,14 +48,26 @@ set(ON_CORE_SOURCES
     improve/constructive_fill.cpp
     improve/fewer_sheets.cpp
     improve/full_sheets.cpp
+    improve/groups/fill_sheet.cpp
+    improve/groups/group_search.cpp
+    improve/groups/may_lie.cpp
+    improve/groups/places.cpp
+    improve/groups/turned_parts.cpp
     improve/pack_together.cpp
     improve/sheet_groups.cpp
     job/engines.cpp
+    job/exact_fit.cpp
+    job/nest_attempts.cpp
+    job/nest_constructive.cpp
+    job/nest_drawn.cpp
     job/nest_grain.cpp
     job/nest_job.cpp
     job/nest_kerf.cpp
+    job/nest_nfp.cpp
     job/nest_report.cpp
     job/nest_solve.cpp
+    job/nest_tidy.cpp
+    job/run_engines.cpp
     job/sheet_layout.cpp
     prepare/drawing.cpp
     prepare/mesh_faces.cpp

@@ -31,7 +31,7 @@ fast="${WEB_OPT:--O2}"
 for f in clipper.engine clipper.offset clipper.rectclip; do cc "$fast" "$src/third_party/clipper2/$f.cpp"; done
 for f in GeometryUtil NfpWorker GeneticAlgorithm NestingEngine NestingContext; do cc "$fast" "$nfp/$f.cpp"; done
 cc "$fast" "$nfp/capi/nfp_nest_capi.cpp"
-for f in "$src"/core/{capi,cutting,geometry,improve,improve/tidy,job,prepare}/*.cpp; do
+for f in "$src"/core/{capi,cutting,geometry,improve,improve/groups,improve/tidy,job,prepare}/*.cpp; do
     cc -Os "$f"
 done
 cc -Os "$web/common_web.cpp"
