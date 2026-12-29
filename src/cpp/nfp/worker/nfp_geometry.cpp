@@ -1,7 +1,31 @@
-// Part of NfpWorker.cpp (included there, inside namespace nest): geometry behind the no-fit and
+// NfpWorker: geometry behind the no-fit and
 // inner-fit polygons that Clipper does not give directly.
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include <memory>
+#include <utility>
+#include <vector>
+
+#include "NfpWorker.h"
+#include "Constants.h"
+#include "ClipperFast.h"
+
+namespace nest {
 
 namespace {
+
+/// How far, and in which direction, `ring` has to move so that its deepest corner comes back over
+/// the edges of `edges`. `side`: 1 when the ring has to stay on the inner side of the edges, -1
+/// outside. Corners further off than `most` are not meant.
+struct Way {
+    double x = 0;
+    double y = 0;
+    double length = 0;
+};
+
+} // namespace
 
 /// Find a strictly interior point of a loop (area-weighted centroid, falling back
 /// to points between edge midpoints and the centroid). Returns false if none found.
@@ -118,6 +142,8 @@ Clipper2Lib::Paths64 minkowskiNfpLoops(
 
     return out;
 }
+
+namespace {
 
 /// Where B can lie in a convex outline C; false when C is not convex. `negB` is B[0] - B. `slack` >
 /// 0 widens the region, so that a part as wide as the sheet keeps an area; snapOntoSheet then puts
@@ -320,12 +346,14 @@ Clipper2Lib::Path64 grownOutline(Clipper2Lib::Path64 C, double distance) {
     return C;
 }
 
+} // namespace
+
 /// Inner-fit loops of B in the simple outline C: the positions of B's reference vertex B[0]
 /// for which B lies inside C. B + t is inside C exactly when one vertex of it is (t in C - b0)
 /// and the two OUTLINES do not cross, and the translations at which they cross are the boundary
 /// sweep of C with -B. So, in reference-point coordinates, IFP = C minus (sweep + B[0]).
 /// One Clipper sweep and one difference.
-std::vector<std::shared_ptr<NFP>> clipperInnerFit(const NFP& C, const NFP& B, double slack = 0) {
+std::vector<std::shared_ptr<NFP>> clipperInnerFit(const NFP& C, const NFP& B, double slack) {
     const double scale = 10000000;
     std::vector<std::shared_ptr<NFP>> out;
 
@@ -381,14 +409,7 @@ std::vector<std::shared_ptr<NFP>> clipperInnerFit(const NFP& C, const NFP& B, do
     return out;
 }
 
-/// How far, and in which direction, `ring` has to move so that its deepest corner comes back over
-/// the edges of `edges`. `side`: 1 when the ring has to stay on the inner side of the edges, -1
-/// outside. Corners further off than `most` are not meant.
-struct Way {
-    double x = 0;
-    double y = 0;
-    double length = 0;
-};
+namespace {
 
 /// The shortest way for a point back to the allowed side of the edges.
 Way wayBack(
@@ -446,6 +467,8 @@ Way wayBack(
 
     return way;
 }
+
+} // namespace
 
 /// Moves a part back so that it lies exactly on the sheet, after convexInnerFit with `slack`. A
 /// place that needs more than a few times `slack` is left alone.
@@ -575,4 +598,4 @@ void snapOntoSheet(
     }
 }
 
-} // namespace
+} // namespace nest

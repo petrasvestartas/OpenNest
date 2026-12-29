@@ -1,6 +1,6 @@
 #pragma once
 // Packs jobs in which every part and sheet is an upright rectangle, in less than a millisecond.
-// capi/search.inc finds them.
+// capi/search.cpp finds them.
 //
 // Reference: Jukka Jylanki, "A Thousand Ways to Pack the Bin" (2010), MaxRects-BSSF variant.
 //

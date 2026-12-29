@@ -36,33 +36,11 @@ add_library(Clipper2 STATIC ${CLIPPER2_SOURCES})
 target_include_directories(Clipper2 PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/../third_party)
 
 # --- Source files (the core nesting library) ---
-set(NEST_SOURCES
-    Point.h
-    NestConfig.h
-    HelperTypes.h
-    NFP.h
-    GeometryUtil.h
-    GeometryUtil.cpp
-    Simplify.h
-    D3.h
-    ClipperUtil.h
-    ConvexDecomp.h
-    OuterSimplify.h
-    EngineTurn.h
-    NfpWorker.h
-    NfpWorker.cpp
-    Random.h
-    GeneticAlgorithm.h
-    GeneticAlgorithm.cpp
-    NestingEngine.h
-    NestingEngine.cpp
-    NestingContext.h
-    NestingContext.cpp
-)
+include(${CMAKE_CURRENT_SOURCE_DIR}/sources.cmake)
 
 # --- Nest static library ---
 include(${CMAKE_CURRENT_SOURCE_DIR}/../core/sources.cmake)
-add_library(nest_lib STATIC ${NEST_SOURCES} ${ON_CORE_RINGS})
+add_library(nest_lib STATIC ${NFP_ENGINE_SOURCES} ${ON_CORE_RINGS})
 target_include_directories(nest_lib
     PUBLIC
         ${CMAKE_CURRENT_SOURCE_DIR}
@@ -85,7 +63,7 @@ endif()
 if(NOT MSVC)
     set_source_files_properties(${ON_CORE_SOURCES} ${ON_CORE_RINGS} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-ffp-contract=off")
 endif()
-add_library(nfp_nest SHARED capi/nfp_nest_capi.h capi/nfp_nest_capi.cpp ${ON_CORE_SOURCES})
+add_library(nfp_nest SHARED ${NFP_CAPI_SOURCES} ${ON_CORE_SOURCES})
 target_link_libraries(nfp_nest PRIVATE nest_lib ${CMAKE_DL_LIBS})    # engines.cpp opens the other two
 target_include_directories(nfp_nest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 # Emit exactly nfp_nest.dll / nfp_nest.dylib (no "lib" prefix on macOS) to match the P/Invoke name.
@@ -104,7 +82,7 @@ endif()
 # entry path (toConfig, modes 0/1/2, snapshot plumbing) without DLL friction.
 option(NFP_BUILD_BENCH "Build the nfp_bench research CLI" OFF)
 if(NFP_BUILD_BENCH)
-    add_executable(nfp_bench bench/nfp_bench.cpp capi/nfp_nest_capi.cpp ${ON_CORE_TIDY})
+    add_executable(nfp_bench bench/nfp_bench.cpp ${NFP_CAPI_SOURCES} ${ON_CORE_TIDY})
     target_link_libraries(nfp_bench PRIVATE nest_lib)
     target_include_directories(nfp_bench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/bench)
     if(MSVC)
@@ -116,7 +94,7 @@ endif()
 option(NFP_BUILD_TESTS "Build the nfp_tests regression tests" OFF)
 if(NFP_BUILD_TESTS)
     enable_testing()
-    add_executable(nfp_tests tests/nfp_tests.cpp capi/nfp_nest_capi.cpp ${ON_CORE_TIDY})
+    add_executable(nfp_tests tests/nfp_tests.cpp ${NFP_CAPI_SOURCES} ${ON_CORE_TIDY})
     target_link_libraries(nfp_tests PRIVATE nest_lib)
     target_include_directories(nfp_tests PRIVATE ${CMAKE_SOURCE_DIR})
     if(MSVC)
@@ -125,15 +103,6 @@ if(NFP_BUILD_TESTS)
     add_executable(tool_path_run ${ON_CORE_DIR}/tests/tool_path_run.cpp ${ON_CORE_DIR}/cutting/tool_path.cpp ${ON_CORE_DIR}/cutting/tool_room.cpp)
     target_link_libraries(tool_path_run PRIVATE Clipper2)
     target_include_directories(tool_path_run PRIVATE ${ON_CORE_DIR})
-    # Every part of the C API compiled alone: none may depend on what was included before it (capi/solve.h).
-    set(NFP_CAPI_PARTS capi/search.inc capi/stage_holes.inc capi/stage_tidy.inc capi/stage_exact_fit.inc
-        capi/stage_thin_outlines.inc capi/stage_blocks.inc capi/stage_simplified_search.inc)
-    set_source_files_properties(${NFP_CAPI_PARTS} PROPERTIES LANGUAGE CXX)
-    add_library(nfp_capi_parts OBJECT ${NFP_CAPI_PARTS})
-    target_include_directories(nfp_capi_parts PRIVATE ${CMAKE_SOURCE_DIR} ${CMAKE_SOURCE_DIR}/../third_party)
-    if(MSVC)
-        target_compile_options(nfp_capi_parts PRIVATE /W3 /wd4244 /wd4267 /wd4305)
-    endif()
     file(STRINGS tests/nfp_tests.cpp NFP_TEST_LINES REGEX "^    \\{\"[a-z0-9_]+\", test_")
     foreach(line ${NFP_TEST_LINES})
         string(REGEX REPLACE "^    \\{\"([a-z0-9_]+)\".*" "\\1" NFP_TEST_NAME "${line}")

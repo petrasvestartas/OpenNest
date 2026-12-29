@@ -1,9 +1,15 @@
-// Part of NfpWorker.cpp (included there, inside namespace nest): which angles a part is tried at,
+// NfpWorker: which angles a part is tried at,
 // and at which it looks the same.
+#include <algorithm>
+#include <cmath>
+#include <limits>
+#include <utility>
+#include <vector>
 
-// =============================================================================
-// Smart rotations — per-part own orientations + candidate ordering
-// =============================================================================
+#include "NfpWorker.h"
+#include "Constants.h"
+
+namespace nest {
 
 namespace {
 inline double circularDistDeg(double a, double b) {
@@ -190,10 +196,6 @@ std::vector<float> NfpWorker::smartCandidateAngles(
 
     return list;
 }
-
-// =============================================================================
-// Fit-angle rescue — rotations at which a part's bounding box fits the sheet's
-// =============================================================================
 
 namespace {
 
@@ -432,10 +434,6 @@ std::vector<float> NfpWorker::computeFitSteps(
     return out;
 }
 
-// =============================================================================
-// Rotational symmetry of a part (NestConfig::skipEquivalentRotations)
-// =============================================================================
-
 namespace {
 /// Ring `b` is ring `a` started at another vertex, every vertex within `tol`.
 bool sameRingShifted(const std::vector<Point>& a, const std::vector<Point>& b, double tol) {
@@ -476,13 +474,6 @@ std::vector<Point> turnedAbout(
     return out;
 }
 
-/// Angles a and b (degrees) differ by a multiple of 360/k.
-bool equivalentAngles(float a, float b, int k) {
-    const double period = 360.0 / k;
-    double d = std::fmod(std::fabs(static_cast<double>(a) - b), period);
-
-    return d < 1e-3 || period - d < 1e-3;
-}
 }
 
 int NfpWorker::rotationalSymmetry(const NFP& part, double tolerance) {
@@ -535,3 +526,5 @@ int NfpWorker::rotationalSymmetry(const NFP& part, double tolerance) {
 
     return 1;
 }
+
+} // namespace nest

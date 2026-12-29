@@ -50,16 +50,7 @@ static_assert(offsetof(NfpOptions, startOrder) == 40, "NfpOptions layout changed
 static_assert(sizeof(NfpOptions) == 44, "NfpOptions layout changed");
 #endif
 
-// The solver behind nfp_nest_ex, in parts (one translation unit: other projects compile this file
-// by name).
-#include "solve.h"         // Job, Layout, the state of a call, the stages by name
-#include "search.inc"      // one search: engine settings, rectangle packer, generations
-#include "stage_holes.inc" // the stages: each changes the job or adds searches, and calls solve() again
-#include "stage_tidy.inc"
-#include "stage_exact_fit.inc"
-#include "stage_thin_outlines.inc"
-#include "stage_blocks.inc"
-#include "stage_simplified_search.inc"
+#include "solve.h" // Job, Layout, the state of a call, the stages by name
 
 using namespace nfp_capi;
 
@@ -76,18 +67,18 @@ bool web_quiet() {
 // the next one.
 //
 //   holes of parts    small parts into the holes of others, then the result as solid blocks
-//                     stage_holes.inc
+//                     stage_holes.cpp
 //   tidy              the search, then the finish that puts loose parts where they touch most
-//                     stage_tidy.inc
+//                     stage_tidy.cpp
 //   exact fit         the search, then further searches if parts are left out or sheets wasted
-//                     stage_exact_fit.inc
+//                     stage_exact_fit.cpp
 //   thin outlines     outlines with fewer points, never smaller
-//                     stage_thin_outlines.inc
+//                     stage_thin_outlines.cpp
 //   blocks            the search, then the job with pairs of equal parts as one part
-//                     stage_blocks.inc
-//   simplified search the search on enclosing outlines, then one placement on the given ones     stage_simplified_search.inc
+//                     stage_blocks.cpp
+//   simplified search the search on enclosing outlines, then one placement on the given ones     stage_simplified_search.cpp
 //   search            the genetic search itself, or the rectangle packer
-//                     search.inc
+//                     search.cpp
 //
 // The order matters: a stage sees the outlines of the stages above it. No stage but the search runs
 // in the faithful mode (mode 0); holes, tidy and blocks do not run with an order of parts to keep.

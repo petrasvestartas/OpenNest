@@ -1,9 +1,15 @@
-// Part of NfpWorker.cpp (included there, inside namespace nest): compaction of a finished sheet
+// NfpWorker: compaction of a finished sheet
 // (NestConfig::compactionPasses, off in the interfaces).
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <optional>
+#include <vector>
 
-// =============================================================================
-// Compaction — re-place parts into tighter positions using cached NFPs
-// =============================================================================
+#include "scoring.h"
+#include "nfp_geometry.h"
+
+namespace nest {
 
 void NfpWorker::compactPlacements(
     std::vector<std::shared_ptr<NFP>>& placed,
@@ -398,3 +404,5 @@ void NfpWorker::compactPlacements(
             break;
     }
 }
+
+} // namespace nest

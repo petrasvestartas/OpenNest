@@ -1,9 +1,16 @@
-// Part of NfpWorker.cpp (included there, inside namespace nest): one candidate from the genetic
+// NfpWorker: one candidate from the genetic
 // search through pair precompute and placement.
+#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <memory>
+#include <thread>
+#include <unordered_set>
+#include <vector>
 
-// =============================================================================
-// Worker coordination
-// =============================================================================
+#include "worker_tools.h"
+
+namespace nest {
 
 void NfpWorker::sync() {
     auto start = std::chrono::high_resolution_clock::now();
@@ -395,3 +402,5 @@ std::vector<NfpPair> NfpWorker::pmapDeepNest(std::vector<NfpPair>& pairs) {
 
     return ret;
 }
+
+} // namespace nest

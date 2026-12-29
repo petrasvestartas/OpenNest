@@ -1,108 +1,19 @@
-#include "NfpWorker.h"
-#include "Constants.h"
-#include <climits>
-#include <cstdint>
-#include <array>
-#include "ClipperFast.h"
-#include "ConvexDecomp.h"
-#include <algorithm>
+// State shared by all workers, and copies, turns and coordinates of outlines. The other members are in worker/.
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstdlib>
 #include <iomanip>
 #include <iostream>
-#include <cmath>
-#include <cstring>
-#include <chrono>
+#include <memory>
 #include <thread>
-#include <atomic>
-#include <unordered_set>
-#include <limits>
+#include <utility>
+#include <vector>
+
+#include "NfpWorker.h"
+#include "Constants.h"
 
 namespace nest {
-
-// Fast hash combining for integer cache keys (replaces string concatenation)
-namespace {
-/// Env-gated section timers (NFP_PROFILE): accumulated ns per section, printed by the C API.
-struct ProfTimer {
-    std::atomic<long long>* acc;
-    std::chrono::steady_clock::time_point t0;
-
-    explicit ProfTimer(std::atomic<long long>* a) : acc(a) {
-        if (acc)
-            t0 = std::chrono::steady_clock::now();
-    }
-
-    ~ProfTimer() {
-        if (acc)
-            acc->fetch_add(
-                std::chrono::duration_cast<std::chrono::nanoseconds>(
-                    std::chrono::steady_clock::now() - t0
-                )
-                    .count()
-            );
-    }
-};
-
-inline bool profOn() {
-    static const bool on = std::getenv("NFP_PROFILE") != nullptr;
-    return on;
-}
-
-inline std::atomic<long long>* prof(int i) {
-    if (profOn())
-        return &nest::NfpWorker::ProfNs[i];
-
-    return nullptr;
-}
-
-inline void profCount(nest::NfpWorker::ProfCounter c, long long n = 1) {
-    if (profOn())
-        nest::NfpWorker::ProfCount[c].fetch_add(n, std::memory_order_relaxed);
-}
-
-inline long long pointCount(const Clipper2Lib::Paths64& paths) {
-    long long n = 0;
-
-    for (const Clipper2Lib::Path64& p : paths)
-        n += static_cast<long long>(p.size());
-
-    return n;
-}
-
-inline uint64_t hashCombine(uint64_t seed, uint64_t v) {
-    return seed ^ (v + 0x9e3779b97f4a7c15ULL + (seed << 12) + (seed >> 4));
-}
-
-/// Key for two parts at two angles.
-inline uint64_t makeProcessKey(
-    int asrc,
-    int bsrc,
-    float aRot,
-    float bRot
-) {
-    uint32_t ar;
-    uint32_t br;
-    std::memcpy(&ar, &aRot, sizeof(float));
-    std::memcpy(&br, &bRot, sizeof(float));
-    uint64_t k = 0;
-    k = hashCombine(k, static_cast<uint64_t>(static_cast<uint32_t>(asrc + 1)));
-    k = hashCombine(k, static_cast<uint64_t>(static_cast<uint32_t>(bsrc + 1)));
-    k = hashCombine(k, static_cast<uint64_t>(ar));
-    k = hashCombine(k, static_cast<uint64_t>(br));
-
-    return k;
-}
-
-inline uint64_t makeClipKey(int source, float rotation) {
-    uint32_t r;
-    std::memcpy(&r, &rotation, sizeof(float));
-
-    return hashCombine(
-        static_cast<uint64_t>(static_cast<uint32_t>(source + 1)), static_cast<uint64_t>(r)
-    );
-}
-} // namespace
-
-#include "worker/scoring.inc"
-#include "worker/nfp_geometry.inc"
 
 // --- Static member initialization ---
 std::atomic<long long> NfpWorker::ProfNs[8];
@@ -304,8 +215,6 @@ std::shared_ptr<NFP> NfpWorker::getHull(const NFP& polygon) {
     return hull;
 }
 
-#include "worker/rotation_candidates.inc"
-
 // =============================================================================
 // Coordinate conversion
 // =============================================================================
@@ -440,12 +349,5 @@ std::vector<Clipper2Lib::Path64> NfpWorker::innerNfpToClipperCoordinates(
 
     return clipperNfp;
 }
-
-// The rest of the class, in parts. One translation unit: other projects compile NfpWorker.cpp by
-// name.
-#include "worker/nfp_cache.inc"
-#include "worker/place_parts.inc"
-#include "worker/compaction.inc"
-#include "worker/coordination.inc"
 
 } // namespace nest

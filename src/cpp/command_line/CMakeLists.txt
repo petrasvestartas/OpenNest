@@ -24,15 +24,13 @@ set(CLIPPER2_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../third_party)
 set(CLIPPER2_SOURCES ${CLIPPER2_ROOT}/clipper2/clipper.engine.cpp ${CLIPPER2_ROOT}/clipper2/clipper.offset.cpp
                      ${CLIPPER2_ROOT}/clipper2/clipper.rectclip.cpp)
 # The job API of the core with the NFP engine behind it: on_nest_exact_fit (parts that fill a sheet exactly).
-set(NFP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../nfp)
+include(${CMAKE_CURRENT_SOURCE_DIR}/../nfp/sources.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/../core/sources.cmake)
-set(NFP_SOURCES ${NFP_DIR}/capi/nfp_nest_capi.cpp ${NFP_DIR}/GeometryUtil.cpp
-    ${NFP_DIR}/NfpWorker.cpp ${NFP_DIR}/GeneticAlgorithm.cpp ${NFP_DIR}/NestingEngine.cpp ${NFP_DIR}/NestingContext.cpp)
 
 # Fully static Linux binary (runs in a scratch/distroless container, no libstdc++ version coupling).
 option(OPENNEST_JOB_STATIC "Link opennest_job statically (GCC/Clang)" OFF)
 
-add_executable(opennest_job opennest_job.cpp ${NEST_PHYSICS_DIR}/nest_physics_capi.cpp ${CLIPPER2_SOURCES} ${ON_CORE_RINGS} ${ON_CORE_SOURCES} ${NFP_SOURCES})
+add_executable(opennest_job opennest_job.cpp ${NEST_PHYSICS_DIR}/nest_physics_capi.cpp ${CLIPPER2_SOURCES} ${ON_CORE_RINGS} ${ON_CORE_SOURCES} ${NFP_ENGINE_SOURCES} ${NFP_CAPI_SOURCES})
 target_include_directories(opennest_job PRIVATE ${CMAKE_CURRENT_SOURCE_DIR} ${NEST_PHYSICS_DIR} ${CLIPPER2_ROOT} ${NFP_DIR} ${ON_CORE_DIR})
 target_compile_definitions(opennest_job PRIVATE OPENNEST_JOB_VERSION="${OPENNEST_JOB_VERSION}" ON_LINKED_ENGINES)
 

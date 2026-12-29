@@ -1,7 +1,15 @@
-// Part of NfpWorker.cpp (included there, inside namespace nest): what a position is scored by: hull
+// NfpWorker: what a position is scored by: hull
 // area, edge samples, contact length with placed parts.
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
+#include <utility>
+#include <vector>
 
-namespace {
+#include "scoring.h"
+
+namespace nest {
 
 /// Insert N evenly-spaced points along each polygon edge, preserving vertices.
 NFP densifyPath(const NFP& path, int samplesPerEdge) {
@@ -26,26 +34,7 @@ NFP densifyPath(const NFP& path, int samplesPerEdge) {
     return result;
 }
 
-struct RotationCandidate {
-    std::shared_ptr<NFP> rotatedPart;
-    std::vector<std::shared_ptr<NFP>> sheetNfp;
-};
-
-// ---- fast squeeze-mode hull scoring (S3) -------------------------------------
-// Replicates getHull (D3::polygonHull monotone chain) + polygonArea exactly, but
-// merges two PRE-SORTED point sets per candidate instead of re-sorting every call.
-
-struct HullPt {
-    double x;
-    double y;
-};
-
-inline bool hullPtLess(const HullPt& a, const HullPt& b) {
-    if (a.x != b.x)
-        return a.x < b.x;
-
-    return a.y < b.y;
-}
+namespace {
 
 /// Monotone-chain upper hull indices over sorted pts (flipY=true => lower hull).
 /// Identical cross-product expression and pop condition as D3::computeUpperHullIndexes.
@@ -84,6 +73,8 @@ void upperHullIndexes(const std::vector<HullPt>& pts, bool flipY, std::vector<in
 
     out.resize(size);
 }
+
+} // namespace
 
 /// |convex hull area| of sortedA ∪ (sortedB + (dx,dy)). Equivalent to
 /// fabs(polygonArea(*getHull(all points))) — same hull vertex sequence (D3 emits
@@ -158,10 +149,6 @@ double hullAreaMergedSorted(
     return std::fabs(0.5 * area);
 }
 
-// ---- rays for the sliding compaction (Gomes & Oliveira-style) ----
-// The first border of the feasible region in a direction. The other compaction reaches only its
-// vertices.
-
 /// First crossing t > eps of ray R + t*d with any edge of any region loop
 /// (standard crossing test, half-open vertex rule; collinear edges pass through).
 double rayFirstHit(
@@ -226,9 +213,7 @@ bool regionContains(const std::vector<NFP>& region, double px, double py) {
     return inside;
 }
 
-// ---- contact length (Burke et al. touching perimeter) ----
-// How much of a part's outline lies on other parts or on the edge of the sheet. Decides between
-// places of nearly equal score, where the box alone sees no difference.
+namespace {
 
 /// Overlap length between segment (p1,p2) and segment (q1,q2) when collinear
 /// within `tol` (perpendicular distance of both endpoints).
@@ -271,40 +256,7 @@ double segmentContact(
     return 0;
 }
 
-/// The edges of the parts placed on one sheet, at their positions: what contactLength compares
-/// a candidate with. One part is appended per placement, so the coordinates are added up once
-/// per part and not once per candidate position.
-struct PlacedEdges {
-    struct Edge {
-        Point from;
-        Point to;
-    };
-
-    std::vector<Edge> edges;
-
-    /// Part m owns edges [firstEdge[m], firstEdge[m + 1]).
-    std::vector<size_t> firstEdge{0};
-    std::vector<std::array<double, 4>> box; // {minx, miny, maxx, maxy} of part m
-
-    /// Adds the edges of a placed part.
-    void add(const NFP& part, double ox, double oy) {
-        const int n = part.length();
-
-        for (int j = 0, jp = n - 1; j < n; jp = j++)
-            edges.push_back(
-                {Point(part[jp].x + ox, part[jp].y + oy), Point(part[j].x + ox, part[j].y + oy)}
-            );
-
-        firstEdge.push_back(edges.size());
-        const auto bb = GeometryUtil::getPolygonBounds(part);
-        box.push_back(
-            {bb.x + ox,
-                bb.y + oy,
-                bb.x + bb.width + ox,
-                bb.y + bb.height + oy}
-        );
-    }
-};
+} // namespace
 
 /// Contact length of `part` moved by (sx, sy). partBox: its box as scored; partExtent: {minx, miny,
 /// maxx, maxy} from its points; both before the move. Edges whose box does not meet the part's are
@@ -416,4 +368,4 @@ double contactLength(
     return contact;
 }
 
-} // namespace
+} // namespace nest

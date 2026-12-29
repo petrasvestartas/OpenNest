@@ -1,9 +1,23 @@
-// Part of NfpWorker.cpp (included there, inside namespace nest): no-fit polygons of pairs and
+// NfpWorker: no-fit polygons of pairs and
 // inner-fit polygons of sheets, computed once and cached.
+#include <algorithm>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <thread>
+#include <unordered_set>
+#include <utility>
+#include <vector>
 
-// =============================================================================
-// getOuterNfp
-// =============================================================================
+#include "Constants.h"
+#include "worker_tools.h"
+#include "nfp_geometry.h"
+
+namespace nest {
 
 namespace {
 
@@ -136,10 +150,6 @@ std::shared_ptr<NFP> NfpWorker::getOuterNfp(NFP& A, NFP& B, int type) {
 
     return nfp;
 }
-
-// =============================================================================
-// Symmetric pair-NFP cache (see NfpWorker.h)
-// =============================================================================
 
 void NfpWorker::registerSources(const std::vector<std::shared_ptr<NFP>>& unrotatedParts) {
     std::lock_guard<std::mutex> lock(*cacheMutex_);
@@ -484,10 +494,6 @@ void NfpWorker::prewarmSymmetric(const std::vector<PairRequest>& requests) {
         t.join();
 }
 
-// =============================================================================
-// getInnerNfp
-// =============================================================================
-
 namespace {
 
 /// Convex hull of the sums {h - b} of all vertices, by Andrew's monotone chain. Empty when it has
@@ -788,10 +794,6 @@ NfpPair NfpWorker::process(NfpPair pair) {
     return pair;
 }
 
-// =============================================================================
-// NfpCache / dbCache implementation
-// =============================================================================
-
 NfpCache::NfpCache() {
     db = std::make_unique<dbCache>(this);
 }
@@ -863,3 +865,5 @@ std::vector<std::shared_ptr<NFP>> dbCache::find(const DbCacheKey& obj, bool inne
 
     return {};
 }
+
+} // namespace nest

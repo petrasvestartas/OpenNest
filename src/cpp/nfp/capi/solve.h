@@ -1,9 +1,5 @@
 // What the parts of the C interface share: the arrays of a call (Job, Layout), its state, and the
-// stages by name. nfp_nest_capi.cpp has the entry points and solve(). Every other part includes
-// this header and compiles alone (CMake target nfp_capi_parts).
-//
-// They are .inc files and not .cpp files, because opennest_job, tools/web/wasm.sh and compas_nest
-// (another repository) list the sources by name and would no longer build.
+// stages by name. nfp_nest_capi.cpp has the entry points and solve().
 #pragma once
 
 #include "capi/nfp_nest_capi.h"
@@ -306,7 +302,7 @@ int solve(
 );
 
 /// The stages, one file each. They return what nfp_nest_ex returns, or kStageSkipped when the job
-/// gives them nothing to do (holes, thin outlines, simplified search). stage_holes.inc.
+/// gives them nothing to do (holes, thin outlines, simplified search). stage_holes.cpp.
 int holesSolve(
     const Job& job,
     const NfpParams* params,
@@ -318,9 +314,9 @@ int tidySolve(
     const NfpParams* params,
     const NfpOptions* options,
     const Layout& out
-); // stage_tidy.inc
+); // stage_tidy.cpp
 
-/// stage_exact_fit.inc.
+/// stage_exact_fit.cpp.
 int exactFitSolve(
     const Job& job,
     const NfpParams* params,
@@ -328,7 +324,7 @@ int exactFitSolve(
     const Layout& out
 );
 
-/// stage_thin_outlines.inc.
+/// stage_thin_outlines.cpp.
 int thinOutlinesSolve(
     const Job& job,
     const NfpParams* params,
@@ -336,7 +332,7 @@ int thinOutlinesSolve(
     const Layout& out
 );
 
-/// stage_blocks.inc.
+/// stage_blocks.cpp.
 int blocksSolve(
     const Job& job,
     const NfpParams* params,
@@ -344,7 +340,7 @@ int blocksSolve(
     const Layout& out
 );
 
-/// stage_simplified_search.inc.
+/// stage_simplified_search.cpp.
 int simplifiedSearchSolve(
     const Job& job,
     const NfpParams* params,
@@ -352,7 +348,7 @@ int simplifiedSearchSolve(
     const Layout& out
 );
 
-/// One search: the rectangle packer or the genetic search (search.inc).
+/// One search: the rectangle packer or the genetic search (search.cpp).
 int search(
     const Job& job,
     const NfpParams* params,
