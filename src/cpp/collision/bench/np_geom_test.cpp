@@ -110,7 +110,7 @@ static void geometry() {
 }
 
 static void parts() {
-    ROT_N_SAMPLES = 16;
+    g_options.angles = 16;
     CHECK(build_part(
         0, rect(
                0,
@@ -250,10 +250,10 @@ static int compaction_overlaps() {
     ));
     prob.place_item(Placement{0, RigidTransform(0, ch.x, ch.y)});
     prob.place_item(Placement{1, RigidTransform(0, 5.5f + cs.x, cs.y + 1.2e-7f)});
-    const bool saved = g_final_compact;
-    g_final_compact = true;
+    const bool saved = g_options.compact;
+    g_options.compact = true;
     compact_left(prob.layout, 10, nullptr);
-    g_final_compact = saved;
+    g_options.compact = saved;
     std::vector<Polygon> placed;
     prob.layout.placed_parts.for_each([&](PartKey, const PlacedPart& pp) {
         placed.push_back(*pp.shape);
@@ -303,13 +303,13 @@ static f32 compaction_drift(bool multidir) {
     prob.place_item(Placement{1, RigidTransform(0, 5800, 500)});
     const std::vector<Polygon> walls{poly({{0, 0}, {3440, 0}, {4440, 1000}, {0, 1000}}),
         poly({{3560, 0}, {5600, 0}, {5600, 1000}, {4560, 1000}})};
-    const bool compact = g_final_compact;
-    const bool directions = g_compact_multidir;
-    g_final_compact = true;
-    g_compact_multidir = multidir;
+    const bool compact = g_options.compact;
+    const bool directions = g_options.compact_all_ways;
+    g_options.compact = true;
+    g_options.compact_all_ways = multidir;
     compact_left(prob.layout, 1000, &walls);
-    g_final_compact = compact;
-    g_compact_multidir = directions;
+    g_options.compact = compact;
+    g_options.compact_all_ways = directions;
     const PlacedPart& p = prob.layout.placed_parts[sliding];
     const Polygon there = two[0].first.collision_shape->transform_clone(p.d_transf.compose());
     f32 drift = 0.0f;
@@ -387,9 +387,7 @@ static void containment() {
         }
 
     CHECK(engine_missed == 0);
-    CHECK(
-        brute_missed == 0
-    ); // --old: the vertex-0 probe misses the squares within a rounding error of the edge
+    CHECK(brute_missed == 0);
     CHECK(
         !brute_overlap(
             host(0), poly(rect(
@@ -480,11 +478,12 @@ static void loss() {
             CHECK(near_eq(pair_loss(dx, s) / (s * s) / pair_loss(dx, 1), 1.0f, 1e-3f));
 }
 
-// Outline accuracy. The collision outline may differ from the drawn one by at most g_simpl_maxdev,
+// Outline accuracy. The collision outline may differ from the drawn one by at most g_options.outline_deviation,
 // in both directions: a notch deeper than that is never closed, whatever its width.
 static void outline() {
-    const f32 saved = g_simpl_maxdev;
-    g_simpl_maxdev = 0.63f; // what the C ABI sets for a 6000 x 2000 sheet (1e-4 x its diagonal)
+    const f32 saved = g_options.outline_deviation;
+    g_options.outline_deviation =
+        0.63f; // what the C ABI sets for a 6000 x 2000 sheet (1e-4 x its diagonal)
     // 3000 x 1500 plate with a notch 1 wide and 400 deep: its mouth is 0.03 % of the plate's
     // diameter and its area 0.009 % of the plate's, so both area-ratio rules allow closing it.
     Point cp;
@@ -516,10 +515,8 @@ static void outline() {
             RigidTransform(0, x + cs.x, y + cs.y).compose()
         );
     };
-    CHECK(placed.area < 3000.0f * 1500.0f - 300.0f); // --old: the notch (area 400) is closed
-    CHECK(
-        !brute_overlap(placed, strip_at(1499.6f, 1150))
-    ); // --old: the strip cannot lie in the notch
+    CHECK(placed.area < 3000.0f * 1500.0f - 300.0f);
+    CHECK(!brute_overlap(placed, strip_at(1499.6f, 1150)));
     CHECK(
         brute_overlap(placed, strip_at(1490.0f, 1150))
     ); // beside the notch it is inside the plate
@@ -545,7 +542,7 @@ static void outline() {
         1
     );
     CHECK(dent.collision_shape->n_vertices() == 4);
-    g_simpl_maxdev = saved;
+    g_options.outline_deviation = saved;
 
     // Poles of a comb (back 120 x 20, three teeth 12 x 60): every tooth carries poles, most of its
     // area is covered, and the pair loss with a square on a tooth grows with the depth of the
@@ -642,7 +639,7 @@ static void contact_skin() {
         touching,
         nullptr,
         ts ? &*ts : nullptr
-    )); // --old: reported as an overlap
+    ));
     CHECK(real_overlap(
         plate,
         inside,
@@ -737,12 +734,7 @@ static void threads() {
     CHECK(!errors.any.load());
 }
 
-// --old: run with the pre-2026-12 behaviour; the cases that then FAIL are the defects the switches fix.
 int main(int argc, char** argv) {
-    if (argc > 1 && std::strcmp(argv[1], "--old") == 0)
-        g_geom_fixes = g_robust_contain = g_exact_fit = g_area_loss = g_simpl_sym = g_post_fixes =
-            false;
-
     for (int i = 1; i < argc; ++i)
         if (std::strcmp(argv[i], "-v") == 0)
             g_verbose_test = true;

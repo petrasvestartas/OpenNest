@@ -319,15 +319,12 @@ private:
     }
 };
 
-/// Does nothing unless g_final_compact. `sheet_holes`: keep-outs in the frame of the layout.
+/// Does nothing unless g_options.compact. `sheet_holes`: keep-outs in the frame of the layout.
 inline void compact_left(Layout& layout, f32 sheet_h, const std::vector<Polygon>* sheet_holes) {
-    if (!g_final_compact)
+    if (!g_options.compact)
         return;
 
-    if (!g_compact_hole_guard)
-        sheet_holes = nullptr;
-
-    Compaction(layout, sheet_h, sheet_holes).run(g_compact_multidir);
+    Compaction(layout, sheet_h, sheet_holes).run(g_options.compact_all_ways);
 }
 
 } // namespace nest_physics

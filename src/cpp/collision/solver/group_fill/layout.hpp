@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
-#include <cstdlib>
 #include <functional>
 #include <optional>
 #include <string>
@@ -11,37 +10,12 @@
 #include <vector>
 
 #include "../bin_driver.hpp"
+#include "../environment.hpp"
 
 namespace nest_physics {
 
-/// A number from the environment, d when it is not set.
-inline double gf_env_d(const char* n, double d) {
-    if (const char* e = std::getenv(n)) {
-        char* end = nullptr;
-        double v = std::strtod(e, &end);
-
-        if (end != e)
-            return v;
-    }
-
-    return d;
-}
-
-/// A whole number from the environment, d when it is not set.
-inline int gf_env_i(const char* n, int d) {
-    if (const char* e = std::getenv(n)) {
-        char* end = nullptr;
-        long v = std::strtol(e, &end, 10);
-
-        if (end != e)
-            return (int)v;
-    }
-
-    return d;
-}
-
 inline bool gf_verbose() {
-    return gf_env_i("NP_FM3_VERBOSE", 0) != 0;
+    return env_flag("NP_FM3_VERBOSE", false);
 }
 
 /// A sheet in stock.

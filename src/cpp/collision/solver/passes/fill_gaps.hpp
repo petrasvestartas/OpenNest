@@ -37,7 +37,7 @@ inline std::vector<int> gap_search_kinds(
 inline void fill_sheet_gaps(
     Sheets& layout, const std::vector<std::pair<Part, usize>>& parts, const SheetSet& sheets
 ) {
-    if (!g_fill_gaps || layout.placements.size() < 2 || layout.n_sheets < 2)
+    if (layout.placements.size() < 2 || layout.n_sheets < 2)
         return;
 
     const std::vector<int> order =
@@ -47,7 +47,7 @@ inline void fill_sheet_gaps(
     // When a copy of a part found no place on a sheet, the next one finds none either: the same
     // places are tried, and the sheet has only become fuller. With 5 copies of each part this saves
     // most searches.
-    const std::vector<int> kinds = gap_search_kinds(parts, gap_angles());
+    const std::vector<int> kinds = gap_search_kinds(parts, GAP_ANGLES);
 
     for (int target = 0; target < layout.n_sheets; ++target) {
         if (post_expired())
@@ -82,10 +82,10 @@ inline void fill_sheet_gaps(
             const Part& part = parts[moved.color_id].first;
             std::optional<FreePlace> place = find_place(
                 *part.collision_shape,
-                post_pass_angles(part, gap_angles()),
+                post_pass_angles(part, GAP_ANGLES),
                 room.box,
                 room.slack,
-                gap_steps(),
+                GAP_STEPS,
                 room
             );
 
@@ -134,9 +134,6 @@ inline void place_leftovers(
     const SheetSet& sheets,
     int max_sheets
 ) {
-    if (!g_post_fixes || !g_fill_gaps)
-        return;
-
     const std::vector<usize> left = unplaced_parts(layout, parts);
 
     if (left.empty())
@@ -156,7 +153,7 @@ inline void place_leftovers(
             break;
 
         const Part& part = parts[i].first;
-        const std::vector<f32> angles = post_pass_angles(part, gap_angles());
+        const std::vector<f32> angles = post_pass_angles(part, GAP_ANGLES);
 
         for (int s = 0; s < (int)rooms.size(); ++s) {
             if (g_cancel.load(std::memory_order_relaxed))
@@ -168,7 +165,7 @@ inline void place_leftovers(
                 angles,
                 room.box,
                 room.slack,
-                gap_steps(),
+                GAP_STEPS,
                 room
             );
 

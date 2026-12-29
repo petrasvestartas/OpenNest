@@ -9,18 +9,6 @@
 
 namespace nest_physics {
 
-// NP_ALL_PASSES (default on, off under NP_LEGACY): on a sheet that all parts left fit on, the
-// passes of run_strip go on, for a larger rest. Without it the first pass that fits is the last:
-// with one sheet that is 0.65 / 3 = 22 % of the budget.
-inline bool g_all_passes = true;
-// NP_STRIP_FULL_BUDGET=1 (default off): with one sheet the strip run gets the whole budget instead
-// of 65 %. For strip benchmarks.
-inline bool g_strip_full_budget = false;
-// NP_TIME_BUDGET_TOTAL (default on, off under NP_LEGACY; time budgets only): greedy_fill keeps the
-// search of all sheets together within the time budget (see there). Iteration budgets are not
-// touched: they are a unit of work per sheet that hosts and the regression gates are calibrated on.
-inline bool g_time_budget_total = true;
-
 /// True when the edge lies beside the box and can meet nothing in it.
 inline bool edge_misses_box(const Edge& e, const Rect& r) {
     return max_f(min_f(e.start.x, e.end.x), r.x_min) > min_f(max_f(e.start.x, e.end.x), r.x_max) ||
@@ -53,20 +41,12 @@ inline bool brute_overlap(const Polygon& a, const Polygon& b) {
                 return true;
         }
 
-    if (g_robust_contain)
-        return collides(a, b.poi.center) || collides(b, a.poi.center);
-
-    if (collides(a, b.vertices[0]) || collides(b, a.vertices[0]))
-        return true;
-
-    return false;
+    return collides(a, b.poi.center) || collides(b, a.poi.center);
 }
 
 /// Minimum bounding height of a polygon over all rotations (= its minimum width): rotate the verts
 /// and take the smallest (max_y - min_y) across `samples` orientations spanning [0,pi). A part
-/// whose min width exceeds a strip's height can't fit that strip at ANY orientation. (Lives here
-/// rather than in the C ABI because greedy_fill needs it too, to defer a part that doesn't fit THIS
-/// sheet to a taller later one.).
+/// whose min width exceeds a strip's height can't fit that strip at ANY orientation.
 inline f32 min_bounding_height(const Polygon& p, int samples) {
     const std::vector<Point>& V = p.vertices;
 
@@ -101,18 +81,9 @@ inline f32 min_bounding_height(const Polygon& p, int samples) {
     return best;
 }
 
-/// Is this part too tall for a sheet of height h? With NP_EXACT_FIT the answer is the sampler's own
-/// (it honours fixed and discrete rotations); before, only the bbox height sampled over ALL angles
-/// was compared, so a grain-locked part that did not fit went into the strip and made the whole
-/// nest fail.
-inline bool too_tall(const Part& part, f32 h, int samples) {
-    if (!part.collision_shape)
-        return false;
-
-    if (g_exact_fit)
-        return !fits_strip_height(part, h);
-
-    return min_bounding_height(*part.collision_shape, samples) > h * 1.001f;
+/// Is this part too tall for a sheet of height h, at every angle it may have?
+inline bool too_tall(const Part& part, f32 h) {
+    return part.collision_shape && !fits_strip_height(part, h);
 }
 
 /// Re-id a subset of master parts to consecutive ids 0..k-1 (StripInstance indexes by position).
@@ -130,11 +101,10 @@ inline std::vector<std::pair<Part, usize>> subset_items(
     return out;
 }
 
-// ONE SHEET FIRST (NP_NEAR_FIT, default on, off under NP_LEGACY). When the area of all parts still
+// ONE SHEET FIRST. When the area of all parts still
 // to place fits the sheet, the strip shrinks in coarse steps until it is as long as the sheet, and
 // when it stays a little longer, the search goes on from its best layout instead of cutting it and
 // opening another sheet for the rest.
-inline bool g_near_fit = true;
 inline constexpr f32 NEAR_FIT_AREA = 0.98f; // the parts cover at most this share of the free sheet
 inline constexpr f32 NEAR_FIT_WIDTH =
     1.12f; // "a little": at most this many times the length of the sheet

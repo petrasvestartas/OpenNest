@@ -586,7 +586,7 @@ private:
 
     /// The least filled sheet once more, into the smallest rectangle.
     void pack_remnant() {
-        if (sheets.empty() || env.out_of_time() || gf_env_i("NP_FM3_REMNANT", 1) == 0)
+        if (sheets.empty() || env.out_of_time())
             return;
 
         usize least = 0;

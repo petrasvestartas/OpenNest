@@ -203,7 +203,7 @@ int main(int argc, char** argv) {
         budget_arg = std::string("120");
 
     if (!budget_arg.empty() && (budget_arg.back() == 'i' || budget_arg.back() == 'I')) {
-        g_iter_mode = true;
+        g_options.count_rounds = true;
         budget_arg.pop_back();
     }
 
@@ -212,10 +212,10 @@ int main(int argc, char** argv) {
 
     // arg 4 (optional): worker count for best-of-N (0/absent => all hardware cores).
     if (argc > 4)
-        nest_physics::g_n_workers = (unsigned)std::atoi(argv[4]);
+        g_options.workers = (unsigned)std::atoi(argv[4]);
 
     if (argc > 5)
-        nest_physics::g_pole_max = (unsigned)std::atoi(argv[5]);
+        g_options.most_circles = (unsigned)std::atoi(argv[5]);
 
     // arg 6 (optional): base_seed override for basin sweeps (the spill partition is seed-decided).
     uint64_t base_seed;
@@ -237,25 +237,16 @@ int main(int argc, char** argv) {
         portfolio_k = 1;
 
     std::cout << "budget = " << std::fixed << std::setprecision(0) << total_budget << " "
-              << (g_iter_mode ? "relaxation rounds (deterministic)" : "seconds (wall-clock)")
+              << (g_options.count_rounds ? "relaxation rounds (deterministic)"
+                                         : "seconds (wall-clock)")
               << " | workers = " << nest_physics::resolve_n_workers() << "\n";
 
     const f32 SHEET_W = 510.0f;
     const f32 SHEET_H = 635.0f;
-    nest_physics::ROT_N_SAMPLES =
-        32; // finer orientation search for elongated ribbon parts (default 16)
+    g_options.angles = 32; // finer orientation search for elongated ribbon parts (default 16)
     // The search ends without overlap, not with contact: slide the parts together afterwards.
-    nest_physics::g_final_compact = true;
-    nest_physics::g_compact_multidir = true;
-    // In-loop ruin-and-recreate: re-insert spilled parts into the current sheet's free space BEFORE
-    // they reach the next sheet's strip solve, so that solve runs on fewer parts and packs
-    // narrower.
-    nest_physics::g_reinsert_spill = true;
-    // Best-of-2 on the (now binding) spill sheet: re-solve its fixed carried set at a second seed
-    // and keep the post-compaction tighter result. Monotone-safe => packing never worse; wall-only
-    // cost.
-    nest_physics::g_spill_best_of2 = true;
-    // g_compact_rot stays off: it brought nothing here.
+    g_options.compact = true;
+    g_options.compact_all_ways = true;
 
     // .json => REAL CGSHOP geometry (all entries are parts, x100 scale -> /100 for 510x635 units).
     // .svg  => display catalog (polyline[0] is the container thumbnail; parts are the rest).

@@ -213,7 +213,7 @@ private:
         IterationTerminator by_rounds;
         Terminator* terminator = &by_time;
 
-        if (g_iter_mode)
+        if (g_options.count_rounds)
             terminator = &by_rounds;
 
         const double share = budget * 0.1;

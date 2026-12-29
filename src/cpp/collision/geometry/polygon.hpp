@@ -176,28 +176,7 @@ struct Polygon {
         usize n = n_vertices();
 
         // jagua-rs 2.0.0 (#138): absolute coordinates cancel far from the origin
-        if (g_geom_fixes) {
-            const Point o = vertices[0];
-
-            for (usize i = 0; i < n; ++i) {
-                usize j;
-
-                if (i == n - 1)
-                    j = 0;
-                else
-                    j = i + 1;
-
-                f32 xi = vertices[i].x - o.x;
-                f32 yi = vertices[i].y - o.y;
-                f32 xj = vertices[j].x - o.x;
-                f32 yj = vertices[j].y - o.y;
-                f32 cross = xi * yj - xj * yi;
-                cx += (xi + xj) * cross;
-                cy += (yi + yj) * cross;
-            }
-
-            return Point(o.x + cx / (6.0f * area), o.y + cy / (6.0f * area));
-        }
+        const Point o = vertices[0];
 
         for (usize i = 0; i < n; ++i) {
             usize j;
@@ -207,19 +186,16 @@ struct Polygon {
             else
                 j = i + 1;
 
-            f32 xi = vertices[i].x;
-            f32 yi = vertices[i].y;
-            f32 xj = vertices[j].x;
-            f32 yj = vertices[j].y;
+            f32 xi = vertices[i].x - o.x;
+            f32 yi = vertices[i].y - o.y;
+            f32 xj = vertices[j].x - o.x;
+            f32 yj = vertices[j].y - o.y;
             f32 cross = xi * yj - xj * yi;
             cx += (xi + xj) * cross;
             cy += (yi + yj) * cross;
         }
 
-        cx /= 6.0f * area;
-        cy /= 6.0f * area;
-
-        return Point(cx, cy);
+        return Point(o.x + cx / (6.0f * area), o.y + cy / (6.0f * area));
     }
 
     /// True when two edges cross that are not neighbours; e1, e2: which ones.

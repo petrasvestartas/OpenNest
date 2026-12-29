@@ -5,12 +5,6 @@
 
 namespace nest_physics {
 
-// NP_SIMPL_MAXDEV (model units, default 0 = off): cap on how far the simplified / concavity-closed
-// collision outline may deviate from the exact outline (see SourceShape::convert_to_internal). Set
-// per solve by the C ABI BEFORE parts/containers are built. 0 => the original area-ratio
-// simplification only.
-inline f32 g_simpl_maxdev = 0.0f;
-
 /// The largest distance from the outline `mod` to the outline `exact`, with a point every step / 2
 /// (at most 4096 per edge), so at most step / 4 too small. A point stops as soon as it cannot raise
 /// the maximum, and starts at the edge nearest to the last point; the result is the same bits as
@@ -88,15 +82,12 @@ inline f32 outline_deviation(const Polygon& mod, const Polygon& exact, f32 step)
     return std::sqrt(dev_sq);
 }
 
-// NP_SIMPL_SYM (on; 0 = one direction only): the limit holds for the distance in both directions.
-// From the simplified outline alone a deep narrow notch looks close, and it was closed although a
-// part fits into it.
-inline bool g_simpl_sym = true;
-
+/// The distance in both directions: from the simplified outline alone a deep narrow notch looks
+/// close, and it was closed although a part fits into it.
 inline f32 outline_deviation_capped(const Polygon& mod, const Polygon& exact, f32 step) {
     f32 d = outline_deviation(mod, exact, step);
 
-    if (g_simpl_sym && d <= step)
+    if (d <= step)
         d = std::max(d, outline_deviation(exact, mod, step));
 
     return d;
@@ -114,16 +105,14 @@ struct SourceShape {
         Polygon internal = shape.transform_clone(pre_transform.compose());
 
         // centering rounds the vertices: rebuild if that left (nearly) coincident ones
-        if (g_geom_fixes) {
-            std::vector<Point> kept = remove_short_edges(internal.vertices);
+        std::vector<Point> kept = remove_short_edges(internal.vertices);
 
-            if (kept.size() != internal.vertices.size()) {
-                // A sliver, for example between a curved sheet and its frame, can lose its whole
-                // inside: keep it as it was.
-                try {
-                    internal = Polygon::create(std::move(kept));
-                } catch (const std::runtime_error&) {
-                }
+        if (kept.size() != internal.vertices.size()) {
+            // A sliver, for example between a curved sheet and its frame, can lose its whole
+            // inside: keep it as it was.
+            try {
+                internal = Polygon::create(std::move(kept));
+            } catch (const std::runtime_error&) {
             }
         }
 
@@ -134,7 +123,7 @@ struct SourceShape {
             // only kept when capping
             Polygon exact;
 
-            if (g_simpl_maxdev > 0.0f)
+            if (g_options.outline_deviation > 0.0f)
                 exact = internal;
             else
                 exact = Polygon();
@@ -154,12 +143,13 @@ struct SourceShape {
             f32 tol = *modify_config.simplify_tolerance;
             internal = modify(internal, tol);
 
-            // NP_SIMPL_MAXDEV: the tolerance is a share of the area, so on large parts the error in
+            // The tolerance is a share of the area, so on large parts the error in
             // length grows. It is made ten times smaller until the outline stays within
-            // g_simpl_maxdev; below 1e-7 the exact outline is used.
-            if (g_simpl_maxdev > 0.0f &&
+            // g_options.outline_deviation; below 1e-7 the exact outline is used.
+            if (g_options.outline_deviation > 0.0f &&
                 internal.vertices != exact.vertices) { // unchanged: no deviation to measure
-                while (outline_deviation_capped(internal, exact, g_simpl_maxdev) > g_simpl_maxdev) {
+                while (outline_deviation_capped(internal, exact, g_options.outline_deviation) >
+                       g_options.outline_deviation) {
                     tol *= 0.1f;
 
                     if (tol < 1e-7f) {

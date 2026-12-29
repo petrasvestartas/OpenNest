@@ -3,6 +3,7 @@
 //
 // Original: nest-rs/src/util/fpa.rs, geometry/geo_enums.rs
 #pragma once
+#include "../options.hpp"
 #include "counters.hpp"
 #include <cstdint>
 #include <cmath>
@@ -49,14 +50,6 @@ inline f32 midpoint(f32 a, f32 b) {
 inline constexpr f32 F32_MAX = std::numeric_limits<f32>::max();
 inline constexpr f32 F32_MIN = std::numeric_limits<f32>::lowest(); // Rust f32::MIN == most negative
 inline constexpr f32 PI_F = 3.14159265358979323846f;
-
-// NP_GEOM_FIXES (on; 0 or NP_LEGACY=1 switches it off): the fixes of jagua-rs 2.0.0 for the
-// preparation of outlines (#137, #138): centroid, order of the hull points, area of narrow notches,
-// very short edges. Set before any shape is built.
-inline bool g_geom_fixes = true;
-// NP_ROBUST_CONTAIN (default ON; NP_LEGACY=1 or =0 switches it off): see brute_overlap
-// (solver/driver.hpp).
-inline bool g_robust_contain = true;
 
 /// nest-rs geometry/geo_enums.rs.
 enum class GeoPosition {

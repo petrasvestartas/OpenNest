@@ -119,7 +119,7 @@ inline f32 overlap_area_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 ep
     );
 }
 
-// Penetration-depth proxy, the default until 2026-12 (NP_PAIR_LOSS=depth, NP_LEGACY=1): aggregates
+// Penetration-depth proxy, the default until 2026-12 (NP_PAIR_LOSS=depth): aggregates
 // the same pole-pair penetrations as max + small*sum instead of weighting them by pole radius.
 inline constexpr f32 DEPTH_SUM_W = 0.05f;
 
@@ -193,17 +193,13 @@ inline f32 shape_size_penalty(const Polygon& s1, const Polygon& s2) {
     return std::sqrt(p1 * p2);
 }
 
-// NP_PAIR_LOSS=area (default) | depth. area: sqrt(area) x hull length, as sparrow; a length^2 like
-// the loss at the container, so both stay in balance in any unit. depth: length^1.5, whose constant
-// depends on the unit.
-// Measured in research/EXPERIMENT_LOG_COLLISION.md on the branch research.
-inline bool g_area_loss = true;
-
-/// Algorithm 4.
+/// Algorithm 4. By area: sqrt(area) x hull length, as sparrow; a length^2 like the loss at the
+/// container, so both stay in balance in any unit. By depth: length^1.5, whose constant depends on
+/// the unit.
 inline f32 pairwise_overlap_loss(const Polygon& s1, const Polygon& s2) {
     f32 epsilon = max_f(s1.diameter, s2.diameter) * OVERLAP_PROXY_EPSILON_DIAM_RATIO;
 
-    if (g_area_loss)
+    if (g_options.loss_by_area)
         return std::sqrt(
                    overlap_area_proxy(s1.surrogate_ref(), s2.surrogate_ref(), epsilon) +
                    epsilon * epsilon
@@ -220,7 +216,7 @@ inline f32 pairwise_overlap_loss(const Polygon& s1, const Polygon& s2) {
 /// yes that bound is returned. Most poses are rejected after a few rows of circles.
 template <class TooMuch>
 inline f32 pairwise_overlap_loss_capped(const Polygon& s1, const Polygon& s2, TooMuch too_much) {
-    if (!g_area_loss)
+    if (!g_options.loss_by_area)
         return pairwise_overlap_loss(s1, s2);
 
     const f32 epsilon = max_f(s1.diameter, s2.diameter) * OVERLAP_PROXY_EPSILON_DIAM_RATIO;
@@ -270,14 +266,9 @@ struct OverlapEntry {
     }
 };
 
-// NP_LOSS_GUARD (on; 0 or NP_LEGACY=1 switches it off): weights end at g_gls_weight_cap (1e10,
-// sparrow b8ef033 / #190). An infinite one would make all workers equal, and always the first would
-// win. g_gls_overflows only counts.
-inline bool g_loss_guard = true;
-inline f32 g_gls_weight_cap = 1e10f;
-inline std::atomic<long long> g_gls_overflows{0};
-inline std::atomic<long long> g_gls_nan_hazards{
-    0}; // of those, entries with zero loss: weight x loss would be NaN without the guard
+// The weights end here (sparrow b8ef033 / #190). An infinite one would make all workers equal, and
+// always the first would win.
+inline constexpr f32 GLS_WEIGHT_CAP = 1e10f;
 
 /// A value for every pair of parts.
 struct PairMatrix {
@@ -456,15 +447,8 @@ struct OverlapTracker {
 
             e.weight = max_f(e.weight * multiplier, 1.0f);
 
-            if (!(e.weight <= F32_MAX)) { // +inf (diagnostic counters only)
-                g_gls_overflows.fetch_add(1, std::memory_order_relaxed);
-
-                if (e.loss == 0.0f)
-                    g_gls_nan_hazards.fetch_add(1, std::memory_order_relaxed); // 0 x inf
-            }
-
-            if (g_loss_guard && e.weight > g_gls_weight_cap)
-                e.weight = g_gls_weight_cap;
+            if (e.weight > GLS_WEIGHT_CAP)
+                e.weight = GLS_WEIGHT_CAP;
         };
 
         for (OverlapEntry& e : pair_collisions.data)

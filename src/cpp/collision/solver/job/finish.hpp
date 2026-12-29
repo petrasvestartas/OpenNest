@@ -53,7 +53,7 @@ inline void run_passes(
     // The searches from given poses move the parts themselves, or report them as missing.
     const bool from_poses = in.warm || in.multi;
 
-    if (!from_poses && settings.fill_holes && !g_holes_first)
+    if (!from_poses && settings.fill_holes && !g_options.holes_first)
         fill_cavities(
             layout,
             prepared.parts,

@@ -4,10 +4,6 @@
 
 namespace nest_physics {
 
-// NP_POST_FIXES (default on, off under NP_LEGACY): the one-sided skin of real_overlap below, and
-// the permitted rotations in the hole / gap filling passes (solver/passes/).
-inline bool g_post_fixes = true;
-
 // TANGENTIAL CONTACT vs REAL INTERPENETRATION. brute_overlap() is a boolean edge-intersection test,
 // so two parts that merely TOUCH count as overlapping — and touching is the desired outcome of a
 // tight nest. (Wired straight to a user-facing warning it fired on ~2/3 of provably clean layouts
@@ -123,7 +119,7 @@ inline bool real_overlap(
     // its shrunk copy clear of it. The strict test, in which touching counts as an overlap, is only
     // for the pair where both shrinks were declined: a large plate with fine detail declines, and
     // every part touches it.
-    if ((!sa && !sb) || (!g_post_fixes && (!sa || !sb)))
+    if (!sa && !sb)
         return brute_overlap(a, b);
 
     return brute_overlap(sa ? *sa : a, sb ? *sb : b);

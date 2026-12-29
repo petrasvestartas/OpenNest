@@ -10,7 +10,7 @@ namespace nest_physics {
 inline void drop_invalid_placements(
     Sheets& layout, const std::vector<std::pair<Part, usize>>& parts, const SheetSet& sheets
 ) {
-    if (!g_drop_invalid)
+    if (!g_options.drop_invalid)
         return;
 
     const usize before = layout.placements.size();

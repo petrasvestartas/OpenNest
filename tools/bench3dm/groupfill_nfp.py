@@ -1202,7 +1202,7 @@ def main():
         "--env",
         action="append",
         default=[],
-        help="KEY=VALUE set in the process environment before loading the engine (e.g. NP_SMART_ROT=1), repeatable",
+        help="KEY=VALUE set in the process environment before loading the engine (e.g. NP_EXPL_VERBOSE=1), repeatable",
     )
     args = ap.parse_args()
 

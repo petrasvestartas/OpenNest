@@ -28,26 +28,17 @@ inline void clear_result(const NestInput& in, const NestOutput& out) {
 inline double share_budget(const NpParams& params, double started) {
     g_post_deadline = 0.0;
 
-    if (g_iter_mode)
+    if (g_options.count_rounds)
         return (double)params.iter_budget;
 
     const double seconds = params.time_budget_secs;
 
-    if (!g_time_budget_total || seconds <= 0.0)
+    if (seconds <= 0.0)
         return seconds;
 
     g_post_deadline = started + seconds;
 
     return std::max(0.9 * seconds - (now_seconds() - started), 0.05 * seconds);
-}
-
-/// NP_LOSS_TRACE=1, prints only.
-inline void say_weight_overflows() {
-    std::cerr << "[np] gls weight updates ending at +inf: "
-              << g_gls_overflows.load(std::memory_order_relaxed)
-              << ", of them with zero loss (NaN without the guard): "
-              << g_gls_nan_hazards.load(std::memory_order_relaxed)
-              << " (NP_LOSS_GUARD=" << (g_loss_guard ? 1 : 0) << ")\n";
 }
 
 /// The whole solve: prepare, search, finish, write.
@@ -68,13 +59,12 @@ inline int solve_steps(const NestInput& in, const NestOutput& out) {
 
     const LivePreview preview(prepared);
     const SheetSet sheets = prepare_sheets(in);
-    restrict_large_parts(prepared, sheets);
     const double budget = share_budget(*in.params, settings.started);
 
     const SearchList list = list_for_search(in, prepared, sheets);
 
     // np_nest_warm_one is for jobs of which every part takes part in the search
-    if (in.warm && (list.parts.size() != (usize)in.part_count || g_holes_first))
+    if (in.warm && (list.parts.size() != (usize)in.part_count || g_options.holes_first))
         return NEST_BAD_INPUT;
 
     Sheets layout = Search(
@@ -109,9 +99,6 @@ inline int solve_steps(const NestInput& in, const NestOutput& out) {
         sheets
     );
     write_result(layout, prepared, out);
-
-    if (env_flag("NP_LOSS_TRACE", false))
-        say_weight_overflows();
 
     return NEST_OK;
 }

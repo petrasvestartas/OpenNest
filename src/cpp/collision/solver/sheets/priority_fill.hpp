@@ -33,8 +33,7 @@ namespace nest_physics {
 //                offered is FEASIBLE and the next one re-adds half of the dropped ones (smaller d),
 //                an infeasible one drops half of what remains (larger d). Each retry runs:
 //                  cold  a fresh LBF of the reduced set with the plain run's seed and
-//                        g_prio_retry_frac x the plain run's budget (default 1.0 => exactly the
-//                        plain call on that reduced set), then, only if cold did not keep
+//                        the plain run's budget (exactly the plain call on that reduced set), then, only if cold did not keep
 //                        everything,
 //                  warm  the best-ranked earlier layout whose offered set contains the reduced set,
 //                        minus the parts not offered now, on a strip fitted to them (if those
@@ -42,26 +41,24 @@ namespace nest_physics {
 //                        better of the two counts.
 //                A d whose whole offered area cannot beat the best cut that already holds every
 //                mandatory part is skipped as if feasible (only smaller d can win). At most
-//                g_prio_max_retries retries.
+//                PRIO_MOST_RETRIES retries.
 //   insertion  = finally, if the best layout holds every mandatory part but not every normal one,
 //              it is frozen
 //                as sheet keep-outs and the normal parts it lacks are strip-packed into the free
 //                space (one run, retry budget), then every part still missing alone (largest first,
 //                quarter budget, re-frozen after each success); those inside the sheet are added (each run counts as a retry;
-//                off when g_prio_max_retries == 0). The joint pack can fail with parts that fit
+//                off without retries). The joint pack can fail with parts that fit
 //                once the big parts stay put, which is what this recovers.
 // The best cut over every run (all mandatory parts first, then the largest area) is emitted and
 // verified exactly like greedy_fill. Only np_nest_prio (fit 1) calls this; without it nothing here
-// runs. NP_PRIO_RETRY_BUDGET (fraction, default 1.0) / NP_PRIO_MAX_RETRIES (default 6) are read by
-// the C ABI.
-inline double g_prio_retry_frac = 1.0;
-inline int g_prio_max_retries = 6;
+// runs.
+inline constexpr int PRIO_MOST_RETRIES = 6;
 inline std::atomic<int> g_prio_retries{
     0}; // retries (drop sets evaluated) of the last solve, all starts
 inline std::atomic<int> g_prio_runs{
     0}; // strip runs of the last solve (attempt 0 + cold + warm), all starts
 // fit_mode 3 (solver/group_fill.hpp) caps the drop-policy retries of ITS packs per thread; -1 =>
-// g_prio_max_retries.
+// PRIO_MOST_RETRIES.
 inline thread_local int g_prio_retries_tl = -1;
 // ...and how many missing normal parts its insertion stage tries ALONE (-1 => all of them, the
 // default path).
@@ -121,10 +118,7 @@ public:
           publish_live(live),
           budget(first_budget),
           retry_budget(first_budget),
-          max_retries(g_prio_max_retries) {
-        if (g_prio_retry_frac > 0.0)
-            retry_budget = first_budget * g_prio_retry_frac;
-
+          max_retries(PRIO_MOST_RETRIES) {
         if (g_prio_retries_tl >= 0)
             max_retries = g_prio_retries_tl;
     }
@@ -579,7 +573,7 @@ inline Sheets prio_fill_one(
     std::vector<usize> deferred; // too tall for this sheet, as in greedy_fill
 
     for (usize i = 0; i < parts.size(); ++i) {
-        if (several_sizes && too_tall(parts[i].first, size.second, 90))
+        if (several_sizes && too_tall(parts[i].first, size.second))
             deferred.push_back(i);
         else
             offered.push_back(i);

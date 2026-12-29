@@ -31,10 +31,10 @@ class GfGroupTesting {
     const int n_threads;
     const uint64_t seed;
     const usize n_plates;
-    const int most_tests = std::max(1, gf_env_i("NP_FM3_MAX_TESTS", 3000));
-    const int most_upgrades = std::max(0, gf_env_i("NP_FM3_MAX_UPGRADES", 400));
-    const usize rounds = (usize)std::max(0, gf_env_i("NP_FM3_TEST_ROUNDS", 150));
-    const int most_plates = std::max(1, std::min(4, gf_env_i("NP_FM3_GROUP_SIZE", 4)));
+    const int most_tests = 3000;
+    const int most_upgrades = 400;
+    const usize rounds = 150;
+    const int most_plates = 4;
     GfTests result;
 
 public:

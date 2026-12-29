@@ -21,8 +21,7 @@
 //   sheets of several sizes) as a rival. Best:
 //      fewest parts left out, fewest sheets, least sheet area, least material on the emptiest
 //      sheet.
-// A stop at any moment gives the best checked layout so far. The numbers above are the NP_FM3_
-// switches.
+// A stop at any moment gives the best checked layout so far.
 #pragma once
 #include <algorithm>
 #include <cmath>
@@ -212,12 +211,16 @@ inline void gf_measure_parts(GfEnv& env) {
     }
 }
 
+inline constexpr double PLATE_SHARE = 0.05; // of the area of the largest sheet: a plate
+inline constexpr usize MOST_PLATES = 24;
+inline constexpr double LONG_SHARE = 0.33;  // of the longest side of a sheet: a long part
+inline constexpr double CHAIN_SHARE = 0.5;  // of the time, when a baseline follows
+inline constexpr double COVER_SLACK = 0.06; // more sheet area than part area for a cover
+
 /// Sorts the parts into plates, long parts and the rest.
 inline void gf_classify(GfEnv& env, double max_usable, f32 max_dim) {
     const usize n_parts = env.parts->size();
-    const double plate_frac = gf_env_d("NP_FM3_PLATE_FRAC", 0.05);
-    const int group_max = std::max(0, std::min(24, gf_env_i("NP_FM3_GROUP_MAX", 24)));
-    env.long_thr = (f32)(gf_env_d("NP_FM3_LONG_FRAC", 0.33) * (double)max_dim);
+    env.long_thr = (f32)(LONG_SHARE * (double)max_dim);
     env.is_plate.assign(n_parts, 0);
     env.is_long.assign(n_parts, 0);
     std::vector<usize> by_area(n_parts);
@@ -228,7 +231,7 @@ inline void gf_classify(GfEnv& env, double max_usable, f32 max_dim) {
     gf_sort_largest_first(env, by_area);
 
     for (usize g : by_area)
-        if (env.area[g] >= plate_frac * max_usable && (int)env.plates.size() < group_max) {
+        if (env.area[g] >= PLATE_SHARE * max_usable && env.plates.size() < MOST_PLATES) {
             env.plates.push_back(g);
             env.is_plate[g] = 1;
         }
@@ -241,7 +244,7 @@ inline void gf_classify(GfEnv& env, double max_usable, f32 max_dim) {
 
 /// With iterations every pack gets the caller's number. With seconds they are the whole run
 /// (`deadline`), split over the expected number of packs. When a baseline follows, the chains get
-/// NP_FM3_CHAIN_FRAC (0.5) of them. g_time_limit_at stops every strip run at the end of its phase,
+/// CHAIN_SHARE of them. g_time_limit_at stops every strip run at the end of its phase,
 /// retries too; without both a request of 10 s took 22 s.
 inline void gf_set_budget(
     GfEnv& env,
@@ -251,21 +254,21 @@ inline void gf_set_budget(
     bool use_baseline
 ) {
     if (env.iter) {
-        env.B = budget * gf_env_d("NP_FM3_PACK_FRAC", 1.0);
+        env.B = budget;
     } else {
         double share = 1.0;
 
         if (use_baseline)
-            share = std::min(1.0, std::max(0.05, gf_env_d("NP_FM3_CHAIN_FRAC", 0.5)));
+            share = CHAIN_SHARE;
 
         env.deadline = start + budget * share;
         env.B = budget * share / (double)(3 * least_sheets + 10);
         g_time_limit_at.store(env.deadline);
     }
 
-    env.prio_retries = std::max(0, gf_env_i("NP_FM3_PRIO_RETRIES", 2));
-    env.target = gf_env_d("NP_FM3_TARGET", 0.90);
-    env.knap_max = std::max(1, gf_env_i("NP_FM3_KNAP_MAX", 24));
+    env.prio_retries = 2;
+    env.target = 0.90;
+    env.knap_max = 24;
 }
 
 /// Without a division of the plates: sheets for all the material and 0.06 more, the largest first.
@@ -428,8 +431,8 @@ inline Sheets gf_run_baseline(
     bool iter_mode,
     double start
 ) {
-    const unsigned saved = g_n_workers;
-    g_n_workers = (unsigned)n_threads;
+    const unsigned saved = g_options.workers;
+    g_options.workers = (unsigned)n_threads;
     double left = budget;
 
     if (!iter_mode) {
@@ -438,7 +441,7 @@ inline Sheets gf_run_baseline(
     }
 
     Sheets layout = baseline(left);
-    g_n_workers = saved;
+    g_options.workers = saved;
 
     return layout;
 }
@@ -462,7 +465,7 @@ inline Sheets group_fill(
     const std::function<std::optional<Polygon>(const Polygon&)>& shrink = {}
 ) {
     const double start = now_seconds();
-    const bool use_baseline = baseline && gf_env_i("NP_FM3_BASELINE", 1) != 0;
+    const bool use_baseline = (bool)baseline;
     n_threads = std::max(1, n_threads);
     GfEnv env;
     env.parts = &parts;
@@ -498,12 +501,12 @@ inline Sheets group_fill(
 
     const GfTests tests = gf_group_tests(env, n_threads, seed);
     const double test_seconds = now_seconds() - start;
-    const int n_chains = std::max(1, gf_env_i("NP_FM3_CHAINS", std::max(1, n_threads - 1)));
+    const int n_chains = std::max(1, n_threads - 1);
     std::vector<GfPartition> partitions = gf_covers(
         env,
         tests, (int)env.slots.size(),
         n_chains,
-        gf_env_d("NP_FM3_SLACK", 0.06)
+        COVER_SLACK
     );
 
     if (partitions.empty())

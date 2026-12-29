@@ -1218,10 +1218,10 @@ int main() {
         slow.placed_parts.for_each([&](PartKey k, const PlacedPart& p) {
             slow.placed_parts.get(k)->shape = std::make_shared<Polygon>(*p.shape);
         });
-        const bool saved = g_final_compact;
-        g_final_compact = true;
+        const bool saved = g_options.compact;
+        g_options.compact = true;
         compact_left(fast, 9.0f * scale, &holes);
-        g_final_compact = saved;
+        g_options.compact = saved;
         plain::compact_left(slow, holes);
         fast.placed_parts.for_each([&](PartKey k, const PlacedPart& a) {
             const PlacedPart& b = slow.placed_parts[k];

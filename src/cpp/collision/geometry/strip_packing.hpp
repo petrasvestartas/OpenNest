@@ -48,8 +48,7 @@ public:
             p.poi.center.y,
             p.poi.radius,
             s.modify_config.simplify_tolerance.value_or(-1.0f),
-            g_simpl_maxdev, (f32)g_simpl_sym, (f32)g_simpl_bbox, (f32)g_geom_fixes,
-            (f32)circles.n_ff_poles, (f32)circles.n_ff_piers};
+            g_options.outline_deviation, (f32)circles.n_ff_poles, (f32)circles.n_ff_piers};
         const std::pair<float, float> cutoff =
             s.modify_config.narrow_concavity_cutoff.value_or(std::make_pair(-1.0f, -1.0f));
         key.insert(key.end(), {cutoff.first, cutoff.second});

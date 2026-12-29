@@ -90,12 +90,6 @@ inline std::optional<std::pair<RigidTransform, SampleEval>> ms_search(
         min_f(part.collision_shape->bbox.width(), part.collision_shape->bbox.height());
     BestSamples best(mp.n_cd, part_min_dim * UNIQUE_SAMPLE_THRESHOLD);
     const int cur = column_of(cg, pp.shape->centroid().x, k);
-    // A plate that fills a large share of a sheet finds its least-overlap pose on another sheet
-    // only by lying deep inside that sheet's own plates; the separator then ends with two giants on
-    // top of each other, the most expensive overlap to resolve or to leave out. Such parts stay on
-    // their sheet during separation and the forced moves, and change sheet only through the swap
-    // moves.
-    const bool stay = part.area() > mp.big * cg.W * cg.H;
 
     if (mode == 0) {
         const RigidTransform dt = pp.d_transf;
@@ -116,9 +110,6 @@ inline std::optional<std::pair<RigidTransform, SampleEval>> ms_search(
             n = (c == cur ? mp.n_own : mp.n_other);
         else
             n = (mode == 2 && c == cur ? 0 : mp.n_other * mult);
-
-        if (stay && c != cur)
-            n = 0;
 
         if (only >= 0)
             n = c == only ? mp.n_other * mult : 0;

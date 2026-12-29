@@ -202,7 +202,7 @@ class Search {
         }
 
         // Holes first: they are kept for the parts paired with them.
-        const bool holes_open = settings.fill_holes && !g_holes_first;
+        const bool holes_open = settings.fill_holes && !g_options.holes_first;
 
         if (holes_open)
             for (int i : list.index)
@@ -225,7 +225,7 @@ class Search {
             budget,
             seed,
             threads,
-            g_iter_mode,
+            g_options.count_rounds,
             holes_open ? &part_holes : nullptr,
             member,
             [&](const Sheets& layout) {
@@ -359,7 +359,7 @@ class Search {
     /// One start after the other, each with all workers. Where one start in six reaches a single
     /// sheet, about six are needed, and the first that does ends it.
     Sheets starts_in_turn() const {
-        g_n_workers = (unsigned)env_above_zero("NP_STARTS_WORKERS", settings.preview ? 4 : 0);
+        g_options.workers = (unsigned)env_above_zero("NP_STARTS_WORKERS", settings.preview ? 4 : 0);
         Sheets best;
 
         for (int s = 0; s < settings.starts && !g_cancel.load(); ++s) {
@@ -391,52 +391,6 @@ class Search {
         return best;
     }
 
-    /// NP_PARALLEL_STARTS: starts side by side on three quarters of the cores. Sooner done, but
-    /// every start has fewer workers and is weaker for it.
-    Sheets starts_side_by_side() const {
-        const unsigned all = std::thread::hardware_concurrency(); // 0 = not known
-        const unsigned cores = std::max(1u, (all ? all : 4) * 3 / 4);
-        int at_once = (int)std::min((unsigned)settings.starts, cores);
-
-        if (!settings.preview)
-            g_n_workers = std::max(1u, cores / (unsigned)at_once);
-
-        if (const int workers = env_above_zero("NP_STARTS_WORKERS", 0)) {
-            g_n_workers = (unsigned)workers;
-            at_once = (int)std::min((unsigned)settings.starts, std::max(1u, cores / g_n_workers));
-        }
-
-        Sheets best;
-
-        for (int first = 0; first < settings.starts && !g_cancel.load(); first += at_once) {
-            std::vector<Sheets> found((usize)std::min(at_once, settings.starts - first));
-            std::vector<std::thread> threads;
-            ThreadErrors errors;
-
-            for (usize k = 0; k < found.size(); ++k)
-                threads.emplace_back([&, k] {
-                    const int start = first + (int)k;
-                    errors.guard([&] {
-                        found[k] = run(seed_of(start), start == 0);
-                    });
-                });
-
-            for (std::thread& t : threads)
-                t.join();
-
-            errors.rethrow();
-
-            for (usize k = 0; k < found.size(); ++k)
-                if (first + k == 0 || better(found[k], best))
-                    best = std::move(found[k]);
-
-            if (good_enough(best))
-                break;
-        }
-
-        return best;
-    }
-
     /// NP_WORKERS, 1 to 256: a program that runs several solves at once shares out the cores with
     /// it.
     static void read_worker_limit() {
@@ -449,7 +403,7 @@ class Search {
         const long workers = std::strtol(e, &end, 10);
 
         if (end != e && *end == '\0' && workers >= 1 && workers <= 256)
-            g_n_workers = (unsigned)workers;
+            g_options.workers = (unsigned)workers;
     }
 
     /// From the numbers of the search list to those of PreparedParts.
@@ -483,10 +437,7 @@ public:
         Sheets best;
 
         if (settings.starts > 1) {
-            if (std::getenv("NP_PARALLEL_STARTS"))
-                best = starts_side_by_side();
-            else
-                best = starts_in_turn();
+            best = starts_in_turn();
         } else {
             if (!in.warm)
                 read_worker_limit(); // np_nest_warm_one has NP_WARM_WORKERS

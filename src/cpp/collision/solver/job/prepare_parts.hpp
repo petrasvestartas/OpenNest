@@ -173,49 +173,12 @@ inline void report_outlines(const PreparedParts& prepared) {
                   << exact.n_vertices() << " -> " << used.n_vertices() << ", max outline dev "
                   << std::fixed << std::setprecision(4) << (double)deviation
                   << ", lost feature depth " << std::fixed << std::setprecision(4) << (double)lost
-                  << ", cap " << std::fixed << std::setprecision(4) << (double)g_simpl_maxdev
-                  << ", bbox excursion " << std::fixed << std::setprecision(3)
-                  << (double)max_f(outside, 0.0f) << ", area +" << std::fixed
-                  << std::setprecision(4)
+                  << ", cap " << std::fixed << std::setprecision(4)
+                  << (double)g_options.outline_deviation << ", bbox excursion " << std::fixed
+                  << std::setprecision(3) << (double)max_f(outside, 0.0f) << ", area +"
+                  << std::fixed << std::setprecision(4)
                   << 100.0 * ((double)used.area - (double)exact.area) / (double)exact.area << "%\n";
     }
-}
-
-/// NP_SMART_ROT_BIG=1 (with NP_SMART_ROT): parts whose convex hull covers at least
-/// NP_SMART_ROT_BIG_FRAC (0.08) of the first sheet turn only to the directions of their own edges,
-/// give or take NP_SMART_ROT_TILT (3) degrees.
-inline void restrict_large_parts(PreparedParts& prepared, const SheetSet& sheets) {
-    g_smart_tilt = env_between(
-                       "NP_SMART_ROT_TILT",
-                       0.0f,
-                       INFINITY,
-                       3.0f
-                   ) *
-                   PI_F / 180.0f;
-
-    if (!g_smart_rot || !env_flag("NP_SMART_ROT_BIG", false))
-        return;
-
-    f32 share = 0.08f;
-
-    if (const char* e = std::getenv("NP_SMART_ROT_BIG_FRAC"))
-        if (std::atof(e) > 0.0)
-            share = (f32)std::atof(e);
-
-    const f32 large = share * sheets.width * sheets.height;
-    int count = 0;
-
-    for (auto& [part, demand] : prepared.parts)
-        if (part.smart_rots && !part.smart_rots->empty() &&
-            part.collision_shape->surrogate_ref().convex_hull_area >= large) {
-            part.smart_only = true;
-            ++count;
-        }
-
-    if (env_flag("NP_BIN_VERBOSE", false))
-        std::cerr << "[np] smart_rot_big: " << count << " of " << prepared.parts.size()
-                  << " parts rotate only to smart angles +-" << std::fixed << std::setprecision(1)
-                  << (double)(g_smart_tilt * 180.0f / PI_F) << " deg\n";
 }
 
 } // namespace nest_physics

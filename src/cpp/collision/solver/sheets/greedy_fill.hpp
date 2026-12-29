@@ -184,11 +184,8 @@ private:
 
     /// Time for the present sheet.
     double sheet_budget(std::pair<f32, f32> size) const {
-        if (g_time_budget_total && !g_iter_mode)
+        if (!g_options.count_rounds)
             return share_of_time(size);
-
-        if (g_strip_full_budget && max_sheets == 1)
-            return total_budget;
 
         if (sheet == 0)
             return total_budget * 0.65;
@@ -233,7 +230,7 @@ private:
         std::vector<usize> fitting;
 
         for (usize g : remaining) {
-            if (too_tall(parts[g].first, height, 90))
+            if (too_tall(parts[g].first, height))
                 deferred.push_back(g);
             else
                 fitting.push_back(g);
@@ -295,10 +292,10 @@ private:
             nullptr,
             0.0f,
             false,
-            g_all_passes
+            g_options.all_passes
         );
 
-        if (g_near_fit && !g_strip_full_budget && !strip.fits && all_offered)
+        if (!strip.fits && all_offered)
             push_if_near(strip, subset, size);
 
         return Layout::from_snapshot(strip.sol.layout_snapshot);
@@ -325,7 +322,7 @@ private:
 
         double budget = NEAR_FIT_BUDGET * total_budget;
 
-        if (!g_iter_mode) // some of the time stays for a second sheet
+        if (!g_options.count_rounds) // some of the time stays for a second sheet
             budget = std::min(budget, 0.6 * seconds_left());
 
         if (budget <= 0.0)

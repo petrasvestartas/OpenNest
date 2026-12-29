@@ -32,10 +32,10 @@ inline unsigned resolve_n_workers(unsigned attempts = ROUND_ATTEMPTS) {
     if (g_n_workers_tl > 0)
         return g_n_workers_tl; // fit_mode 3 portfolio thread (0 elsewhere)
 
-    if (g_n_workers > 0)
-        return g_n_workers;
+    if (g_options.workers > 0)
+        return g_options.workers;
 
-    if (g_iter_mode)
+    if (g_options.count_rounds)
         return attempts;
 
     return worker_threads();
@@ -49,11 +49,11 @@ inline SurrogateConfig surrogate_config() {
     // Leaner poles than before: the overlap proxy is O(poles^2), so fewer poles = much faster
     // per-eval (benchmarked ~2.5x vs 96) for negligible packing-quality loss on this instance.
     // cap=48 reproduces the tuned default {48,16,8} exactly; a smaller cap shrinks the O(poles^2)
-    // overlap kernel (benchmarkable via g_pole_max).
+    // overlap kernel (benchmarkable via g_options.most_circles).
     unsigned cap;
 
-    if (g_pole_max)
-        cap = g_pole_max;
+    if (g_options.most_circles)
+        cap = g_options.most_circles;
     else
         cap = 48u;
 
@@ -151,8 +151,7 @@ inline std::optional<Part> build_part(
     if (clean.size() < 3)
         return std::nullopt;
 
-    if (g_geom_fixes)
-        clean = remove_short_edges(std::move(clean));
+    clean = remove_short_edges(std::move(clean));
 
     if (clean.size() < 3)
         return std::nullopt;
@@ -185,13 +184,13 @@ inline std::optional<Part> build_part(
             std::nullopt,
             surrogate_config()
         );
-        // Rotated-bbox cache for the uniform sampler (ROT_N_SAMPLES is set by every caller before
+        // Rotated-bbox cache for the uniform sampler (g_options.angles is set by every caller before
         // parts are built; a later change just makes the sampler fall back to recomputing).
         part.rot_bboxes =
             std::make_shared<const std::vector<std::pair<f32, Rect>>>(rotated_bboxes(part));
 
-        // Smart orientation candidates (NP_SMART_ROT): continuous-rotation parts only.
-        if (g_smart_rot && part.allowed_rotation.kind == RotationKind::Continuous)
+        // Smart orientation candidates: continuous-rotation parts only.
+        if (part.allowed_rotation.kind == RotationKind::Continuous)
             part.smart_rots =
                 std::make_shared<const std::vector<std::pair<f32, Rect>>>(smart_rot_bboxes(part));
 

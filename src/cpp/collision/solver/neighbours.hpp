@@ -308,7 +308,7 @@ struct Neighbours {
             weight = ct->get_hole_weight(self);
 
         Circles p;
-        o.has_circles = g_area_loss && o.outline->has_circles && take_circles(part, p);
+        o.has_circles = g_options.loss_by_area && o.outline->has_circles && take_circles(part, p);
 
         if (o.has_circles)
             for (usize i = 0; i < N_CIRCLES; ++i)
@@ -553,7 +553,7 @@ struct Neighbours {
     /// many.
     bool circles_too_bad(const Polygon& part, Sum& sum) {
         Circles c;
-        const bool circles = g_area_loss && take_circles(part, c);
+        const bool circles = g_options.loss_by_area && take_circles(part, c);
 
         for (Near& q : near) {
             Obst& o = obst[q.i];

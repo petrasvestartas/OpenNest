@@ -54,11 +54,6 @@ inline std::vector<Point> remove_short_edges(std::vector<Point> pts) {
     return kept;
 }
 
-// NP_SIMPL_BBOX=1 (jagua-rs 1.1.0; off): the simplified outline stays inside the box of the
-// original. Two corners replaced by the meeting point of their edges can lie outside it, and a
-// strip that fits the part then refuses it.
-inline bool g_simpl_bbox = false;
-
 namespace shapemod_detail {
 
 /// Corner: left-hand side of points 0-1-2 (indices into the vertex array).
@@ -316,8 +311,11 @@ inline std::vector<Candidate> simplify_candidates(
     return candidates;
 }
 
+/// The simplified outline stays inside the box of the original (jagua-rs 1.1.0). Two corners
+/// replaced by the meeting point of their edges can lie outside it, and a strip that fits the part
+/// then refuses it.
 inline bool stays_in_box(const std::vector<Point>& points, const Candidate& c, const Rect& box) {
-    if (!g_simpl_bbox || c.kind != CandKind::ConvexConvex)
+    if (c.kind != CandKind::ConvexConvex)
         return true;
 
     const std::optional<Point> rv = replacing_vertex(points, c.c1, c.c2);
@@ -328,9 +326,6 @@ inline bool stays_in_box(const std::vector<Point>& points, const Candidate& c, c
 
 /// jagua-rs 2.0.0 (#137): a step may not leave an edge short enough to collapse under f32 rounding.
 inline bool keeps_long_edges(const std::vector<Point>& points, const Candidate& c, f32 min_sq) {
-    if (!g_geom_fixes)
-        return true;
-
     const Point& a = points[c.c1.a];
 
     if (c.kind != CandKind::ConvexConvex)
@@ -355,10 +350,7 @@ inline bool hits_outline(const Polygon& shape, const Edge& edge) {
 /// when deflating.
 inline f32 area_cut_off(const Polygon& shape, int i, int j) {
     const std::vector<Point>& v = shape.vertices;
-    int last = 0;
-
-    if (g_geom_fixes)
-        last = 1;
+    const int last = 1;
 
     std::vector<Point> sub;
 
@@ -386,7 +378,7 @@ inline bool closes_concavity(
     if (edge.length() > cutoff.first * shape.diameter)
         return false;
 
-    if (g_geom_fixes && edge.length() < MIN_EDGE_LENGTH_RATIO * shape.diameter)
+    if (edge.length() < MIN_EDGE_LENGTH_RATIO * shape.diameter)
         return false;
 
     if (mode == ShapeModifyMode::Inflate &&
@@ -402,7 +394,7 @@ inline bool closes_concavity(
 
     const f32 area = area_cut_off(shape, i, j);
 
-    if (g_geom_fixes && mode == ShapeModifyMode::Deflate) {
+    if (mode == ShapeModifyMode::Deflate) {
         if (area <= 0.0f)
             return false;
     } else if (area >= 0.0f)

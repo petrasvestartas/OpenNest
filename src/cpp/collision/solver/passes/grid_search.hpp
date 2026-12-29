@@ -126,15 +126,8 @@ std::optional<FreePlace> find_place(
 // Angles and grid steps for the holes of parts, and for the gaps of a sheet, which are scattered
 // and need a finer grid.
 inline constexpr int HOLE_ANGLES = 16, HOLE_STEPS = 24;
+inline constexpr int GAP_ANGLES = 24, GAP_STEPS = 40;
 inline constexpr f32 HOLE_SLACK = 1e-3f;
-
-inline int gap_angles() {
-    return env_above_zero("NP_GAP_ROT", 24);
-}
-
-inline int gap_steps() {
-    return env_above_zero("NP_GAP_GRID", 40);
-}
 
 inline Polygon placed_outline(
     const std::vector<std::pair<Part, usize>>& parts, const SheetPlacement& p

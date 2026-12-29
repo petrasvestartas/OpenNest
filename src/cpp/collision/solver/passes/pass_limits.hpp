@@ -26,7 +26,7 @@ inline std::vector<f32> post_pass_angles(const Part& part, int n) {
     if (n < 1)
         n = 1;
 
-    if (!g_post_fixes || part.allowed_rotation.kind == RotationKind::Continuous) {
+    if (part.allowed_rotation.kind == RotationKind::Continuous) {
         for (int r = 0; r < n; ++r)
             out.push_back(6.28318530718f * (f32)r / (f32)n);
     } else if (part.allowed_rotation.kind == RotationKind::Discrete &&

@@ -20,9 +20,8 @@ inline std::vector<Point> convex_hull_from_points(std::vector<Point> points) {
     // sort by x coordinate (stable, matching Rust sort_by_key)
     // jagua-rs 2.0.0 (#138): monotone chain needs a strict order; sorting by x alone can miss hull
     // vertices that share an x, which makes the hull area and the diameter too small.
-    const bool strict = g_geom_fixes;
-    std::stable_sort(points.begin(), points.end(), [strict](const Point& a, const Point& b) {
-        return a.x < b.x || (strict && a.x == b.x && a.y < b.y);
+    std::stable_sort(points.begin(), points.end(), [](const Point& a, const Point& b) {
+        return a.x < b.x || (a.x == b.x && a.y < b.y);
     });
 
     std::vector<Point> lower_hull;

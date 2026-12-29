@@ -10,11 +10,10 @@
 // empty there is one column less. At the end it is made as narrow as possible, which leaves the
 // largest rest.
 // `guard` (4 ulps of the largest coordinate) keeps parts inside their sheet after rounding.
-//
-// Switches for experiments: NP_BIN_GAP_FRAC (G / W, 0.10), NP_BIN_QT_DEPTH, NP_BIN_STEP_CAP (0.02),
-// NP_BIN_ROTATE_COL, NP_BIN_EVICT, NP_BIN_EVICT_EVERY (4), NP_BIN_VERBOSE.
+// NP_BIN_VERBOSE=1 prints the course of the search.
 #pragma once
 #include "driver.hpp"
+#include "environment.hpp"
 #include <cstdlib>
 #include <cmath>
 #include <iomanip>
@@ -48,36 +47,8 @@ struct ColumnGeom {
     int k_hi = 1;
 };
 
-inline f32 bin_env_f32(const char* name, f32 dflt) {
-    if (const char* e = std::getenv(name)) {
-        f32 v = (f32)std::atof(e);
-
-        if (v > 0.0f)
-            return v;
-    }
-
-    return dflt;
-}
-
-inline int bin_env_int(const char* name, int otherwise) {
-    if (const char* text = std::getenv(name))
-        return std::atoi(text);
-
-    return otherwise;
-}
-
-inline int bin_env_positive(const char* name, int otherwise) {
-    const int value = bin_env_int(name, otherwise);
-
-    if (value > 0)
-        return value;
-
-    return otherwise;
-}
-
 inline bool bin_verbose() {
-    const char* e = std::getenv("NP_BIN_VERBOSE");
-    return e && std::atoi(e) != 0;
+    return env_flag("NP_BIN_VERBOSE", false);
 }
 
 /// The columns for sheets of width W and height H, at most k_hi of them.
@@ -91,8 +62,7 @@ inline ColumnGeom make_column_geom(f32 W, f32 H, int k_hi) {
     else
         cg.k_hi = 1;
 
-    const f32 frac = bin_env_f32("NP_BIN_GAP_FRAC", 0.10f);
-    cg.G = std::max(frac * W, 1e-3f);
+    cg.G = std::max(0.10f * W, 1e-3f);
     // P rounded UP to a multiple of 2^-8 (in double, then the f32 at or above it). Below 2^16 every
     // multiple of 2^-8 is an f32; above it every f32 is one. So c*P is exact for small c and x -
     // c*P introduces no error beyond the rounding of x itself.
@@ -119,8 +89,8 @@ inline f32 columns_width(const ColumnGeom& cg, int k) {
 }
 
 /// The keep-outs of k columns: the gaps, and the holes of each sheet moved to its column. Always in
-/// the same order, because hole lists are compared. walls (NP_BIN_COLWALLS): right wall of each
-/// column, null = the full width.
+/// the same order, because hole lists are compared. walls: right wall of each column, null = the
+/// full width.
 inline std::vector<Polygon> column_holes(
     const ColumnGeom& cg,
     int k,
@@ -262,25 +232,7 @@ inline bool fits_column(const Part& part, f32 w, f32 h) {
 struct BinSolution {
     StripSolution sol;
     int k = 0;
-    f32 last_w = 0.0f;      // extent of the last column used by the strip (strip width - (k-1)*P)
-    std::vector<f32> walls; // NP_BIN_COLWALLS: local right wall of every column (empty => all W)
-};
-
-/// Settings of the search over columns.
-struct BinParams {
-    f32 step_cap = 0.02f; // max shrink step (fraction of W) the adaptive step may grow to
-    bool bisect = true;   // feasibility-wall bisection (g_expl_bisect logic), on by default here
-    /// NP_BIN_ROTATE_COL=1 (default OFF: measured neutral-to-harmful, see
-    /// src/cpp/collision/HOW_IT_WORKS.md; forced off when per-column holes differ).
-    bool rotate_col = false;
-    bool evict = false; // NP_BIN_EVICT=1
-    /// NP_BIN_EVICT_EVERY: evict after every N failed relaxations since the last SNAP.
-    int evict_every = 4;
-    /// NP_BIN_COLWALLS: 0 off; 1 = per-column wall compaction sweep on a stall, then release the
-    /// walls (free right-end bands); 2 = sweep and KEEP the walls.
-    int colwalls = 0;
-    int sweep_after = 1; // NP_BIN_SWEEP_AFTER: a stall = this many failed relaxations in a row
-                         //   (a failed relaxation already costs ~1000 rounds, so 1 by default)
+    f32 last_w = 0.0f; // extent of the last column used by the strip (strip width - (k-1)*P)
 };
 
 /// Smallest strip width the last of k columns may shrink to (keeps the column a non-degenerate
@@ -295,33 +247,17 @@ inline void snap_down(
     Relaxer& relaxer,
     const ColumnGeom& cg,
     int& k,
-    const std::vector<std::vector<Polygon>>& per_sheet_holes,
-    std::vector<f32>* walls = nullptr
+    const std::vector<std::vector<Polygon>>& per_sheet_holes
 ) {
     k -= 1;
-
-    if (walls && (usize)(k - 1) < walls->size())
-        (*walls)[(usize)(k - 1)] = cg.W;
-
-    std::vector<Polygon> holes = column_holes(
-        cg,
-        k,
-        per_sheet_holes,
-        walls
-    );
+    std::vector<Polygon> holes = column_holes(cg, k, per_sheet_holes);
     relaxer.change_strip_width(columns_width(cg, k), std::numeric_limits<f32>::max(), &holes);
 }
 
 /// Run statistics (NP_BIN_VERBOSE summary).
 struct BinStats {
     int snaps = 0;
-    int evict_tried = 0;
-    int evict_ok = 0;
-    int fails = 0;  // failed (loss > 0) relaxations during exploration
-    int sweeps = 0; // NP_BIN_COLWALLS
-    int wall_tries = 0;
-    int wall_ok = 0;
-    int col_rotations = 0;
+    int fails = 0; // failed (loss > 0) relaxations during exploration
     unsigned long long start_round = 0;
     unsigned long long last_snap_round = 0;
 };
@@ -350,49 +286,6 @@ inline int column_count(
     });
 
     return n;
-}
-
-/// NP_BIN_ROTATE_COL=1 (off): the column with the least in it changes places with the last one, so
-/// that the emptiest one is attacked. Only when all columns have the same holes. Undone when
-/// rounding gives an overlap. True when it was done.
-inline bool rotate_emptiest_to_end(Relaxer& relaxer, const ColumnGeom& cg, int k) {
-    if (k < 2)
-        return false;
-
-    std::vector<double> a = column_areas(relaxer, cg, k);
-    int cmin = 0;
-
-    for (int c = 1; c < k; ++c)
-        if (a[(usize)c] < a[(usize)cmin])
-            cmin = c;
-
-    if (cmin == k - 1 || !(a[(usize)cmin] < a[(usize)(k - 1)]))
-        return false;
-
-    StripSolution before = relaxer.prob.save();
-    const f32 delta = (f32)((double)(k - 1 - cmin) * cg.P);
-    std::vector<std::pair<PartKey, RigidTransform>> mv;
-    relaxer.prob.layout.placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
-        int c = column_of(cg, pi.shape->centroid().x, k);
-        RigidTransform dt = pi.d_transf;
-        if (c == cmin) {
-            dt.tx += delta;
-            mv.emplace_back(pk, dt);
-        } else if (c == k - 1) {
-            dt.tx -= delta;
-            mv.emplace_back(pk, dt);
-        }
-    });
-
-    for (auto& [pk, dt] : mv)
-        relaxer.relocate_part(pk, dt);
-
-    if (relaxer.ct.get_total_loss() != 0.0f) {
-        relaxer.rollback(before, nullptr);
-        return false;
-    }
-
-    return true;
 }
 
 /// Best sample for `part` drawn from `regions` (each with its own sample count), scored by
@@ -448,269 +341,10 @@ inline std::optional<std::pair<RigidTransform, SampleEval>> search_placement_in(
     return std::nullopt;
 }
 
-/// Free right-end band of every non-last column: [x_max of its parts, c*P + W - guard] (strip
-/// coords).
-inline std::vector<std::pair<f32, f32>> column_free_bands(
-    const Relaxer& relaxer, const ColumnGeom& cg, int k
-) {
-    std::vector<f32> used((usize)std::max(k, 1), 0.0f);
-
-    for (int c = 0; c < k; ++c)
-        used[(usize)c] = (f32)((double)c * cg.P);
-
-    relaxer.prob.layout.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
-        int c = column_of(cg, pi.shape->centroid().x, k);
-        used[(usize)c] = max_f(used[(usize)c], pi.shape->bbox.x_max);
-    });
-    std::vector<std::pair<f32, f32>> bands;
-
-    for (int c = 0; c + 1 < k; ++c) {
-        f32 x1 = (f32)((double)c * cg.P + cg.W - cg.guard);
-
-        if (x1 - used[(usize)c] > 1e-3f * cg.W)
-            bands.emplace_back(used[(usize)c], x1);
-    }
-
-    return bands;
-}
-
-/// Where evict_last_column() samples, and how often.
-inline std::vector<std::pair<Rect, usize>> evict_regions(
-    const std::vector<std::pair<f32, f32>>* bands,
-    f32 width,
-    f32 height,
-    usize samples
-) {
-    const Rect all(
-        0.0f,
-        0.0f,
-        width,
-        height
-    );
-
-    if (!bands || bands->empty())
-        return {{all, samples}};
-
-    std::vector<std::pair<Rect, usize>> regions;
-    f32 total = 0.0f;
-
-    for (const auto& [x0, x1] : *bands)
-        total += x1 - x0;
-
-    for (const auto& [x0, x1] : *bands)
-        regions.emplace_back(
-            Rect(
-                x0,
-                0.0f,
-                x1,
-                height
-            ),
-            (usize)std::ceil((double)samples * 0.5 * (x1 - x0) / total)
-        );
-
-    regions.emplace_back(all, samples / 2);
-
-    return regions;
-}
-
-/// LEVER (NP_BIN_EVICT=1): relocate every part of the last column to its best (least weighted
-/// overlap) pose inside columns 0..k-2; the caller then relaxes. With `bands` (after a column-wall
-/// sweep), half the samples go to the freed right-end bands (split by band width), half to the
-/// whole region.
-inline int evict_last_column(
-    Relaxer& relaxer,
-    const ColumnGeom& cg,
-    int k,
-    SampleConfig sc,
-    const std::vector<std::pair<f32, f32>>* bands = nullptr
-) {
-    if (k < 2)
-        return 0;
-
-    const f32 thr = columns_width(cg, k - 1);
-    std::vector<PartKey> pks;
-    relaxer.prob.layout.placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
-        if (pi.shape->bbox.x_max > thr)
-            pks.push_back(pk);
-    });
-    // a one-off global move: sample harder
-    const std::vector<std::pair<Rect, usize>> regions = evict_regions(
-        bands,
-        thr,
-        cg.H,
-        sc.n_container_samples * 4
-    );
-    int moved = 0;
-    Neighbours neighbours;
-
-    for (PartKey pk : pks) {
-        const Part& part = relaxer.instance.part(relaxer.prob.layout.placed_parts[pk].part_id);
-        RelaxEvaluator ev(
-            relaxer.prob.layout,
-            part,
-            pk,
-            relaxer.ct,
-            neighbours
-        );
-        std::optional<std::pair<RigidTransform, SampleEval>> best = search_placement_in(
-            relaxer.prob.layout,
-            part,
-            ev,
-            sc,
-            relaxer.rng,
-            regions
-        );
-
-        if (!best)
-            continue;
-
-        relaxer.relocate_part(pk, best->first);
-        ++moved;
-    }
-
-    return moved;
-}
-
-// ---- LEVER (NP_BIN_COLWALLS): per-column right walls ----
-
-/// Install `walls` as the keep-out set (container rebuilt) and rebuild the tracker FROM SCRATCH: a
-/// wall moving left grows a keep-out INTO column c, which the incremental width-change rebuild
-/// cannot cover.
-inline void apply_walls(
-    Relaxer& relaxer,
-    const ColumnGeom& cg,
-    int k,
-    const std::vector<f32>& walls,
-    const std::vector<std::vector<Polygon>>& per_sheet_holes
-) {
-    relaxer.prob.strip.set_holes(column_holes(
-        cg,
-        k,
-        per_sheet_holes,
-        &walls
-    ));
-    relaxer.prob.change_strip_width(relaxer.prob.strip_width());
-    relaxer.ct = OverlapTracker(relaxer.prob.layout);
-}
-
-/// Move column c's wall to new_w: parts of column c right of its middle shift by (new_w - w_c)
-/// (like the strip-width split), then the walls are re-installed.
-inline void set_column_wall(
-    Relaxer& relaxer,
-    const ColumnGeom& cg,
-    int k,
-    int c,
-    f32 new_w,
-    std::vector<f32>& walls,
-    const std::vector<std::vector<Polygon>>& per_sheet_holes
-) {
-    const f32 split = (f32)((double)c * cg.P + 0.5 * walls[(usize)c]);
-    const f32 delta = new_w - walls[(usize)c];
-    std::vector<std::pair<PartKey, RigidTransform>> mv;
-    relaxer.prob.layout.placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
-        Point ct = pi.shape->centroid();
-        if (column_of(cg, ct.x, k) == c && ct.x > split)
-            mv.emplace_back(pk, pi.d_transf);
-    });
-
-    for (auto& [pk, dt] : mv) {
-        usize part_id = relaxer.prob.layout.placed_parts[pk].part_id;
-        relaxer.prob.remove_item(pk);
-        RigidTransform nd = dt;
-        nd.tx += delta;
-        relaxer.prob.place_item(Placement{part_id, nd});
-    }
-
-    walls[(usize)c] = new_w;
-    apply_walls(
-        relaxer,
-        cg,
-        k,
-        walls,
-        per_sheet_holes
-    );
-}
-
-/// Makes the columns before the last one narrower, fullest first, up to 8 steps each, with short
-/// searches. Begins and ends with a layout without overlap; `best` follows every success.
-inline int sweep_columns(
-    Relaxer& relaxer,
-    const ColumnGeom& cg,
-    int k,
-    std::vector<f32>& walls,
-    std::vector<f32>& col_step,
-    const std::vector<std::vector<Polygon>>& per_sheet_holes,
-    const Terminator& term,
-    SolutionListener& listener,
-    const BinParams& bp,
-    BinStats& st,
-    BinSolution& best
-) {
-    if (k < 2)
-        return 0;
-
-    st.sweeps++;
-    std::vector<double> a = column_areas(relaxer, cg, k);
-    std::vector<int> order;
-
-    for (int c = 0; c + 1 < k; ++c)
-        order.push_back(c);
-
-    std::stable_sort(order.begin(), order.end(), [&](int x, int y) {
-        return a[(usize)x] / walls[(usize)x] > a[(usize)y] / walls[(usize)y];
-    });
-    const RelaxConfig saved = relaxer.config;
-    relaxer.config.strike_limit = 1;
-    relaxer.config.iter_no_imprv_limit = std::min<usize>(saved.iter_no_imprv_limit, 50);
-    int accepted = 0;
-
-    for (int c : order) {
-        for (int t = 0; t < 8 && !term.kill(); ++t) {
-            f32 nw = walls[(usize)c] - col_step[(usize)c] * cg.W;
-
-            if (nw < 0.05f * cg.W)
-                break;
-
-            StripSolution pre = relaxer.prob.save();
-            std::vector<f32> pre_w = walls;
-            st.wall_tries++;
-            set_column_wall(
-                relaxer,
-                cg,
-                k,
-                c,
-                nw,
-                walls,
-                per_sheet_holes
-            );
-            std::pair<StripSolution, OverlapSnapshot> r = relaxer.relax(term, listener);
-
-            if (r.second.get_total_loss() == 0.0f) {
-                accepted++;
-                st.wall_ok++;
-                col_step[(usize)c] = std::min(bp.step_cap, col_step[(usize)c] * 2.0f);
-                best = BinSolution{relaxer.prob.save(),
-                    k,
-                    best.last_w,
-                    walls};
-            } else {
-                walls = pre_w;
-                relaxer.rollback(pre, nullptr);
-                col_step[(usize)c] = std::max(0.0005f, col_step[(usize)c] * 0.5f);
-                break;
-            }
-        }
-    }
-
-    relaxer.config = saved;
-
-    return accepted;
-}
-
 /// Like exploration_phase (optimizer.hpp), but only the last column gets narrower, and when it is
 /// empty the strip goes to k - 1 columns.
 class ColumnExploration {
-    static constexpr f32 FIRST_COLUMN_STEP = 0.005f; // of the wall of a column before the last one
+    static constexpr f32 MOST_STEP = 0.02f;
     static constexpr int MOST_HALVINGS = 6;
 
     const StripInstance& instance;
@@ -720,19 +354,13 @@ class ColumnExploration {
     const ExplorationConfig& config;
     const ColumnGeom& columns;
     const std::vector<std::vector<Polygon>>& sheet_holes;
-    const BinParams& params;
     BinStats& stats;
     const bool verbose = bin_verbose();
     int k;
     f32 width; // of the strip
     f32 best_width;
-    f32 step;                   // of the last column, as a share of the sheet
-    int halvings = 0;           // of the step since the last success
-    int failures = 0;           // since the last column was emptied
-    int idle_sweeps = 0;        // in a row, that made no column narrower
-    bool just_evicted = false;  // the next search follows an eviction
-    std::vector<f32> walls;     // of every column, the width of the sheet = plain gaps
-    std::vector<f32> wall_step; // of every column
+    f32 step;                                        // of the last column, as a share of the sheet
+    int halvings = 0;                                // of the step since the last success
     std::vector<std::pair<StripSolution, f32>> pool; // layouts with overlap, the least first
     BinSolution best;
 
@@ -746,7 +374,6 @@ public:
         const ColumnGeom& geometry,
         int n_columns,
         const std::vector<std::vector<Polygon>>& per_sheet_holes,
-        const BinParams& bin_params,
         BinStats& bin_stats
     )
         : instance(strip_instance),
@@ -756,32 +383,26 @@ public:
           config(exploration),
           columns(geometry),
           sheet_holes(per_sheet_holes),
-          params(bin_params),
           stats(bin_stats),
           k(n_columns),
           width(strip_relaxer.prob.strip_width()),
           best_width(width),
-          step(exploration.shrink_step),
-          walls((usize)std::max(geometry.k_hi, n_columns), geometry.W),
-          wall_step(walls.size(), FIRST_COLUMN_STEP) {
+          step(exploration.shrink_step) {
     }
 
     /// The best layout without overlap: fewest columns, then the narrowest last one.
     BinSolution run() {
         stats.start_round = g_iter_count;
         stats.last_snap_round = g_iter_count;
-        rotate_columns();
-        width = relaxer.prob.strip_width();
         keep_as_best(relaxer.prob.save());
 
         while (!terminator.kill()) {
             const std::pair<StripSolution, OverlapSnapshot> found =
                 relaxer.relax(terminator, listener);
             const f32 loss = found.second.get_total_loss();
-            const bool after_eviction = std::exchange(just_evicted, false);
 
             if (loss == 0.0f) {
-                accept(found.first, after_eviction);
+                accept(found.first);
                 shrink_further();
                 continue;
             }
@@ -800,64 +421,40 @@ public:
     }
 
 private:
-    bool rotate_columns() {
-        if (!params.rotate_col || !rotate_emptiest_to_end(relaxer, columns, k))
-            return false;
-
-        stats.col_rotations++;
-
-        return true;
-    }
-
     void keep_as_best(const StripSolution& layout) {
         best_width = width;
-        best = BinSolution{layout,
-            k,
-            width - (f32)((double)(k - 1) * columns.P),
-            walls};
+        best = BinSolution{layout, k, width - (f32)((double)(k - 1) * columns.P)};
         listener.report(ReportType::ExplFeas, best.sol, instance);
     }
 
     // ---- after a layout without overlap ----
 
-    void accept(const StripSolution& layout, bool after_eviction) {
+    void accept(const StripSolution& layout) {
         if (k > 1 && last_column_count(relaxer.prob.layout, columns, k) == 0)
-            drop_empty_column(after_eviction);
+            drop_empty_column();
         else if (width < best_width)
             keep_as_best(layout);
 
         pool.clear();
 
-        if (params.bisect) {
-            step = std::min(params.step_cap, step * 2.0f);
-            halvings = 0;
-        }
+        step = std::min(MOST_STEP, step * 2.0f);
+        halvings = 0;
     }
 
     /// Goes on with one column less.
-    void drop_empty_column(bool after_eviction) {
-        std::vector<f32>* kept_walls = nullptr;
-
-        if (params.colwalls)
-            kept_walls = &walls;
-
+    void drop_empty_column() {
         snap_down(
             relaxer,
             columns,
             k,
-            sheet_holes,
-            kept_walls
+            sheet_holes
         );
         stats.snaps++;
-        stats.evict_ok += after_eviction;
-        failures = 0;
-        idle_sweeps = 0;
-        const bool rotated = rotate_columns();
         width = relaxer.prob.strip_width();
         keep_as_best(relaxer.prob.save());
 
         if (verbose)
-            print_drop(after_eviction, rotated);
+            print_drop();
 
         stats.last_snap_round = g_iter_count;
     }
@@ -868,10 +465,6 @@ private:
 
         if (next < width)
             shrink_to(next);
-        else if (sweep())
-            return;
-        else if (params.evict && k > 1 && last_column_count(relaxer.prob.layout, columns, k) <= 3)
-            evict(nullptr);
         else
             perturb_layout(relaxer, config);
     }
@@ -896,21 +489,11 @@ private:
         pool.insert(place, {layout, loss});
     }
 
-    /// After a failure: a smaller step, a part taken out, or a start from an earlier layout.
+    /// After a failure: a smaller step, or a start from an earlier layout.
     void try_another_way() {
         stats.fails++;
-        ++failures;
 
-        if (params.colwalls && halvings + 1 >= params.sweep_after && sweep())
-            return;
-
-        if (params.evict && k > 1 && failures % params.evict_every == 0) {
-            back_to_best();
-            evict(nullptr);
-            return;
-        }
-
-        if (!params.bisect || halvings >= MOST_HALVINGS) {
+        if (halvings >= MOST_HALVINGS) {
             perturb_from_pool();
             return;
         }
@@ -928,7 +511,6 @@ private:
 
     void back_to_best() {
         relaxer.rollback(best.sol, nullptr);
-        walls = best.walls;
         width = relaxer.prob.strip_width();
     }
 
@@ -939,8 +521,7 @@ private:
 
     /// Goes on from a disturbed copy of one of the best layouts that failed.
     void perturb_from_pool() {
-        if (params.bisect)
-            reset_step();
+        reset_step();
 
         if (!pool.empty()) {
             const f32 sample = std::min(
@@ -954,92 +535,13 @@ private:
         perturb_layout(relaxer, config);
     }
 
-    /// Moves the parts of the last column into the others, first into `bands` when given.
-    void evict(const std::vector<std::pair<f32, f32>>* bands) {
-        stats.evict_tried++;
-        evict_last_column(
-            relaxer,
-            columns,
-            k,
-            config.separator_config.sample_config,
-            bands
-        );
-        just_evicted = true;
-    }
-
-    /// NP_BIN_COLWALLS: from the best layout, makes the columns before the last one narrower. Mode
-    /// 1 then takes the walls away, which leaves free bands on the right of the columns for the
-    /// eviction; mode 2 keeps them. False when there is nothing left to gain.
-    bool sweep() {
-        if (!params.colwalls || k < 2 || idle_sweeps >= 2)
-            return false;
-
-        back_to_best();
-        const int accepted = sweep_columns(
-            relaxer,
-            columns,
-            k,
-            walls,
-            wall_step,
-            sheet_holes,
-            terminator,
-            listener,
-            params,
-            stats,
-            best
-        );
-
-        if (accepted > 0)
-            idle_sweeps = 0;
-        else
-            idle_sweeps++;
-
-        const std::vector<f32> swept = walls;
-        std::vector<std::pair<f32, f32>> bands;
-
-        if (params.colwalls == 1) {
-            std::fill(walls.begin(), walls.end(), columns.W);
-            apply_walls(
-                relaxer,
-                columns,
-                k,
-                walls,
-                sheet_holes
-            );
-            best = BinSolution{relaxer.prob.save(),
-                k,
-                best.last_w,
-                walls};
-            bands = column_free_bands(relaxer, columns, k);
-        }
-
-        width = relaxer.prob.strip_width();
-        pool.clear();
-        reset_step();
-
-        if (verbose)
-            print_sweep(accepted, swept, bands);
-
-        if (params.evict)
-            evict(bands.empty() ? nullptr : &bands);
-
-        return true;
-    }
-
     // ---- NP_BIN_VERBOSE ----
 
-    void print_drop(bool after_eviction, bool rotated) const {
+    void print_drop() const {
         const double area = column_areas(relaxer, columns, k)[(usize)(k - 1)];
         std::cerr << "[bin] SNAP round=" << (unsigned long long)g_iter_count << " -> k=" << k
                   << " (" << (unsigned long long)(g_iter_count - stats.last_snap_round)
                   << " rounds since last)";
-
-        if (after_eviction)
-            std::cerr << " [after eviction]";
-
-        if (rotated)
-            std::cerr << " [rotated emptiest column to end]";
-
         const int count = column_count(
             relaxer,
             columns,
@@ -1049,28 +551,6 @@ private:
         std::cerr << "; new last column: " << count << " parts, " << std::fixed
                   << std::setprecision(1) << 100.0 * area / ((double)columns.W * columns.H)
                   << "% of a sheet\n";
-    }
-
-    /// Prints which walls were moved.
-    void print_sweep(
-        int accepted, const std::vector<f32>& swept, const std::vector<std::pair<f32, f32>>& bands
-    ) const {
-        std::cerr << "[bin] SWEEP round=" << (unsigned long long)g_iter_count << " k=" << k
-                  << " accepted=" << accepted << " walls:" << std::fixed << std::setprecision(1);
-
-        for (int c = 0; c + 1 < k; ++c)
-            std::cerr << " " << 100.0 * swept[(usize)c] / columns.W << "%";
-
-        f32 free = 0.0f;
-
-        for (const std::pair<f32, f32>& band : bands)
-            free += band.second - band.first;
-
-        if (!bands.empty())
-            std::cerr << " | free bands " << bands.size() << ", " << 100.0 * free / columns.W
-                      << "% of W total";
-
-        std::cerr << "\n";
     }
 };
 
@@ -1126,43 +606,6 @@ inline std::optional<StripSolution> attempt_to_compress_column(
     return std::nullopt;
 }
 
-/// One wall sweep over every non-last column: the used width of each sheet gets as small as it can,
-/// the walls are kept.
-inline void sweep_before_compression(
-    const ColumnGeom& cg,
-    const std::vector<std::vector<Polygon>>& per_sheet_holes,
-    const Terminator& term,
-    SolutionListener& listener,
-    const BinParams& bp,
-    BinStats& st,
-    Relaxer& relaxer,
-    BinSolution& best
-) {
-    std::vector<f32> walls = best.walls;
-
-    if (walls.empty())
-        walls.assign((usize)std::max(cg.k_hi, best.k), cg.W);
-
-    std::vector<f32> col_step(walls.size(), 0.005f);
-    relaxer.rollback(best.sol, nullptr);
-    const int accepted = sweep_columns(
-        relaxer,
-        cg,
-        best.k,
-        walls,
-        col_step,
-        per_sheet_holes,
-        term,
-        listener,
-        bp,
-        st,
-        best
-    );
-
-    if (bin_verbose())
-        std::cerr << "[bin] final SWEEP accepted=" << accepted << "\n";
-}
-
 /// The step of the next compression: smaller with the time used, or with each failure.
 class ShrinkStep {
 public:
@@ -1184,7 +627,7 @@ public:
 
 private:
     static double now() {
-        if (g_iter_mode)
+        if (g_options.count_rounds)
             return (double)g_iter_count;
 
         return now_seconds();
@@ -1194,8 +637,7 @@ private:
     const double start_;
 };
 
-/// `bp->colwalls` (NP_BIN_COLWALLS): sweep_before_compression first, then the usual compression of
-/// the last column.
+/// Makes the last column as narrow as possible.
 inline BinSolution column_compression_phase(
     const StripInstance& instance,
     Relaxer& relaxer,
@@ -1204,22 +646,8 @@ inline BinSolution column_compression_phase(
     const Terminator& term,
     const CompressionConfig& config,
     const ColumnGeom& cg,
-    const std::vector<std::vector<Polygon>>& per_sheet_holes,
-    const BinParams* bp = nullptr,
-    BinStats* st = nullptr
+    const std::vector<std::vector<Polygon>>& per_sheet_holes
 ) {
-    if (bp && bp->colwalls && st && best.k > 1 && !term.kill())
-        sweep_before_compression(
-            cg,
-            per_sheet_holes,
-            term,
-            listener,
-            *bp,
-            *st,
-            relaxer,
-            best
-        );
-
     const ShrinkStep steps(config);
     int n_failed = 0;
 
@@ -1245,24 +673,19 @@ inline BinSolution column_compression_phase(
 
         listener.report(ReportType::CmprFeas, *compacted, instance);
         int k = best.k;
-        std::vector<f32> walls = best.walls;
 
         if (k > 1 && last_column_count(relaxer.prob.layout, cg, k) == 0) {
             snap_down(
                 relaxer,
                 cg,
                 k,
-                per_sheet_holes,
-                walls.empty() ? nullptr : &walls
+                per_sheet_holes
             );
             compacted = relaxer.prob.save();
         }
 
         const f32 last_width = compacted->strip_width() - (f32)((double)(k - 1) * cg.P);
-        best = BinSolution{std::move(*compacted),
-            k,
-            last_width,
-            std::move(walls)};
+        best = BinSolution{std::move(*compacted), k, last_width};
     }
 
     return best;
@@ -1370,7 +793,7 @@ inline std::vector<usize> lbf_order(const StripInstance& inst) {
     return ids;
 }
 
-/// NP_BIN_BFD: places the parts of `ids` in order, each in the column with the most free area where
+/// Places the parts of `ids` in order, each in the column with the most free area where
 /// it fits, else in a new one. False when k_max columns are not enough.
 inline bool bfd_fill(
     StripProblem& prob,
@@ -1449,38 +872,6 @@ struct GroupTest {
     std::vector<std::pair<usize, RigidTransform>> layout;
 };
 
-/// The switches for experiments, NP_BIN_*.
-inline BinParams bin_params_from_env() {
-    BinParams params;
-    params.step_cap = bin_env_f32("NP_BIN_STEP_CAP", params.step_cap);
-    params.rotate_col = bin_env_int("NP_BIN_ROTATE_COL", params.rotate_col) != 0;
-    params.evict = bin_env_int("NP_BIN_EVICT", params.evict) != 0;
-    params.evict_every = bin_env_positive("NP_BIN_EVICT_EVERY", params.evict_every);
-    params.colwalls = std::max(0, bin_env_int("NP_BIN_COLWALLS", params.colwalls));
-    params.sweep_after = bin_env_positive("NP_BIN_SWEEP_AFTER", params.sweep_after);
-
-    return params;
-}
-
-/// Columns can change places only when all sheets have the same holes.
-inline bool same_holes_on_all(const std::vector<std::vector<Polygon>>& per_sheet_holes) {
-    for (const std::vector<Polygon>& holes : per_sheet_holes) {
-        const bool same = std::equal(
-            holes.begin(),
-            holes.end(),
-            per_sheet_holes[0].begin(),
-            per_sheet_holes[0].end(), [](const Polygon& a, const Polygon& b) {
-                return a.vertices == b.vertices;
-            }
-        );
-
-        if (!same)
-            return false;
-    }
-
-    return true;
-}
-
 /// Places the parts, the largest first, on a strip that gets longer when one finds no place. False
 /// when some are left out.
 inline bool lbf_fill(InitialPlacer& placer, const StripInstance& inst, f32 most_width) {
@@ -1516,9 +907,7 @@ class ColumnPacking {
     const double budget;
     const double sheet_area;
     const bool verbose = bin_verbose();
-    const bool columns_filled_evenly = bin_env_int("NP_BIN_BFD", 0) != 0;
     Rng rng;
-    BinParams params = bin_params_from_env();
     BinStats stats;
     ColumnGeom columns;
     std::vector<usize> usable; // parts that fit on a sheet at some angle
@@ -1557,15 +946,8 @@ public:
         const int most = std::max(max_sheets, (int)std::ceil(1.6 * (double)area / sheet_area) + 1);
         columns = make_column_geom(sheet_size.first, sheet_size.second, most);
 
-        if (g_iter_mode)
+        if (g_options.count_rounds)
             terminator = &by_rounds;
-
-        if (params.rotate_col && !same_holes_on_all(sheet_holes)) {
-            params.rotate_col = false;
-
-            if (verbose)
-                std::cerr << "[bin] column rotation skipped: per-sheet keep-outs differ\n";
-        }
     }
 
     /// Packs the parts on as few equal sheets as possible.
@@ -1611,7 +993,7 @@ public:
         out.ok = out.ok && all_placed;
 
         if (verbose)
-            print_sheets(out, best);
+            print_sheets(out);
 
         return out;
     }
@@ -1625,57 +1007,28 @@ private:
     StripProblem first_layout() {
         const int fewest = std::max(1, (int)std::ceil((double)usable_area / sheet_area));
         const int most = 2 * columns.k_hi;
-        // The depth of the quadtree changes only the speed. Deeper trees were slower in every case
-        // measured: each move of a part enters it again on every level.
-        CollisionConfig config = engine;
-        const int depth = bin_env_positive("NP_BIN_QT_DEPTH", config.quadtree_depth);
-
-        if (depth < 16)
-            config.quadtree_depth = (uint8_t)depth;
-
+        // A quadtree deeper than for one sheet was slower in every case measured: each move of a
+        // part enters it again on every level.
         Strip strip(
             columns.H,
-            config,
+            engine,
             part_modify(),
             columns_width(columns, fewest)
         );
         strip.set_holes(column_holes(columns, most, sheet_holes));
         instance = StripInstance(subset_items(parts, usable), strip);
         InitialPlacer placer(instance, next_rng(), INITIAL_SAMPLE_CONFIG);
-        bool complete;
-
-        if (columns_filled_evenly)
-            complete = fill_evenly(placer, std::min(fewest + 1, most), most);
-        else
-            complete = lbf_fill(placer, instance, columns_width(columns, most));
-
+        const bool complete = lbf_fill(placer, instance, columns_width(columns, most));
         all_placed = all_placed && complete;
 
         if (verbose)
             std::cerr << "[bin] A/sheet=" << std::fixed << std::setprecision(3)
                       << (double)usable_area / sheet_area << " k_lb=" << fewest
-                      << " k_hi=" << columns.k_hi << " depth=" << (int)config.quadtree_depth
+                      << " k_hi=" << columns.k_hi << " depth=" << (int)engine.quadtree_depth
                       << std::defaultfloat << std::setprecision(6) << " G=" << columns.G
                       << " P=" << columns.P << " guard=" << columns.guard << "\n";
 
         return std::move(placer.prob);
-    }
-
-    /// A first layout on k columns with about the same area in each.
-    bool fill_evenly(InitialPlacer& placer, int k, int most) const {
-        placer.prob.change_strip_width(columns_width(columns, k));
-        std::vector<double> placed_area((usize)most, 0.0);
-
-        return bfd_fill(
-            placer.prob,
-            placer.rng,
-            instance,
-            columns,
-            lbf_order(instance),
-            k,
-            most,
-            placed_area
-        );
     }
 
     int cut_to_used_columns(StripProblem& start) const {
@@ -1708,10 +1061,6 @@ private:
         RelaxConfig& relax = config.expl_cfg.separator_config;
         relax.n_workers = resolve_n_workers(ONE_SHEET_ATTEMPTS); // this mode is to save sheets
         config.cmpr_cfg.separator_config.n_workers = relax.n_workers;
-        // Cheaper failures: a search that fails costs about strikes x rounds without gain.
-        relax.strike_limit = (usize)bin_env_positive("NP_BIN_STRIKES", (int)relax.strike_limit);
-        relax.iter_no_imprv_limit =
-            (usize)bin_env_positive("NP_BIN_NOIMPR", (int)relax.iter_no_imprv_limit);
 
         return config;
     }
@@ -1735,7 +1084,6 @@ private:
             columns,
             k,
             sheet_holes,
-            params,
             stats
         )
                                          .run();
@@ -1755,9 +1103,7 @@ private:
             *terminator,
             config.cmpr_cfg,
             columns,
-            sheet_holes,
-            &params,
-            &stats
+            sheet_holes
         );
         listener->report(ReportType::Final, best.sol, instance);
 
@@ -1775,28 +1121,16 @@ private:
                   << best.last_w << " rounds=" << (unsigned long long)g_iter_count
                   << " | snaps=" << stats.snaps << " rounds/snap="
                   << rounds / (unsigned long long)std::max<long long>(1, (long long)stats.snaps)
-                  << " failed_relax=" << stats.fails << " col_rotations=" << stats.col_rotations
-                  << " evictions=" << stats.evict_ok << "/" << stats.evict_tried
-                  << " ok | rotate_col=" << params.rotate_col << " evict=" << params.evict
-                  << " smart_rot=" << g_smart_rot << " bfd=" << columns_filled_evenly
-                  << " colwalls=" << params.colwalls << "\n";
+                  << " failed_relax=" << stats.fails << "\n";
     }
 
     /// Prints the width used on every sheet.
-    void print_sheets(const Sheets& out, const BinSolution& best) const {
+    void print_sheets(const Sheets& out) const {
         std::cerr << "[bin] sheets=" << out.n_sheets << " used widths (% of W):" << std::fixed
                   << std::setprecision(1);
 
         for (f32 width : out.widths)
             std::cerr << " " << 100.0 * width / columns.W;
-
-        if (params.colwalls) {
-            std::cerr << " | sweeps=" << stats.sweeps << " wall shrinks " << stats.wall_ok << "/"
-                      << stats.wall_tries << " ok | final walls:";
-
-            for (usize c = 0; c + 1 < (usize)best.k && c < best.walls.size(); ++c)
-                std::cerr << " " << 100.0 * best.walls[c] / columns.W;
-        }
 
         std::cerr << "\n";
     }

@@ -22,21 +22,10 @@
 namespace nest_physics {
 using namespace nest_physics;
 
-inline bool g_verbose = false;
-// NP_EXPL_VERBOSE=1 (diagnostic only): per-relax / per-width / per-perturb trace of the exploration
-// and compression loops on stderr. Pure printing — no RNG draw, no state change — so ON or OFF the
-// layout is byte-identical. (g_verbose above stays the older one-line "[EXPL] feasible width"
-// trace.)
-inline bool g_expl_trace = false;
-// NP_EXPL_TARGET=1: run_strip publishes the width it must reach (the sheet width) here for the
-// duration of its optimize() calls; exploration then clamps a shrink that would overshoot it to
-// exactly that width. thread_local (parallel multi-starts each run their own strip); 0 => no clamp
-// (byte-identical).
-inline bool g_expl_target_on = false;
+// The width that a strip has to reach (that of the sheet), set by run_strip for its optimize()
+// calls: exploration does not shrink past it. 0 = none. thread_local, because every thread of fit 3
+// runs its own strips.
 inline thread_local f32 g_expl_target = 0.0f;
-// NP_EXPL_STRIKES / NP_EXPL_NOIMPR: strike_limit / iter_no_imprv_limit of the strip-exploration
-// separator (run_strip, fit 0/1). 0 => the defaults (3 / 200), byte-identical.
-inline usize g_expl_strikes = 0, g_expl_noimpr = 0;
 // Width of the sheet when the area of all parts fits it, else 0 (set by run_strip): as long as the
 // strip is longer, the exploration shrinks it in coarse steps (exploration_phase), because the
 // rounds are needed near the sheet width.
@@ -419,7 +408,7 @@ struct Relaxer {
 
                 ct.update_gls_weights();
 
-                if (g_iter_mode && term.kill())
+                if (g_options.count_rounds && term.kill())
                     break; // iteration mode: stop promptly at the budget
                 // (Time mode keeps Rust fidelity: kill() is checked only in the OUTER loop; the
                 // inner batch runs to iter_no_imprv_limit. The guarded break above is
@@ -436,7 +425,7 @@ struct Relaxer {
 
             rollback(min_loss_sol.first, &min_loss_sol.second);
 
-            if (g_expl_trace)
+            if (g_options.trace_search)
                 std::cerr << "[TRACE] strike end W=" << std::fixed << std::setprecision(2)
                           << prob.strip_width() << " strikes=" << n_strikes
                           << " strike_start_loss=" << std::defaultfloat << std::setprecision(6)
@@ -602,7 +591,7 @@ struct Relaxer {
     }
 };
 
-/// Diagnostic dump (g_expl_trace only): every part's (id, rotation deg, bbox) + every non-zero pair
+/// Diagnostic dump (g_options.trace_search only): every part's (id, rotation deg, bbox) + every non-zero pair
 /// / container loss with its GLS weight. Read-only.
 inline void trace_state(const char* tag, const Relaxer& r) {
     const Layout& l = r.prob.layout;
@@ -773,7 +762,7 @@ inline void perturb_layout(Relaxer& relaxer, const ExplorationConfig& config) {
     const PlacedPart& placed1 = relaxer.prob.layout.placed_parts[first];
     const PlacedPart& placed2 = relaxer.prob.layout.placed_parts[*second];
 
-    if (g_expl_trace)
+    if (g_options.trace_search)
         std::cerr << "[TRACE] perturb swap p" << placed1.part_id << " <-> p" << placed2.part_id
                   << " (n_large=" << large.size() << ")\n";
 
@@ -801,107 +790,19 @@ inline void perturb_layout(Relaxer& relaxer, const ExplorationConfig& config) {
     );
 }
 
-// ===================== conservative minimum strip width (sparrow PR #162) =====================
-// NP_MIN_WIDTH_STOP (0 = off): a width below which no layout can exist; the search stops there.
-//   1 = the larger of: total area / height; the narrowest width of any part with fixed angles that
-//   fits the height.
-//   2 = also parts with any angle: least width over 3600 angles, less diameter * step / 2, so that
-//   no angle between them
-//       is narrower.
-// Holes are ignored and 1e-4 taken off, so the bound is never too large.
-inline int g_min_width_stop = 0;
-
-/// The narrowest width of a part that fits the height. F32_MAX: it fits at no angle. 0: not
-/// bounded.
-inline f32 narrowest_width(const Part& part, f32 height) {
-    const Polygon& shape = *part.collision_shape;
-    const RotationKind kind = part.allowed_rotation.kind;
-    const f32 most = height * (1.0f + 1e-4f);
-    f32 best = F32_MAX;
-
-    if (kind == RotationKind::Continuous) {
-        if (g_min_width_stop < 2)
-            return 0.0f;
-
-        const int N = 3600;
-        const f32 step = 2.0f * PI_F / (f32)N;
-        const f32 slack = shape.diameter * step * 0.5f;
-
-        for (int k = 0; k < N; ++k) {
-            const auto [w, h] = turned_extent(shape.vertices, step * (f32)k);
-
-            if (h <= most + slack)
-                best = min_f(best, w - slack);
-        }
-
-        return best;
-    }
-
-    std::vector<f32> angles{0.0f};
-
-    if (kind == RotationKind::Discrete)
-        angles = part.allowed_rotation.discrete;
-
-    for (f32 a : angles) {
-        const auto [w, h] = turned_extent(shape.vertices, a);
-
-        if (h <= most)
-            best = min_f(best, w);
-    }
-
-    return best;
-}
-
-/// A width below which the parts cannot fit.
-inline f32 strip_min_width_bound(const StripInstance& instance, f32 height) {
-    if (!g_min_width_stop || !(height > 0.0f))
-        return 0.0f;
-
-    double area = 0.0;
-    f32 widest = 0.0f;
-
-    for (const auto& [part, qty] : instance.parts) {
-        area += (double)part.collision_shape->area * (double)qty;
-
-        if (qty == 0)
-            continue;
-
-        const f32 width = narrowest_width(part, height);
-
-        if (width == F32_MAX)
-            return F32_MAX;
-
-        widest = max_f(widest, width);
-    }
-
-    return max_f((f32)(area / (double)height), widest) * (1.0f - 1e-4f);
-}
-
-/// True => do not shrink to `next` (below the bound, or no actual reduction of `cur`).
-inline bool min_width_stop(f32 next, f32 cur, f32 lb) {
-    return g_min_width_stop && (next < lb || !(next < cur));
-}
-
 // ===================== exploration_phase (explore.rs : Algorithm 12) =====================
 
 /// One call of exploration_phase: a strip that gets narrower step by step.
 class Exploration {
-    static constexpr int MOST_HALVINGS = 6;
-
     const StripInstance& instance;
     Relaxer& relaxer;
     SolutionListener& listener;
     const Terminator& terminator;
     const ExplorationConfig& config;
-    const f32 least_width; // no layout can be narrower, 0 when off
     f32 width;
     f32 best_width;
 
-    /// g_expl_bisect: the step grows after a success and is halved after a failure, up to
-    /// MOST_HALVINGS times from the best layout, before the layout is disturbed. Off: always
-    /// shrink_step.
     f32 step;
-    int halvings = 0;
 
     /// Above the width g_coarse_above: begin with a large step and halve it after every failure
     /// down to the normal one. Dunnock (arXiv:2612.29492) goes from 4 % to 0.2 %; Umetani &
@@ -924,7 +825,6 @@ public:
           listener(solution_listener),
           terminator(end),
           config(exploration),
-          least_width(strip_min_width_bound(strip_instance, strip_relaxer.prob.strip.fixed_height)),
           width(strip_relaxer.prob.strip_width()),
           best_width(width),
           step(exploration.shrink_step),
@@ -943,7 +843,7 @@ public:
                 relaxer.relax(terminator, listener);
             const f32 loss = found.second.get_total_loss();
 
-            if (g_expl_trace)
+            if (g_options.trace_search)
                 trace_state(loss == 0.0f ? "EXPL feasible" : "EXPL infeasible", relaxer);
 
             bool goes_on;
@@ -966,11 +866,6 @@ private:
         if (width < best_width)
             keep(layout);
 
-        if (g_expl_bisect && !coarse) {
-            step = std::min(config.shrink_step, step * 2.0f);
-            halvings = 0;
-        }
-
         if (narrow_enough(width))
             return false;
 
@@ -982,18 +877,10 @@ private:
         if (coarse)
             next = std::max(next, g_coarse_above);
 
-        // NP_EXPL_TARGET: not past the width the caller needs (that of the sheet): one step beyond
+        // Not past the width the caller needs (that of the sheet): one step beyond
         // it the search would fight a strip that is tighter than asked for.
         if (g_expl_target > 0.0f && width > g_expl_target && next < g_expl_target)
             next = g_expl_target;
-
-        if (min_width_stop(next, width, least_width)) {
-            if (g_expl_trace)
-                std::cerr << "[TRACE] EXPL min-width stop: next " << std::fixed
-                          << std::setprecision(3) << next << " lb " << least_width << "\n";
-
-            return false;
-        }
 
         shrink_to(next);
         pool.clear();
@@ -1005,11 +892,6 @@ private:
         best_width = width;
         feasible.push_back(layout);
         listener.report(ReportType::ExplFeas, layout, instance);
-
-        if (g_verbose)
-            std::cerr << "[EXPL] feasible width " << std::fixed << std::setprecision(3) << width
-                      << " dens " << std::setprecision(2) << relaxer.prob.density() * 100.0
-                      << "%\n";
     }
 
     void shrink_to(f32 next) {
@@ -1044,19 +926,9 @@ private:
             if (step <= config.shrink_step)
                 end_coarse_steps();
 
-            return retry_from_best();
-        }
+            retry_from_best();
 
-        if (g_expl_bisect && halvings < MOST_HALVINGS) {
-            halvings++;
-            step *= 0.5f;
-
-            return retry_from_best();
-        }
-
-        if (g_expl_bisect) {
-            step = config.shrink_step;
-            halvings = 0;
+            return true;
         }
 
         perturb_one_of_pool();
@@ -1065,16 +937,9 @@ private:
     }
 
     /// Nearer to the best width the search is more likely to end without overlap.
-    bool retry_from_best() {
+    void retry_from_best() {
         relaxer.rollback(feasible.back(), nullptr);
-        const f32 next = best_width * (1.0f - step);
-
-        if (min_width_stop(next, best_width, least_width))
-            return false;
-
-        shrink_to(next);
-
-        return true;
+        shrink_to(best_width * (1.0f - step));
     }
 
     void perturb_one_of_pool() {
@@ -1118,7 +983,7 @@ inline std::optional<StripSolution> attempt_to_compress(
     relaxer.change_strip_width(new_width, split_pos);
     auto [compacted, ot] = relaxer.relax(term, listener);
 
-    if (g_expl_trace)
+    if (g_options.trace_search)
         std::cerr << "[TRACE] CMPR attempt " << std::fixed << std::setprecision(2)
                   << init_sol.strip_width() << " -> " << std::fixed << std::setprecision(2)
                   << new_width << " split=" << std::fixed << std::setprecision(1) << split_pos
@@ -1144,7 +1009,7 @@ inline StripSolution compression_phase(
     // Progress clock: wall-seconds in time mode, relaxation-round count in iteration mode (so the
     // time-based shrink schedule is deterministic + reproducible when running by iterations).
     auto progress_now = []() -> double {
-        if (g_iter_mode)
+        if (g_options.count_rounds)
             return (double)g_iter_count;
 
         return now_seconds();
@@ -1164,25 +1029,11 @@ inline StripSolution compression_phase(
         }
     };
 
-    const f32 min_w_lb =
-        strip_min_width_bound(instance, relaxer.prob.strip.fixed_height); // 0 when off
-
     while (!term.kill() && !narrow_enough(best_sol.strip_width())) {
         f32 step = shrink_step_size(n_failed);
 
         if (step < config.shrink_range.second)
             break;
-
-        if (min_width_stop(
-                best_sol.strip_width() * (1.0f - step), best_sol.strip_width(), min_w_lb
-            )) {
-            if (g_expl_trace)
-                std::cerr << "[TRACE] CMPR min-width stop: width " << std::fixed
-                          << std::setprecision(3) << best_sol.strip_width() << " lb " << std::fixed
-                          << std::setprecision(3) << min_w_lb << "\n";
-
-            break;
-        }
 
         std::optional<StripSolution> compacted = attempt_to_compress(
             relaxer,

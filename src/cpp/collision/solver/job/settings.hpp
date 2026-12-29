@@ -1,6 +1,6 @@
 // The choices of one solve that are no global switch of the solver: fit, budget, starts, workers.
 #pragma once
-#include "switches.hpp"
+#include "read_options.hpp"
 
 namespace nest_physics {
 
@@ -21,16 +21,15 @@ struct SolveSettings {
 };
 
 /// The outlines of a search that starts from a layout stay as given. A simplified outline may stand
-/// up to g_simpl_maxdev proud of the given one, and a layout packed to the clearance has no room
-/// for that: its parts would start inside each other. (A tiny NP_SIMPL_MAXDEV leads to the same
-/// outlines, through a slow loop for every part.) NP_MS_EXACT=0 simplifies them all the same.
+/// up to g_options.outline_deviation proud of the given one, and a layout packed to the clearance has no room
+/// for that: its parts would start inside each other.
 inline ShapeModifyConfig outline_settings(const NestInput& in) {
     ShapeModifyConfig outlines = part_modify();
 
     if (in.params->simplify_tolerance > 0.0)
         outlines.simplify_tolerance = (f32)in.params->simplify_tolerance;
 
-    if (in.multi && in.multi->sheet && env_flag("NP_MS_EXACT", true)) {
+    if (in.multi && in.multi->sheet) {
         outlines.simplify_tolerance.reset();
         outlines.narrow_concavity_cutoff.reset();
     }
@@ -43,11 +42,6 @@ inline CollisionConfig engine_settings() {
     CollisionConfig engine;
     engine.quadtree_depth = 4;
     engine.cd_threshold = 16; // sparrow #156 takes 64
-    const int threshold = env_above_zero("NP_CD_THRESHOLD", 0);
-
-    if (threshold >= 1 && threshold <= 255)
-        engine.cd_threshold = (uint8_t)threshold;
-
     engine.part_surrogate_config = surrogate_config();
 
     return engine;
@@ -58,19 +52,13 @@ inline SolveSettings read_settings(const NestInput& in) {
     const NpParams& params = *in.params;
     SolveSettings s;
     s.started = now_seconds();
-    read_switches(in);
-    const char* fit = std::getenv("NP_FIT_MODE");
-
-    if (fit)
-        s.fit = std::atoi(fit);
-    else
-        s.fit = params.fit_mode;
-
-    s.preview = g_iter_mode && params.iter_budget > 0 && params.iter_budget < 500;
-    s.by_priority = s.fit == 1 && (in.part_priority != nullptr || env_flag("NP_PRIO_AREA", false));
+    read_options(in);
+    s.fit = params.fit_mode;
+    s.preview = g_options.count_rounds && params.iter_budget > 0 && params.iter_budget < 500;
+    s.by_priority = s.fit == 1 && in.part_priority != nullptr;
     const bool part_holes = in.part_hole_counts && in.part_hole_sizes && in.part_hole_xy;
     s.fill_holes = params.part_holes_mode >= 1 && part_holes;
-    g_holes_first = env_flag("NP_HOLES_FIRST", params.part_holes_mode >= 2) && part_holes;
+    g_options.holes_first = params.part_holes_mode >= 2 && part_holes;
 
     if (s.fit == 1)
         s.max_sheets = 1;
@@ -88,17 +76,16 @@ inline SolveSettings read_settings(const NestInput& in) {
 
     // 0 = all cores. The copies of the layout for every worker are most of the time of a round.
     if (s.preview)
-        g_n_workers = 4u;
+        g_options.workers = 4u;
     else
-        g_n_workers = 0u;
+        g_options.workers = 0u;
 
     if (in.warm)
-        g_n_workers = (unsigned)env_above_zero("NP_WARM_WORKERS", (int)g_n_workers);
+        g_options.workers = (unsigned)env_above_zero("NP_WARM_WORKERS", (int)g_options.workers);
 
     // Circles inside a part. 0 = 48; about 16 make a round 2.7 times faster and the layouts no
     // worse.
-    g_pole_max =
-        (unsigned)env_above_zero("NP_POLES", s.preview ? 12 : std::max(0, params.pole_max));
+    g_options.most_circles = s.preview ? 12u : (unsigned)std::max(0, params.pole_max);
     s.outlines = outline_settings(in);
     s.engine = engine_settings();
 

@@ -131,11 +131,10 @@ struct StripTarget {
 /// collision engine counts touching as a collision: such a strip gets a hair more (4e-6 of its
 /// height, 1/25 of bounds_tol).
 inline f32 height_with_headroom(const std::vector<std::pair<Part, usize>>& parts, f32 height) {
-    if (g_exact_fit)
-        for (const std::pair<Part, usize>& item : parts)
-            if (!fits_strip_height(item.first, height, 2e-6f * height) &&
-                fits_strip_height(item.first, height))
-                return height * (1.0f + 4e-6f);
+    for (const std::pair<Part, usize>& item : parts)
+        if (!fits_strip_height(item.first, height, 2e-6f * height) &&
+            fits_strip_height(item.first, height))
+            return height * (1.0f + 4e-6f);
 
     return height;
 }
@@ -164,12 +163,9 @@ inline SolverConfig strip_pass_config(double budget, unsigned attempts) {
     config.cmpr_cfg.time_limit_secs = budget * 0.2;
     config.expl_cfg.max_conseq_failed_attempts = std::nullopt; // the budget ends it
 
-    if (g_expl_strikes)
-        config.expl_cfg.separator_config.strike_limit = g_expl_strikes;
-
-    if (g_expl_noimpr)
-        config.expl_cfg.separator_config.iter_no_imprv_limit = g_expl_noimpr;
-
+    // A width that fails should fail soon: 3 strikes of 200 rounds cost several times as much.
+    config.expl_cfg.separator_config.strike_limit = 2;
+    config.expl_cfg.separator_config.iter_no_imprv_limit = 50;
     config.expl_cfg.separator_config.n_workers = attempts;
     config.cmpr_cfg.separator_config.n_workers = attempts;
 
@@ -271,7 +267,7 @@ inline StripResult run_strip(
     IterationTerminator by_rounds;
     Terminator* terminator = &by_time;
 
-    if (g_iter_mode)
+    if (g_options.count_rounds)
         terminator = &by_rounds;
 
     std::optional<StripSolution> best;
@@ -280,16 +276,16 @@ inline StripResult run_strip(
     if (warm && !warm->empty())
         start = strip_from_placements(inst, *warm, warm_width);
 
-    const bool one_sheet = g_near_fit && may_fit_one_sheet(
-                                             total_area,
-                                             perp_limit,
-                                             fixed_height,
-                                             holes
-                                         );
+    const bool one_sheet = may_fit_one_sheet(
+        total_area,
+        perp_limit,
+        fixed_height,
+        holes
+    );
     f32 aim = 0.0f;
     f32 coarse_above = 0.0f;
 
-    if (g_expl_target_on || stop_at_fit)
+    if (stop_at_fit)
         aim = perp_limit;
 
     if (one_sheet)
@@ -325,7 +321,7 @@ inline StripResult run_strip(
             start = std::move(found);
         }
 
-        if (g_expl_trace)
+        if (g_options.trace_search)
             trace_strip_pass(
                 pass,
                 n_passes,
@@ -334,7 +330,7 @@ inline StripResult run_strip(
                 perp_limit
             );
 
-        if (best->strip_width() <= perp_limit && !all_passes && !g_strip_full_budget)
+        if (best->strip_width() <= perp_limit && !all_passes)
             break;
     }
 

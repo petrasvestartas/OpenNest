@@ -48,18 +48,13 @@ struct Part {
     /// computes the boxes itself when the angles do not match.
     std::shared_ptr<const std::vector<std::pair<f32, Rect>>> rot_bboxes;
 
-    /// SMART orientation candidates (NP_SMART_ROT, continuous-rotation parts only): (r, rotated
+    /// SMART orientation candidates (continuous-rotation parts only): (r, rotated
     /// bbox) for the min-area-bounding-rectangle and longest-edge alignments + their quarter turns.
-    /// Null => the sampler behaves exactly as before.
+    /// Null for other parts.
     std::shared_ptr<const std::vector<std::pair<f32, Rect>>> smart_rots;
 
-    /// NP_SMART_ROT_BIG: a big part samples its rotation ONLY from smart_rots and its
-    /// coordinate-descent rotation refinement is clamped to +-g_smart_tilt around the nearest smart
-    /// angle. Set by the C ABI (it needs the sheet area); false => unchanged behaviour.
-    bool smart_only = false;
-
     /// E1 (np_nest_prio, fit 1 only): 1 = MANDATORY (must be on the sheet), 0 = normal. Read only
-    /// by the fit-1 priority driver (driver.hpp prio_fill_one: cut ranking + drop policy); the
+    /// by the fit-1 priority driver (prio_fill_one: cut ranking + drop policy); the
     /// solver itself, LBF included, ignores it, so a priority run that drops nothing follows the
     /// plain run's trajectory.
     int priority = 0;

@@ -18,12 +18,9 @@ struct SampleConfig {
 
 inline constexpr SampleConfig INITIAL_SAMPLE_CONFIG{1000, 0, 3};
 
-// NP_EXACT_FIT (default ON; NP_LEGACY=1 or NP_EXACT_FIT=0 switches it off): a part exactly as tall
-// as the
-// strip has ONE feasible y, not none (sparrow #159: equal range ends are one candidate). The range
+// A part exactly as tall as the strip has ONE feasible y, not none (sparrow #159: equal range ends are one candidate). The range
 // is computed in f32 from a centred bbox, so it can also come out a rounding error below zero: that
 // is the same single candidate.
-inline bool g_exact_fit = true;
 inline constexpr f32 EXACT_FIT_TOL =
     1e-6f; // x container span; well inside the exit check's bounds_tol
 
@@ -33,10 +30,7 @@ struct FRange {
     f32 end;
 
     bool is_empty() const {
-        if (g_exact_fit)
-            return !(start <= end);
-
-        return start >= end;
+        return !(start <= end);
     }
 };
 
@@ -49,7 +43,7 @@ inline FRange container_range(
 ) {
     FRange r{c_min - lo, c_max - hi};
 
-    if (g_exact_fit && r.start > r.end && r.start - r.end <= EXACT_FIT_TOL * (c_max - c_min))
+    if (r.start > r.end && r.start - r.end <= EXACT_FIT_TOL * (c_max - c_min))
         r.start = r.end = 0.5f * (r.start + r.end);
 
     return r;
@@ -60,37 +54,9 @@ inline FRange intersect_range(FRange a, FRange b) {
 }
 
 // ---- uniform_sampler.rs ----
-// Global orientation samples for continuous-rotation parts. Default 16 matches the Rust port;
-// the nester raises it (e.g. 32) for elongated ribbon parts where orientation dominates density.
-inline usize ROT_N_SAMPLES = 16;
-
-// NP_SMART_ROT=1 (off): parts with any angle also get angles that lay their least rectangle or
-// their longest edge along an axis; the sampler takes one of them with probability g_smart_rot_p.
-inline bool g_smart_rot = false;
-inline f32 g_smart_rot_p = 0.5f;
-// NP_SMART_ROT_TILT (degrees, default 3): rotation tolerance around the smart angle for smart_only
-// parts.
-inline f32 g_smart_tilt = 3.0f * PI_F / 180.0f;
-
-/// Nearest smart angle to r, expressed in r's own winding (so |result - r| <= pi).
-inline f32 nearest_smart_angle(const std::vector<std::pair<f32, Rect>>& set, f32 r) {
-    f32 best = 0.0f;
-    f32 bd = std::numeric_limits<f32>::max();
-
-    for (const std::pair<float, Rect>& e : set) {
-        f32 d = normalize_rotation(r - e.first);
-
-        if (d > PI_F)
-            d -= 2.0f * PI_F;
-
-        if (std::fabs(d) < bd) {
-            bd = std::fabs(d);
-            best = d;
-        }
-    }
-
-    return r - best;
-}
+// Parts with any angle also get angles that lay their least rectangle or their longest edge along
+// an axis; the sampler takes one of them with this probability.
+inline constexpr f32 SMART_ANGLE_SHARE = 0.5f;
 
 /// An angle and the places at which the part fits with it.
 struct RotEntry {
@@ -112,9 +78,9 @@ inline std::vector<f32> sampler_rotations(const Part& part) {
             rotations = part.allowed_rotation.discrete;
             break;
         case RotationKind::Continuous: {
-            f32 step = (2.0f * PI_F) / static_cast<f32>(ROT_N_SAMPLES);
+            f32 step = (2.0f * PI_F) / static_cast<f32>(g_options.angles);
 
-            for (usize i = 0; i < ROT_N_SAMPLES; ++i)
+            for (usize i = 0; i < g_options.angles; ++i)
                 rotations.push_back(static_cast<f32>(i) * step);
 
             break;
@@ -125,7 +91,7 @@ inline std::vector<f32> sampler_rotations(const Part& part) {
 }
 
 /// The box of the collision shape at every orientation of the sampler, computed once per part by
-/// build_part (driver.hpp): with 3600 orientations, turning the shape in every search took most of
+/// build_part: with 3600 orientations, turning the shape in every search took most of
 /// the time. The boxes are computed as make() does it, so they are the same to the last bit.
 inline std::vector<std::pair<f32, Rect>> rotated_bboxes(const Part& part) {
     std::vector<std::pair<f32, Rect>> out;
@@ -293,7 +259,7 @@ inline bool fits_strip_height(const Part& part, f32 height, f32 slack = 0.0f) {
 /// Random places at which the part lies on the sheet.
 struct UniformBBoxSampler {
     std::vector<RotEntry> rot_entries;
-    std::vector<RotEntry> smart_entries; // empty unless the part carries a smart set (NP_SMART_ROT)
+    std::vector<RotEntry> smart_entries; // Part::smart_rots
 
     /// Prepares the angles; none when the part fits with no angle.
     static std::optional<UniformBBoxSampler> make(
@@ -316,12 +282,8 @@ struct UniformBBoxSampler {
             for (const auto& [r, rb] : *part.smart_rots)
                 consider(s.smart_entries, r, rb);
 
-        // big part: smart set only (no uniform grid)
-        if (part.smart_only && !s.smart_entries.empty())
-            return s;
-
         // The kept boxes serve while there are as many as the list below would have (for Continuous
-        // parts: ROT_N_SAMPLES is unchanged since build_part). Then the sequence is identical.
+        // parts: g_options.angles is unchanged since build_part). Then the sequence is identical.
         if (part.rot_bboxes && part.rot_bboxes->size() == orientations(part.allowed_rotation)) {
             for (const auto& [r, rb] : *part.rot_bboxes)
                 consider(s.rot_entries, r, rb);
@@ -373,7 +335,7 @@ struct UniformBBoxSampler {
             case RotationKind::Discrete:
                 return allowed.discrete.size();
             case RotationKind::Continuous:
-                return ROT_N_SAMPLES;
+                return g_options.angles;
         }
 
         return 0;
@@ -382,7 +344,7 @@ struct UniformBBoxSampler {
     RigidTransform sample(Rng& rng) const {
         // Without a smart set no extra random number is drawn.
         const bool smart =
-            !smart_entries.empty() && (rot_entries.empty() || rng.gen_f32() < g_smart_rot_p);
+            !smart_entries.empty() && (rot_entries.empty() || rng.gen_f32() < SMART_ANGLE_SHARE);
         const RotEntry& e = smart ? rng.choose(smart_entries) : rng.choose(rot_entries);
         f32 x = rng.random_range_f32(e.x_range.start, e.x_range.end);
         f32 y = rng.random_range_f32(e.y_range.start, e.y_range.end);
@@ -400,9 +362,7 @@ inline RigidTransform convert_sample_to_closest_feasible(RigidTransform dt, cons
             fr = 0.0f;
             break;
         case RotationKind::Continuous:
-            fr = (part.smart_only && part.smart_rots && !part.smart_rots->empty())
-                     ? nearest_smart_angle(*part.smart_rots, dt.rotation)
-                     : dt.rotation;
+            fr = dt.rotation;
             break;
         case RotationKind::Discrete: {
             fr = part.allowed_rotation.discrete[0];
@@ -548,11 +508,6 @@ struct CDConfig {
     f32 r_step_init;
     f32 r_step_limit;
     bool wiggle;
-
-    /// NP_SMART_ROT_BIG: clamp the rotation to +-clamp_tilt around the smart angle nearest the
-    /// start.
-    const std::vector<std::pair<f32, Rect>>* clamp_set = nullptr;
-    f32 clamp_tilt = 0.0f;
 };
 
 /// Direction in which a place is improved.
@@ -687,20 +642,8 @@ inline std::pair<RigidTransform, SampleEval> refine_coord_desc(
     cd.r_step = cfg.r_step_init;
     cd.r_step_limit = cfg.r_step_limit;
     cd.wiggle = cfg.wiggle;
-    const bool clamp = cfg.clamp_set && !cfg.clamp_set->empty();
-    f32 r0;
-
-    if (clamp)
-        r0 = nearest_smart_angle(*cfg.clamp_set, start.first.rotation);
-    else
-        r0 = 0.0f;
 
     while (std::optional<std::array<RigidTransform, 2>> c = cd.ask()) {
-        if (clamp)
-            for (nest_physics::RigidTransform& t : *c)
-                t.rotation =
-                    std::min(std::max(t.rotation, r0 - cfg.clamp_tilt), r0 + cfg.clamp_tilt);
-
         SampleEval e0 = evaluator.evaluate_sample((*c)[0], cd.eval);
         SampleEval e1 = evaluator.evaluate_sample((*c)[1], cd.eval);
 
@@ -713,40 +656,26 @@ inline std::pair<RigidTransform, SampleEval> refine_coord_desc(
     return {cd.pos, cd.eval};
 }
 
-// ---- search.rs : Algorithm 6 ----
-inline void apply_smart_clamp(CDConfig& c, const Part& part) {
-    if (part.smart_only && part.smart_rots && !part.smart_rots->empty()) {
-        c.clamp_set = part.smart_rots.get();
-        c.clamp_tilt = g_smart_tilt;
-    }
-}
-
 /// Coarse steps, for many places.
 inline CDConfig prerefine_cd_config(const Part& part) {
     f32 md = min_f(part.collision_shape->bbox.width(), part.collision_shape->bbox.height());
     bool wiggle = part.allowed_rotation.kind == RotationKind::Continuous;
-    CDConfig c{md * PRE_REFINE_CD_TL_RATIOS.first,
+    return CDConfig{md * PRE_REFINE_CD_TL_RATIOS.first,
         md * PRE_REFINE_CD_TL_RATIOS.second,
         PRE_REFINE_CD_R_STEPS.first,
         PRE_REFINE_CD_R_STEPS.second,
         wiggle};
-    apply_smart_clamp(c, part);
-
-    return c;
 }
 
 /// Fine steps, for the best places.
 inline CDConfig final_refine_cd_config(const Part& part) {
     f32 md = min_f(part.collision_shape->bbox.width(), part.collision_shape->bbox.height());
     bool wiggle = part.allowed_rotation.kind == RotationKind::Continuous;
-    CDConfig c{md * SND_REFINE_CD_TL_RATIOS.first,
+    return CDConfig{md * SND_REFINE_CD_TL_RATIOS.first,
         md * SND_REFINE_CD_TL_RATIOS.second,
         SND_REFINE_CD_R_STEPS.first,
         SND_REFINE_CD_R_STEPS.second,
         wiggle};
-    apply_smart_clamp(c, part);
-
-    return c;
 }
 
 /// Tries random places, improves the best ones and returns the best of all.

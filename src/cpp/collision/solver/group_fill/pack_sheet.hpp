@@ -279,7 +279,7 @@ inline void gf_parallel(
     auto run = [&]() {
         g_n_workers_tl = workers;
         g_quiet_tl = true;
-        g_prio_alone_cap_tl = std::max(0, gf_env_i("NP_FM3_ALONE_CAP", 4));
+        g_prio_alone_cap_tl = 4;
         errors.guard([&] {
             for (;;) {
                 usize i = next.fetch_add(1);

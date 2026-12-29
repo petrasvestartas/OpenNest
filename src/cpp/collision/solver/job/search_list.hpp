@@ -38,7 +38,7 @@ inline std::vector<char> too_large(const PreparedParts& prepared, const SheetSet
     std::vector<char> out;
 
     for (const auto& [part, demand] : prepared.parts)
-        out.push_back(too_tall(part, highest, 180));
+        out.push_back(too_tall(part, highest));
 
     return out;
 }
@@ -102,7 +102,7 @@ inline SearchList list_for_search(
     const std::vector<char> left_out = too_large(prepared, sheets);
     std::vector<char> rides(prepared.parts.size(), 0);
 
-    if (g_holes_first)
+    if (g_options.holes_first)
         list.riders = in.multi && in.multi->sheet
                           ? riders_of_start(*in.multi, prepared, rides)
                           : precompute_hole_pairs(prepared.parts, prepared.holes, rides);

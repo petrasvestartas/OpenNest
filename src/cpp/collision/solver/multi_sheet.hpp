@@ -5,7 +5,7 @@
 // parts
 // across sheets, but it only starts cold and its objective is "empty the last column".
 // warm_repair_one
-// (driver.hpp) is warm but sees a single sheet. This file combines the two ideas into a feasibility
+// (sheets/warm_repair.hpp) is warm but sees a single sheet. This file combines the two ideas into a feasibility
 // search over ALL sheets at once:
 //
 //   * k columns (same ColumnGeom / keep-out gaps as fit_mode 2), k never changes;
@@ -30,24 +30,10 @@
 // Everything scales from W, H and the part geometry; there are no instance constants. Fixed seed +
 // iteration budget => deterministic (chains only interact at round-count boundaries).
 //
-// Dev env knobs (read per solve): NP_MS_THREADS (chains, default 1), NP_MS_STRIKES (2),
-// NP_MS_NOIMPR (50),
-// NP_MS_FOCUS / NP_MS_OWN / NP_MS_OTHER (samples around the pose / own column / each other column:
-// 20 / 15 / 6), NP_MS_STRONG (sample multiplier of insertion and relocation moves, 4), NP_MS_MOVES
-// (bit
-// mask of enabled moves, default all), NP_MS_POOL (infeasible pool size, 12), NP_MS_SLICE (rounds
-// between
-// chain sync points, 200), NP_MS_VERBOSE=1|2 (progress lines on stderr), NP_MS_STRATEGY (1 =
-// squeeze, the
-// default; 0 = insert at the sheet width), squeeze only: NP_MS_STEP (0.002) / NP_MS_STEP_CAP (0.02)
-// shrink
-// step as a fraction of W, NP_MS_BISECT (4), NP_MS_TRIES (6), NP_MS_WIDEN (0.03), NP_MS_WIDEN_MAX
-// (0.35); NP_MS_BIG (off; share of a sheet above which a part does not change sheet during
-// separation and forced moves), NP_MS_SCHED=1 (squeeze schedule with
-// coarse-to-fine cuts and kicks: NP_MS_CUT0 0.04, NP_MS_CUT_MIN 0.002, NP_MS_KICK 0.08,
-// NP_MS_KICK_EVERY 4,
-// NP_MS_KICK_SWAPS 3), NP_MS_DEBUG_SUBSET=1 (print the
-// colliding pairs the valid-subset rule finds).
+// Environment: NP_MS_THREADS (chains, default 1), NP_MS_STRATEGY (1 = squeeze, the default; 0 =
+// insert at the sheet width), NP_MS_SCHED=1 (squeeze from coarse to fine cuts, with kicks),
+// NP_MS_VERBOSE=1|2 (progress lines on stderr), NP_MS_DEBUG_SUBSET=1 (print the colliding pairs the
+// valid-subset rule finds). All other numbers are in MsParams (multi_sheet/settings.hpp).
 #pragma once
 #include <algorithm>
 #include <cstdint>
@@ -245,7 +231,7 @@ private:
         (void)strip->to_container(); // the shared keep-out zone once, before the chains copy it
         std::vector<std::pair<Part, usize>> items = subset_items(parts, index);
 
-        if (has_seeds && mp.inset > 0.0f)
+        if (has_seeds)
             draw_in(items);
 
         inst = std::make_unique<StripInstance>(std::move(items), *strip);
@@ -546,9 +532,9 @@ private:
         WorkTerminator by_samples;
         Terminator* term = &by_time;
 
-        if (g_iter_mode && by_work)
+        if (g_options.count_rounds && by_work)
             term = &by_samples;
-        else if (g_iter_mode)
+        else if (g_options.count_rounds)
             term = &by_rounds;
 
         term->new_timeout(budget);
@@ -596,8 +582,7 @@ private:
             std::cerr << " " << ms_move_name(m) << " " << chain.mv_win[(usize)m] << "/"
                       << chain.mv_try[(usize)m];
 
-        std::cerr << " load " << chain.n_load_ok << "/" << chain.n_load_try << " repack "
-                  << chain.n_repack_ok << "/" << chain.n_repack_try << "\n";
+        std::cerr << "\n";
     }
 
     // ---- the result ----

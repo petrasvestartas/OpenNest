@@ -1,6 +1,6 @@
 """Tests of "group & fill" of OpenNestCollision: leftover parts go into holes, spare sheets stay empty.
 
-    python groups_test.py path/to/nest_physics.so
+python groups_test.py path/to/nest_physics.so
 """
 
 import ctypes as C
