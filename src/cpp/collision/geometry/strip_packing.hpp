@@ -13,10 +13,10 @@ inline double now_seconds() {
     return duration<double>(steady_clock::now().time_since_epoch()).count();
 }
 
-// Keep-outs (sheet holes) made ready for the search: simplified and covered with circles. Sheet
-// copies, the passes and attempts on one sheet, and the columns of Fit 2 bring the same outlines
-// again and again; each is prepared once. The shapes are shared and never changed. The driver
-// empties the store after a solve.
+/// Keep-outs (sheet holes) made ready for the search: simplified and covered with circles. Sheet
+/// copies, the passes and attempts on one sheet, and the columns of Fit 2 bring the same outlines
+/// again and again; each is prepared once. The shapes are shared and never changed. The driver
+/// empties the store after a solve.
 class PreparedKeepouts {
     std::mutex mtx;
     std::map<std::vector<f32>, std::shared_ptr<Polygon>> known;

@@ -24,7 +24,7 @@ struct VoxelizeResult {
     double extent[3] = {0, 0, 0};
 };
 
-// Whole voxels for a clearance, rounded up; what rounding adds to a whole number does not count.
+/// Whole voxels for a clearance, rounded up; what rounding adds to a whole number does not count.
 inline int clearance_cells(double voxels) {
     if (voxels > 0)
         return std::max(1, (int)std::ceil(voxels - 1e-6));
@@ -32,8 +32,8 @@ inline int clearance_cells(double voxels) {
     return 0;
 }
 
-// Does the triangle enter the open cube with the given centre and half edge? Separating axes: the
-// cube's axes, the triangle's normal, and the products of their edges.
+/// Does the triangle enter the open cube with the given centre and half edge? Separating axes: the
+/// cube's axes, the triangle's normal, and the products of their edges.
 inline bool triangle_enters(const double t[3][3], const double centre[3], double half) {
     double v[3][3];
     double e[3][3];
@@ -83,14 +83,14 @@ inline bool triangle_enters(const double t[3][3], const double centre[3], double
     return true;
 }
 
-// Three doubles a vertex, three vertex numbers a triangle.
+/// Three doubles a vertex, three vertex numbers a triangle.
 struct MeshView {
     const double* verts;
     int n_verts;
     const int* tris;
     int n_tris;
 
-    // The corners of a triangle, false when one of its numbers is no vertex.
+    /// The corners of a triangle, false when one of its numbers is no vertex.
     bool corners(int triangle, const double* out[3]) const {
         for (int a = 0; a < 3; a++) {
             const int v = tris[triangle * 3 + a];
@@ -105,9 +105,9 @@ struct MeshView {
     }
 };
 
-// Marks every voxel that a triangle enters when the voxel is grown by `grow` on all sides
-// (negative: made smaller). Voxel (0,0,0) of the grid lies `pad` voxels before the corner `mn`.
-// Lengths in voxels.
+/// Marks every voxel that a triangle enters when the voxel is grown by `grow` on all sides
+/// (negative: made smaller). Voxel (0,0,0) of the grid lies `pad` voxels before the corner `mn`.
+/// Lengths in voxels.
 inline void mark_surface(
     Grid& g,
     const MeshView& mesh,
@@ -152,7 +152,7 @@ inline void mark_surface(
     }
 }
 
-// Marks the voxels whose middle lies inside the mesh, by rays along +z.
+/// Marks the voxels whose middle lies inside the mesh, by rays along +z.
 class InsideFill {
 public:
     InsideFill(Grid& grid, const double corner[3], double pitch)
@@ -173,7 +173,7 @@ public:
     }
 
 private:
-    // The columns a triangle may cover along one axis.
+    /// The columns a triangle may cover along one axis.
     void range(
         const double* A,
         const double* B,
@@ -189,7 +189,7 @@ private:
         last = std::min(cells - 1, (int)std::ceil((most - mn_[d]) / pitch_));
     }
 
-    // The heights at which the rays cross one triangle.
+    /// The heights at which the rays cross one triangle.
     void cross(const double* A, const double* B, const double* C) {
         // 2*signed area (xy)
         const double det = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]);
@@ -244,7 +244,7 @@ private:
         }
     }
 
-    // Inside is between the first and the second crossing, the third and the fourth, ...
+    /// Inside is between the first and the second crossing, the third and the fourth, ...
     void fill(int i, int j) {
         std::vector<double>& zs = column(i, j);
 
@@ -273,7 +273,7 @@ private:
     std::vector<std::vector<double>> crossings_; // heights, per column of voxels
 };
 
-// The voxels within `clearance` of the mesh, `pad` more on every side than its own.
+/// The voxels within `clearance` of the mesh, `pad` more on every side than its own.
 inline Grid near_voxels(
     const Grid& own,
     const MeshView& mesh,
@@ -302,7 +302,7 @@ inline Grid near_voxels(
     return out;
 }
 
-// `clearance` in voxels.
+/// `clearance` in voxels.
 inline VoxelizeResult voxelize_mesh(const MeshView& mesh, double pitch, double clearance = 0) {
     VoxelizeResult R;
     R.pitch = pitch;

@@ -5,7 +5,7 @@
 
 namespace nest_physics {
 
-// np_nest_warm_one: which parts lie on the sheet already, and where.
+/// np_nest_warm_one: which parts lie on the sheet already, and where.
 struct WarmSeed {
     const int* present;
     const double* tx;
@@ -13,7 +13,7 @@ struct WarmSeed {
     const double* angle;
 };
 
-// np_nest_multi (solver/multi_sheet.hpp): the sheet (-1 = none) and the pose a part starts from.
+/// np_nest_multi (solver/multi_sheet.hpp): the sheet (-1 = none) and the pose a part starts from.
 struct MultiSeed {
     const int* sheet; // null = no start
     const double* tx;
@@ -26,7 +26,7 @@ struct MultiSeed {
     bool emit;
 };
 
-// Described in nest_physics_capi.h. The arrays of holes, turns and priorities may be null.
+/// Described in nest_physics_capi.h. The arrays of holes, turns and priorities may be null.
 struct NestInput {
     int part_count;
     const int* part_sizes;
@@ -47,7 +47,7 @@ struct NestInput {
     const MultiSeed* multi = nullptr;
 };
 
-// One entry per input part. Any of them may be null.
+/// One entry per input part. Any of them may be null.
 struct NestOutput {
     double* tx;
     double* ty;

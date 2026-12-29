@@ -15,7 +15,7 @@ inline void grow_convex_hull(std::vector<Point>& h, const Point& next) {
     h.push_back(next);
 }
 
-// Filters a set of points to only those on the convex hull (CCW order).
+/// Filters a set of points to only those on the convex hull (CCW order).
 inline std::vector<Point> convex_hull_from_points(std::vector<Point> points) {
     // sort by x coordinate (stable, matching Rust sort_by_key)
     // jagua-rs 2.0.0 (#138): monotone chain needs a strict order; sorting by x alone can miss hull

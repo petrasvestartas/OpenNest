@@ -51,7 +51,7 @@ double area_of(const std::vector<double>& ring) {
     return std::fabs(area);
 }
 
-// Tells that the engine runs, and when it has ended.
+/// Tells that the engine runs, and when it has ended.
 class Running {
     const std::function<void(bool)>& tell;
 
@@ -65,7 +65,7 @@ public:
     }
 };
 
-// The arrays of nc_solve. An owner of -1 is a keep-out.
+/// The arrays of nc_solve. An owner of -1 is a keep-out.
 struct EngineInput {
     std::vector<double> xy;
     std::vector<int> starts;
@@ -108,7 +108,7 @@ struct EngineInput {
     }
 };
 
-// Fills one sheet with a pool of parts.
+/// Fills one sheet with a pool of parts.
 class ConstructiveFill {
     using Solve = decltype(&::nc_solve);
 
@@ -197,7 +197,7 @@ public:
     }
 
 private:
-    // The engine knows rectangles: holes, and what the outline leaves of its box, are keep-outs.
+    /// The engine knows rectangles: holes, and what the outline leaves of its box, are keep-outs.
     void close_all_but(const TidySheet& sheet) {
         for (size_t h = 1; h < sheet.rings.size(); h++)
             closed.push_back(box.from_corner(sheet.rings[h]));
@@ -244,7 +244,7 @@ private:
         return in;
     }
 
-    // Waits for its turn; false when stopped, out of time or refused.
+    /// Waits for its turn; false when stopped, out of time or refused.
     bool run_engine(
         EngineInput& in,
         int seed,

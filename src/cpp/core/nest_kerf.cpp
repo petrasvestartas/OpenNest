@@ -82,7 +82,7 @@ PlacedParts placed_parts(
     return out;
 }
 
-// Without a kerf the tool follows the outlines.
+/// Without a kerf the tool follows the outlines.
 std::vector<KerfLoop> outlines_of(const std::vector<KerfPart>& parts) {
     std::vector<KerfLoop> loops;
 
@@ -98,7 +98,7 @@ std::vector<KerfLoop> outlines_of(const std::vector<KerfPart>& parts) {
     return loops;
 }
 
-// What the tool cannot cut in a part as drawn.
+/// What the tool cannot cut in a part as drawn.
 void tell_narrow(
     int part,
     const PartRings& rings,

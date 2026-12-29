@@ -26,8 +26,8 @@
 namespace on_core {
 
 struct OrderLine {
-    std::vector<int>
-        nodes; // positions in the points; an open line needs every node where it meets another one
+    /// Positions in the points; an open line needs every node where it meets another one.
+    std::vector<int> nodes;
     bool closed = false;
     int group = 0; // connected lines have the same group
     int source = -1;
@@ -35,8 +35,8 @@ struct OrderLine {
 
 class CutPath {
 public:
-    // parent: per group the one that must wait for it, or -1. share: of the time, for one of
-    // several sheets.
+    /// parent: per group the one that must wait for it, or -1. share: of the time, for one of
+    /// several sheets.
     CutPath(
         const std::vector<Pt>& points,
         std::vector<OrderLine> lines,
@@ -66,7 +66,7 @@ public:
         shake_budget = static_cast<long long>(std::min(1.0, 2 * share) * kShake);
     }
 
-    // The lines in cutting order, in cutting direction.
+    /// The lines in cutting order, in cutting direction.
     std::vector<OrderLine> run() {
         nearest_next();
         seen.assign(pts.size(), {-1, -1});
@@ -85,7 +85,7 @@ private:
     static constexpr long long kShake = 2000000; // steps
     static constexpr long long kImprove = 300000000;
 
-    // places in seq; `to`: the run goes before this place
+    /// Places in seq; `to`: the run goes before this place.
     struct Change {
         double gain;
         int kind;
@@ -131,7 +131,7 @@ private:
         return pts[line[seq[k]].nodes.back()];
     }
 
-    // From a point to line k; nothing after the last line.
+    /// From a point to line k; nothing after the last line.
     double way_to(Pt from, int k) const {
         if (k < count())
             return dist(from, front(k));
@@ -139,7 +139,7 @@ private:
         return 0.0;
     }
 
-    // the move to line k
+    /// The move to line k.
     double jump(int k) const {
         return way_to(back(k - 1), k);
     }
@@ -163,9 +163,9 @@ private:
         return sum;
     }
 
-    // Makes a detour and improves again; keeps what got shorter. Finds what no single change does.
-    // The detour: two neighbouring runs of lines change places, or a run is cut as a loop on the
-    // way.
+    /// Makes a detour and improves again; keeps what got shorter. Finds what no single change does.
+    /// The detour: two neighbouring runs of lines change places, or a run is cut as a loop on the
+    /// way.
     void shake() {
         if (count() < 2)
             return;
@@ -292,7 +292,7 @@ private:
         l.nodes.push_back(l.nodes[0]);
     }
 
-    // The best start of every closed line between the line before and the one after it.
+    /// The best start of every closed line between the line before and the one after it.
     bool turn_closed() {
         bool any = false;
 
@@ -325,7 +325,7 @@ private:
         return any;
     }
 
-    // The ends of all lines; both ends of a closed line are the same point.
+    /// The ends of all lines; both ends of a closed line are the same point.
     struct Ends {
         std::vector<Pt> at;
         PointTree tree;
@@ -346,7 +346,8 @@ private:
         return {at, PointTree(at)};
     }
 
-    // Calls front_at and back_at with the places of the lines that start or end closer to p than r.
+    /// Calls front_at and back_at with the places of the lines that start or end closer to p than
+    /// r.
     template <class Front, class Back>
     void near(
         const Ends& ends,
@@ -375,8 +376,8 @@ private:
         );
     }
 
-    // Every change that helps puts a new move in the place of a longer one, so the ends closer than
-    // an old move are all there is to look at.
+    /// Every change that helps puts a new move in the place of a longer one, so the ends closer
+    /// than an old move are all there is to look at.
     bool improve() {
         const Ends ends = all_ends();
         place.assign(line.size(), 0);
@@ -401,7 +402,7 @@ private:
         return any;
     }
 
-    // The changes at the move to line k, the best first.
+    /// The changes at the move to line k, the best first.
     std::vector<Change> proposals(int k, const Ends& ends) {
         std::vector<Change> found;
         propose_turns(k, ends, found);
@@ -468,7 +469,7 @@ private:
             found);
     }
 
-    // Runs that start or end with the move to line k, cut the other way round or as a loop.
+    /// Runs that start or end with the move to line k, cut the other way round or as a loop.
     void propose_turns(int k, const Ends& ends, std::vector<Change>& found) {
         const double d = jump(k);
         near(
@@ -507,7 +508,7 @@ private:
         );
     }
 
-    // The run k..hi at another place, as it is or the other way round.
+    /// The run k..hi at another place, as it is or the other way round.
     void propose_moves(
         int k,
         int hi,
@@ -570,7 +571,7 @@ private:
         budget -= hi - lo + 1;
     }
 
-    // Every group still comes after the groups inside it.
+    /// Every group still comes after the groups inside it.
     bool allowed(const std::vector<int>& order) {
         if (!nested)
             return true;
@@ -666,8 +667,8 @@ private:
         bool turned; // the loop is cut the other way round
     };
 
-    // Takes the lines lo..hi out as a loop and cuts them on the way past a node that they share
-    // with another line, where the line bends least.
+    /// Takes the lines lo..hi out as a loop and cuts them on the way past a node that they share
+    /// with another line, where the line bends least.
     bool splice(int lo, int hi) {
         for (int k = lo; k <= hi; k++) {
             const OrderLine& l = line[seq[k]];
@@ -724,7 +725,7 @@ private:
         return 0.0;
     }
 
-    // Where line k meets the seen loop with the least bends.
+    /// Where line k meets the seen loop with the least bends.
     Spot best_spot(int k) const {
         const std::vector<int>& nodes = line[seq[k]].nodes;
         Spot best{std::numeric_limits<double>::infinity(),
@@ -768,7 +769,8 @@ private:
         return best;
     }
 
-    // Line k up to its node i, the loop from node j of line q on, and line k from there to its end.
+    /// Line k up to its node i, the loop from node j of line q on, and line k from there to its
+    /// end.
     bool splice_at(int lo, int hi, const Spot& spot) {
         std::vector<int> around; // the loop without line q
 
@@ -823,7 +825,7 @@ private:
         return true;
     }
 
-    // Line t goes on with line l from node j on, and l with what t had from node i on.
+    /// Line t goes on with line l from node j on, and l with what t had from node i on.
     void trade_ends(
         int t,
         int i,

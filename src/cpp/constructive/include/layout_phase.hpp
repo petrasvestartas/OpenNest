@@ -21,8 +21,8 @@ public:
     std::atomic<int> large_requested{0};
     std::atomic<int> large_placed{0};
 
-    // `go_on`: the layout is one the caller gave (Problem::start). Then the searches take other
-    // random numbers than those that found it.
+    /// `go_on`: the layout is one the caller gave (Problem::start). Then the searches take other
+    /// random numbers than those that found it.
     LayoutPhase(
         const Job& job,
         SolveClock& clock,
@@ -116,7 +116,7 @@ private:
         findings.end();
     }
 
-    // The large parts alone, within their share of the time or of the moves.
+    /// The large parts alone, within their share of the time or of the moves.
     void place_large_parts(LayoutSearch& search, int index) {
         const auto has_time = [&] {
             return !(budget_ > 0) || seconds_since(start_) < budget_ * config_.large_time;

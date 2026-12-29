@@ -7,15 +7,15 @@
 
 namespace on_core::drawing_lines {
 
-// Every line can be passed in two ways: 2 i leaves with its front, 2 i + 1 with its back. A chain
-// is a row of such numbers.
+/// Every line can be passed in two ways: 2 i leaves with its front, 2 i + 1 with its back. A chain
+/// is a row of such numbers.
 class ChainTracer {
 public:
     std::vector<std::vector<int>> closed;
     std::vector<std::vector<int>> open;
     std::vector<Pt> branches; // where more than two lines meet
 
-    // `node`: per end of a line (2 i its front, 2 i + 1 its back) the place at which it lies.
+    /// `node`: per end of a line (2 i its front, 2 i + 1 its back) the place at which it lies.
     ChainTracer(const std::vector<std::vector<Pt>>& lines_, const std::vector<int>& node_)
         : lines(lines_),
           node(node_),
@@ -40,7 +40,7 @@ public:
     }
 
 private:
-    // Lines that end nowhere, again and again: they are part of no closed chain.
+    /// Lines that end nowhere, again and again: they are part of no closed chain.
     void find_hanging() {
         const auto single = [&](int place) {
             const std::vector<int>& here = ends[place];
@@ -84,8 +84,8 @@ private:
         return std::atan2(p[1].y - p[0].y, p[1].x - p[0].x);
     }
 
-    // How a walk goes on at every place: arriving against e with the next one clockwise, so the
-    // area lies on its left.
+    /// How a walk goes on at every place: arriving against e with the next one clockwise, so the
+    /// area lies on its left.
     void find_next() {
         for (const auto& [place, here] : ends) {
             std::vector<std::pair<double, int>> around;
@@ -110,8 +110,8 @@ private:
             group.join(e, e + 1);
     }
 
-    // Walks around every area. Of every group the walk with the least area, below 0, is the one
-    // around it: its first line.
+    /// Walks around every area. Of every group the walk with the least area, below 0, is the one
+    /// around it: its first line.
     std::vector<int> outer_borders() {
         std::map<int, std::pair<double, int>> outer;
 
@@ -158,7 +158,7 @@ private:
         } while (k != first);
     }
 
-    // Back at a place it has been at: a loop of its own.
+    /// Back at a place it has been at: a loop of its own.
     void close_loop(std::vector<int>& walk, int place) {
         const auto start = std::find_if(walk.begin(), walk.end(), [&](int e) {
             return node[e] == place;
@@ -175,7 +175,7 @@ private:
         walk.erase(start, walk.end());
     }
 
-    // The other lines, joined where exactly two of them meet.
+    /// The other lines, joined where exactly two of them meet.
     void join_rest() {
         std::map<int, std::vector<int>> rest;
 

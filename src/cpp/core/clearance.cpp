@@ -50,8 +50,8 @@ double signed_area(const std::vector<Vec>& p) {
     return 0.5 * a;
 }
 
-// Offset of a counter-clockwise ring by d (negative: inward) before crossings are resolved. An arc
-// is replaced by edges that touch it, at most `excess` outside.
+/// Offset of a counter-clockwise ring by d (negative: inward) before crossings are resolved. An arc
+/// is replaced by edges that touch it, at most `excess` outside.
 std::vector<Vec> raw_offset(const std::vector<Vec>& p, double d, double excess) {
     const size_t n = p.size();
     const double r = std::fabs(d);
@@ -92,11 +92,11 @@ std::vector<Vec> raw_offset(const std::vector<Vec>& p, double d, double excess) 
     return out;
 }
 
-// Reduces the vertices of an outline that may only grow. Two moves, cheap ones first:
-//   fill      a vertex of an inner corner goes, when it lies at most the allowance below the line
-//             between its neighbours
-//   collapse  an edge between two outer corners goes: the edges beside it are extended until they
-//             meet
+/// Reduces the vertices of an outline that may only grow. Two moves, cheap ones first:
+///   fill      a vertex of an inner corner goes, when it lies at most the allowance below the line
+///             between its neighbours
+///   collapse  an edge between two outer corners goes: the edges beside it are extended until they
+///             meet
 class Reducer {
 public:
     Reducer(
@@ -149,7 +149,7 @@ public:
     }
 
 private:
-    // How far a point lies outside the exact offset
+    /// How far a point lies outside the exact offset.
     double beyond(Vec q) {
         double edge;
         return std::max(0.0, part_.distance(q.x, q.y, edge) - distance_);
@@ -226,7 +226,7 @@ private:
         return true;
     }
 
-    // No edge crosses the new one from u to v, apart from those that end at its neighbours.
+    /// No edge crosses the new one from u to v, apart from those that end at its neighbours.
     bool clear(
         Vec u,
         Vec v,
@@ -280,7 +280,7 @@ private:
     std::vector<double> over_;
 };
 
-// The ring around `centre` with its solid side on the left: a hole runs clockwise.
+/// The ring around `centre` with its solid side on the left: a hole runs clockwise.
 std::vector<Vec> solid_left(
     RingView r,
     Vec centre,
@@ -346,7 +346,7 @@ std::vector<double> reduce_ring(RingView r, double allowance, bool hole) {
 
 namespace {
 
-// Around its centre, without points on top of each other.
+/// Around its centre, without points on top of each other.
 std::vector<Vec> clean_ring(RingView r, const Vec& centre, double step) {
     std::vector<Vec> ring;
 
@@ -364,7 +364,7 @@ std::vector<Vec> clean_ring(RingView r, const Vec& centre, double step) {
     return ring;
 }
 
-// The largest loop of the exact offset, for a ring that runs to the left. Empty when none is left.
+/// The largest loop of the exact offset, for a ring that runs to the left. Empty when none is left.
 std::vector<Vec> grown(
     const std::vector<Vec>& ring,
     double reach,

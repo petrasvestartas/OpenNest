@@ -45,8 +45,8 @@ struct GroupSearchSettings {
     // > 0: the end by the clock, when that comes first; only then the computer decides about the
     // layout
     double seconds = 0;
-    bool only_fewer =
-        false; // no search at the fewest sheets by area, where only the rest could get larger
+    /// No search at the fewest sheets by area, where only the rest could get larger.
+    bool only_fewer = false;
     // so many there are, when copies wait and some are empty; 0 = only those that hold something
     int sheets = 0;
     int seed = 1;
@@ -54,23 +54,27 @@ struct GroupSearchSettings {
     std::function<bool()> stopped;
 };
 
-// A sheet is filled part by part: every part lies with an edge against the edge of the sheet or of
-// a part placed before, so its angle comes from its neighbour.
-//
-// Looks for the same parts on fewer sheets. `sheets` are equal and `copies` is a valid layout on
-// them. One sheet fewer is fixed; the parts that find no place wait. One to three sheets, poor ones
-// more often, are emptied and filled again from all that waits, and the layout with the least
-// waiting area is followed. When nothing waits, one more sheet goes.
-// Copies without a sheet (sheet < 0) wait from the start; then no sheet goes before all of them
-// have a place, and they
-// may go to empty sheets.
-// Where the parts fill the fewest sheets without a gap, full_sheets comes first.
-// The search ends by its work, earlier when nothing improves for long. At the fewest sheets by area
-// a tenth of the work is left. When no further sheet can be saved, the parts that waited last go on
-// one narrow strip of the last sheet.
-// `copies` changes only when fewer are left out, sheets are saved or the rest of the last sheet
-// gets larger. Nothing happens when copies are mirrored. Meant for sheets of about a dozen parts at
-// most, or 30 without waste.
+/// A sheet is filled part by part: every part lies with an edge against the edge of the sheet or of
+/// a part placed before, so its angle comes from its neighbour.
+///
+/// Looks for the same parts on fewer sheets. `sheets` are equal and `copies` is a valid layout on
+/// them. One sheet fewer is fixed; the parts that find no place wait. One to three sheets, poor
+/// ones
+/// more often, are emptied and filled again from all that waits, and the layout with the least
+/// waiting area is followed. When nothing waits, one more sheet goes.
+/// Copies without a sheet (sheet < 0) wait from the start; then no sheet goes before all of them
+/// have a place, and they
+/// may go to empty sheets.
+/// Where the parts fill the fewest sheets without a gap, full_sheets comes first.
+/// The search ends by its work, earlier when nothing improves for long. At the fewest sheets by
+/// area
+/// a tenth of the work is left. When no further sheet can be saved, the parts that waited last go
+/// on
+/// one narrow strip of the last sheet.
+/// `copies` changes only when fewer are left out, sheets are saved or the rest of the last sheet
+/// gets larger. Nothing happens when copies are mirrored. Meant for sheets of about a dozen parts
+/// at
+/// most, or 30 without waste.
 struct GroupSearchReport {
     int before = 0; // sheets; copies left out
     int after = 0;

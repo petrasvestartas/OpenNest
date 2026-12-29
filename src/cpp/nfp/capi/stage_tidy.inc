@@ -11,8 +11,8 @@ using namespace nest;
 
 namespace {
 
-// The finish on the layout in the output arrays. seconds > 0: it ends after that time. Returns the
-// copies placed.
+/// The finish on the layout in the output arrays. seconds > 0: it ends after that time. Returns the
+/// copies placed.
 int tidyOutputs(
     const Job& job,
     const NfpParams* params,
@@ -159,7 +159,7 @@ int tidyOutputs(
 
 } // namespace
 
-// The search without the finish, then the finish on its layout.
+/// The search without the finish, then the finish on its layout.
 int tidySolve(
     const Job& job,
     const NfpParams* params,

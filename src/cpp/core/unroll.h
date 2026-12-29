@@ -15,13 +15,13 @@ using Point2a = std::array<double, 2>;
 struct UnrollFace {
     bool planar = false; // true: no surface, the loops are points in space on one plane
     NurbsSurface surface;
-    std::vector<std::vector<Point3a>>
-        loops; // curved: (u, v, unused) in the parameter plane, a straight line between
-               // two points; planar: x, y, z. Outer loop first, then holes, not closed
+    /// curved: (u, v, unused) in the parameter plane, a straight line between two points; planar:
+    /// x, y, z. Outer loop first, then holes, not closed.
+    std::vector<std::vector<Point3a>> loops;
 };
 
-// The same edge in two faces: `count` points of a loop from point `first` on, in the order of the
-// loop and around its end. The direction is found from the points in space.
+/// The same edge in two faces: `count` points of a loop from point `first` on, in the order of the
+/// loop and around its end. The direction is found from the points in space.
 struct UnrollJoint {
     int face_a;
     int loop_a;
@@ -33,23 +33,23 @@ struct UnrollJoint {
     int count_b;
 };
 
-// Something drawn on a face that goes along: a polyline, or one point (a mark, the place of a
-// label).
+/// Something drawn on a face that goes along: a polyline, or one point (a mark, the place of a
+/// label).
 struct UnrollCarried {
     int face = -1;
     std::vector<Point3a> points; // in space, on or near the face
 };
 
 struct UnrollSettings {
-    double tolerance =
-        0; // length the flat outlines may be off. 0 = a hundred-thousandth of the size of the model
+    /// Length the flat outlines may be off. 0 = a hundred-thousandth of the size of the model.
+    double tolerance = 0;
     double join_tolerance = 0; // two flat edges this close are one crease. 0 = 10 x tolerance
-    double curvature_limit =
-        0; // a face with a larger total curvature (radians) is refused, if two ways across it also
+    /// A face with a larger total curvature (radians) is refused, if two ways across it also.
+    double curvature_limit = 0;
     // disagree in the flat pattern by more than the tolerance and a ten-thousandth of its size. 0 =
     // 0.001
-    double gap =
-        -1; // distance between the parts in their row. Below 0 = a twentieth of the largest part
+    /// Distance between the parts in their row. Below 0 = a twentieth of the largest part.
+    double gap = -1;
     bool separate = false; // every face alone, joints are not used
     int rulings = 0;       // straight lines of the surface drawn on every curved face
 };
@@ -97,8 +97,8 @@ struct Unrolled {
     std::vector<UnrollPart> parts;
     std::vector<UnrollFaceReport> faces;
     std::vector<std::vector<Point2a>> carried_all; // per carried item one place per point
-    std::vector<std::vector<Point2a>>
-        carried; // one per carried item; empty when its face is not unrolled
+    /// One per carried item; empty when its face is not unrolled.
+    std::vector<std::vector<Point2a>> carried;
 };
 
 Unrolled unroll(

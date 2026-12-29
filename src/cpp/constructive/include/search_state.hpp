@@ -19,8 +19,8 @@ struct Score {
     double envelope_perimeter = 0;
 };
 
-// Deliberate reconstruction choices, not recovered commercial numeric weights:
-// completeness/count first, then covered area, stock count and reusable remnant.
+/// Deliberate reconstruction choices, not recovered commercial numeric weights: completeness/count
+/// first, then covered area, stock count and reusable remnant.
 inline bool better(const Score& a, const Score& b, bool area_first = false) {
     if (a.complete != b.complete)
         return a.complete;
@@ -52,8 +52,8 @@ inline bool better(const Score& a, const Score& b, bool area_first = false) {
 struct State {
     std::vector<Placement> placed;
     std::vector<int> used; // copies placed, per part
-    std::vector<char>
-        blocked; // per part: no position found on the sheet being filled (monotone as it fills)
+    /// Per part: no position found on the sheet being filled (monotone as it fills).
+    std::vector<char> blocked;
     double completion = -1; // area on the sheet after a greedy completion of this state
 };
 
@@ -66,7 +66,7 @@ inline int sheets_of(const std::vector<Placement>& placed) {
     return sheets;
 }
 
-// The same places, whatever the copy numbers and the order in which the parts were placed.
+/// The same places, whatever the copy numbers and the order in which the parts were placed.
 inline bool same_layout(const State& a, const State& b) {
     if (a.placed.size() != b.placed.size())
         return false;

@@ -51,9 +51,9 @@ struct Neighbours {
         int detail; // index into `details`, -1: the part was not near it yet
     };
 
-    // What the tests need of an obstacle alone, copied into flat arrays. Kept from part to part
-    // while the obstacle stays where it is: its shape is never changed, a moved part gets a new
-    // one.
+    /// What the tests need of an obstacle alone, copied into flat arrays. Kept from part to part
+    /// while the obstacle stays where it is: its shape is never changed, a moved part gets a new
+    /// one.
     struct Outline {
         std::shared_ptr<const Polygon> shape;
         f32 margin = 0.0f; // the edge_margin in the arrays
@@ -74,21 +74,22 @@ struct Neighbours {
         std::vector<f32> gy_max;
     };
 
-    // What they need of the obstacle and the part together, made when the part first comes near it.
+    /// What they need of the obstacle and the part together, made when the part first comes near
+    /// it.
     struct Detail {
         const Outline* outline = nullptr;
         bool has_circles = false;
         f32 term0[N_CIRCLES * N_CIRCLES]; // see lower_bound
         f32 term2[N_CIRCLES * N_CIRCLES];
-        f32 sure_d2
-            [N_CIRCLES * N_CIRCLES]; // two circles certainly overlap below this squared distance
+        /// Two circles certainly overlap below this squared distance.
+        f32 sure_d2 [N_CIRCLES * N_CIRCLES];
         f32 epsilon = 0.0f; // weighted loss = sqrt(sum over circles * pi + epsilon^2) * scale
         f32 scale = 0.0f;
         f32 far_circles = 0.0f; // sum of the smaller radius over all other circle pairs
     };
 
-    // The edges of the part in the pose that is asked for, in the order in which they are tried, a
-    // multiple of four.
+    /// The edges of the part in the pose that is asked for, in the order in which they are tried, a
+    /// multiple of four.
     struct PartEdges {
         bool ready = false;
         std::vector<f32> x0;
@@ -119,8 +120,8 @@ struct Neighbours {
     std::vector<Outline> outlines; // by the slot of the obstacle key
     std::vector<Near> near;
     PartEdges part_edges;
-    ObstacleKey last_cut =
-        NULL_KEY; // the obstacle that decided the last pose given up: asked first
+    /// The obstacle that decided the last pose given up: asked first.
+    ObstacleKey last_cut = NULL_KEY;
 
     void begin(
         const Layout& l,
@@ -194,8 +195,8 @@ struct Neighbours {
         return true;
     }
 
-    // Sum of the smaller radius over all pairs of circles except those of the N_CIRCLES largest on
-    // both sides.
+    /// Sum of the smaller radius over all pairs of circles except those of the N_CIRCLES largest on
+    /// both sides.
     static f32 sum_far_circles(const std::vector<Circle>& a, const std::vector<Circle>& b) {
         std::array<f32, 131> rb{}; // zeros behind the last circle add nothing
         const usize n = std::min<usize>(b.size(), 128);
@@ -323,12 +324,13 @@ struct Neighbours {
         return o;
     }
 
-    // Lower bound of the weighted loss if the two collide, summed over pairs of circles.
-    //   * Largest circles: the depth R - d is at least (R^2 - d^2) / 2R, which needs no root and no
-    //     division per pair.
-    //   * All others: at least epsilon^2 / (2 epsilon + d) times the smaller radius, with d = the
-    //     diagonal of both boxes.
-    // `certain`: two of the largest circles overlap by more than any rounding.
+    /// Lower bound of the weighted loss if the two collide, summed over pairs of circles.
+    ///   * Largest circles: the depth R - d is at least (R^2 - d^2) / 2R, which needs no root and
+    ///   no
+    ///     division per pair.
+    ///   * All others: at least epsilon^2 / (2 epsilon + d) times the smaller radius, with d = the
+    ///     diagonal of both boxes.
+    /// `certain`: two of the largest circles overlap by more than any rounding.
     f32 lower_bound(
         const Detail& o,
         const Circles& p,
@@ -387,8 +389,8 @@ struct Neighbours {
         part_edges.ready = true;
     }
 
-    // One edge of the part against the outline of an obstacle. Certain: it crosses an edge there
-    // with both ends beyond the margin. None: it is apart from every edge by more than the margin.
+    /// One edge of the part against the outline of an obstacle. Certain: it crosses an edge there
+    /// with both ends beyond the margin. None: it is apart from every edge by more than the margin.
     Contact edge_crosses(const Outline& o, const Edge& e) const {
         const F4 zero = F4::of(0.0f);
         const F4 sx = F4::of(e.start.x);
@@ -444,8 +446,8 @@ struct Neighbours {
         return Contact::None;
     }
 
-    // Do the outlines cross? `reach` is the box of the obstacle: edges of the part beside it are
-    // left out, four at a time.
+    /// Do the outlines cross? `reach` is the box of the obstacle: edges of the part beside it are
+    /// left out, four at a time.
     Contact outlines_cross(const Outline& o, const Rect& reach) const {
         const F4 x_min = F4::of(reach.x_min);
         const F4 x_max = F4::of(reach.x_max);
@@ -478,7 +480,7 @@ struct Neighbours {
         return found;
     }
 
-    // Part against the container: Certain when it stands out over a side but not completely.
+    /// Part against the container: Certain when it stands out over a side but not completely.
     Contact container_contact(const Rect& p) const {
         if (!outer_is_rect)
             return Contact::Unsure;
@@ -517,15 +519,15 @@ struct Neighbours {
         }
     }
 
-    // The sum of the losses while a position is judged. `open`: lower bounds of the certain
-    // collisions whose loss is not known yet.
+    /// The sum of the losses while a position is judged. `open`: lower bounds of the certain
+    /// collisions whose loss is not known yet.
     struct Sum {
         const f32 bound;
         f32 known = 0.0f;
         f32 open = 0.0f;
     };
 
-    // Adds a certain collision. True when the position is worse than the bound with it.
+    /// Adds a certain collision. True when the position is worse than the bound with it.
     bool too_bad_with(const Near& q, Sum& sum) {
         sum.open += q.at_least;
 
@@ -538,7 +540,8 @@ struct Neighbours {
         return true;
     }
 
-    // The collisions that the circles within the shapes prove. True when they are already too many.
+    /// The collisions that the circles within the shapes prove. True when they are already too
+    /// many.
     bool circles_too_bad(const Polygon& part, Sum& sum) {
         Circles c;
         const bool circles = g_area_loss && take_circles(part, c);
@@ -571,7 +574,7 @@ struct Neighbours {
         return false;
     }
 
-    // Outline against outline, then one inside the other.
+    /// Outline against outline, then one inside the other.
     Contact exact_contact(
         const Polygon& part, const std::vector<usize>& edge_order, const Obst& o
     ) {
@@ -591,7 +594,7 @@ struct Neighbours {
         return contact;
     }
 
-    // The exact losses, one after the other. True when they get larger than the bound.
+    /// The exact losses, one after the other. True when they get larger than the bound.
     template <class LossOf>
     bool losses_too_bad(LossOf& loss_of, Sum& sum, usize& n_collisions) {
         for (const Near& q : near) {
@@ -620,8 +623,8 @@ struct Neighbours {
         return false;
     }
 
-    // `loss_of(okey, entity, too_much)` returns the weighted loss against one obstacle, as in the
-    // full evaluation.
+    /// `loss_of(okey, entity, too_much)` returns the weighted loss against one obstacle, as in the
+    /// full evaluation.
     template <class LossOf>
     Answer evaluate(
         const Polygon& part,

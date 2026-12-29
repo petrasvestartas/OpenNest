@@ -4,9 +4,9 @@
 #include <vector>
 
 namespace constructive::detail {
-// Input is already bounds-filtered and retains the authoritative allowed set.
-// Front min(limit,size) entries are evenly spaced strata; the tail is a complete
-// fallback, without duplicates. Restart rotation eventually visits every offset.
+/// Input is already bounds-filtered and retains the authoritative allowed set. Front
+/// min(limit,size) entries are evenly spaced strata; the tail is a complete fallback, without
+/// duplicates. Restart rotation eventually visits every offset.
 inline std::vector<int> variant_order(
     const std::vector<int>& fitting,
     int limit,

@@ -18,7 +18,7 @@ struct MeshFile {
     std::vector<MeshObject> objects; // none is empty
 };
 
-// Both throw std::runtime_error for a file that is damaged.
+/// Both throw std::runtime_error for a file that is damaged.
 MeshFile read_obj(const std::string& text); // objects are "o", or "g" in a file without "o"
 MeshFile read_ply(
     const std::string& text

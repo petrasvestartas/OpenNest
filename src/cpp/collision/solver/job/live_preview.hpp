@@ -12,7 +12,7 @@ inline std::atomic<double> g_unit_times{1.0};
 inline std::vector<int> g_poll_orig_index;
 inline std::vector<Point> g_poll_craw;
 
-// Opens the preview for as long as it exists.
+/// Opens the preview for as long as it exists.
 class LivePreview {
 public:
     explicit LivePreview(const PreparedParts& prepared) {
@@ -35,7 +35,7 @@ public:
     LivePreview& operator=(const LivePreview&) = delete;
 };
 
-// Writes one part of the preview. False when `out` has no entry for it.
+/// Writes one part of the preview. False when `out` has no entry for it.
 inline bool write_live(
     usize part,
     const RigidTransform& placed,
@@ -69,8 +69,8 @@ inline bool write_live(
     return true;
 }
 
-// The finished sheets as they stand, and the strip that is being searched, cut into sheets. Returns
-// the placed parts.
+/// The finished sheets as they stand, and the strip that is being searched, cut into sheets.
+/// Returns the placed parts.
 inline int poll_layout(int part_count, const NestOutput& out) {
     clear_poses(part_count, out);
     std::lock_guard<std::mutex> lock(g_live.mtx);

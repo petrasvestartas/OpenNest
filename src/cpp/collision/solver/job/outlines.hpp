@@ -6,7 +6,7 @@
 
 namespace nest_physics {
 
-// Without repeated points and without the closing one: Polygon::create refuses them.
+/// Without repeated points and without the closing one: Polygon::create refuses them.
 inline std::vector<Point> clean_ring(std::vector<Point> pts) {
     if (pts.size() >= 2 && pts.front() == pts.back())
         pts.pop_back();
@@ -23,7 +23,8 @@ inline std::vector<Point> clean_ring(std::vector<Point> pts) {
     return clean;
 }
 
-// Adds the ring as a polygon. False when it has no area or crosses itself: such a hole is left out.
+/// Adds the ring as a polygon. False when it has no area or crosses itself: such a hole is left
+/// out.
 inline bool add_polygon(std::vector<Polygon>& polygons, std::vector<Point> ring) {
     ring = clean_ring(std::move(ring));
 
@@ -38,7 +39,7 @@ inline bool add_polygon(std::vector<Polygon>& polygons, std::vector<Point> ring)
     }
 }
 
-// Exact identity of a part's input: its rotation setting and the bit pattern of every coordinate.
+/// Exact identity of a part's input: its rotation setting and the bit pattern of every coordinate.
 inline std::vector<uint32_t> outline_bits(const std::vector<Point>& pts, int rotation_count) {
     std::vector<uint32_t> key;
     key.reserve(1 + 2 * pts.size());
@@ -56,7 +57,7 @@ inline std::vector<uint32_t> outline_bits(const std::vector<Point>& pts, int rot
     return key;
 }
 
-// The next `nverts` points, from point number `cursor` on.
+/// The next `nverts` points, from point number `cursor` on.
 inline std::vector<Point> read_poly(const double* xy, int nverts, int& cursor) {
     std::vector<Point> pts;
     pts.reserve((usize)nverts);

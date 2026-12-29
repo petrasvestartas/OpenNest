@@ -5,15 +5,15 @@
 
 namespace constructive::detail {
 
-// Which parts share a sheet, by what is known of every set of them: that it fits, that it is given
-// up after failed tests, or nothing yet. A set is a mask over the items; copies of one part are
-// interchangeable, so all is kept under the set that uses the first copies (canonical).
+/// Which parts share a sheet, by what is known of every set of them: that it fits, that it is given
+/// up after failed tests, or nothing yet. A set is a mask over the items; copies of one part are
+/// interchangeable, so all is kept under the set that uses the first copies (canonical).
 class SetPlan {
 public:
     using Set = std::uint32_t;
 
-    // items: numbers of parts, largest first. areas: of all parts, in sheets. by_area: a plan is
-    // worth its area, or else its number of parts first (as the objective has it).
+    /// items: numbers of parts, largest first. areas: of all parts, in sheets. by_area: a plan is
+    /// worth its area, or else its number of parts first (as the objective has it).
     SetPlan(
         const std::vector<int>& items,
         const std::vector<double>& areas,
@@ -95,7 +95,7 @@ public:
         return full_;
     }
 
-    // The set of these parts, by the copies that `used` (a number per part) has not counted yet.
+    /// The set of these parts, by the copies that `used` (a number per part) has not counted yet.
     Set take(const std::vector<int>& parts, std::vector<std::size_t>& used) const {
         Set m = 0;
 
@@ -106,7 +106,7 @@ public:
         return m;
     }
 
-    // Every set with one item less, canonical, with the part that is missing.
+    /// Every set with one item less, canonical, with the part that is missing.
     template <class Visit>
     void without_one(Set c, const Visit& visit) const {
         for (std::size_t i = 0; i < items_.size(); ++i)
@@ -118,7 +118,7 @@ public:
         state_[c] = FITS;
     }
 
-    // One more failed test, also of every set that contains this one.
+    /// One more failed test, also of every set that contains this one.
     void failed(Set c) {
         const int failures = failures_[c] + 1;
 
@@ -134,7 +134,7 @@ public:
         }
     }
 
-    // The set of the plan that is least likely to fit, 0 when all are known to.
+    /// The set of the plan that is least likely to fit, 0 when all are known to.
     Set doubtful(const std::vector<Set>& groups) const {
         Set out = 0;
         double most = -1;
@@ -156,9 +156,9 @@ public:
         return out;
     }
 
-    // From the bottom up: a set is tested when every set with one part less inside it is known to
-    // fit. Until then the test goes to such a smaller set: it is cheaper, its failure takes more
-    // sets down, and its layout is where the test of the larger set starts.
+    /// From the bottom up: a set is tested when every set with one part less inside it is known to
+    /// fit. Until then the test goes to such a smaller set: it is cheaper, its failure takes more
+    /// sets down, and its layout is where the test of the larger set starts.
     Set next_test(Set target) const {
         for (bool smaller = true; smaller && (target & (target - 1));) {
             smaller = false;
@@ -175,8 +175,8 @@ public:
         return target;
     }
 
-    // The best split into sets that fit, one a sheet; open: sets that are neither known to fit nor
-    // given up count too. Returns its gain.
+    /// The best split into sets that fit, one a sheet; open: sets that are neither known to fit nor
+    /// given up count too. Returns its gain.
     double best_split(bool open, std::vector<Set>& groups) {
         std::fill(cells_.begin(), cells_.end(), Cell{});
         cell(0, 0).set = true;
@@ -270,8 +270,8 @@ private:
         return c;
     }
 
-    // Of a set that is not known to fit: one for the test it needs, and a term that grows steeply
-    // with the share of the sheet its parts cover (large parts alone seldom fill a sheet).
+    /// Of a set that is not known to fit: one for the test it needs, and a term that grows steeply
+    /// with the share of the sheet its parts cover (large parts alone seldom fill a sheet).
     double doubt_of(Set m) const {
         const double f = area_[m] / 0.7;
         return 1 + f * f * f * f * f * f;
@@ -290,7 +290,7 @@ private:
                (gain > than.gain - 1e-9 && doubt < than.doubt - 1e-12);
     }
 
-    // The first undecided item waits, or goes on a sheet with some of those after it.
+    /// The first undecided item waits, or goes on a sheet with some of those after it.
     void extend(std::size_t k, Set decided, bool open) {
         const Cell here = cell(k, decided);
         const int item = lowest(~decided);

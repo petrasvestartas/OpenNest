@@ -14,7 +14,7 @@
 
 namespace nest_physics {
 
-// Circle/Rect vs the four child quadrants — exact per-quadrant test.
+/// Circle/Rect vs the four child quadrants — exact per-quadrant test.
 template <class T>
 inline std::array<bool, 4> collides_with_quadrants(
     const T& e, const Rect&, const std::array<Rect, 4>& qs
@@ -25,8 +25,8 @@ inline std::array<bool, 4> collides_with_quadrants(
         collides(e, qs[3])};
 }
 
-// A circle against the four quadrants. Two of them share each side, so every distance is computed
-// once. Same operations in the same order as four single tests, so the same bits.
+/// A circle against the four quadrants. Two of them share each side, so every distance is computed
+/// once. Same operations in the same order as four single tests, so the same bits.
 inline std::array<bool, 4> collides_with_quadrants(
     const Circle& c, const Rect&, const std::array<Rect, 4>& qs
 ) {
@@ -48,8 +48,8 @@ inline std::array<bool, 4> collides_with_quadrants(
         xr2 + yb2 <= r2};
 }
 
-// Edge vs four quadrants — faithful port of qt_traits.rs Edge::collides_with_quadrants. May name a
-// quadrant too many, never one too few.
+/// Edge vs four quadrants — faithful port of qt_traits.rs Edge::collides_with_quadrants. May name a
+/// quadrant too many, never one too few.
 enum class CollisionHalf {
     FirstHalf,
     Halfway,
@@ -423,8 +423,8 @@ private:
         return h;
     }
 
-    // Presence in a quadrant that no edge meets: that of a neighbour without edges, else the middle
-    // of the quadrant decides.
+    /// Presence in a quadrant that no edge meets: that of a neighbour without edges, else the
+    /// middle of the quadrant decides.
     QuadtreePresence without_edges(
         int i,
         const Rect& quadrant,
@@ -488,7 +488,7 @@ struct QuadtreeObstacleVec {
         obstacles.insert(pos, std::move(obs));
     }
 
-    // True when the obstacle was in this node.
+    /// True when the obstacle was in this node.
     bool remove(ObstacleKey okey) {
         for (usize i = 0; i < obstacles.size(); ++i) {
             if (obstacles[i].okey == okey) {

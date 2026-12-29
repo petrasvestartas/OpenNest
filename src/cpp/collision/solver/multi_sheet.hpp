@@ -117,8 +117,8 @@ struct MsParams {
     usize kick_swaps = 3;
     // squeeze: probability of emptying and re-packing two sheets after a failed cut (0 = off)
     f32 repack = 0.0f;
-    f32 load =
-        0.0f; // squeeze: probability of a load move between sheets after a failed cut (0 = off)
+    /// squeeze: probability of a load move between sheets after a failed cut (0 = off).
+    f32 load = 0.0f;
     // seeded runs search on outlines drawn in by this many float steps of the strip (0 = off)
     f32 inset = 1.5f;
     f32 areaw = 0.0f; // > 0: area-aware separation (see MsChain::area_bias); 0 = off
@@ -188,8 +188,8 @@ inline MsParams ms_params_from_env() {
     return p;
 }
 
-// Column c as a rectangle (strip coordinates); parts sampled "in column c" lie wholly inside it.
-// `w` = the column's current usable width (the sheet width, or wider while squeezing).
+/// Column c as a rectangle (strip coordinates); parts sampled "in column c" lie wholly inside it.
+/// `w` = the column's current usable width (the sheet width, or wider while squeezing).
 inline Rect ms_column_rect(const ColumnGeom& cg, int c, f32 w) {
     const f32 x0 = (f32)((double)c * cg.P);
     return Rect(
@@ -199,8 +199,8 @@ inline Rect ms_column_rect(const ColumnGeom& cg, int c, f32 w) {
     );
 }
 
-// make_column_geom with an explicit gap (fraction of W) between the columns: the squeeze strategy
-// needs room for columns wider than the sheet. Same exactness rules for P and guard.
+/// make_column_geom with an explicit gap (fraction of W) between the columns: the squeeze strategy
+/// needs room for columns wider than the sheet. Same exactness rules for P and guard.
 inline ColumnGeom ms_column_geom(
     f32 W,
     f32 H,
@@ -231,12 +231,13 @@ inline ColumnGeom ms_column_geom(
     return cg;
 }
 
-// Stratified placement search for the placed part `pk` (weighted-overlap evaluator).
-//   mode 0  separation: current pose + n_focus around it + n_own in its column + n_other in every
-//           other
-//   mode 1  forced move: mult * n_other in every column, current pose not offered
-//   mode 2  evacuation: mult * n_other in every OTHER column
-// then the usual two coordinate-descent refinements. Returns nullopt when no sample could be drawn.
+/// Stratified placement search for the placed part `pk` (weighted-overlap evaluator).
+///   mode 0  separation: current pose + n_focus around it + n_own in its column + n_other in every
+///           other
+///   mode 1  forced move: mult * n_other in every column, current pose not offered
+///   mode 2  evacuation: mult * n_other in every OTHER column
+/// then the usual two coordinate-descent refinements. Returns nullopt when no sample could be
+/// drawn.
 inline std::optional<std::pair<RigidTransform, SampleEval>> ms_search(
     const Layout& l,
     const OverlapTracker& ct,
@@ -349,7 +350,7 @@ inline std::optional<std::pair<RigidTransform, SampleEval>> ms_search(
 // Written by chain 0, cleared and persisted (checkpoint) by np_nest_multi.
 inline std::vector<f32> g_ms_step_carry;
 
-// Deterministic rendezvous of the chains at round-count boundaries (see file header).
+/// Deterministic rendezvous of the chains at round-count boundaries (see file header).
 struct MsSync {
     std::mutex m;
     std::condition_variable cv;
@@ -369,8 +370,8 @@ struct MsSync {
         cv.notify_all();
     }
 
-    // A chain reached a boundary. Blocks until every running chain reached it; true => stop
-    // searching.
+    /// A chain reached a boundary. Blocks until every running chain reached it; true => stop
+    /// searching.
     bool arrive() {
         std::unique_lock<std::mutex> l(m);
         ++waiting;
@@ -404,12 +405,12 @@ struct MsPartial {
     std::vector<char> keep; // by part_id
 };
 
-// Incumbent poses as they were given: part id -> pose in the strip (as placed) and in its own
-// sheet. A part that still stands exactly at its seeded strip pose is judged and emitted at the
-// ORIGINAL sheet pose, so an untouched incumbent goes out bit for bit as it came in.
+/// Incumbent poses as they were given: part id -> pose in the strip (as placed) and in its own
+/// sheet. A part that still stands exactly at its seeded strip pose is judged and emitted at the
+/// ORIGINAL sheet pose, so an untouched incumbent goes out bit for bit as it came in.
 struct MsSeedInfo {
-    std::vector<std::shared_ptr<Polygon>>
-        exact; // per part: the true collision outline when the search runs on inset ones
+    /// Per part: the true collision outline when the search runs on inset ones.
+    std::vector<std::shared_ptr<Polygon>> exact;
     std::vector<char> has;
     std::vector<RigidTransform> strip;
     std::vector<RigidTransform> local;
@@ -464,7 +465,7 @@ inline f32 ms_boundary_dist(const Polygon& p, const Point& q) {
     return std::sqrt(best);
 }
 
-// Unit normal of the edge that leaves vertex i, or of the next one with a length, to its left.
+/// Unit normal of the edge that leaves vertex i, or of the next one with a length, to its left.
 inline std::pair<double, double> ms_edge_normal(const std::vector<Point>& v, usize i) {
     const usize n = v.size();
 
@@ -482,8 +483,9 @@ inline std::pair<double, double> ms_edge_normal(const std::vector<Point>& v, usi
     return {0.0, 0.0};
 }
 
-// The outline moved inwards by `e` (mitred corners, mitre capped at 4e). For e of a few thousandths
-// of a millimetre only: no clean-up of the self-intersections a real offset would need.
+/// The outline moved inwards by `e` (mitred corners, mitre capped at 4e). For e of a few
+/// thousandths of a millimetre only: no clean-up of the self-intersections a real offset would
+/// need.
 inline std::vector<Point> ms_inset(const std::vector<Point>& v, f32 e) {
     const usize n = v.size();
 
@@ -533,7 +535,7 @@ inline std::vector<Point> ms_inset(const std::vector<Point>& v, f32 e) {
     return out;
 }
 
-// The corners of an overlap region.
+/// The corners of an overlap region.
 struct MsCorners {
     double x = 0.0; // sums
     double y = 0.0;
@@ -546,7 +548,7 @@ struct MsCorners {
     }
 };
 
-// Adds the vertices of A inside B. True at the first one deeper than `tol`.
+/// Adds the vertices of A inside B. True at the first one deeper than `tol`.
 inline bool ms_vertex_deeper(
     const Polygon& A,
     const Polygon& B,
@@ -577,7 +579,7 @@ inline bool ms_boxes_apart(const Rect& a, const Rect& b) {
     return a.x_min > b.x_max || a.x_max < b.x_min || a.y_min > b.y_max || a.y_max < b.y_min;
 }
 
-// Adds the points where the edges of A and B cross.
+/// Adds the points where the edges of A and B cross.
 inline void ms_add_crossings(const Polygon& A, const Polygon& B, MsCorners& corners) {
     const usize na = A.vertices.size();
     const usize nb = B.vertices.size();
@@ -615,11 +617,11 @@ inline void ms_add_crossings(const Polygon& A, const Polygon& B, MsCorners& corn
     }
 }
 
-// Do A and B overlap by more than `tol` in depth? Parts packed to the clearance touch, and float32
-// puts touching outlines a few ten-thousandths of a mm inside each other; that is not a collision.
-// The corners of the overlap region are vertices of one part inside the other and crossings of
-// their edges: the overlap is deep when such a vertex, or the mean of all corners, lies deeper than
-// tol inside both parts.
+/// Do A and B overlap by more than `tol` in depth? Parts packed to the clearance touch, and float32
+/// puts touching outlines a few ten-thousandths of a mm inside each other; that is not a collision.
+/// The corners of the overlap region are vertices of one part inside the other and crossings of
+/// their edges: the overlap is deep when such a vertex, or the mean of all corners, lies deeper
+/// than tol inside both parts.
 inline bool ms_overlap_deeper(const Polygon& A, const Polygon& B, f32 tol) {
     if (ms_boxes_apart(A.bbox, B.bbox) || !brute_overlap(A, B))
         return false;
@@ -653,7 +655,7 @@ inline bool ms_overlap_deeper(const Polygon& A, const Polygon& B, f32 tol) {
            ms_boundary_dist(B, c) > tol;
 }
 
-// A part of the wide strip, seen on its own sheet.
+/// A part of the wide strip, seen on its own sheet.
 struct MsOnSheet {
     usize part = 0;
     f32 area = 0.0f;
@@ -721,7 +723,7 @@ inline void ms_find_overlaps(std::vector<MsOnSheet>& parts, f32 tol) {
         }
 }
 
-// Drops parts that overlap another, the smallest first, until none is left.
+/// Drops parts that overlap another, the smallest first, until none is left.
 inline void ms_drop_overlapping(std::vector<MsOnSheet>& parts) {
     for (;;) {
         MsOnSheet* pick = nullptr;
@@ -745,14 +747,14 @@ inline void ms_drop_overlapping(std::vector<MsOnSheet>& parts) {
     }
 }
 
-// Largest valid subset of an (infeasible) layout, greedily: drop colliders smallest area first.
-// Ranked by kept AREA, then count: by count alone a layout that leaves one big plate out would beat
-// one that leaves two small parts out. Replaces `best` when better; returns whether it did. Every
-// part is judged in the coordinates of its OWN sheet (ms_local_dt), like the final engine check: in
-// the wide strip a coordinate of 30 m has a float32 step of 0.004 mm, enough to make the touching
-// parts of a valid incumbent count as overlapping. Overlaps not deeper than a few float steps are
-// contact. `sheet_keepouts`: the sheets have keep-out zones of their own (then a keep-out loss is
-// trusted as it is).
+/// Largest valid subset of an (infeasible) layout, greedily: drop colliders smallest area first.
+/// Ranked by kept AREA, then count: by count alone a layout that leaves one big plate out would
+/// beat one that leaves two small parts out. Replaces `best` when better; returns whether it did.
+/// Every part is judged in the coordinates of its OWN sheet (ms_local_dt), like the final engine
+/// check: in the wide strip a coordinate of 30 m has a float32 step of 0.004 mm, enough to make the
+/// touching parts of a valid incumbent count as overlapping. Overlaps not deeper than a few float
+/// steps are contact. `sheet_keepouts`: the sheets have keep-out zones of their own (then a
+/// keep-out loss is trusted as it is).
 inline bool ms_valid_subset(
     const StripProblem& prob,
     OverlapTracker& ct,
@@ -846,7 +848,7 @@ struct MsChain {
         return feas_x < std::numeric_limits<f32>::infinity();
     }
 
-    // total excess width of the columns, in sheet widths (0 = all columns at the sheet width)
+    /// Total excess width of the columns, in sheet widths (0 = all columns at the sheet width).
     f32 excess() const {
         return excess_of(walls);
     }
@@ -868,10 +870,10 @@ struct MsChain {
         return true;
     }
 
-    // Install the column widths `nw`. `shift_col` >= 0: the parts of that column right of a random
-    // split line move by its width change first (sparrow's strip shrink, applied to one column).
-    // The keep-out set changes, so the tracker is rebuilt from scratch (GLS weights restart) and
-    // the pool is dropped.
+    /// Install the column widths `nw`. `shift_col` >= 0: the parts of that column right of a random
+    /// split line move by its width change first (sparrow's strip shrink, applied to one column).
+    /// The keep-out set changes, so the tracker is rebuilt from scratch (GLS weights restart) and
+    /// the pool is dropped.
     void set_walls(std::vector<f32> nw, int shift_col) {
         for (f32& w : nw)
             w = std::min(std::max(w, cg.W), wall_max());
@@ -930,7 +932,7 @@ struct MsChain {
         }
     }
 
-    // One separation round: every colliding part moves to its best stratified sample.
+    /// One separation round: every colliding part moves to its best stratified sample.
     void round() {
         std::vector<PartKey> cand;
         layout().placed_parts.for_each([&](PartKey pk, const PlacedPart&) {
@@ -946,8 +948,8 @@ struct MsChain {
         tick();
     }
 
-    // sparrow Alg. 9 with the stratified round. Leaves the relaxer at the least-loss state; returns
-    // its loss.
+    /// Sparrow Alg. 9 with the stratified round. Leaves the relaxer at the least-loss state;
+    /// returns its loss.
     f32 relax() {
         ++n_relax;
         std::pair<StripSolution, OverlapSnapshot> min_sol{rx->prob.save(), rx->ct.save()};
@@ -996,14 +998,13 @@ struct MsChain {
         return min_loss;
     }
 
-    // Area-aware separation (NP_MS_AREAW > 0). The plain guided local search ends with the
-    // remaining overlap in one or two pairs of the largest plates, and the valid subset then loses
-    // a plate. Two changes:
-    // (1) a colliding pair's weight grows faster the larger its SMALLER part is, so overlap is
-    // pushed towards pairs with a part that is cheap to leave out; (2) every round the area that
-    // the greedy subset rule would drop is estimated from the tracker, and a state that beats the
-    // best estimate so far is offered to the exact subset rule (otherwise only the least-loss
-    // states are).
+    /// Area-aware separation (NP_MS_AREAW > 0). The plain guided local search ends with the
+    /// remaining overlap in one or two pairs of the largest plates, and the valid subset then loses
+    /// a plate. Two changes: (1) a colliding pair's weight grows faster the larger its SMALLER part
+    /// is, so overlap is pushed towards pairs with a part that is cheap to leave out; (2) every
+    /// round the area that the greedy subset rule would drop is estimated from the tracker, and a
+    /// state that beats the best estimate so far is offered to the exact subset rule (otherwise
+    /// only the least-loss states are).
     void area_bias() {
         std::vector<PartKey> pks;
         layout().placed_parts.for_each([&](PartKey pk, const PlacedPart&) {
@@ -1072,7 +1073,7 @@ struct MsChain {
 
     double best_drop_est = std::numeric_limits<double>::infinity();
 
-    // Colliding parts of the current state, heaviest weighted loss first.
+    /// Colliding parts of the current state, heaviest weighted loss first.
     std::vector<PartKey> colliders() {
         std::vector<std::pair<f32, PartKey>> v;
         layout().placed_parts.for_each([&](PartKey pk, const PlacedPart&) {
@@ -1191,7 +1192,7 @@ struct MsChain {
         return column_of(cg, layout().placed_parts[pk].shape->centroid().x, k);
     }
 
-    // The first one to three. The other keys stay valid: only the moved part gets a new one.
+    /// The first one to three. The other keys stay valid: only the moved part gets a new one.
     void relocate_some(const std::vector<PartKey>& keys, int mode) {
         const usize n = 1 + rx->rng.random_range_usize(0, std::min<usize>(3, keys.size()));
 
@@ -1199,7 +1200,7 @@ struct MsChain {
             strong_move(keys[i], mode);
     }
 
-    // A part and its nearest neighbours on the same sheet, the largest first.
+    /// A part and its nearest neighbours on the same sheet, the largest first.
     void reinsert_cluster(PartKey seed) {
         const Rect box = layout().placed_parts[seed].shape->bbox;
         const int column = column_of_part(seed);
@@ -1237,8 +1238,8 @@ struct MsChain {
         );
     }
 
-    // The part trades places with a look-alike (closest diameter and area) on another sheet. Their
-    // new keys, or nothing when there is none.
+    /// The part trades places with a look-alike (closest diameter and area) on another sheet. Their
+    /// new keys, or nothing when there is none.
     std::optional<std::pair<PartKey, PartKey>> trade_places(PartKey p1) {
         const PlacedPart& first = layout().placed_parts[p1];
         const int column = column_of_part(p1);
@@ -1272,7 +1273,7 @@ struct MsChain {
         return std::make_pair(new1, new2);
     }
 
-    // Both settle at the place with the least overlap near where they landed.
+    /// Both settle at the place with the least overlap near where they landed.
     void cross_swap(PartKey p1) {
         const std::optional<std::pair<PartKey, PartKey>> traded = trade_places(p1);
 
@@ -1307,8 +1308,8 @@ struct MsChain {
             rx->relocate_part(pk, place->first);
     }
 
-    // The sheet with the most loss sends some of its colliding parts, the smallest first, to the
-    // others.
+    /// The sheet with the most loss sends some of its colliding parts, the smallest first, to the
+    /// others.
     void evacuate_worst(const std::vector<PartKey>& colliding) {
         std::vector<f32> loss((usize)k, 0.0f);
 
@@ -1328,10 +1329,10 @@ struct MsChain {
         relocate_some(leaving, 2);
     }
 
-    // Feasibility search at the current walls: relax, then restart from the pool of the best
-    // infeasible layouts with a move of the portfolio, until overlap-free (true), `max_relax`
-    // relaxations are spent (0 = no limit) or the chain is halted. `at_sheet`: the walls are at the
-    // sheet width, so the best infeasible layout and the best valid subset are tracked.
+    /// Feasibility search at the current walls: relax, then restart from the pool of the best
+    /// infeasible layouts with a move of the portfolio, until overlap-free (true), `max_relax`
+    /// relaxations are spent (0 = no limit) or the chain is halted. `at_sheet`: the walls are at
+    /// the sheet width, so the best infeasible layout and the best valid subset are tracked.
     bool attempt(usize max_relax, bool at_sheet) {
         f32 base_loss = std::numeric_limits<f32>::infinity();
         int last_move = -1;
@@ -1417,11 +1418,11 @@ struct MsChain {
         std::cerr << "\n";
     }
 
-    // SQUEEZE (strategy 1; sparrow's exploration, applied to the columns of a fixed-k layout). The
-    // start is overlap-free in columns that are as wide as needed (parts without a seed stand in a
-    // widened strip at the end of a column). Then one over-wide column at a time is shrunk by an
-    // adaptive step and the layout is separated over ALL columns, until every column is back at the
-    // sheet width.
+    /// SQUEEZE (strategy 1; sparrow's exploration, applied to the columns of a fixed-k layout). The
+    /// start is overlap-free in columns that are as wide as needed (parts without a seed stand in a
+    /// widened strip at the end of a column). Then one over-wide column at a time is shrunk by an
+    /// adaptive step and the layout is separated over ALL columns, until every column is back at
+    /// the sheet width.
     void run_squeeze() {
         widen_until_free();
 
@@ -1484,7 +1485,7 @@ struct MsChain {
         }
     }
 
-    // How far every column is over the width of the sheet.
+    /// How far every column is over the width of the sheet.
     std::vector<double> excesses(const std::vector<f32>& column_walls) const {
         std::vector<double> over;
 
@@ -1494,7 +1495,7 @@ struct MsChain {
         return over;
     }
 
-    // Cuts one column of an overlap-free layout and separates the parts again, over all columns.
+    /// Cuts one column of an overlap-free layout and separates the parts again, over all columns.
     bool cut_column(
         const StripSolution& sol,
         const std::vector<f32>& column_walls,
@@ -1510,7 +1511,7 @@ struct MsChain {
         return attempt(mp.tries, at_sheet());
     }
 
-    // Shrinks the over-wide columns, drawn by their excess, until all have the width of the sheet.
+    /// Shrinks the over-wide columns, drawn by their excess, until all have the width of the sheet.
     void shrink_columns() {
         const f32 base = mp.step * cg.W;
         f32 least = base;
@@ -1548,14 +1549,14 @@ struct MsChain {
         }
     }
 
-    // Squeeze schedule 1: coarse-to-fine cuts with kicks, after the squeeze of Dunnock (Fornlund,
-    // "Dunnock, an open-source nesting engine for sheet metal", arXiv:2612.29492, 2026), written
-    // from the paper's description and applied to our per-column walls: the first cut of an
-    // over-wide column is cut0 of the sheet width; a failed cut halves it down to cut_min; every
-    // kick_every-th failure is a kick: that column gets `kick` more width, kick_swaps pairs of
-    // look-alike parts trade places across sheets, and the search goes on from that state when it
-    // separates. The best layout seen is kept apart from the working one. (The constants are the
-    // paper's as reported to us second-hand; all are NP_MS_* knobs.)
+    /// Squeeze schedule 1: coarse-to-fine cuts with kicks, after the squeeze of Dunnock (Fornlund,
+    /// "Dunnock, an open-source nesting engine for sheet metal", arXiv:2612.29492, 2026), written
+    /// from the paper's description and applied to our per-column walls: the first cut of an
+    /// over-wide column is cut0 of the sheet width; a failed cut halves it down to cut_min; every
+    /// kick_every-th failure is a kick: that column gets `kick` more width, kick_swaps pairs of
+    /// look-alike parts trade places across sheets, and the search goes on from that state when it
+    /// separates. The best layout seen is kept apart from the working one. (The constants are the
+    /// paper's as reported to us second-hand; all are NP_MS_* knobs.).
     void run_schedule_kick() {
         std::vector<f32> steps((usize)k, mp.cut0 * cg.W);
 
@@ -1576,7 +1577,7 @@ struct MsChain {
             g_ms_step_carry.push_back(step / cg.W);
     }
 
-    // steps: the next cut of every column.
+    /// steps: the next cut of every column.
     void cut_and_kick(std::vector<f32>& steps) {
         StripSolution cur_sol = feas_sol;
         std::vector<f32> cur_walls = feas_walls;
@@ -1622,7 +1623,7 @@ struct MsChain {
         }
     }
 
-    // Now and then a move that a cut does not make.
+    /// Now and then a move that a cut does not make.
     bool move_between_sheets(StripSolution& cur_sol, std::vector<f32>& cur_walls) {
         if (mp.repack > 0.0f && rx->rng.gen_f32() < mp.repack) {
             if (repack_move(cur_sol, cur_walls))
@@ -1635,8 +1636,8 @@ struct MsChain {
         return mp.load > 0.0f && rx->rng.gen_f32() < mp.load && load_move(cur_sol, cur_walls);
     }
 
-    // More width for the column, and pairs of look-alikes trade places. Any part may be the first
-    // of a pair, the layout has no colliders yet.
+    /// More width for the column, and pairs of look-alikes trade places. Any part may be the first
+    /// of a pair, the layout has no colliders yet.
     bool kick_column(StripSolution& cur_sol, std::vector<f32>& cur_walls, int column) {
         rx->rollback(cur_sol, nullptr);
         walls = cur_walls;
@@ -1665,13 +1666,13 @@ struct MsChain {
         return true;
     }
 
-    // Load move between sheets (after the "load step" idea of Dunnock, arXiv:2612.29492, adapted to
-    // k fixed sheets): the squeeze shrinks every column where its parts are and never decides to
-    // send a part to an emptier sheet. From the overlap-free state `cur_sol`: the most over-wide
-    // column gives a part (one that sticks out beyond the sheet width, or any part that is not a
-    // big plate) to another column, drawn with probability ~ its free area; half of the time a
-    // smaller part comes back. The giving column is then tightened to what its parts still need,
-    // and the state is kept when it separates with less summed overhang than before.
+    /// Load move between sheets (after the "load step" idea of Dunnock, arXiv:2612.29492, adapted
+    /// to k fixed sheets): the squeeze shrinks every column where its parts are and never decides
+    /// to send a part to an emptier sheet. From the overlap-free state `cur_sol`: the most
+    /// over-wide column gives a part (one that sticks out beyond the sheet width, or any part that
+    /// is not a big plate) to another column, drawn with probability ~ its free area; half of the
+    /// time a smaller part comes back. The giving column is then tightened to what its parts still
+    /// need, and the state is kept when it separates with less summed overhang than before.
     bool load_move(StripSolution& cur_sol, std::vector<f32>& cur_walls) {
         start_from(cur_sol, cur_walls);
         const int src = widest_column(cur_walls);
@@ -1727,7 +1728,7 @@ struct MsChain {
         set_walls(std::vector<f32>(column_walls), -1);
     }
 
-    // -1 when no column is wider than the sheet.
+    /// -1 when no column is wider than the sheet.
     int widest_column(const std::vector<f32>& column_walls) const {
         const int widest = (int)(std::max_element(column_walls.begin(), column_walls.begin() + k) -
                                  column_walls.begin());
@@ -1738,7 +1739,7 @@ struct MsChain {
         return -1;
     }
 
-    // The free area of every column but `except`, at least `least`.
+    /// The free area of every column but `except`, at least `least`.
     std::vector<double> free_areas(int except, double least) {
         std::vector<double> load((usize)k, 0.0);
         layout().placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
@@ -1753,7 +1754,7 @@ struct MsChain {
         return room;
     }
 
-    // A column with a chance as large as its weight, -1 when all weights are 0.
+    /// A column with a chance as large as its weight, -1 when all weights are 0.
     int draw_column(const std::vector<double>& weights) {
         double total = 0.0;
 
@@ -1778,7 +1779,7 @@ struct MsChain {
         return drawn;
     }
 
-    // The place with the least overlap for the part in a column.
+    /// The place with the least overlap for the part in a column.
     std::optional<std::pair<RigidTransform, SampleEval>> search_in(
         const OverlapTracker& tracker, PartKey pk, int column
     ) {
@@ -1803,7 +1804,7 @@ struct MsChain {
         return place;
     }
 
-    // One that stands out of the sheet, or a small one.
+    /// One that stands out of the sheet, or a small one.
     std::optional<PartKey> part_to_unload(int src) {
         f32 largest = 0.0f;
         layout().placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
@@ -1831,7 +1832,7 @@ struct MsChain {
         return small[rx->rng.random_range_usize(0, small.size())];
     }
 
-    // The part that the newcomer lies on most, if smaller, goes to column `src`.
+    /// The part that the newcomer lies on most, if smaller, goes to column `src`.
     void send_back(PartKey newcomer, int src) {
         const f32 area = inst->part(layout().placed_parts[newcomer].part_id).area();
         PartKey most = newcomer;
@@ -1856,7 +1857,7 @@ struct MsChain {
             rx->relocate_part(most, place->first);
     }
 
-    // What the parts of a column need, at least the width of the sheet.
+    /// What the parts of a column need, at least the width of the sheet.
     f32 needed_width(int column) {
         f32 need = cg.W;
         layout().placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
@@ -1882,13 +1883,13 @@ struct MsChain {
     usize n_load_try = 0;
     usize n_load_ok = 0;
 
-    // Empty two sheets and pack them again while the others stay as they are: the most over-wide
-    // column and a second one (drawn ~ free area) give up all their parts; these go back largest
-    // first (with a random disturbance of the order), each into whichever of the two columns has
-    // more room left for its area, at its least-overlap pose there; then the two columns are
-    // separated at the old widths and tightened. Kept when overlap-free with less summed overhang.
-    // A discrete re-pack: a different search from the small shifts of the squeeze, for layouts that
-    // are rigid against the sheet edge.
+    /// Empty two sheets and pack them again while the others stay as they are: the most over-wide
+    /// column and a second one (drawn ~ free area) give up all their parts; these go back largest
+    /// first (with a random disturbance of the order), each into whichever of the two columns has
+    /// more room left for its area, at its least-overlap pose there; then the two columns are
+    /// separated at the old widths and tightened. Kept when overlap-free with less summed overhang.
+    /// A discrete re-pack: a different search from the small shifts of the squeeze, for layouts
+    /// that are rigid against the sheet edge.
     bool repack_move(StripSolution& cur_sol, std::vector<f32>& cur_walls) {
         start_from(cur_sol, cur_walls);
         const int src = widest_column(cur_walls);
@@ -1931,7 +1932,7 @@ struct MsChain {
         return true;
     }
 
-    // Empties two columns. The ids of their parts, about the largest first.
+    /// Empties two columns. The ids of their parts, about the largest first.
     std::vector<usize> take_out(int a, int b) {
         std::vector<PartKey> keys;
         layout().placed_parts.for_each([&](PartKey pk, const PlacedPart& pi) {
@@ -1964,9 +1965,9 @@ struct MsChain {
         return ids;
     }
 
-    // `columns`: two of them, with the area left in each. The one with more room comes first, the
-    // other when the part cannot be sampled there. A part that fits neither at the width of the
-    // sheet goes where the wide first column can hold it.
+    /// `columns`: two of them, with the area left in each. The one with more room comes first, the
+    /// other when the part cannot be sampled there. A part that fits neither at the width of the
+    /// sheet goes where the wide first column can hold it.
     void put_back(usize part_id, std::array<std::pair<int, double>, 2>& columns, f32 wide_width) {
         const Part& part = inst->part(part_id);
         const usize first = columns[0].second >= columns[1].second ? 0 : 1;
@@ -2005,7 +2006,7 @@ struct MsChain {
         rx->prob.place_item(Placement{part_id, place});
     }
 
-    // Two columns to the width their parts need, unless that gives an overlap.
+    /// Two columns to the width their parts need, unless that gives an overlap.
     void tighten(int a, int b) {
         const StripSolution loose = rx->prob.save();
         const std::vector<f32> loose_walls = walls;
@@ -2066,7 +2067,7 @@ struct MsChain {
     }
 };
 
-// Emit the layout `sol` (parts with keep[part_id] != 0; nullptr => all) as per-sheet placements.
+/// Emit the layout `sol` (parts with keep[part_id] != 0; nullptr => all) as per-sheet placements.
 inline Sheets ms_emit(
     const StripSolution& sol,
     const StripInstance& inst,
@@ -2132,9 +2133,9 @@ inline Sheets ms_emit(
     return out;
 }
 
-// One call of multi_sheet_search. Parts that fit no sheet at any orientation never enter the search
-// (they stay unplaced); the others are numbered 0..n-1 here, `index` leads back to the caller's
-// numbers.
+/// One call of multi_sheet_search. Parts that fit no sheet at any orientation never enter the
+/// search (they stay unplaced); the others are numbered 0..n-1 here, `index` leads back to the
+/// caller's numbers.
 class MultiSheetSearch {
     struct Start {
         StripProblem prob;
@@ -2257,12 +2258,12 @@ private:
                   << " vertices\n";
     }
 
-    // Seeded runs search on outlines drawn in by a few float steps. An incumbent packed to the
-    // clearance has parts in exact contact with each other and with the sheet edge; in float32
-    // strip coordinates the collision engine reports such contacts as collisions of the largest
-    // plates (measured: start loss 1.8e5 from one plate "outside" the sheet and "inside" its
-    // neighbour), and the search then spends its rounds moving plates that are placed correctly.
-    // Layouts are judged and emitted with the true outlines.
+    /// Seeded runs search on outlines drawn in by a few float steps. An incumbent packed to the
+    /// clearance has parts in exact contact with each other and with the sheet edge; in float32
+    /// strip coordinates the collision engine reports such contacts as collisions of the largest
+    /// plates (measured: start loss 1.8e5 from one plate "outside" the sheet and "inside" its
+    /// neighbour), and the search then spends its rounds moving plates that are placed correctly.
+    /// Layouts are judged and emitted with the true outlines.
     void draw_in(std::vector<std::pair<Part, usize>>& items) {
         const f32 length = (f32)((double)k * cg.P);
         const f32 next = std::nextafter(length, std::numeric_limits<f32>::infinity());
@@ -2289,7 +2290,7 @@ private:
         return pose;
     }
 
-    // The first seed of every part of this search that names a sheet of it.
+    /// The first seed of every part of this search that names a sheet of it.
     void take_seeds(const std::vector<MsSeed>& given, usize n_given_parts) {
         std::vector<int> number(n_given_parts, -1);
 
@@ -2361,7 +2362,7 @@ private:
         return W + cg.G - 8.0f * cg.guard;
     }
 
-    // Seeds may come from a wider layout (resume): the columns get the widths that hold them.
+    /// Seeds may come from a wider layout (resume): the columns get the widths that hold them.
     void widen_to_parts(Start& start) const {
         const f32 widest = widest_column();
         start.prob.layout.placed_parts.for_each([&](PartKey, const PlacedPart& p) {
@@ -2372,7 +2373,7 @@ private:
         });
     }
 
-    // Best fit, the largest parts first. `missing` keeps the parts that found no free place.
+    /// Best fit, the largest parts first. `missing` keeps the parts that found no free place.
     void fill_without_overlap(StripProblem& prob, std::vector<usize>& missing, Rng& rng) const {
         int n_columns = k;
         std::vector<double> placed_area((usize)k, 0.0);
@@ -2406,7 +2407,7 @@ private:
         return (int)(std::min_element(area.begin(), area.end()) - area.begin());
     }
 
-    // Puts a part into the emptiest column, then to the pose of least overlap over all columns.
+    /// Puts a part into the emptiest column, then to the pose of least overlap over all columns.
     void insert(Start& start, usize id, Rng& rng) const {
         StripProblem& prob = start.prob;
         const int c = emptiest_column(prob);
@@ -2445,8 +2446,8 @@ private:
         }
     }
 
-    // Squeeze: the part stands at its narrowest in a new strip at the end of the column, without
-    // overlap; the column is squeezed back to the sheet width afterwards. False without room.
+    /// Squeeze: the part stands at its narrowest in a new strip at the end of the column, without
+    /// overlap; the column is squeezed back to the sheet width afterwards. False without room.
     bool stand_at_end(Start& start, usize id, int c) const {
         const Part& part = inst->part(id);
         std::optional<RigidTransform> pose;
@@ -2597,7 +2598,7 @@ private:
 
     // ---- the result ----
 
-    // `keep`: only these parts.
+    /// `keep`: only these parts.
     Sheets emit(const StripSolution& layout, const std::vector<char>* keep = nullptr) const {
         Sheets out = ms_emit(
             layout,
@@ -2680,7 +2681,7 @@ private:
         return best;
     }
 
-    // The complete layout that a later call goes on from.
+    /// The complete layout that a later call goes on from.
     Sheets to_resume(const MsChain* subset) const {
         if (resume_subset && subset)
             return emit(subset->partial.sol);
@@ -2700,14 +2701,14 @@ private:
     }
 };
 
-// `seeds`: incumbent poses (sheet-local, any subset of the parts, overlaps allowed). `k` sheets of
-// W x H. Returns the complete overlap-free layout, or else the best VALID SUBSET seen (never less
-// than the valid part of the incumbent). `resume_out` (optional) receives the COMPLETE working
-// layout to continue from in a later call (overlapping, or in columns wider than the sheet;
-// Sheets::ok false): the least-loss one (squeeze: the narrowest overlap-free one), or with `flags`
-// bit 0 the one holding the largest valid subset. `flags` bit 2: no search at all, the result is
-// the valid part of the seeds (how good is the incumbent?). `flags` bit 3: `budget` is work, not
-// rounds (WorkTerminator).
+/// `seeds`: incumbent poses (sheet-local, any subset of the parts, overlaps allowed). `k` sheets of
+/// W x H. Returns the complete overlap-free layout, or else the best VALID SUBSET seen (never less
+/// than the valid part of the incumbent). `resume_out` (optional) receives the COMPLETE working
+/// layout to continue from in a later call (overlapping, or in columns wider than the sheet;
+/// Sheets::ok false): the least-loss one (squeeze: the narrowest overlap-free one), or with `flags`
+/// bit 0 the one holding the largest valid subset. `flags` bit 2: no search at all, the result is
+/// the valid part of the seeds (how good is the incumbent?). `flags` bit 3: `budget` is work, not
+/// rounds (WorkTerminator).
 inline Sheets multi_sheet_search(
     const std::vector<std::pair<Part, usize>>& parts,
     const CollisionConfig& engine,

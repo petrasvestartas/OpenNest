@@ -65,7 +65,7 @@ inline double open_length(const std::vector<Pt>& line) {
     return length(line) - std::hypot(line[0][0] - line.back()[0], line[0][1] - line.back()[1]);
 }
 
-// Centroid of the area of all rings with their signs.
+/// Centroid of the area of all rings with their signs.
 inline Pt centroid(const Rings& rings) {
     double a = 0;
     double x = 0;
@@ -100,8 +100,8 @@ struct Shape {
     int slanted_planar = 0;
     int slanted_curved = 0;
 
-    // Only for bodies, see read_body. z is 0 on the front and -thickness on the back.
-    // bow: see bows
+    /// Only for bodies, see read_body. z is 0 on the front and -thickness on the back. bow: see
+    /// bows.
     struct Line {
         int edge;
         std::vector<Pt> points;
@@ -138,8 +138,8 @@ inline Paths64 scaled(const Rings& rings, double scale) {
     return out;
 }
 
-// Rounding leaves spikes without width where edges of two faces lie on one line. They go,
-// everything else stays.
+/// Rounding leaves spikes without width where edges of two faces lie on one line. They go,
+/// everything else stays.
 inline void drop_spikes(Path64& p, double slack) {
     bool again = true;
 
@@ -172,13 +172,13 @@ inline void drop_spikes(Path64& p, double slack) {
         p.clear();
 }
 
-// The whole numbers of Clipper for outlines in the plane of a plate.
+/// The whole numbers of Clipper for outlines in the plane of a plate.
 struct Grid {
     double scale;
     double tol;
 
-    // `reach`: the largest coordinate. A power of two, so that a point comes back as it was, about
-    // 1e12 for the reach.
+    /// `reach`: the largest coordinate. A power of two, so that a point comes back as it was, about
+    /// 1e12 for the reach.
     Grid(double reach, double tol_)
         : scale(
               std::ldexp(1.0, static_cast<int>(std::floor(std::log2(1e12 / std::max(reach, tol_)))))
@@ -203,7 +203,7 @@ struct Grid {
         return out;
     }
 
-    // Is the path a sliver, on average no wider than `width` x the tolerance?
+    /// Is the path a sliver, on average no wider than `width` x the tolerance?
     bool narrow(const Path64& p, double width) const {
         return std::fabs(Clipper2Lib::Area(p)) <=
                0.5 * width * tol * scale * Clipper2Lib::Length(p, true);
@@ -214,7 +214,7 @@ struct Grid {
             drop_spikes(p, 0.01 * tol * scale);
     }
 
-    // The union, without the rings that are only noise between neighbouring faces.
+    /// The union, without the rings that are only noise between neighbouring faces.
     Paths64 join(const Paths64& paths) const {
         return tidy(Clipper2Lib::Union(paths, Clipper2Lib::FillRule::NonZero));
     }
@@ -235,7 +235,7 @@ struct Grid {
     }
 };
 
-// Distance to the edges of `rings`, and whether the point is inside.
+/// Distance to the edges of `rings`, and whether the point is inside.
 inline double edge_distance(const Rings& rings, const Pt& p, bool& inside) {
     double best = BIG;
     inside = false;
@@ -301,8 +301,8 @@ inline std::vector<Pt> hull(std::vector<Pt> p) {
     return h;
 }
 
-// Smallest width over all directions, and the direction of the long side of the smallest box around
-// the outline.
+/// Smallest width over all directions, and the direction of the long side of the smallest box
+/// around the outline.
 inline double least_width(const Ring& outline, Pt& along) {
     const std::vector<Pt> h = hull(outline);
     double width = BIG;
@@ -452,7 +452,7 @@ inline const Side* biggest(const std::vector<Side>& sides) {
     return main;
 }
 
-// The largest ring first. False unless there is one outline and else only holes.
+/// The largest ring first. False unless there is one outline and else only holes.
 inline bool sort_rings(Rings& rings) {
     std::stable_sort(rings.begin(), rings.end(), [](const Ring& a, const Ring& b) {
         return std::fabs(signed_area(a)) > std::fabs(signed_area(b));
@@ -469,7 +469,7 @@ inline void set_frame(Shape& s, const Point3a& up) {
     s.y = cross(s.z, s.x);
 }
 
-// A point in the frame of the plate; z is its height over the origin.
+/// A point in the frame of the plate; z is its height over the origin.
 inline Pt flatten(const Shape& s, const Point3a& p, double& z) {
     const Point3a d = sub(p, s.origin);
     z = dot(d, s.z);
@@ -477,7 +477,8 @@ inline Pt flatten(const Shape& s, const Point3a& p, double& z) {
     return {dot(d, s.x), dot(d, s.y)};
 }
 
-// Moves the plate so that the middle of its outline is its origin. `lists`: what lies in its frame.
+/// Moves the plate so that the middle of its outline is its origin. `lists`: what lies in its
+/// frame.
 inline void move_origin(Shape& s, const Pt& to, std::initializer_list<Rings*> lists) {
     for (Rings* rings : lists)
         for (Ring& r : *rings)

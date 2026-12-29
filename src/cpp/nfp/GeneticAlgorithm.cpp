@@ -325,7 +325,7 @@ PopulationItem GeneticAlgorithm::mutate(const PopulationItem& p) {
 
 namespace {
 
-// The first `count` parts of one parent, then the parts of the other that are still missing.
+/// The first `count` parts of one parent, then the parts of the other that are still missing.
 PopulationItem crossed(const PopulationItem& first, const PopulationItem& second, int count) {
     PopulationItem child;
     child.policy = first.policy;
@@ -352,8 +352,8 @@ PopulationItem crossed(const PopulationItem& first, const PopulationItem& second
     return child;
 }
 
-// The placement rule of a part follows it from the parent that had it at the same place, else from
-// `second`.
+/// The placement rule of a part follows it from the parent that had it at the same place, else from
+/// `second`.
 void carry_rules(PopulationItem& child, const PopulationItem& first, const PopulationItem& second) {
     if (first.partPolicy.size() != first.placements.size() ||
         second.partPolicy.size() != second.placements.size())

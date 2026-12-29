@@ -8,10 +8,10 @@
 
 namespace on_core {
 
-// Answers the same as dist_to_ring and inside_ring, to the last bit, for many points on one ring.
-// Runs of consecutive segments share a bounding box, and runs that cannot matter are skipped. The
-// segment that was nearest last time is looked at first: the probes of a curve follow each other,
-// so it is nearly always close to the best one.
+/// Answers the same as dist_to_ring and inside_ring, to the last bit, for many points on one ring.
+/// Runs of consecutive segments share a bounding box, and runs that cannot matter are skipped. The
+/// segment that was nearest last time is looked at first: the probes of a curve follow each other,
+/// so it is nearly always close to the best one.
 class RingIndex {
 public:
     explicit RingIndex(RingView r) : ring_(r) {

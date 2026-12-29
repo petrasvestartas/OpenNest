@@ -22,22 +22,23 @@ struct ScaledPair {
         }
     }
 
-    // MUST be MinkowskiSum(A, -B) (pattern=A, path=-B), matching the C# engine. Swapping the
-    // arguments is commutative for convex parts but produces a WRONG loop decomposition for
-    // CONCAVE parts (Clipper sweeps `pattern` along `path`), which caused overlapping placements.
+    /// MUST be MinkowskiSum(A, -B) (pattern=A, path=-B), matching the C# engine. Swapping the
+    /// arguments is commutative for convex parts but produces a WRONG loop decomposition for
+    /// CONCAVE parts (Clipper sweeps `pattern` along `path`), which caused overlapping placements.
     Clipper2Lib::Paths64 loops() const {
         return minkowskiNfpLoops(a, negative_b);
     }
 };
 
-// The no-fit polygon of a pair from the loops of its Minkowski sum, or null. `areas`: of the loops,
-// above 0 for CCW.
-//
-// Primary outer = the largest CCW loop. A concave NFP is often MULTI-REGION: keep EVERY other loop
-// too — CCW loops are additional forbidden lobes (forbiddenLobe=true), CW loops are holes/pockets
-// where B fits.
-// With the largest loop only, parts could be placed inside a lobe that is missing
-// (exactly on top of an identical part).
+/// The no-fit polygon of a pair from the loops of its Minkowski sum, or null. `areas`: of the
+/// loops,
+/// above 0 for CCW.
+///
+/// Primary outer = the largest CCW loop. A concave NFP is often MULTI-REGION: keep EVERY other loop
+/// too — CCW loops are additional forbidden lobes (forbiddenLobe=true), CW loops are holes/pockets
+/// where B fits.
+/// With the largest loop only, parts could be placed inside a lobe that is missing
+/// (exactly on top of an identical part).
 std::shared_ptr<NFP> nfpOfLoops(
     const Clipper2Lib::Paths64& loops,
     const std::vector<double>& areas,
@@ -86,7 +87,7 @@ std::shared_ptr<NFP> nfpOfLoops(
     return nfp;
 }
 
-// The no-fit polygon of A and B, both without holes.
+/// The no-fit polygon of A and B, both without holes.
 std::shared_ptr<NFP> minkowskiNfp(const NFP& A, const NFP& B) {
     const ScaledPair pair(A, B);
     const auto loops = pair.loops();
@@ -283,7 +284,7 @@ inline float rel360(float b, float a) {
     return r;
 }
 
-// out = s * R(deg) * p + (ox, oy), s = -1 for the point reflection of a swapped pair.
+/// Out = s * R(deg) * p + (ox, oy), s = -1 for the point reflection of a swapped pair.
 std::shared_ptr<NFP> transformNfp(
     const NFP& base,
     float deg,
@@ -493,8 +494,8 @@ void NfpWorker::prewarmSymmetric(const std::vector<PairRequest>& requests) {
 
 namespace {
 
-// Convex hull of the sums {h - b} of all vertices, by Andrew's monotone chain. Empty when it has no
-// area.
+/// Convex hull of the sums {h - b} of all vertices, by Andrew's monotone chain. Empty when it has
+/// no area.
 Clipper2Lib::Path64 hullOfDifferences(
     const Clipper2Lib::Path64& hole, const Clipper2Lib::Path64& part
 ) {
@@ -565,11 +566,12 @@ bool isConvex(const Clipper2Lib::Path64& ring) {
     return !(left && right);
 }
 
-// The positions of the part at which it overlaps a hole of the sheet: the Minkowski sum H (+) (-B).
-//
-// The zone is inflated by spacing to compensate for the reference-point displacement between
-// offset-adjusted and original polygons: the placement computes positions for expanded parts, but
-// the original parts are drawn, which shifts them by up to spacing/2*sqrt(2) at polygon corners.
+/// The positions of the part at which it overlaps a hole of the sheet: the Minkowski sum H (+)
+/// (-B).
+///
+/// The zone is inflated by spacing to compensate for the reference-point displacement between
+/// offset-adjusted and original polygons: the placement computes positions for expanded parts, but
+/// the original parts are drawn, which shifts them by up to spacing/2*sqrt(2) at polygon corners.
 Clipper2Lib::Paths64 zoneOfHole(
     const Clipper2Lib::Path64& hole, const Clipper2Lib::Path64& part, const NestConfig& config
 ) {
@@ -627,8 +629,8 @@ Clipper2Lib::Paths64 zoneOfHole(
     return zone;
 }
 
-// `region`, the positions of the part B on a sheet, without those at which it lies on a hole of the
-// sheet.
+/// `region`, the positions of the part B on a sheet, without those at which it lies on a hole of
+/// the sheet.
 std::vector<std::shared_ptr<NFP>> withoutHoles(
     const std::vector<std::shared_ptr<NFP>>& region,
     const std::vector<std::shared_ptr<NFP>>& holes,

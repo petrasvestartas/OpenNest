@@ -46,10 +46,10 @@ inline bool is_plate(int state) {
     return state == PLATE || state == PLATE_SLANTED || state == PLATE_BODY;
 }
 
-// What a body has besides its faces, for bodies that are no plain plates.
+/// What a body has besides its faces, for bodies that are no plain plates.
 struct BodyInput {
-    std::vector<std::vector<Point3a>>
-        edges; // open lines of points; an edge that is seen from above is a mark
+    /// Open lines of points; an edge that is seen from above is a mark.
+    std::vector<std::vector<Point3a>> edges;
     // the side that is to lie up: a point on or near it, its direction, or both
     bool has_point = false;
     bool has_normal = false;
@@ -99,20 +99,21 @@ struct PlatePart {
 struct Plates {
     std::vector<int> state;        // per solid
     std::vector<double> thickness; // per solid, 0 = no plate
-    std::vector<std::array<double, 16>>
-        move;                     // per solid, row by row: from the model to where its part lies
+    /// Per solid, row by row: from the model to where its part lies.
+    std::vector<std::array<double, 16>> move;
     std::vector<PlatePart> parts; // by thickness, then as the solids came
     std::vector<double> groups;   // thickness of every group
     std::vector<BodySide> sides;  // per solid, only with BodyOptions
 };
 
-// kinds      one per solid: plates of different kinds are never equal. Null = all of one kind
-// tolerance  lengths of the model: what is flat, parallel or at a right angle
-// equal      plates whose thickness and outline differ by less are equal
-// turn       plates that are equal only when one of them is turned over are equal too
-// x, y, gap  the parts lie in rows from here to the right and down, long side along x, a new row
-//            for every thickness. A plate lies with its front up and its back on z = 0. The front is the larger one of the two main faces;
-//            when they are the same size, the one that comes first in the solid.
+/// kinds      one per solid: plates of different kinds are never equal. Null = all of one kind
+/// tolerance  lengths of the model: what is flat, parallel or at a right angle
+/// equal      plates whose thickness and outline differ by less are equal
+/// turn       plates that are equal only when one of them is turned over are equal too
+/// x, y, gap  the parts lie in rows from here to the right and down, long side along x, a new row
+///            for every thickness. A plate lies with its front up and its back on z = 0. The front
+///            is the larger one of the two main faces;
+///            when they are the same size, the one that comes first in the solid.
 Plates find_plates(
     const std::vector<PlateSolid>& solids,
     const int* kinds,
@@ -128,8 +129,8 @@ Plates find_plates(
 // one with more marks; else the biggest one; of two equal ones the one chosen by the handedness of
 // its outline, so that order and position do not matter.
 
-// A mesh as flat faces: neighbouring triangles in one plane are one face. edges: where two faces
-// meet at more than 20 degrees.
+/// A mesh as flat faces: neighbouring triangles in one plane are one face. edges: where two faces
+/// meet at more than 20 degrees.
 PlateSolid mesh_faces(
     const std::vector<Point3a>& points,
     const std::vector<std::array<int, 3>>& triangles,

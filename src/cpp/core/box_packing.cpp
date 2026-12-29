@@ -12,13 +12,13 @@ namespace {
 
 using Size = std::array<double, 3>; // width, height, depth
 
-// an empty block
+/// An empty block.
 struct Space {
     Size lo;
     Size hi;
 };
 
-// where an item went
+/// Where an item went.
 struct Spot {
     int item;
     Size at;
@@ -54,8 +54,8 @@ public:
     OpenBin(const Size& bin, double eps) : spaces_{{{0, 0, 0}, bin}}, eps_(eps) {
     }
 
-    // tight = false: lowest, then furthest back, then furthest left. tight = true: lowest, then the
-    // spot that leaves the least floor beside the box.
+    /// tight = false: lowest, then furthest back, then furthest left. tight = true: lowest, then
+    /// the spot that leaves the least floor beside the box.
     bool place(int item, const std::vector<Size>& sizes, bool tight) {
         using Key = std::tuple<double, double, double, double>;
         bool found = false;
@@ -157,7 +157,7 @@ private:
     double eps_;
 };
 
-// The items in the order of try k: as given, largest first by four measures, then at random.
+/// The items in the order of try k: as given, largest first by four measures, then at random.
 std::vector<int> order_of(
     int k,
     const std::vector<PackItem>& items,
@@ -190,7 +190,7 @@ std::vector<int> order_of(
     return order;
 }
 
-// One box filled from the items in `pending`, by volume the best of all tries.
+/// One box filled from the items in `pending`, by volume the best of all tries.
 std::vector<Spot> fullest_box(
     const Size& bin,
     double eps,

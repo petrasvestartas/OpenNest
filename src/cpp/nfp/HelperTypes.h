@@ -95,12 +95,12 @@ struct SheetPlacement {
     std::optional<double> fitness;
     std::vector<std::vector<SheetPlacementItem>> placements;
     int index = 0;
-    int missing =
-        0; // parts without a place in a layout that a limit cut off; 0 when every part had its turn
+    /// Parts without a place in a layout that a limit cut off; 0 when every part had its turn.
+    int missing = 0;
 };
 
-// A layout that was cut off has paid for the few sheets it came to only, so its fitness says
-// nothing beside a finished one.
+/// A layout that was cut off has paid for the few sheets it came to only, so its fitness says
+/// nothing beside a finished one.
 inline bool better(const SheetPlacement& a, const SheetPlacement& b) {
     if (!a.fitness || !b.fitness)
         return false;
@@ -146,11 +146,11 @@ class NfpCache {
 public:
     NfpCache();
 
-    // Move constructor/assignment must update dbCache's back-pointer
+    /// Move constructor/assignment must update dbCache's back-pointer.
     NfpCache(NfpCache&& other) noexcept;
     NfpCache& operator=(NfpCache&& other) noexcept;
 
-    // No copy
+    /// No copy.
     NfpCache(const NfpCache&) = delete;
     NfpCache& operator=(const NfpCache&) = delete;
 

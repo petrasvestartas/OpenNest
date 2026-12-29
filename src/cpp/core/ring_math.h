@@ -47,14 +47,14 @@ std::vector<double> offset_ring(
     double round_sagitta
 );
 
-// A ring of a sheet for parts that are already grown by half the spacing: distance = margin -
-// spacing / 2. From 0 on it is offset_ring; below 0 an outline grows and a hole shrinks, but
-// nowhere so far that a part can pass the margin.
+/// A ring of a sheet for parts that are already grown by half the spacing: distance = margin -
+/// spacing / 2. From 0 on it is offset_ring; below 0 an outline grows and a hole shrinks, but
+/// nowhere so far that a part can pass the margin.
 std::vector<double> sheet_ring(RingView r, double distance, bool hole);
 
-// sheet_ring for a solve. The grid of offset_ring takes up to 1e-5 from a sheet of 1000, more than
-// parts that fill it exactly give way (clearance_ring), so here the grid is finer and the result
-// never smaller than asked.
+/// sheet_ring for a solve. The grid of offset_ring takes up to 1e-5 from a sheet of 1000, more than
+/// parts that fill it exactly give way (clearance_ring), so here the grid is finer and the result
+/// never smaller than asked.
 std::vector<double> margin_ring(RingView r, double distance, bool hole);
 
 std::vector<int> rdp_ring(RingView r, double eps, const unsigned char* locked);
@@ -68,7 +68,7 @@ double sagitta_budget(
 );
 int divisions_for_turn(double turn_angle, double step_angle, int cap);
 
-// Curve callbacks throw CurveAborted when the caller's evaluation failed.
+/// Curve callbacks throw CurveAborted when the caller's evaluation failed.
 struct CurveAborted {
 };
 

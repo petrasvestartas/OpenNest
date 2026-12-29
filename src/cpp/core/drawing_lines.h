@@ -64,8 +64,8 @@ inline bool meet(const Box& a, const Box& b) {
     return a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
 }
 
-// Calls pair(i, j) once for every two boxes that meet. Looks from left to right in level strips
-// about as high as a box.
+/// Calls pair(i, j) once for every two boxes that meet. Looks from left to right in level strips
+/// about as high as a box.
 inline void pairs(const std::vector<Box>& boxes, const std::function<void(int, int)>& pair) {
     if (boxes.empty())
         return;

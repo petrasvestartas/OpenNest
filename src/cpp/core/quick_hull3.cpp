@@ -54,7 +54,7 @@ struct Face {
     Buffer* beyond = nullptr;
 };
 
-// Faces that still have points beyond them. The face with the most points tends to be first.
+/// Faces that still have points beyond them. The face with the most points tends to be first.
 class FaceList {
 public:
     Face* first = nullptr;
@@ -230,8 +230,8 @@ private:
         return faces_.back().get();
     }
 
-    // Indices of the lowest and highest points per axis, lowest first. at() throws on broken
-    // adjacency.
+    /// Indices of the lowest and highest points per axis, lowest first. at() throws on broken
+    /// adjacency.
     void find_extremes() {
         size_t fewest = std::numeric_limits<size_t>::max();
 
@@ -295,7 +295,7 @@ private:
         );
     }
 
-    // Moves the points away from the origin, so that the largest coordinate is twice the smallest.
+    /// Moves the points away from the origin, so that the largest coordinate is twice the smallest.
     void shift_positions() {
         std::array<double, DIM> shift{};
 
@@ -310,7 +310,7 @@ private:
         return {at(to, 0) - at(from, 0), at(to, 1) - at(from, 1), at(to, 2) - at(from, 2)};
     }
 
-    // Volume spanned by the edges 0..last; the missing ones are filled with small numbers.
+    /// Volume spanned by the edges 0..last; the missing ones are filled with small numbers.
     static double simplex_volume(
         const std::array<std::array<double, DIM>, DIM>& edges, int last, double big
     ) {
@@ -325,8 +325,8 @@ private:
         );
     }
 
-    // Adds the candidates that make the largest simplex until there are four points or no volume is
-    // left.
+    /// Adds the candidates that make the largest simplex until there are four points or no volume
+    /// is left.
     void grow_simplex(
         std::vector<int>& points,
         std::array<std::array<double, DIM>, DIM>& edges,
@@ -457,7 +457,7 @@ private:
             visited_[v] = 0;
     }
 
-    // Links two faces that share an edge.
+    /// Links two faces that share an edge.
     void connect_simplex(Face& l, Face& r) {
         for (int v : l.vertices)
             visited_[v] = 0;
@@ -488,7 +488,7 @@ private:
         r.adjacent.at(i) = l.index;
     }
 
-    // Plane of a face, pointing away from the centre. False when the face has no area.
+    /// Plane of a face, pointing away from the centre. False when the face has no area.
     bool face_plane(Face& f) const {
         const std::array<double, DIM> x = between(f.vertices[1], f.vertices[0]);
         const std::array<double, DIM> y = between(f.vertices[2], f.vertices[1]);
@@ -555,7 +555,7 @@ private:
         return false;
     }
 
-    // Points beyond f among those that were beyond the faces it replaces. b may be null.
+    /// Points beyond f among those that were beyond the faces it replaces. b may be null.
     void find_beyond(Face& f, const Buffer& a, const Buffer* b) {
         Buffer& found = *beyond_;
         max_distance_ = -INF;
@@ -612,7 +612,7 @@ private:
         }
     }
 
-    // One new face from the current point to every edge between affected and unaffected faces.
+    /// One new face from the current point to every edge between affected and unaffected faces.
     bool create_cone() {
         cone_.clear();
 
@@ -704,7 +704,7 @@ private:
         }
     }
 
-    // Pairs up new faces that share the edge opposite vertex `edge`.
+    /// Pairs up new faces that share the edge opposite vertex `edge`.
     void connect(Face* f, int edge) {
         const int a = f->vertices[edge == 0 ? 1 : 0];
         const int b = f->vertices[edge == 2 ? 1 : 2];
@@ -735,8 +735,8 @@ private:
         );
     }
 
-    // The current point makes a face without area: leave it and all points around it out of the
-    // hull.
+    /// The current point makes a face without area: leave it and all points around it out of the
+    /// hull.
     void handle_singular() {
         remove_from_center(current_);
         singular_.insert(current_);

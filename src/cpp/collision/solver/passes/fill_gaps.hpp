@@ -8,8 +8,8 @@ namespace nest_physics {
 
 inline constexpr f32 GAP_SLACK = 1e-3f;
 
-// One number per part. Two parts have the same one exactly when the search tries the same places
-// for both: the same outline, bit for bit, and the same angles.
+/// One number per part. Two parts have the same one exactly when the search tries the same places
+/// for both: the same outline, bit for bit, and the same angles.
 inline std::vector<int> gap_search_kinds(
     const std::vector<std::pair<Part, usize>>& parts, int angles
 ) {
@@ -31,9 +31,9 @@ inline std::vector<int> gap_search_kinds(
     return kinds;
 }
 
-// The nest fills the sheets one by one, large parts first. A small part that was left for a later
-// sheet may fit into a gap of an earlier one: here it goes forward, the smallest first, since a
-// small one is the most likely to fit.
+/// The nest fills the sheets one by one, large parts first. A small part that was left for a later
+/// sheet may fit into a gap of an earlier one: here it goes forward, the smallest first, since a
+/// small one is the most likely to fit.
 inline void fill_sheet_gaps(
     Sheets& layout, const std::vector<std::pair<Part, usize>>& parts, const SheetSet& sheets
 ) {
@@ -102,7 +102,7 @@ inline void fill_sheet_gaps(
     recount_sheets(layout, sheets);
 }
 
-// The parts that have no sheet, the largest first.
+/// The parts that have no sheet, the largest first.
 inline std::vector<usize> unplaced_parts(
     const Sheets& layout, const std::vector<std::pair<Part, usize>>& parts
 ) {
@@ -125,9 +125,9 @@ inline std::vector<usize> unplaced_parts(
     return left;
 }
 
-// Parts that ended without a sheet are tried once more on every sheet in use, then on the unused
-// ones, `max_sheets` in all. Without this a part that the nest left out, or that was taken off its
-// sheet, stayed out even beside an empty sheet.
+/// Parts that ended without a sheet are tried once more on every sheet in use, then on the unused
+/// ones, `max_sheets` in all. Without this a part that the nest left out, or that was taken off its
+/// sheet, stayed out even beside an empty sheet.
 inline void place_leftovers(
     Sheets& layout,
     const std::vector<std::pair<Part, usize>>& parts,

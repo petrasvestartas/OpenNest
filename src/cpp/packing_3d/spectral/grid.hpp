@@ -66,8 +66,8 @@ inline Mat3 mat_mul(const Mat3& a, const Mat3& b) {
     return r;
 }
 
-// The 24 proper rotations of the cube, in the exact order rotations.py generates them
-// (so an orientation index maps to a consistent 3x3 matrix for the output pose).
+/// The 24 proper rotations of the cube, in the exact order rotations.py generates them (so an
+/// orientation index maps to a consistent 3x3 matrix for the output pose).
 inline const std::vector<Mat3>& cube_rotations() {
     static const std::vector<Mat3> mats = [] {
         const Mat3 RX = {1, 0, 0, 0, 0, -1, 0, 1, 0};
@@ -99,7 +99,7 @@ inline const std::vector<Mat3>& cube_rotations() {
     return mats;
 }
 
-// Orientation indices into cube_rotations() for the supported counts {1,4,6,24}.
+/// Orientation indices into cube_rotations() for the supported counts {1,4,6,24}.
 inline std::vector<int> orientation_indices(int count) {
     switch (count) {
         case 1:
@@ -121,7 +121,7 @@ inline std::vector<int> orientation_indices(int count) {
     }
 }
 
-// Reverse every axis: out(i,j,k) = in(nx-1-i, ny-1-j, nz-1-k).
+/// Reverse every axis: out(i,j,k) = in(nx-1-i, ny-1-j, nz-1-k).
 inline void flip3(const Grid& in, Grid& out) {
     out.resize(in.nx, in.ny, in.nz);
 
@@ -131,7 +131,7 @@ inline void flip3(const Grid& in, Grid& out) {
                 out(i, j, k) = in(in.nx - 1 - i, in.ny - 1 - j, in.nz - 1 - k);
 }
 
-// Inclusive bounds of occupied (>0) voxels. Returns false if empty.
+/// Inclusive bounds of occupied (>0) voxels. Returns false if empty.
 inline bool occupied_bounds(const Grid& g, int lo[3], int hi[3]) {
     lo[0] = lo[1] = lo[2] = INT_MAX;
     hi[0] = hi[1] = hi[2] = INT_MIN;
@@ -151,7 +151,7 @@ inline bool occupied_bounds(const Grid& g, int lo[3], int hi[3]) {
     return hi[0] >= lo[0];
 }
 
-// Crop to the tight occupied box. `off` receives the min corner removed (for the world transform).
+/// Crop to the tight occupied box. `off` receives the min corner removed (for the world transform).
 inline Grid make_tight(const Grid& g, int off[3]) {
     int lo[3];
     int hi[3];
@@ -174,7 +174,7 @@ inline Grid make_tight(const Grid& g, int off[3]) {
     return out;
 }
 
-// The part of a grid of the given size that starts at `at`.
+/// The part of a grid of the given size that starts at `at`.
 inline Grid window(
     const Grid& g,
     const int at[3],
@@ -192,8 +192,8 @@ inline Grid window(
     return out;
 }
 
-// Rotate a voxel grid by the signed-permutation matrix R, re-anchored to the origin corner.
-// `rotmin` receives R applied to the box's min corner (the shift folded out), for the pose math.
+/// Rotate a voxel grid by the signed-permutation matrix R, re-anchored to the origin corner.
+/// `rotmin` receives R applied to the box's min corner (the shift folded out), for the pose math.
 inline Grid rotate_by(const Grid& in, const Mat3& R, int rotmin[3]) {
     auto apply = [&](int i,
                      int j,
@@ -254,8 +254,8 @@ inline Grid rotate_by(const Grid& in, const Mat3& R, int rotmin[3]) {
     return out;
 }
 
-// Grows the occupied voxels by r in every direction, and the grid too, so that nothing is cut off.
-// A part grown by r keeps r voxels free around it.
+/// Grows the occupied voxels by r in every direction, and the grid too, so that nothing is cut off.
+/// A part grown by r keeps r voxels free around it.
 inline Grid dilate_box(const Grid& in, int r) {
     if (r <= 0)
         return in;

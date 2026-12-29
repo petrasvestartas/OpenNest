@@ -16,7 +16,7 @@ struct FreePlace {
     Polygon outline; // of the part where it lies
 };
 
-// The hole of a part, in any frame, and what lies in it.
+/// The hole of a part, in any frame, and what lies in it.
 struct HoleRoom {
     const Polygon& ring;
     const std::vector<Polygon>& taken;
@@ -28,8 +28,8 @@ struct HoleRoom {
         return false;
     }
 
-    // Every corner inside the ring is not enough: an edge may still cross it and stick into the
-    // material around it.
+    /// Every corner inside the ring is not enough: an edge may still cross it and stick into the
+    /// material around it.
     bool fits(const Polygon& outline) const {
         return poly_subset(outline, ring) &&
                std::none_of(taken.begin(), taken.end(), [&](const Polygon& other) {
@@ -38,7 +38,7 @@ struct HoleRoom {
     }
 };
 
-// A sheet with its keep-outs and the parts on it. `slack`: so far a part may stand over the edge.
+/// A sheet with its keep-outs and the parts on it. `slack`: so far a part may stand over the edge.
 struct SheetRoom {
     Rect box;
     SheetMap taken;
@@ -73,8 +73,9 @@ struct SheetRoom {
     }
 };
 
-// The first place at which `shape` lies free, or none. The grid has `steps` steps in each direction
-// of `box`, from the lower left corner on. `slack`: so much larger than the box a part may be.
+/// The first place at which `shape` lies free, or none. The grid has `steps` steps in each
+/// direction of `box`, from the lower left corner on. `slack`: so much larger than the box a part
+/// may be.
 template <class Room>
 std::optional<FreePlace> find_place(
     const Polygon& shape,
@@ -147,7 +148,7 @@ inline void move_to(SheetPlacement& p, int sheet, const FreePlace& place) {
     p.sheet = sheet;
 }
 
-// The places in `layout`, in the order of `before(part, other part)`.
+/// The places in `layout`, in the order of `before(part, other part)`.
 template <class Before>
 std::vector<int> placements_in_order(
     const Sheets& layout, const std::vector<std::pair<Part, usize>>& parts, Before before

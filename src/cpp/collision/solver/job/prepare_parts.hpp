@@ -10,11 +10,11 @@
 
 namespace nest_physics {
 
-// One entry in every list per part that can be placed. The solver knows a part by its place in
-// these lists.
+/// One entry in every list per part that can be placed. The solver knows a part by its place in
+/// these lists.
 struct PreparedParts {
-    std::vector<std::pair<Part, usize>>
-        parts;                 // the outline is centred on the origin; every part once
+    /// The outline is centred on the origin; every part once.
+    std::vector<std::pair<Part, usize>> parts;
     std::vector<Point> centre; // the point of the given outline that lies on the origin
     std::vector<int> input_index;
     // Beside the parts and not in them: for the search a part is solid. Only the passes that seat
@@ -22,10 +22,10 @@ struct PreparedParts {
     std::vector<std::vector<Polygon>> holes;
 };
 
-// Builds the solver's part for an outline. Equal outlines are prepared once: copies of a part come
-// as the same outline n times, and cleaning, simplifying and filling it with circles is a quarter
-// of a short run with 300 parts. The key is every bit of the input, so a reused part is the one
-// build_part would have returned. Its shapes are shared and never changed.
+/// Builds the solver's part for an outline. Equal outlines are prepared once: copies of a part come
+/// as the same outline n times, and cleaning, simplifying and filling it with circles is a quarter
+/// of a short run with 300 parts. The key is every bit of the input, so a reused part is the one
+/// build_part would have returned. Its shapes are shared and never changed.
 class PartBuilder {
     const ShapeModifyConfig& outlines;
     std::map<std::vector<uint32_t>, std::pair<Part, Point>> known;
@@ -65,8 +65,8 @@ public:
     }
 };
 
-// The holes of input part `i`, centred like its outline. `hole` and `at` count through the arrays
-// of all holes.
+/// The holes of input part `i`, centred like its outline. `hole` and `at` count through the arrays
+/// of all holes.
 inline std::vector<std::vector<Point>> read_part_holes(
     const NestInput& in,
     int i,
@@ -97,8 +97,8 @@ inline std::vector<Polygon> centred_holes(std::vector<std::vector<Point>> rings,
     return holes;
 }
 
-// How many angles a part may have, 0 = any. A solve with one angle means that parts are not turned,
-// so it holds for every part without its own number.
+/// How many angles a part may have, 0 = any. A solve with one angle means that parts are not
+/// turned, so it holds for every part without its own number.
 inline int rotations_of(const NestInput& in, int i) {
     if (in.part_rotations && in.part_rotations[i] > 0)
         return in.part_rotations[i];
@@ -109,7 +109,7 @@ inline int rotations_of(const NestInput& in, int i) {
     return 0;
 }
 
-// Parts without a usable outline are left out, and with that stay without a sheet.
+/// Parts without a usable outline are left out, and with that stay without a sheet.
 inline PreparedParts prepare_parts(const NestInput& in, const SolveSettings& settings) {
     PreparedParts out;
     PartBuilder builder(settings.outlines);
@@ -152,7 +152,7 @@ inline PreparedParts prepare_parts(const NestInput& in, const SolveSettings& set
     return out;
 }
 
-// NP_SIMPL_REPORT=1, prints only: how far the outline of the search is from the given one.
+/// NP_SIMPL_REPORT=1, prints only: how far the outline of the search is from the given one.
 inline void report_outlines(const PreparedParts& prepared) {
     for (usize k = 0; k < prepared.parts.size(); ++k) {
         const Part& part = prepared.parts[k].first;
@@ -178,9 +178,9 @@ inline void report_outlines(const PreparedParts& prepared) {
     }
 }
 
-// NP_SMART_ROT_BIG=1 (with NP_SMART_ROT): parts whose convex hull covers at least
-// NP_SMART_ROT_BIG_FRAC (0.08) of the first sheet turn only to the directions of their own edges,
-// give or take NP_SMART_ROT_TILT (3) degrees.
+/// NP_SMART_ROT_BIG=1 (with NP_SMART_ROT): parts whose convex hull covers at least
+/// NP_SMART_ROT_BIG_FRAC (0.08) of the first sheet turn only to the directions of their own edges,
+/// give or take NP_SMART_ROT_TILT (3) degrees.
 inline void restrict_large_parts(PreparedParts& prepared, const SheetSet& sheets) {
     g_smart_tilt = env_between(
                        "NP_SMART_ROT_TILT",

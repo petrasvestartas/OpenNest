@@ -6,8 +6,8 @@
 
 namespace constructive::detail {
 
-// Experiment switches, NC_LS_*, listed in src/cpp/constructive/HOW_IT_WORKS.md. They are no part of
-// the interface.
+/// Experiment switches, NC_LS_*, listed in src/cpp/constructive/HOW_IT_WORKS.md. They are no part
+/// of the interface.
 template <class T>
 void read_switch(const char* name, T& value) {
     const char* text = std::getenv(name);

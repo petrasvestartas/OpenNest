@@ -43,17 +43,18 @@ public:
     void init();
     void NestIterate(int max_iterations);
     static void widenSheet(NFP& sheet, double gap);
-    // Advance a WHOLE GA generation, evaluating its candidates concurrently (shared NFP cache).
-    // Call once per generation (vs NestIterate which evaluates one candidate per call).
+
+    /// Advance a WHOLE GA generation, evaluating its candidates concurrently (shared NFP cache).
+    /// Call once per generation (vs NestIterate which evaluates one candidate per call).
     void NestIterateGeneration();
     void AssignPlacement(const SheetPlacement& plcpr);
 
     void ReorderSheets();
 
-    // Multi-seed parallel runner: runs N independent contexts, returns best.
-    // shouldStop (optional): polled inside each seed loop; when it returns true the seed stops
-    //   (used for time-budget / cooperative cancel). stagnationGens (optional, >0): a seed stops
-    //   once its best fitness has not improved for that many iterations AND all parts are placed.
+    /// Multi-seed parallel runner: runs N independent contexts, returns best.
+    /// shouldStop (optional): polled inside each seed loop; when it returns true the seed stops
+    ///   (used for time-budget / cooperative cancel). stagnationGens (optional, >0): a seed stops
+    ///   once its best fitness has not improved for that many iterations AND all parts are placed.
     static NestingContext RunParallelSeeds(
         const std::vector<std::shared_ptr<NFP>>& polygons,
         const std::vector<std::shared_ptr<NFP>>& sheets,
@@ -76,8 +77,8 @@ private:
     bool hasCurrent = false;
 };
 
-// Ends a search in which every part has a place and the fitness has not fallen for `patience`
-// generations; never with 0 or less.
+/// Ends a search in which every part has a place and the fitness has not fallen for `patience`
+/// generations; never with 0 or less.
 class Stagnation {
 public:
     Stagnation(const NestingContext& context, int patience) : context(context), patience(patience) {
@@ -85,7 +86,7 @@ public:
 
     bool over(double fitness);
 
-    // The best fitness so far: what a generation without a layout counts as.
+    /// The best fitness so far: what a generation without a layout counts as.
     double least() const {
         return best;
     }

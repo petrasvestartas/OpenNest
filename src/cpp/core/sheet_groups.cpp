@@ -79,9 +79,9 @@ struct Box {
     }
 };
 
-// An edge with free space on its left: of a sheet as drawn anticlockwise, of a part turned round.
-// `first` and `last` are the corners it had before the outline was rounded there; without rounding
-// they are a and b.
+/// An edge with free space on its left: of a sheet as drawn anticlockwise, of a part turned round.
+/// `first` and `last` are the corners it had before the outline was rounded there; without rounding
+/// they are a and b.
 struct Edge {
     Vec a;
     Vec b;
@@ -106,7 +106,7 @@ Edge edge(Vec a, Vec b) {
     return e;
 }
 
-// A part as drawn, material on the left of every ring.
+/// A part as drawn, material on the left of every ring.
 struct Part {
     std::vector<std::vector<Vec>> rings;
     std::vector<Edge>
@@ -122,7 +122,7 @@ struct Part {
     std::vector<double> angles; // to begin a sheet with
 };
 
-// A part turned by `angle`, about its own origin.
+/// A part turned by `angle`, about its own origin.
 struct Turned {
     int group = 0;
     double angle = 0;
@@ -157,7 +157,7 @@ struct Choice {
     std::uint64_t key = 0;
 };
 
-// 0, 32, 16, 48, ...: any first numbers of this order lie spread over 0 to 63
+/// 0, 32, 16, 48, ...: any first numbers of this order lie spread over 0 to 63.
 int bits(int k) {
     int r = 0;
 
@@ -282,8 +282,8 @@ public:
         return std::vector<double>(parts_.size(), 0.2);
     }
 
-    // By edges alone, and once more begun with the longest part when that one fits the sheet only
-    // at some angles.
+    /// By edges alone, and once more begun with the longest part when that one fits the sheet only
+    /// at some angles.
     State fill(const std::vector<int>& pool, int beam) {
         State best = fill({}, pool, {beam, -1, even_cost()});
         int longest = -1;
@@ -302,7 +302,7 @@ public:
         return best;
     }
 
-    // `kept` stays where it is. rule.first: the group a sheet is begun with, -1: any.
+    /// `kept` stays where it is. rule.first: the group a sheet is begun with, -1: any.
     State fill(const std::vector<Pose>& kept, const std::vector<int>& pool, const Rule& rule) {
         cost_ = rule.cost;
 
@@ -370,7 +370,7 @@ public:
         return start;
     }
 
-    // The 60 best next steps of every state, the best of all first.
+    /// The 60 best next steps of every state, the best of all first.
     std::vector<Choice> choices(const std::vector<State>& states) {
         std::vector<Choice> found;
 
@@ -425,7 +425,7 @@ public:
         return parts_;
     }
 
-    // A copy of a given layout.
+    /// A copy of a given layout.
     Pose pose_of(const TidyCopy& c) {
         return {turned(c.group, c.angle, true), {c.tx, c.ty},
             0,
@@ -433,8 +433,8 @@ public:
     }
 
     double work = 0; // edge pairs, about what a fill costs
-    double extra =
-        0; // what else takes time; it ends the search, but no choice within it depends on it
+    /// What else takes time; it ends the search, but no choice within it depends on it.
+    double extra = 0;
 
     double all_work() const {
         return work + extra;
@@ -477,8 +477,8 @@ public:
         return share_ * most_work() - all_work();
     }
 
-    // A twelfth of the work, or a tenth of what is done in the time when that is less, about 1e8 a
-    // second.
+    /// A twelfth of the work, or a tenth of what is done in the time when that is less, about 1e8 a
+    /// second.
     double most_for_one() const {
         if (settings_.seconds > 0)
             return std::min(most_work() / 12, 1e7 * settings_.seconds);
@@ -524,8 +524,8 @@ private:
         return p;
     }
 
-    // The edges of a ring that others lie against. Straight edges as they are, short ones between
-    // them are round corners; a curve is straightened first. Sets bent when points were left out.
+    /// The edges of a ring that others lie against. Straight edges as they are, short ones between
+    /// them are round corners; a curve is straightened first. Sets bent when points were left out.
     std::vector<Edge> guides(const std::vector<Vec>& r, bool& bent) const {
         double straight = 0;
         double around = 0;
@@ -584,7 +584,7 @@ private:
         return rdp_ring({static_cast<int>(ring.size()), xy.data()}, 5e-4 * size_, free.data());
     }
 
-    // Leaves out the short edges when three others stay, and gives those the corner they meet in.
+    /// Leaves out the short edges when three others stay, and gives those the corner they meet in.
     void drop_round_corners(std::vector<Edge>& own) const {
         const auto small = [&](const Edge& e) {
             return e.len < 0.02 * size_;
@@ -666,7 +666,7 @@ private:
         return known = q;
     }
 
-    // The edges of `rings`, moved by `by`, that reach into the box.
+    /// The edges of `rings`, moved by `by`, that reach into the box.
     void reaching(
         const std::vector<std::vector<Vec>>& rings,
         Vec by,
@@ -694,7 +694,7 @@ private:
         }
     }
 
-    // Do the two boundaries cross deeper than eps, where both can be? `a` is moved by `by`.
+    /// Do the two boundaries cross deeper than eps, where both can be? `a` is moved by `by`.
     bool crossing(
         const std::vector<std::vector<Vec>>& a,
         Vec by,
@@ -742,7 +742,7 @@ private:
         return false;
     }
 
-    // Is one of the points, moved by `by`, inside `b` deeper than eps?
+    /// Is one of the points, moved by `by`, inside `b` deeper than eps?
     bool deep_inside(
         const std::vector<Vec>& points,
         Vec by,
@@ -821,9 +821,9 @@ private:
     }
 
 public:
-    // A sheet of another engine keeps to the sheet and the other parts as exactly as one of fill():
-    // sound() compares areas only, and a long edge a little too far out is a small area. Not
-    // counted as work.
+    /// A sheet of another engine keeps to the sheet and the other parts as exactly as one of
+    /// fill(): sound() compares areas only, and a long edge a little too far out is a small area.
+    /// Not counted as work.
     bool exact(const std::vector<Pose>& placed) {
         const double before = work;
         bool good = true;
@@ -840,8 +840,8 @@ public:
         return good && sound(placed);
     }
 
-    // The last word on a sheet, with code of its own: no two parts share more area than eps along
-    // their outline.
+    /// The last word on a sheet, with code of its own: no two parts share more area than eps along
+    /// their outline.
     bool sound(const std::vector<Pose>& placed) {
         using namespace Clipper2Lib;
         const double scale = 16 / eps_;
@@ -942,8 +942,8 @@ private:
         return true;
     }
 
-    // Length along which the part runs beside these edges, moved by `by`; a small distance counts
-    // less.
+    /// Length along which the part runs beside these edges, moved by `by`; a small distance counts
+    /// less.
     double contact(
         const Turned& m,
         Vec at,
@@ -1007,7 +1007,7 @@ private:
         return sum;
     }
 
-    // How far the part can slide along `dir` before it runs into something.
+    /// How far the part can slide along `dir` before it runs into something.
     double slide(
         const Turned& m,
         Vec by,
@@ -1067,8 +1067,8 @@ private:
         return best;
     }
 
-    // Angles for a part that leans on nothing yet: the ends and the middle of every range of angles
-    // in which it fits the sheet.
+    /// Angles for a part that leans on nothing yet: the ends and the middle of every range of
+    /// angles in which it fits the sheet.
     std::vector<double> free_angles(const Part& part) const {
         std::vector<double> angles;
 
@@ -1142,8 +1142,8 @@ private:
         );
     }
 
-    // Where a part at `base` that moves along `dir`, to either side, touches the outline of the
-    // sheet.
+    /// Where a part at `base` that moves along `dir`, to either side, touches the outline of the
+    /// sheet.
     void meet_sheet(
         const Turned& m,
         Vec base,
@@ -1185,9 +1185,9 @@ private:
                 );
     }
 
-    // The places in which a part lies with one of its edges on an edge of `by` (null: of the
-    // sheet), free of that one alone. They come up in many layouts, so they are kept. half: a
-    // rectangle looks the same after half a turn.
+    /// The places in which a part lies with one of its edges on an edge of `by` (null: of the
+    /// sheet), free of that one alone. They come up in many layouts, so they are kept. half: a
+    /// rectangle looks the same after half a turn.
     struct Place {
         Pose pose;
         Vec dir;
@@ -1333,8 +1333,8 @@ private:
         return known = made;
     }
 
-    // Adds what is free of all other parts, and where it runs into them when it slides along the
-    // edge.
+    /// Adds what is free of all other parts, and where it runs into them when it slides along the
+    /// edge.
     void lean(State& state, const Pose* by) {
         const bool half = state.placed.empty() && rect_;
         std::uint64_t own;
@@ -1399,7 +1399,7 @@ private:
         }
     }
 
-    // The places in which a long part begins a sheet that it leans on with corners only.
+    /// The places in which a long part begins a sheet that it leans on with corners only.
     void begin_with(State& state, int group) {
         for (double angle : parts_[group].angles) {
             if (rect_ && parts_[group].rotations % 2 == 0 &&
@@ -1444,7 +1444,7 @@ private:
         state.key += mix(p.name);
     }
 
-    // The layout with one more part: the open places it leaves free, and new ones beside it.
+    /// The layout with one more part: the open places it leaves free, and new ones beside it.
     State with(const State& state, const Pose& pose) {
         State next;
         next.placed = state.placed;
@@ -1519,7 +1519,7 @@ private:
     std::unordered_map<std::uint64_t, std::shared_ptr<const Turned>> turned_;
 };
 
-// The division of the parts into sheets.
+/// The division of the parts into sheets.
 class GroupSearch {
 public:
     GroupSearch(Filler& filler, int seed, const SheetFill& other)
@@ -1548,8 +1548,8 @@ public:
         return s;
     }
 
-    // A layout with fewer copies left out than `best` or, when it has none, on fewer sheets; or
-    // `best` itself.
+    /// A layout with fewer copies left out than `best` or, when it has none, on fewer sheets; or
+    /// `best` itself.
     Layout run(Layout best, int least, int& rounds) {
         least_ = least;
 
@@ -1646,7 +1646,7 @@ private:
         return a;
     }
 
-    // The emptiest sheet goes, its parts wait.
+    /// The emptiest sheet goes, its parts wait.
     void drop(Layout& l) {
         const auto worst =
             std::min_element(l.sheets.begin(), l.sheets.end(), [](const Sheet& a, const Sheet& b) {
@@ -1663,7 +1663,7 @@ private:
         return {beam, -1, filler_.even_cost()};
     }
 
-    // Fills a sheet from the pool and takes the placed parts out of it.
+    /// Fills a sheet from the pool and takes the placed parts out of it.
     Sheet refill(const std::vector<Pose>& kept, std::vector<int>& pool, const Filler::Rule& rule) {
         const double before = filler_.work;
         State made = filler_.fill(kept, pool, rule);
@@ -1691,8 +1691,8 @@ private:
         return sheet(made.placed);
     }
 
-    // The other filler takes longer: it is asked the less, the less often it was the better one
-    // and the more work it was.
+    /// The other filler takes longer: it is asked the less, the less often it was the better one
+    /// and the more work it was.
     bool worth_asking() {
         const double hope = (taken + 1.0) / (asked + 2.0);
         double cheap = 1;
@@ -1703,7 +1703,7 @@ private:
         return chance() < hope * hope * cheap;
     }
 
-    // One sheet by the other filler, from a few parts of the pool.
+    /// One sheet by the other filler, from a few parts of the pool.
     Sheet ask_other(const std::vector<int>& pool) {
         std::vector<int> some = pool;
 
@@ -1735,7 +1735,7 @@ private:
         return sheet(std::move(placed));
     }
 
-    // Work the other filler is expected to need: about 5 no-fit polygons for every pair of kinds.
+    /// Work the other filler is expected to need: about 5 no-fit polygons for every pair of kinds.
     double other_work_of(const std::vector<int>& parts) const {
         const std::unordered_set<int> kinds(parts.begin(), parts.end());
         double points = 0;
@@ -1782,7 +1782,7 @@ private:
         return all;
     }
 
-    // The same number of sheets filled one after the other, when that leaves less waiting.
+    /// The same number of sheets filled one after the other, when that leaves less waiting.
     Layout filled_in_turn(Layout now) {
         const std::vector<int> all = all_copies(now);
 
@@ -1802,8 +1802,8 @@ private:
         return now;
     }
 
-    // Every copy has a place: that is the best so far. Goes on with a sheet fewer; false when there
-    // is nothing more to gain.
+    /// Every copy has a place: that is the best so far. Goes on with a sheet fewer; false when
+    /// there is nothing more to gain.
     bool with_fewer_sheets(Tries& t) {
         while (t.now.pool.empty()) {
             no_empty_sheet(t.now);
@@ -1823,7 +1823,7 @@ private:
         return true;
     }
 
-    // Takes the next layout when it is better, now and then also a worse one.
+    /// Takes the next layout when it is better, now and then also a worse one.
     void go_on_with(Layout next, Tries& t) {
         const double gain = waiting(t.now) - waiting(next);
 
@@ -1838,7 +1838,7 @@ private:
         }
     }
 
-    // One to three sheets are filled again.
+    /// One to three sheets are filled again.
     Layout change(const Layout& from) {
         Layout l = from;
         Filler::Rule rule = plain(below(4) == 0 ? 32 : 10);
@@ -1906,7 +1906,7 @@ private:
         return chosen;
     }
 
-    // Puts the parts of a sheet into the pool. some: a few of them stay.
+    /// Puts the parts of a sheet into the pool. some: a few of them stay.
     void take_off(Layout& l, size_t s, bool some) {
         const std::vector<Pose> placed = std::move(l.sheets[s].placed);
         std::vector<Pose> kept;
@@ -1950,8 +1950,8 @@ private:
 
 namespace {
 
-// The share of the sheet that a full cut from side to side has to take off for these parts, the
-// rest stays whole.
+/// The share of the sheet that a full cut from side to side has to take off for these parts, the
+/// rest stays whole.
 double used_share(const std::vector<Pose>& placed, const Box& sheet) {
     Box b;
 
@@ -1966,8 +1966,8 @@ double used_share(const std::vector<Pose>& placed, const Box& sheet) {
     );
 }
 
-// The parts that wait on as narrow a strip of one sheet as this finds, narrower than `most`; empty
-// when there is none. It uses what `whole` has left of its work and time.
+/// The parts that wait on as narrow a strip of one sheet as this finds, narrower than `most`; empty
+/// when there is none. It uses what `whole` has left of its work and time.
 std::vector<Pose> narrow_strip(
     const std::vector<TidyGroup>& groups,
     const std::vector<int>& pool,
@@ -2046,7 +2046,7 @@ std::vector<Pose> narrow_strip(
 
 namespace {
 
-// All copies on `sheets` sheets without a gap, or nothing.
+/// All copies on `sheets` sheets without a gap, or nothing.
 GroupSearch::Layout without_gap(
     const std::vector<TidyGroup>& groups,
     const TidySheet& sheet,
@@ -2089,7 +2089,7 @@ GroupSearch::Layout without_gap(
     return made;
 }
 
-// One call of sheet_groups.
+/// One call of sheet_groups.
 class GroupedCopies {
     const std::vector<TidyGroup>& groups;
     const TidySheet& sheet;
@@ -2190,8 +2190,8 @@ private:
         return given;
     }
 
-    // The fewest sheets by area: all parts together, those larger than half a sheet, and as many as
-    // fit when they are the smallest ones.
+    /// The fewest sheets by area: all parts together, those larger than half a sheet, and as many
+    /// as fit when they are the smallest ones.
     int fewest_by_area() const {
         std::vector<double> areas;
 
@@ -2217,8 +2217,8 @@ private:
         return least;
     }
 
-    // An engine can leave a part out although sheets are empty: one that fits at a single angle,
-    // for example.
+    /// An engine can leave a part out although sheets are empty: one that fits at a single angle,
+    /// for example.
     void add_empty_sheets(GroupSearch::Layout& given) const {
         double waiting = 0;
 
@@ -2264,7 +2264,7 @@ private:
         return made;
     }
 
-    // No further sheet can be saved: the last one may still give a larger rest.
+    /// No further sheet can be saved: the last one may still give a larger rest.
     void enlarge_rest(GroupSearch::Layout& made) {
         double now = 1;
         double waits = 0;
@@ -2294,7 +2294,7 @@ private:
         report.larger_rest = true;
     }
 
-    // Per group; the placed copies last.
+    /// Per group; the placed copies last.
     std::vector<std::vector<TidyCopy>> copies_of(const GroupSearch::Layout& made) const {
         std::vector<std::vector<TidyCopy>> by_group(groups.size());
 
@@ -2320,7 +2320,7 @@ private:
         return by_group;
     }
 
-    // Nothing changes unless every copy is there, once.
+    /// Nothing changes unless every copy is there, once.
     void write(const GroupSearch::Layout& made) {
         std::vector<std::vector<TidyCopy>> by_group = copies_of(made);
         std::vector<size_t> wanted(groups.size(), 0);

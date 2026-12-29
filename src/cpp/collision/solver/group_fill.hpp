@@ -115,11 +115,11 @@ struct GfEnv {
     int n_types = 0;
     std::vector<int> type_rep;   // representative slot per type
     std::vector<int> type_count; // slots per type
-    std::vector<std::vector<char>>
-        fits;                 // [type][gid]: fits the sheet bbox at some allowed orientation
+    /// [type][gid]: fits the sheet bbox at some allowed orientation.
+    std::vector<std::vector<char>> fits;
     std::vector<double> area; // per gid
-    const std::vector<std::vector<Polygon>>* part_holes =
-        nullptr; // centered part holes per gid (may be null)
+    /// Centered part holes per gid (may be null).
+    const std::vector<std::vector<Polygon>>* part_holes = nullptr;
     bool iter = true;
     double B = 4000.0;     // per-pack budget unit (rounds, or seconds in time mode)
     double deadline = 0.0; // time mode: absolute wall deadline (0 = none)
@@ -147,7 +147,7 @@ struct GfEnv {
         return deadline > 0.0 && now_seconds() > deadline;
     }
 
-    // remaining budget for one pack: in time mode never past the deadline
+    /// Remaining budget for one pack: in time mode never past the deadline.
     double pack_budget(double frac) const {
         double b = B * frac;
 
@@ -181,7 +181,7 @@ inline std::vector<Polygon> gf_polys(const std::vector<GfPlaced>& ps) {
     return out;
 }
 
-// A shape for the exact test and, where the parts were enlarged, its drawn size.
+/// A shape for the exact test and, where the parts were enlarged, its drawn size.
 struct GfTested {
     Polygon shape;
     std::optional<Polygon> drawn;
@@ -216,8 +216,8 @@ struct GfTested {
     }
 };
 
-// The exact test of a finished sheet: every part inside, clear of keep-outs and of the parts before
-// it. One that fails goes back to the waiting parts. That practically never happens.
+/// The exact test of a finished sheet: every part inside, clear of keep-outs and of the parts
+/// before it. One that fails goes back to the waiting parts. That practically never happens.
 inline std::vector<GfPlaced> gf_clean(
     const GfEnv& env,
     const GfSlot& stock,
@@ -253,10 +253,10 @@ inline std::vector<GfPlaced> gf_clean(
     return keep;
 }
 
-// One-sheet pack of `ids` (gids) on `slot`: fit_mode 1 machinery. prio = E1 path (mandatory first,
-// then placed AREA, drop policy + insertion); else the plain fit-1 run (count objective). `frozen`
-// = placed parts that stay put (sheet keep-outs). Returns the kept placements (gids, sheet-local),
-// exactly re-checked.
+/// One-sheet pack of `ids` (gids) on `slot`: fit_mode 1 machinery. prio = E1 path (mandatory first,
+/// then placed AREA, drop policy + insertion); else the plain fit-1 run (count objective). `frozen`
+/// = placed parts that stay put (sheet keep-outs). Returns the kept placements (gids, sheet-local),
+/// exactly re-checked.
 inline std::vector<GfPlaced> gf_pack(
     const GfEnv& env,
     int slot,
@@ -337,7 +337,7 @@ inline std::vector<GfPlaced> gf_pack(
     );
 }
 
-// How far the parts reach along x.
+/// How far the parts reach along x.
 inline f32 gf_reach(const LayoutSnapshot& layout) {
     f32 m = 0.0f;
     layout.placed_parts.for_each([&](PartKey, const PlacedPart& pi) {
@@ -347,7 +347,7 @@ inline f32 gf_reach(const LayoutSnapshot& layout) {
     return m;
 }
 
-// `rounds` exploration rounds from the first layout of a strip.
+/// `rounds` exploration rounds from the first layout of a strip.
 inline StripSolution gf_explore(
     const StripInstance& instance,
     StripProblem start,
@@ -377,9 +377,9 @@ inline StripSolution gf_explore(
         .back();
 }
 
-// Single-sheet feasibility test of a plate group on a sheet TYPE (keep-outs respected): LBF into
-// the sheet, then (if wider than W) `rounds` exploration rounds. Feasible iff every part lies left
-// of W.
+/// Single-sheet feasibility test of a plate group on a sheet TYPE (keep-outs respected): LBF into
+/// the sheet, then (if wider than W) `rounds` exploration rounds. Feasible iff every part lies left
+/// of W.
 inline GroupTest gf_test(
     const GfEnv& env,
     int type,
@@ -429,9 +429,9 @@ inline GroupTest gf_test(
     return t;
 }
 
-// Fixed-size thread pool for one batch of independent jobs. Every job runs on a pool thread with
-// ONE best-of-N worker (g_n_workers_tl) and the priority driver's lines muted, so the process never
-// exceeds n_threads.
+/// Fixed-size thread pool for one batch of independent jobs. Every job runs on a pool thread with
+/// ONE best-of-N worker (g_n_workers_tl) and the priority driver's lines muted, so the process
+/// never exceeds n_threads.
 inline void gf_parallel(
     int n_threads,
     usize n_jobs,
@@ -497,8 +497,8 @@ struct GfTests {
     bool capped = false;
 };
 
-// One call of gf_group_tests: which plates fit on a sheet together. Single plates first, then
-// groups of which every smaller group fits.
+/// One call of gf_group_tests: which plates fit on a sheet together. Single plates first, then
+/// groups of which every smaller group fits.
 class GfGroupTesting {
     const GfEnv& env;
     const int n_threads;
@@ -588,7 +588,7 @@ private:
         return keys;
     }
 
-    // Every way to add `missing` plates, from number `from` on, to those in `mask`.
+    /// Every way to add `missing` plates, from number `from` on, to those in `mask`.
     void add_groups(
         int type,
         int missing,
@@ -621,7 +621,7 @@ private:
         return true;
     }
 
-    // Without a search first; then with `rounds` those that were only a little too wide.
+    /// Without a search first; then with `rounds` those that were only a little too wide.
     void test(std::vector<GfGroupKey> level) {
         limit(level, most_tests, result.n_tests);
         const std::vector<GroupTest> quick = pack(level, 0);
@@ -647,7 +647,7 @@ private:
                 result.cache[close[i]] = searched[i];
     }
 
-    // The largest area first; what is over the limit is left out.
+    /// The largest area first; what is over the limit is left out.
     void limit(std::vector<GfGroupKey>& keys, int most, int& done) {
         std::stable_sort(keys.begin(), keys.end(), [&](const GfGroupKey& a, const GfGroupKey& b) {
             const double area_a = area(a.second);
@@ -703,7 +703,8 @@ inline GfTests gf_group_tests(const GfEnv& env, int n_threads, uint64_t seed) {
 }
 
 // ----------------------------------------------------------------------------------------------
-// cover (B&B)
+
+/// Cover (B&B).
 inline int gf_lowest_bit(uint32_t mask) {
     int bit = 0;
 
@@ -713,7 +714,7 @@ inline int gf_lowest_bit(uint32_t mask) {
     return bit;
 }
 
-// One call of gf_covers: ways to put the largest plates into groups that fit, one for each sheet.
+/// One call of gf_covers: ways to put the largest plates into groups that fit, one for each sheet.
 class GfCovering {
     static constexpr long long MOST_NODES = 300000; // of one search
 
@@ -827,8 +828,8 @@ private:
                 coverable.push_back(j);
     }
 
-    // The ways to put the first n coverable plates on at most k sheets that also hold the area of
-    // all other parts, those with the largest free bands first.
+    /// The ways to put the first n coverable plates on at most k sheets that also hold the area of
+    /// all other parts, those with the largest free bands first.
     std::vector<GfPartition> search(int k, usize n) {
         most_sheets = k;
         wanted = 0;
@@ -881,7 +882,7 @@ private:
         return (double)std::max(0.0f, sheet(g.type).W - g.w) * (double)sheet(g.type).H;
     }
 
-    // Adds sheets for the small parts, the largest first, until the area is enough.
+    /// Adds sheets for the small parts, the largest first, until the area is enough.
     void keep(double score) {
         GfPartition p;
         p.score = score;
@@ -938,8 +939,8 @@ private:
     }
 };
 
-// The best `pool_n` ways to spread the large plates over the sheets. slack: share of the area that
-// the sheets must have to spare.
+/// The best `pool_n` ways to spread the large plates over the sheets. slack: share of the area that
+/// the sheets must have to spare.
 inline std::vector<GfPartition> gf_covers(
     const GfEnv& env,
     const GfTests& tests,
@@ -957,7 +958,8 @@ inline std::vector<GfPartition> gf_covers(
 }
 
 // ---- parts in holes
-// The angles tried in a hole: all allowed ones, at most 36, or 36 even ones when any is allowed.
+
+/// The angles tried in a hole: all allowed ones, at most 36, or 36 even ones when any is allowed.
 inline std::vector<f32> gf_hole_angles(const Part& part) {
     const usize most = 36;
     std::vector<f32> angles = part.allowed_rotation.discrete;
@@ -999,7 +1001,7 @@ struct GfCavity {
         return true;
     }
 
-    // Tries 25 x 25 places at every angle. True when the part was put on its sheet.
+    /// Tries 25 x 25 places at every angle. True when the part was put on its sheet.
     bool seat(const GfEnv& env, usize gid, std::vector<GfPlaced>& placed) {
         const int steps = 24;
         const Polygon& shape = *env.part(gid).collision_shape;
@@ -1039,7 +1041,7 @@ struct GfCavity {
     }
 };
 
-// The holes of all placed parts, the largest first.
+/// The holes of all placed parts, the largest first.
 inline std::vector<GfCavity> gf_cavities(const GfEnv& env, const std::vector<GfSheet>& sheets) {
     std::vector<GfCavity> cavities;
 
@@ -1073,8 +1075,8 @@ inline std::vector<GfCavity> gf_cavities(const GfEnv& env, const std::vector<GfS
     return cavities;
 }
 
-// Puts waiting parts into holes of placed ones (part_holes_mode >= 1), the largest first. Returns
-// those that found no place.
+/// Puts waiting parts into holes of placed ones (part_holes_mode >= 1), the largest first. Returns
+/// those that found no place.
 inline std::vector<usize> gf_seat_in_holes(
     const GfEnv& env, std::vector<GfSheet>& sheets, const std::vector<usize>& left
 ) {
@@ -1105,7 +1107,8 @@ inline std::vector<usize> gf_seat_in_holes(
 }
 
 // ---- the rest of a sheet
-// Width times height, from the origin, of what the parts take.
+
+/// Width times height, from the origin, of what the parts take.
 inline double gf_used_rectangle(const std::vector<GfPlaced>& parts) {
     f32 x = 0.0f;
     f32 y = 0.0f;
@@ -1119,8 +1122,8 @@ inline double gf_used_rectangle(const std::vector<GfPlaced>& parts) {
     return (double)x * (double)y;
 }
 
-// The parts `ids` in a band of the sheet, `holes` with the part above it. Empty when they do not
-// fit there, nullopt when lower bands cannot work either.
+/// The parts `ids` in a band of the sheet, `holes` with the part above it. Empty when they do not
+/// fit there, nullopt when lower bands cannot work either.
 inline std::optional<std::vector<GfPlaced>> gf_pack_band(
     const GfEnv& env,
     const GfSlot& stock,
@@ -1171,8 +1174,8 @@ inline std::optional<std::vector<GfPlaced>> gf_pack_band(
     return placed;
 }
 
-// Packs the parts of one sheet into the smallest rectangle at its origin: tries lower and lower
-// bands and keeps the least width x height.
+/// Packs the parts of one sheet into the smallest rectangle at its origin: tries lower and lower
+/// bands and keeps the least width x height.
 inline GfSheet gf_remnant(const GfEnv& env, const GfSheet& sh, uint64_t seed) {
     if (sh.parts.empty())
         return sh;
@@ -1248,7 +1251,7 @@ inline void gf_sort_largest_first(const GfEnv& env, std::vector<usize>& ids) {
     });
 }
 
-// How many of `ids` are not among the placed parts.
+/// How many of `ids` are not among the placed parts.
 inline int gf_missing(const std::vector<usize>& ids, const std::vector<GfPlaced>& placed) {
     int missing = 0;
 
@@ -1262,8 +1265,8 @@ inline int gf_missing(const std::vector<usize>& ids, const std::vector<GfPlaced>
 }
 
 // ----------------------------------------------------------------------------------------------
-// one chain
-// Fills the sheets of one partition, one after another.
+
+/// One chain Fills the sheets of one partition, one after another.
 class GfChain {
     struct OpenSheet {
         GfSheet sheet;
@@ -1344,7 +1347,7 @@ private:
         return ids;
     }
 
-    // The first unused sheet of a type, or -1.
+    /// The first unused sheet of a type, or -1.
     int take_slot(int type) {
         for (usize s = 0; s < env.slots.size(); ++s)
             if (!used_slot[s] && env.slots[s].type == type) {
@@ -1355,8 +1358,8 @@ private:
         return -1;
     }
 
-    // Opens a sheet per group of plates and the extra ones, the fullest first. Every other part
-    // that fits a sheet goes into the pool.
+    /// Opens a sheet per group of plates and the extra ones, the fullest first. Every other part
+    /// that fits a sheet goes into the pool.
     void open_sheets(const GfPartition& partition) {
         std::vector<char> in_group(in_pool.size(), 0);
 
@@ -1406,7 +1409,7 @@ private:
         }
     }
 
-    // Longest first, each to the sheet with the most free area. It may take 0.6 of that at most.
+    /// Longest first, each to the sheet with the most free area. It may take 0.6 of that at most.
     void assign_long_parts() {
         std::vector<usize> longs;
 
@@ -1456,7 +1459,7 @@ private:
         return marked;
     }
 
-    // Plates, long parts and small parts up to the target share of the sheet.
+    /// Plates, long parts and small parts up to the target share of the sheet.
     std::vector<usize> offer_for(const OpenSheet& target) const {
         const GfSlot& stock = stock_of(target.sheet);
         const double most = env.target * stock.usable;
@@ -1499,8 +1502,8 @@ private:
         return offer;
     }
 
-    // One search over the whole offer; when plates are missing, one more with the plates and long
-    // parts alone.
+    /// One search over the whole offer; when plates are missing, one more with the plates and long
+    /// parts alone.
     std::vector<GfPlaced> pack_offer(
         const OpenSheet& target,
         const std::vector<usize>& offer,
@@ -1548,7 +1551,7 @@ private:
         return placed;
     }
 
-    // Long parts of finished sheets that found no place.
+    /// Long parts of finished sheets that found no place.
     void carry_long_parts(const OpenSheet& finished) {
         for (usize g : finished.longs)
             released[g] = 1;
@@ -1562,7 +1565,7 @@ private:
         gf_sort_largest_first(env, carried);
     }
 
-    // The 40 largest waiting parts that the free area holds, between the parts that stay put.
+    /// The 40 largest waiting parts that the free area holds, between the parts that stay put.
     void insert_small_parts(OpenSheet& target, uint64_t sheet_seed) {
         const double free = free_area(target.sheet);
         std::vector<usize> ids;
@@ -1628,8 +1631,8 @@ private:
         }
     }
 
-    // Packs a sheet once more with the waiting parts beside its own. Kept only when all its own
-    // parts are still there and the area is larger.
+    /// Packs a sheet once more with the waiting parts beside its own. Kept only when all its own
+    /// parts are still there and the area is larger.
     void repack(usize index) {
         GfSheet& sheet = open[index].sheet;
         const double free = free_area(sheet);
@@ -1677,7 +1680,7 @@ private:
                       << 100.0 * area / stock_of(sheet).usable << "%\n";
     }
 
-    // The sheet with the most free area first.
+    /// The sheet with the most free area first.
     void repack_leftovers() {
         std::vector<usize> order(open.size());
 
@@ -1719,7 +1722,7 @@ private:
             in_pool[g] = 1;
     }
 
-    // Unused sheets: the smallest that holds all waiting parts first, then by size.
+    /// Unused sheets: the smallest that holds all waiting parts first, then by size.
     std::vector<int> unused_slots() const {
         double area = 0.0;
 
@@ -1829,7 +1832,7 @@ private:
         }
     }
 
-    // The least filled sheet once more, into the smallest rectangle.
+    /// The least filled sheet once more, into the smallest rectangle.
     void pack_remnant() {
         if (sheets.empty() || env.out_of_time() || gf_env_i("NP_FM3_REMNANT", 1) == 0)
             return;
@@ -1849,8 +1852,8 @@ private:
         sheets[least] = gf_remnant(env, sheets[least], seed + 3ull);
     }
 
-    // Sheets of one type can change places. They go to the lowest numbers of their type, fullest
-    // first, so that no empty sheet lies in between and the remnant is last.
+    /// Sheets of one type can change places. They go to the lowest numbers of their type, fullest
+    /// first, so that no empty sheet lies in between and the remnant is last.
     void renumber_sheets() {
         for (int type = 0; type < env.n_types; ++type) {
             std::vector<usize> order;
@@ -1876,7 +1879,8 @@ private:
 };
 
 // ----------------------------------------------------------------------------------------------
-// portfolio
+
+/// Portfolio.
 struct GfRank {
     int unplaced = 0;
     int sheets = 0;
@@ -1974,7 +1978,7 @@ inline bool gf_same_outline(const Polygon& a, const Polygon& b) {
     return true;
 }
 
-// Same size and same keep-outs.
+/// Same size and same keep-outs.
 inline bool gf_same_type(const GfSlot& a, const GfSlot& b) {
     if (std::fabs(a.W - b.W) > 1e-4f || std::fabs(a.H - b.H) > 1e-4f ||
         a.holes.size() != b.holes.size())
@@ -2037,7 +2041,7 @@ inline void gf_measure_parts(GfEnv& env) {
     }
 }
 
-// Sorts the parts into plates, long parts and the rest.
+/// Sorts the parts into plates, long parts and the rest.
 inline void gf_classify(GfEnv& env, double max_usable, f32 max_dim) {
     const usize n_parts = env.parts->size();
     const double plate_frac = gf_env_d("NP_FM3_PLATE_FRAC", 0.05);
@@ -2064,10 +2068,10 @@ inline void gf_classify(GfEnv& env, double max_usable, f32 max_dim) {
             env.is_long[g] = 1;
 }
 
-// With iterations every pack gets the caller's number. With seconds they are the whole run
-// (`deadline`), split over the expected number of packs. When a baseline follows, the chains get
-// NP_FM3_CHAIN_FRAC (0.5) of them. g_time_limit_at stops every strip run at the end of its phase,
-// retries too; without both a request of 10 s took 22 s.
+/// With iterations every pack gets the caller's number. With seconds they are the whole run
+/// (`deadline`), split over the expected number of packs. When a baseline follows, the chains get
+/// NP_FM3_CHAIN_FRAC (0.5) of them. g_time_limit_at stops every strip run at the end of its phase,
+/// retries too; without both a request of 10 s took 22 s.
 inline void gf_set_budget(
     GfEnv& env,
     double budget,
@@ -2093,7 +2097,7 @@ inline void gf_set_budget(
     env.knap_max = std::max(1, gf_env_i("NP_FM3_KNAP_MAX", 24));
 }
 
-// Without a division of the plates: sheets for all the material and 0.06 more, the largest first.
+/// Without a division of the plates: sheets for all the material and 0.06 more, the largest first.
 inline GfPartition gf_sheets_for_area(const GfEnv& env) {
     std::vector<int> types(env.n_types);
 
@@ -2118,7 +2122,7 @@ inline GfPartition gf_sheets_for_area(const GfEnv& env) {
     return partition;
 }
 
-// Keeps the best of the candidates that pass the exact final check.
+/// Keeps the best of the candidates that pass the exact final check.
 class GfContest {
     const GfEnv& env;
     const std::function<int(const Sheets&)>& defects;
@@ -2169,7 +2173,7 @@ public:
         return verdict;
     }
 
-    // Nothing can beat a layout that holds all parts on the fewest sheets the area allows.
+    /// Nothing can beat a layout that holds all parts on the fewest sheets the area allows.
     bool perfect(int least_sheets) const {
         return found && rank.unplaced == 0 && rank.sheets <= least_sheets;
     }
@@ -2215,7 +2219,7 @@ inline void gf_report_chain(
     std::cerr << "\n";
 }
 
-// The best partitions, each filled on its own thread with one worker.
+/// The best partitions, each filled on its own thread with one worker.
 inline std::vector<GfLayout> gf_run_chains(
     const GfEnv& env,
     const std::vector<GfPartition>& partitions,
@@ -2242,8 +2246,8 @@ inline std::vector<GfLayout> gf_run_chains(
     return layouts;
 }
 
-// The plain search of fit 2 or fit 0, with every thread as a worker. In time mode it gets what is
-// left of the budget.
+/// The plain search of fit 2 or fit 0, with every thread as a worker. In time mode it gets what is
+/// left of the budget.
 inline Sheets gf_run_baseline(
     const std::function<Sheets(double)>& baseline,
     int n_threads,
@@ -2266,10 +2270,10 @@ inline Sheets gf_run_baseline(
     return layout;
 }
 
-// Entry point. `slot_dims`, `slot_holes`: every sheet the job may use (size and keep-outs in the
-// sheet's own frame). `baseline(budget)` runs the plain fit 2 / fit 0 solve with that budget, on
-// this thread with all n_threads workers. `defects`: the exact final check of a candidate (overlap
-// pairs and parts out of bounds), in this part index space.
+/// Entry point. `slot_dims`, `slot_holes`: every sheet the job may use (size and keep-outs in the
+/// sheet's own frame). `baseline(budget)` runs the plain fit 2 / fit 0 solve with that budget, on
+/// this thread with all n_threads workers. `defects`: the exact final check of a candidate (overlap
+/// pairs and parts out of bounds), in this part index space.
 inline Sheets group_fill(
     const std::vector<std::pair<Part, usize>>& parts,
     const CollisionConfig& engine,

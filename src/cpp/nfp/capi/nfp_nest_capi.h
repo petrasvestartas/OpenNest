@@ -17,8 +17,8 @@
 #define NFP_API extern "C" __attribute__((visibility("default")))
 #endif
 
-// Blittable parameter block. Mirrors SvgNestConfig + run-control. Natural
-// alignment (x64) matches C# [StructLayout(LayoutKind.Sequential)].
+/// Blittable parameter block. Mirrors SvgNestConfig + run-control. Natural alignment (x64) matches
+/// C# [StructLayout(LayoutKind.Sequential)].
 typedef struct NfpParams {
     int placementType;     // 0=box, 1=gravity, 2=squeeze, 3=bottom-left (leftmost, then lowest)
     int rotations;         // discrete rotation count (e.g. 4)
@@ -66,10 +66,9 @@ typedef struct NfpParams {
                             //       (0 = off). Appended after smartRotations (x64 offset 144).
 } NfpParams;
 
-// Main solve. Output arrays are caller-allocated, length = sum(part_quantities)
-// ("instance count"), emitted in expansion order (part0 x q0, part1 x q1, ...).
-// out_n_sheets / out_fitness are single values. Returns the number of placed
-// instances (>=0), or a negative error code.
+/// Main solve. Output arrays are caller-allocated, length = sum(part_quantities) ("instance
+/// count"), emitted in expansion order (part0 x q0, part1 x q1, ...). out_n_sheets / out_fitness
+/// are single values. Returns the number of placed instances (>=0), or a negative error code.
 NFP_API int nfp_nest(
     int part_count,
     const int* part_vertex_counts,      // [part_count]
@@ -98,9 +97,9 @@ NFP_API int nfp_nest(
     double* out_fitness
 ); // single
 
-// Options added after NfpParams was frozen. NfpParams carries no size, so a field appended to it
-// would be read from past the end of an old caller's struct; this block does carry one and may grow
-// at its end.
+/// Options added after NfpParams was frozen. NfpParams carries no size, so a field appended to it
+/// would be read from past the end of an old caller's struct; this block does carry one and may
+/// grow at its end.
 typedef struct NfpOptions {
     int structSize; // sizeof(NfpOptions) as the caller compiled it (REQUIRED)
     // Order of the parts. 0, off (default): the solver chooses it.
@@ -186,10 +185,10 @@ typedef struct NfpOptions {
     int startOrder;
 } NfpOptions;
 
-// nfp_nest plus the options block. Every argument is nfp_nest's, in the same order, with `options`
-// right after `params`; the outputs keep the same expansion order. options == NULL is exactly
-// nfp_nest. Returns -1 when options->structSize is too small to hold inputOrder. Fields after
-// inputOrder are read only when structSize covers them (an older caller gets their defaults).
+/// nfp_nest plus the options block. Every argument is nfp_nest's, in the same order, with `options`
+/// right after `params`; the outputs keep the same expansion order. options == NULL is exactly
+/// nfp_nest. Returns -1 when options->structSize is too small to hold inputOrder. Fields after
+/// inputOrder are read only when structSize covers them (an older caller gets their defaults).
 NFP_API int nfp_nest_ex(
     int part_count,
     const int* part_vertex_counts,
@@ -216,16 +215,16 @@ NFP_API int nfp_nest_ex(
     double* out_fitness
 );
 
-// Row-major grid layout (NO nesting; the compas_nest `pack()` semantics). Parts are
-// expanded by quantity and placed left-to-right; each cell advances by the part's own
-// bbox width + gap_x, a row's height is its tallest part + gap_y. Two wrapping modes:
-//   array    (max_width <= 0): start a new row every `columns` items.
-//   distance (max_width  > 0): wrap when the next part would exceed max_width
-//                              (`columns` is ignored; an oversized part gets its own row).
-// Outputs use the same contract as nfp_nest (rotate-about-origin + translate; here the
-// angle is always 0 and sheet id always 0). Output arrays are caller-allocated, length
-// sum(part_quantities), expansion order. Returns the number of placed instances (>=0)
-// or a negative error code.
+/// Row-major grid layout (NO nesting; the compas_nest `pack()` semantics). Parts are
+/// expanded by quantity and placed left-to-right; each cell advances by the part's own
+/// bbox width + gap_x, a row's height is its tallest part + gap_y. Two wrapping modes:
+///   array    (max_width <= 0): start a new row every `columns` items.
+///   distance (max_width  > 0): wrap when the next part would exceed max_width
+///                              (`columns` is ignored; an oversized part gets its own row).
+/// Outputs use the same contract as nfp_nest (rotate-about-origin + translate; here the
+/// angle is always 0 and sheet id always 0). Output arrays are caller-allocated, length
+/// sum(part_quantities), expansion order. Returns the number of placed instances (>=0)
+/// or a negative error code.
 NFP_API int nfp_pack(
     int part_count,
     const int* part_vertex_counts, // [part_count]
@@ -241,11 +240,11 @@ NFP_API int nfp_pack(
     int* out_sheet_id
 ); // [instance_count] (always 0)
 
-// Offset (inflate) ONE closed polygon by `delta` model units with Clipper2: positive
-// grows, negative shrinks. Miter joins (miter_limit <= 0 => 2.0). The largest-area
-// result loop is returned. Returns the vertex count written into out_xy (interleaved
-// x,y), 0 if the offset vanished (e.g. over-shrunk), or the NEGATED required vertex
-// count if max_out_vertices is too small (call again with a bigger buffer).
+/// Offset (inflate) ONE closed polygon by `delta` model units with Clipper2: positive grows,
+/// negative shrinks. Miter joins (miter_limit <= 0 => 2.0). The largest-area result loop is
+/// returned. Returns the vertex count written into out_xy (interleaved x,y), 0 if the offset
+/// vanished (e.g. over-shrunk), or the NEGATED required vertex count if max_out_vertices is too
+/// small (call again with a bigger buffer).
 NFP_API int nfp_offset_polygon(
     int vertex_count,
     const double* xy, // [vertex_count*2], closed ring (no dup end needed)
@@ -255,20 +254,20 @@ NFP_API int nfp_offset_polygon(
     double* out_xy
 ); // [max_out_vertices*2]
 
-// Render `text` to single-stroke ENGRAVING polylines using the bundled OpenNest VDA font
-// (the same single-line font compas_nest ships). Glyph arcs are pre-sampled to segments.
-// Layout: line 0's baseline-left at the origin, glyphs scaled to cap-height `height`, laid
-// out left-to-right; '\n' starts a new line 1.4*height lower. `font`: 0 = regular, 1 = bold.
-// `spacing` = extra gap between glyphs in em (compas_nest default 0.1; pass <0 for the default).
-//
-// `text` is UTF-8; characters the font lacks are drawn as a box.
-//
-// Output is a list of strokes (polylines): out_stroke_vertex_counts[k] = points in stroke k,
-// and out_xy holds every point x,y concatenated stroke-by-stroke. Returns the TOTAL stroke
-// count (>=0). *out_total_points (if non-NULL) receives the total point count across all
-// strokes — call once with max_strokes=0 / max_points=0 to size the buffers, then again to
-// fill them. If the return value > max_strokes OR *out_total_points > max_points, enlarge and
-// call again (nothing partial is relied upon).
+/// Render `text` to single-stroke ENGRAVING polylines using the bundled OpenNest VDA font
+/// (the same single-line font compas_nest ships). Glyph arcs are pre-sampled to segments.
+/// Layout: line 0's baseline-left at the origin, glyphs scaled to cap-height `height`, laid
+/// out left-to-right; '\n' starts a new line 1.4*height lower. `font`: 0 = regular, 1 = bold.
+/// `spacing` = extra gap between glyphs in em (compas_nest default 0.1; pass <0 for the default).
+///
+/// `text` is UTF-8; characters the font lacks are drawn as a box.
+///
+/// Output is a list of strokes (polylines): out_stroke_vertex_counts[k] = points in stroke k,
+/// and out_xy holds every point x,y concatenated stroke-by-stroke. Returns the TOTAL stroke
+/// count (>=0). *out_total_points (if non-NULL) receives the total point count across all
+/// strokes — call once with max_strokes=0 / max_points=0 to size the buffers, then again to
+/// fill them. If the return value > max_strokes OR *out_total_points > max_points, enlarge and
+/// call again (nothing partial is relied upon).
 NFP_API int nfp_text_to_polylines(
     const char* text,
     double height,
@@ -281,18 +280,19 @@ NFP_API int nfp_text_to_polylines(
     int* out_total_points
 ); // single (may be NULL)
 
-// Cooperative cancel + live-preview support for running nfp_nest on a background
-// thread (same role as np_cancel/np_progress/np_poll_layout).
+/// Cooperative cancel + live-preview support for running nfp_nest on a background thread (same role
+/// as np_cancel/np_progress/np_poll_layout).
 NFP_API void nfp_cancel(void);
 NFP_API void nfp_cancel_reset(void);
 NFP_API long long nfp_progress(void); // GA generation reached so far
 NFP_API double nfp_fitness(void);     // best fitness so far
-// 1: timeBudgetSecs ended the last nfp_nest_ex before its workLimit did, so that the same seed may
-// give another layout.
+
+/// 1: timeBudgetSecs ended the last nfp_nest_ex before its workLimit did, so that the same seed may
+/// give another layout.
 NFP_API int nfp_clock_ended(void);
 
-// Snapshot the current best layout mid-solve. Caller preallocates buffers of
-// instance_count. Returns number of placed instances (0 if idle). UI-thread safe.
+/// Snapshot the current best layout mid-solve. Caller preallocates buffers of instance_count.
+/// Returns number of placed instances (0 if idle). UI-thread safe.
 NFP_API int nfp_poll_layout(
     int instance_count,
     double* out_tx,

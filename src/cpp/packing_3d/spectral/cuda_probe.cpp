@@ -80,7 +80,7 @@ static bool cufft_loads() {
 }
 #endif
 
-// True only when an NVIDIA device AND a loadable cuFFT are both present.
+/// True only when an NVIDIA device AND a loadable cuFFT are both present.
 bool cuda_backend_available() {
 #if defined(_WIN32)
     preload_cufft();

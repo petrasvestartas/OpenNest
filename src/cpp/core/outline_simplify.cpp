@@ -66,8 +66,8 @@ const Path64* largest(const Paths64& loops) {
     return best;
 }
 
-// Starts the loop at the vertex after the lowest one (the right one of two), where Clipper1 used to
-// start. Douglas-Peucker keeps the first and last vertex, so its result depends on this.
+/// Starts the loop at the vertex after the lowest one (the right one of two), where Clipper1 used
+/// to start. Douglas-Peucker keeps the first and last vertex, so its result depends on this.
 void start_after_lowest(Path64& p) {
     const auto low = std::min_element(p.begin(), p.end(), [](const Point64& a, const Point64& b) {
         return a.y < b.y || (a.y == b.y && a.x > b.x);
@@ -86,7 +86,7 @@ double line_distance2(const Point64& p, const Point64& a, const Point64& b) {
     return c * c / (A * A + B * B);
 }
 
-// Measures the point that lies between the other two.
+/// Measures the point that lies between the other two.
 bool nearly_collinear(
     const Point64& a,
     const Point64& b,
@@ -185,8 +185,8 @@ Path64 clean(const Path64& path, double distance) {
     return out;
 }
 
-// Largest loop without self-intersections, coincident or collinear vertices; the input when none is
-// left.
+/// Largest loop without self-intersections, coincident or collinear vertices; the input when none
+/// is left.
 Ring clean_ring(const Ring& r, double tolerance) {
     Clipper2Lib::Clipper64 clipper;
     clipper.PreserveCollinear(false);
@@ -208,7 +208,7 @@ Ring clean_ring(const Ring& r, double tolerance) {
     return r;
 }
 
-// Douglas-Peucker on the open chain from the first to the last vertex.
+/// Douglas-Peucker on the open chain from the first to the last vertex.
 Ring reduce(const Ring& r, double amount) {
     const RingView v = view(r);
     std::vector<char> keep(v.n, 0);
@@ -283,7 +283,7 @@ Normal normal_of(const Path64& path, size_t edge) {
     return Normal{dy * f, -(dx * f)};
 }
 
-// The outline moved out by d, with arcs around its corners; it crosses itself at inner corners.
+/// The outline moved out by d, with arcs around its corners; it crosses itself at inner corners.
 Path64 raw_dilation(const Path64& path, double d) {
     const double sagitta = std::min(std::max(1.0, 0.1 * d), 0.25 * d);
     const double step = 2.0 * std::acos(1.0 - sagitta / d);
@@ -327,9 +327,9 @@ Path64 raw_dilation(const Path64& path, double d) {
     return raw;
 }
 
-// Grows the outline with round corners; the largest loop of the result. Clipper2's own offset cuts
-// the arcs into up to 1.5 times as many chords, so the raw outline is built here and only united by
-// Clipper2.
+/// Grows the outline with round corners; the largest loop of the result. Clipper2's own offset cuts
+/// the arcs into up to 1.5 times as many chords, so the raw outline is built here and only united
+/// by Clipper2.
 Ring dilate(const Ring& r, double distance) {
     Path64 path = to_grid(r);
     path.erase(std::unique(path.begin(), path.end()), path.end());

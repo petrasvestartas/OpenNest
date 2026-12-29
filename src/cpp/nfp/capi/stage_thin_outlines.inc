@@ -11,12 +11,12 @@ using namespace nest;
 
 namespace {
 
-// True when the reduced ring `few` has closed a notch of `ring` that is at least `enter` wide. A
-// slot no wider than the allowance lies wholly within the allowance, so a reduced outline may
-// bridge it or cut across it. Corners of the drawn ring that end up under the reduced one (a hole:
-// outside it) are buried. A run of buried corners that turns by 60 degrees or more towards the free
-// side is a notch; along a curve such a run turns the other way or hardly at all. The width of the
-// notch is about twice the area the run encloses by the length around it.
+/// True when the reduced ring `few` has closed a notch of `ring` that is at least `enter` wide. A
+/// slot no wider than the allowance lies wholly within the allowance, so a reduced outline may
+/// bridge it or cut across it. Corners of the drawn ring that end up under the reduced one (a hole:
+/// outside it) are buried. A run of buried corners that turns by 60 degrees or more towards the
+/// free side is a notch; along a curve such a run turns the other way or hardly at all. The width
+/// of the notch is about twice the area the run encloses by the length around it.
 bool closesNotch(
     const double* ring,
     int n,
@@ -147,10 +147,10 @@ bool closesNotch(
 // within the scatter between seeds.
 constexpr double kThinAllowanceShare = 0.001;
 
-// A reduced outline reaches up to the allowance beyond an arc, so a part whose outermost point lies
-// on an arc was wider than drawn and no longer fitted a sheet it fills exactly. Cuts the reduced
-// outline `few` back to the reach of the drawn `ring` in the directions that matter: along both
-// axes at every angle the part may take (`steps`).
+/// A reduced outline reaches up to the allowance beyond an arc, so a part whose outermost point
+/// lies on an arc was wider than drawn and no longer fitted a sheet it fills exactly. Cuts the
+/// reduced outline `few` back to the reach of the drawn `ring` in the directions that matter: along
+/// both axes at every angle the part may take (`steps`).
 void cutToReach(
     std::vector<double>& few,
     const double* ring,

@@ -13,9 +13,9 @@ namespace on_core {
 // it should: rounding.
 constexpr double KERF_SLACK = 0.01;
 
-// Room for the tool: the spacing is at least the kerf and the margin half of it; a margin below 0
-// is the spacing asked for. Returns the sum of 1 = the spacing was raised, 2 = the margin, and says
-// so in `text`, one sentence each with a line break between them.
+/// Room for the tool: the spacing is at least the kerf and the margin half of it; a margin below 0
+/// is the spacing asked for. Returns the sum of 1 = the spacing was raised, 2 = the margin, and
+/// says so in `text`, one sentence each with a line break between them.
 int kerf_room(
     double kerf,
     double& spacing,
@@ -37,13 +37,13 @@ struct KerfPart {
     int sheet = 0;   // parts of different sheets know nothing of each other
 };
 
-// The middle of the tool for every ring: half the kerf outside an outline and inside a hole. Convex
-// corners are sharp, and round where they are sharper than 60 degrees or the line would come nearer
-// than half the kerf to another edge. A ring gives no loop when the tool does not fit in, and more
-// than one when a narrow neck closes.
+/// The middle of the tool for every ring: half the kerf outside an outline and inside a hole.
+/// Convex corners are sharp, and round where they are sharper than 60 degrees or the line would
+/// come nearer than half the kerf to another edge. A ring gives no loop when the tool does not fit
+/// in, and more than one when a narrow neck closes.
 std::vector<KerfLoop> kerf_loops(const std::vector<KerfPart>& parts, double kerf);
 
-// The smallest gap between two parts of a sheet, for every two that are less than two kerfs apart.
+/// The smallest gap between two parts of a sheet, for every two that are less than two kerfs apart.
 struct KerfGap {
     int a = 0; // the parts, a before b
     int b = 0;
@@ -58,17 +58,16 @@ struct KerfGap {
 
 std::vector<KerfGap> kerf_gaps(const std::vector<KerfPart>& parts, double kerf);
 
-// The piece that falls out of a hole is nowhere as wide as the kerf: the hole is two to three kerfs
-// wide.
+/// The piece that falls out of a hole is nowhere as wide as the kerf: the hole is two to three
+/// kerfs wide.
 bool small_core(const std::vector<double>& hole, double kerf);
 
-// Places of a ring where the tool leaves more than a quarter of the kerf of material: notches,
-// necks, sharp inside corners.
-// A right angle leaves 0.21 of it. Also shallower notches between two corners when the tool passes
-// over them. -1: a hole the tool does not fit into.
+/// Places of a ring where the tool leaves more than a quarter of the kerf of material: notches,
+/// necks, sharp inside corners. A right angle leaves 0.21 of it. Also shallower notches between two
+/// corners when the tool passes over them. -1: a hole the tool does not fit into.
 int narrow_places(const std::vector<double>& ring, bool hole, double kerf);
 
-// The same for loose polylines, as cut_lines takes them (see on_kerf_lines).
+/// The same for loose polylines, as cut_lines takes them (see on_kerf_lines).
 struct KerfPolyline {
     std::vector<double> xy;
     int source;

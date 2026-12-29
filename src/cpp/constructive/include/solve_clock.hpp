@@ -31,7 +31,7 @@ public:
         return config_.time_limit > 0;
     }
 
-    // The caller stopped the solve, or a thread of it failed.
+    /// The caller stopped the solve, or a thread of it failed.
     bool stopped() const {
         return cancelled_.load(std::memory_order_relaxed) ||
                failed_.load(std::memory_order_relaxed);
@@ -41,7 +41,7 @@ public:
         return cancelled_.load();
     }
 
-    // The constructions own the first part of the time when a layout search follows.
+    /// The constructions own the first part of the time when a layout search follows.
     double construction_limit() const {
         if (config_.layout_search > 0)
             return config_.time_limit * std::max(0., 1 - config_.layout_search);
@@ -53,8 +53,8 @@ public:
         return search_limit_.load(std::memory_order_relaxed);
     }
 
-    // Seconds at the end for the pass that moves parts into holes, so that the solve ends inside
-    // its limit.
+    /// Seconds at the end for the pass that moves parts into holes, so that the solve ends inside
+    /// its limit.
     void reserve(double seconds) {
         reserve_ = seconds;
         search_limit_.store(config_.time_limit - seconds);
@@ -64,12 +64,12 @@ public:
         return reserve_;
     }
 
-    // The layout search knows how long the pass takes, and what of the reserve it can have itself.
+    /// The layout search knows how long the pass takes, and what of the reserve it can have itself.
     void reserve_only(double seconds) {
         search_limit_.store(config_.time_limit - seconds);
     }
 
-    // From here on the limit of the search holds, not that of the constructions.
+    /// From here on the limit of the search holds, not that of the constructions.
     void begin_search() {
         searching_.store(true);
     }
@@ -86,8 +86,8 @@ public:
                (searching_.load(std::memory_order_relaxed) ? search_limit() : construction_limit());
     };
 
-    // Runs work(0) to work(count - 1) side by side. The first exception ends all of them and is
-    // thrown again.
+    /// Runs work(0) to work(count - 1) side by side. The first exception ends all of them and is
+    /// thrown again.
     template <class Work>
     void side_by_side(int count, const Work& work) {
         std::exception_ptr error;
@@ -128,7 +128,7 @@ private:
     double reserve_ = 0;
 };
 
-// NC_TRACE=1: what the solve does, on stderr.
+/// NC_TRACE=1: what the solve does, on stderr.
 inline bool trace_wanted() {
     const char* value = std::getenv("NC_TRACE");
     return value && std::atoi(value) != 0;

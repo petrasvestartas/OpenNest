@@ -91,9 +91,9 @@ struct InitialPlacer {
         return std::nullopt;
     }
 
-    // Limit for the growth of the strip (lbf.rs): 2 x the sum of all diameters, here from the end
-    // of the last keep-out. All parts fit side by side there, so a part that does not fit is taller
-    // than the strip.
+    /// Limit for the growth of the strip (lbf.rs): 2 x the sum of all diameters, here from the end
+    /// of the last keep-out. All parts fit side by side there, so a part that does not fit is
+    /// taller than the strip.
     void place_item(usize part_id) {
         while (true) {
             if (std::optional<Placement> p = find_placement(part_id)) {
@@ -165,7 +165,7 @@ struct RelaxWorker {
         ct = ct_;
     }
 
-    // Algorithm 5
+    /// Algorithm 5.
     SepStats relax_parts() {
         std::vector<PartKey> candidates;
         const std::vector<char> with_loss = ct.parts_with_loss();
@@ -217,10 +217,10 @@ struct RelaxWorker {
     }
 };
 
-// Threads of one relaxer: 75 % of the cores (all of them would leave none for the host and slow
-// each other down); a portfolio thread of fit_mode 3 has its own share. With an iteration budget
-// the number of threads changes the time, never the result. NP_THREADS sets it (tests, shared
-// machines).
+/// Threads of one relaxer: 75 % of the cores (all of them would leave none for the host and slow
+/// each other down); a portfolio thread of fit_mode 3 has its own share. With an iteration budget
+/// the number of threads changes the time, never the result. NP_THREADS sets it (tests, shared
+/// machines).
 inline unsigned worker_threads() {
     if (g_n_workers_tl > 0)
         return g_n_workers_tl;
@@ -261,9 +261,9 @@ struct WorkerPool {
 
 void web_round(const StripProblem& problem, f32 overlap); // tools/web/collision_web.cpp
 #else
-// `n` jobs per batch on at most `max_threads` threads. The threads take the jobs one by one; which
-// thread runs which job does not matter, so the result depends on `n` alone, never on the number of
-// cores.
+/// `n` jobs per batch on at most `max_threads` threads. The threads take the jobs one by one; which
+/// thread runs which job does not matter, so the result depends on `n` alone, never on the number
+/// of cores.
 struct WorkerPool {
     int n;
     std::vector<std::thread> threads;
@@ -274,8 +274,8 @@ struct WorkerPool {
     int next = 0; // next job of the batch that no thread has taken
     int done = 0; // jobs of the batch that are finished
     bool stop = false;
-    std::exception_ptr
-        error; // first exception of a job, thrown again by run() on the caller's thread
+    /// First exception of a job, thrown again by run() on the caller's thread.
+    std::exception_ptr error;
 
     WorkerPool(int n_, int max_threads) : n(n_), next(n_), done(n_) {
         for (int i = 0; i < std::min(n, std::max(1, max_threads)); ++i)
@@ -378,7 +378,7 @@ struct Relaxer {
         pool = std::make_unique<WorkerPool>((int)config.n_workers, (int)worker_threads());
     }
 
-    // Algorithm 9
+    /// Algorithm 9.
     std::pair<StripSolution, OverlapSnapshot> relax(
         const Terminator& term, SolutionListener& listener
     ) {
@@ -443,7 +443,7 @@ struct Relaxer {
         return min_loss_sol;
     }
 
-    // Algorithm 10 (sequential best-of-N; see file header)
+    /// Algorithm 10 (sequential best-of-N; see file header).
     SepStats relax_round() {
         NP_COUNT(rounds);
         // one relaxation round (the unit of iteration-based termination); thread_local => per-start
@@ -517,9 +517,9 @@ struct Relaxer {
         return new_pk;
     }
 
-    // new_holes: other keep-outs in the same step, null = as before. The short update below is
-    // exact only when the holes taken away lie wholly beyond the new wall; for any other change
-    // call rollback(sol, nullptr).
+    /// new_holes: other keep-outs in the same step, null = as before. The short update below is
+    /// exact only when the holes taken away lie wholly beyond the new wall; for any other change
+    /// call rollback(sol, nullptr).
     void change_strip_width(
         f32 new_width, std::optional<f32> split_position,
         const std::vector<Polygon>* new_holes = nullptr
@@ -597,8 +597,8 @@ struct Relaxer {
     }
 };
 
-// Diagnostic dump (g_expl_trace only): every part's (id, rotation deg, bbox) + every non-zero pair
-// / container loss with its GLS weight. Read-only.
+/// Diagnostic dump (g_expl_trace only): every part's (id, rotation deg, bbox) + every non-zero pair
+/// / container loss with its GLS weight. Read-only.
 inline void trace_state(const char* tag, const Relaxer& r) {
     const Layout& l = r.prob.layout;
     std::vector<PartKey> pks;
@@ -658,8 +658,8 @@ inline std::vector<PartKey> parts_contained_in(const Layout& layout, PartKey pk_
     return out;
 }
 
-// The parts with the largest hulls: those that hold the first share (percentile of the config) of
-// the hull area of all.
+/// The parts with the largest hulls: those that hold the first share (percentile of the config) of
+/// the hull area of all.
 inline std::vector<PartKey> large_parts(const StripProblem& problem, f32 share) {
     std::vector<std::pair<f32, usize>> hulls; // area, copies
     f32 total = 0.0f;
@@ -697,7 +697,7 @@ inline std::vector<PartKey> large_parts(const StripProblem& problem, f32 share) 
     return large;
 }
 
-// The other part of a swap: a large one that differs by 1 % in area and diameter, else any.
+/// The other part of a swap: a large one that differs by 1 % in area and diameter, else any.
 inline std::optional<PartKey> swap_partner(
     Relaxer& relaxer, const std::vector<PartKey>& large, PartKey first
 ) {
@@ -725,7 +725,7 @@ inline std::optional<PartKey> swap_partner(
     return relaxer.rng.choose(candidates);
 }
 
-// The parts within the outline of `host`, which came from `before`, go to where it was.
+/// The parts within the outline of `host`, which came from `before`, go to where it was.
 inline void send_contained_back(
     Relaxer& relaxer,
     PartKey host,
@@ -805,7 +805,8 @@ inline void perturb_layout(Relaxer& relaxer, const ExplorationConfig& config) {
 // Holes are ignored and 1e-4 taken off, so the bound is never too large.
 inline int g_min_width_stop = 0;
 
-// The narrowest width of a part that fits the height. F32_MAX: it fits at no angle. 0: not bounded.
+/// The narrowest width of a part that fits the height. F32_MAX: it fits at no angle. 0: not
+/// bounded.
 inline f32 narrowest_width(const Part& part, f32 height) {
     const Polygon& shape = *part.collision_shape;
     const RotationKind kind = part.allowed_rotation.kind;
@@ -869,13 +870,14 @@ inline f32 strip_min_width_bound(const StripInstance& instance, f32 height) {
     return max_f((f32)(area / (double)height), widest) * (1.0f - 1e-4f);
 }
 
-// true => do not shrink to `next` (below the bound, or no actual reduction of `cur`)
+/// True => do not shrink to `next` (below the bound, or no actual reduction of `cur`).
 inline bool min_width_stop(f32 next, f32 cur, f32 lb) {
     return g_min_width_stop && (next < lb || !(next < cur));
 }
 
 // ===================== exploration_phase (explore.rs : Algorithm 12) =====================
-// One call of exploration_phase: a strip that gets narrower step by step.
+
+/// One call of exploration_phase: a strip that gets narrower step by step.
 class Exploration {
     static constexpr int MOST_HALVINGS = 6;
 
@@ -922,7 +924,7 @@ public:
             step = COARSE_STEP;
     }
 
-    // All layouts without overlap, the narrowest last.
+    /// All layouts without overlap, the narrowest last.
     std::vector<StripSolution> run() {
         listener.report(ReportType::ExplFeas, feasible[0], instance);
 
@@ -1050,7 +1052,7 @@ private:
         return true;
     }
 
-    // Nearer to the best width the search is more likely to end without overlap.
+    /// Nearer to the best width the search is more likely to end without overlap.
     bool retry_from_best() {
         relaxer.rollback(feasible.back(), nullptr);
         const f32 next = best_width * (1.0f - step);

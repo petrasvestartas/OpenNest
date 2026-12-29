@@ -66,7 +66,7 @@ double segment_dist_sq(
     return dx * dx + dy * dy;
 }
 
-// Distance to the nearest outline, negative outside.
+/// Distance to the nearest outline, negative outside.
 double signed_dist(double x, double y, const Rings& rings) {
     bool inside = false;
     double best = std::numeric_limits<double>::infinity();

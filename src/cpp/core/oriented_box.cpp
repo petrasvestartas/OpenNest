@@ -62,7 +62,7 @@ double turn(const Vec2& o, const Vec2& a, const Vec2& b) {
     return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
 }
 
-// Counter-clockwise hull, no repeated point (monotone chain).
+/// Counter-clockwise hull, no repeated point (monotone chain).
 std::vector<Vec2> hull2(std::vector<Vec2> p) {
     std::stable_sort(p.begin(), p.end(), [](const Vec2& a, const Vec2& b) {
         return a.x < b.x || (a.x == b.x && a.y < b.y);
@@ -119,7 +119,7 @@ Rect rectangle_of_line(const Vec2& p, const Vec2& q) {
     return r;
 }
 
-// Around the points, with one side in the direction ax, ay.
+/// Around the points, with one side in the direction ax, ay.
 Rect rectangle_along(const std::vector<Vec2>& points, double ax, double ay) {
     const double bx = -ay;
     const double by = ax;
@@ -146,7 +146,7 @@ Rect rectangle_along(const std::vector<Vec2>& points, double ax, double ay) {
         ay, (amax - amin) * 0.5, (bmax - bmin) * 0.5};
 }
 
-// Minimum-area rectangle; one side lies on a hull edge. Points and lines give zero extents.
+/// Minimum-area rectangle; one side lies on a hull edge. Points and lines give zero extents.
 Rect min_area_rectangle(const std::vector<Vec2>& points) {
     const std::vector<Vec2> h = hull2(points);
     Rect r;

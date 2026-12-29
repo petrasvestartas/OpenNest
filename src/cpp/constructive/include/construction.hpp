@@ -19,8 +19,8 @@ public:
 
     std::mt19937_64 rng;
 
-    // `strategy`: the number of the restart; order of the parts, direction and orientations follow
-    // from it. `blame`: how often each part was left out so far (Config::priority_feedback).
+    /// `strategy`: the number of the restart; order of the parts, direction and orientations follow
+    /// from it. `blame`: how often each part was left out so far (Config::priority_feedback).
     Construction(
         const Job& job,
         const Stop& stop,
@@ -39,8 +39,8 @@ public:
         rank_parts(blame);
     }
 
-    // Fills sheet after sheet from `first_sheet` on, until all copies are placed or an empty sheet
-    // takes none.
+    /// Fills sheet after sheet from `first_sheet` on, until all copies are placed or an empty sheet
+    /// takes none.
     State construct(State state, int first_sheet) {
         const std::chrono::steady_clock::time_point start = Clock::now();
         const bool trace = trace_wanted();
@@ -76,15 +76,15 @@ public:
         return state;
     }
 
-    // Every sheet by complete_greedily(): one position query per placed copy instead of a beam of
-    // branches.
+    /// Every sheet by complete_greedily(): one position query per placed copy instead of a beam of
+    /// branches.
     void construct_quickly(const Publish& show) {
         greedy_sheets(show, [](State&, int) {});
     }
 
-    // Whole layouts whose sheets start with regular rows of the parts of which there are many: a
-    // full sheet of rows, 8 and 6 tenths of one, along both sides. The other parts, and the copies
-    // that are left, go around them.
+    /// Whole layouts whose sheets start with regular rows of the parts of which there are many: a
+    /// full sheet of rows, 8 and 6 tenths of one, along both sides. The other parts, and the copies
+    /// that are left, go around them.
     void construct_rows() {
         RowStarts rows(
             job_.problem,
@@ -110,7 +110,7 @@ public:
             }
     }
 
-    // Adds parts to `sheet` until none fits any more.
+    /// Adds parts to `sheet` until none fits any more.
     State fill_sheet(State initial, int sheet) {
         initial.blocked.assign(job_.quantities.size(), 0);
         Beam beam{{initial}, initial, job_.score(initial)};
@@ -143,8 +143,8 @@ public:
         return beam.best;
     }
 
-    // Moves every part of the last sheet once more to its best place, in two passes at most. The
-    // other sheets, and those before `first_sheet`, stay as they are.
+    /// Moves every part of the last sheet once more to its best place, in two passes at most. The
+    /// other sheets, and those before `first_sheet`, stay as they are.
     void compact(State& state, int first_sheet) {
         const int last = sheets_of(state.placed) - 1;
 
@@ -172,8 +172,8 @@ private:
         Score best_score;
     };
 
-    // Which part comes first. The first five restarts each have a rule, the later ones the same
-    // with some chance.
+    /// Which part comes first. The first five restarts each have a rule, the later ones the same
+    /// with some chance.
     void rank_parts(const std::vector<double>& blame) {
         rank_.assign(job_.quantities.size(), 0);
         std::uniform_real_distribution<double> jitter(.8, 1.2);
@@ -214,8 +214,8 @@ private:
         boost_rank(rank_, blame, config_.priority_feedback);
     }
 
-    // Direction of the position scan. A strip is always packed away from the edge its length is
-    // measured from: along x column by column from the left, along y row by row from the bottom.
+    /// Direction of the position scan. A strip is always packed away from the edge its length is
+    /// measured from: along x column by column from the left, along y row by row from the bottom.
     int direction() const {
         if (config_.pack_axis == 1)
             return ((strategy_ % 4) & 2) | 4;
@@ -232,7 +232,7 @@ private:
                v.bounds.max_y - v.bounds.min_y <= job_.problem.height + 1e-9;
     }
 
-    // The orientations to try, a sample spread over all of them first (variant_sampling.hpp).
+    /// The orientations to try, a sample spread over all of them first (variant_sampling.hpp).
     std::vector<int> orientations(int part) const {
         std::vector<int> fitting;
 
@@ -272,8 +272,8 @@ private:
         return area;
     }
 
-    // Of two states of one construction: more parts, then those its own order wants first. By
-    // covered area alone the orders that begin with long or with small parts would have no effect.
+    /// Of two states of one construction: more parts, then those its own order wants first. By
+    /// covered area alone the orders that begin with long or with small parts would have no effect.
     bool prefer(const State& a, const State& b) const {
         if (a.placed.size() != b.placed.size())
             return a.placed.size() > b.placed.size();
@@ -309,8 +309,8 @@ private:
             states.resize(config_.beam_width);
     }
 
-    // Greedy completion of the sheet: one pass over the remaining parts in rank order, first
-    // position of the packing direction, no branching. A part that fails once cannot fit later.
+    /// Greedy completion of the sheet: one pass over the remaining parts in rank order, first
+    /// position of the packing direction, no branching. A part that fails once cannot fit later.
     State complete_greedily(State state, int sheet) {
         double occupied = occupied_area(state, sheet);
 
@@ -334,7 +334,7 @@ private:
         return state;
     }
 
-    // Puts one copy at the first position of the first orientation that has one.
+    /// Puts one copy at the first position of the first orientation that has one.
     bool place_first(
         State& state,
         int part,
@@ -370,8 +370,8 @@ private:
         return false;
     }
 
-    // Sheet after sheet greedily, each after what `begin` puts on it. `show` gets the layout after
-    // every sheet.
+    /// Sheet after sheet greedily, each after what `begin` puts on it. `show` gets the layout after
+    /// every sheet.
     template <class Begin>
     void greedy_sheets(const Publish& show, const Begin& begin) {
         State state = job_.empty_state();
@@ -392,8 +392,8 @@ private:
         }
     }
 
-    // `state` with one more copy: the first `branch_parts` parts that have a place, each in several
-    // places.
+    /// `state` with one more copy: the first `branch_parts` parts that have a place, each in
+    /// several places.
     std::vector<State> expand(const State& state, int sheet) {
         // Only what the areas prove is left out. Keep-outs may overlap, so their areas are not
         // taken off.
@@ -436,8 +436,8 @@ private:
         return children;
     }
 
-    // One child for every place of `part`. The sampled orientations are enough when one of them has
-    // a place.
+    /// One child for every place of `part`. The sampled orientations are enough when one of them
+    /// has a place.
     bool add_copies(
         const State& state,
         int part,
@@ -493,8 +493,8 @@ private:
         beam.best_score = score;
     }
 
-    // Takes a child into the next beam, unless one with the same places is in it. Every one is
-    // published: partial layouts with few but difficult parts are good starts as well.
+    /// Takes a child into the next beam, unless one with the same places is in it. Every one is
+    /// published: partial layouts with few but difficult parts are good starts as well.
     void retain(State child, std::vector<State>& next, Beam& beam) {
         keep_if_best(child, config_.area_first, beam);
 
@@ -507,8 +507,8 @@ private:
         limit_to_beam(next);
     }
 
-    // Config::completion_guide: the children whose greedy completion covers most of the sheet
-    // (Bennell & Song 2010). The completions are layouts too, so the best of them is kept.
+    /// Config::completion_guide: the children whose greedy completion covers most of the sheet
+    /// (Bennell & Song 2010). The completions are layouts too, so the best of them is kept.
     std::vector<State> most_promising(std::vector<State> children, int sheet, Beam& beam) {
         sort_by_preference(children);
         std::vector<State> kept;
@@ -539,7 +539,7 @@ private:
         return kept;
     }
 
-    // Tries every place of one part among the others. True when it moved.
+    /// Tries every place of one part among the others. True when it moved.
     bool improve_place(State& state, std::size_t index) {
         const Placement old = state.placed[index];
         std::vector<Placement> others = state.placed;

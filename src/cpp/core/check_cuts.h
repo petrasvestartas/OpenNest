@@ -19,12 +19,12 @@ struct CheckSheet {
 struct CheckPart {
     std::string name; // in the sentences; empty = its number
     PartRings rings;  // as drawn, outline first, then the holes
-    std::vector<std::vector<Point2a>>
-        below; // with slanted edges both faces, as in ToolPathInput; they count in place of `rings`
+    /// With slanted edges both faces, as in ToolPathInput; they count in place of `rings`
+    std::vector<std::vector<Point2a>> below;
     std::vector<std::vector<Point2a>> above;
     double thickness = 0;
-    std::vector<std::vector<double>>
-        marks; // engravings as drawn; a closed one ends with its first point
+    /// Engravings as drawn; a closed one ends with its first point.
+    std::vector<std::vector<double>> marks;
     double grain = std::numeric_limits<double>::quiet_NaN(); // degrees, NaN = none
     bool one_way = false;
     int copies = 0; // that are wanted; 0 = as many as `placed` has
@@ -40,11 +40,11 @@ struct CheckInput {
     std::vector<CheckSheet> sheets;
     std::vector<CheckPart> parts;
     std::vector<CheckCopy> placed;
-    std::vector<std::vector<double>>
-        lines;       // that will be cut, where they lie; a closed one ends with its first point
+    /// That will be cut, where they lie; a closed one ends with its first point.
+    std::vector<std::vector<double>> lines;
     double kerf = 0; // full width of the cut: of the laser, the saw or the tool
-    double tolerance =
-        0; // how far the points may be from the true curves; smaller faults are not told
+    /// How far the points may be from the true curves; smaller faults are not told.
+    double tolerance = 0;
     int first_number = 0; // of parts, copies, sheets and edges in the sentences: 0 or 1
 };
 

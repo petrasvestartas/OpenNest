@@ -9,9 +9,9 @@ namespace {
 
 // ---- basis functions ----------------------------------------------------------------------------
 
-// The knot span that holds t: the last one that is not empty for t at or behind the end of the
-// domain. On a knot it is the span behind it, or the one before it when `from_below` is set: the
-// two differ where the surface has a kink.
+/// The knot span that holds t: the last one that is not empty for t at or behind the end of the
+/// domain. On a knot it is the span behind it, or the one before it when `from_below` is set: the
+/// two differ where the surface has a kink.
 int find_span(
     const std::vector<double>& knots,
     int degree,
@@ -35,8 +35,8 @@ int find_span(
     return span;
 }
 
-// Values of the basis functions of one span. Up to degree 11, the most Rhino makes, without asking
-// for memory.
+/// Values of the basis functions of one span. Up to degree 11, the most Rhino makes, without asking
+/// for memory.
 class Row {
 public:
     void reset(int count) {
@@ -73,8 +73,8 @@ private:
     std::vector<double> many_;
 };
 
-// The degree + 1 functions of `degree` that are not zero in the span (Cox - de Boor); out[r]
-// belongs to control point span - degree + r.
+/// The degree + 1 functions of `degree` that are not zero in the span (Cox - de Boor); out[r]
+/// belongs to control point span - degree + r.
 void basis(
     const std::vector<double>& knots,
     int span,
@@ -104,13 +104,13 @@ void basis(
     }
 }
 
-// Value, first and second derivative of the functions of one direction.
+/// Value, first and second derivative of the functions of one direction.
 struct Basis {
     int first = 0; // control point of entry 0
     Row d[3];
 };
 
-// A lower degree function by the index of its control point, 0 outside the span.
+/// A lower degree function by the index of its control point, 0 outside the span.
 double lower(const Row& values, int first, int index) {
     const int r = index - first;
 
@@ -120,8 +120,9 @@ double lower(const Row& values, int first, int index) {
     return 0.0;
 }
 
-// value / (knots[to] - knots[from]), 0 over an empty knot interval: the two terms of the derivative
-// rule N'(i, p) = p * (N(i, p-1) / (k[i+p] - k[i]) - N(i+1, p-1) / (k[i+p+1] - k[i+1])).
+/// value / (knots[to] - knots[from]), 0 over an empty knot interval: the two terms of the
+/// derivative rule N'(i, p) = p * (N(i, p-1) / (k[i+p] - k[i]) - N(i+1, p-1) / (k[i+p+1] -
+/// k[i+1])).
 double over(
     double value,
     const std::vector<double>& knots,
@@ -240,10 +241,10 @@ struct Seed {
     double v;
 };
 
-// Moves the seed along (-du, -dv), kept inside the domain, by the largest of the shares 1, 1/2,
-// 1/4, ... that brings it nearer to p. A full step may overshoot where the surface bends or its
-// parametrisation has a kink. A full step that keeps the distance is taken too: next to the nearest
-// point the distance no longer shows the last digits.
+/// Moves the seed along (-du, -dv), kept inside the domain, by the largest of the shares 1, 1/2,
+/// 1/4, ... that brings it nearer to p. A full step may overshoot where the surface bends or its
+/// parametrisation has a kink. A full step that keeps the distance is taken too: next to the
+/// nearest point the distance no longer shows the last digits.
 bool step_nearer(
     const NurbsSurface& surface,
     const V3& p,
@@ -269,7 +270,7 @@ bool step_nearer(
     return false;
 }
 
-// Of half the squared distance from p to a point of the surface.
+/// Of half the squared distance from p to a point of the surface.
 struct Slopes {
     Slopes(const SurfacePoint& q, const V3& p) {
         const V3 r = q.s - p;
@@ -357,9 +358,9 @@ bool step_inside(
                         );
 }
 
-// Newton steps on (S - p) . Su = 0 and (S - p) . Sv = 0. Where the full second derivative is no
-// minimum, or its step does not come nearer, the step without the curvature terms (Gauss-Newton),
-// which always points downhill.
+/// Newton steps on (S - p) . Su = 0 and (S - p) . Sv = 0. Where the full second derivative is no
+/// minimum, or its step does not come nearer, the step without the curvature terms (Gauss-Newton),
+/// which always points downhill.
 Seed polish(const NurbsSurface& surface, const V3& p, Seed seed) {
     // Newton doubles the digits per step; the rest is for damped steps far away
     const int MAX_STEPS = 60;

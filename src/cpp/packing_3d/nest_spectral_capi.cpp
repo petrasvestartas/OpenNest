@@ -14,7 +14,7 @@
 
 using namespace nsp;
 
-// The parameters with their defaults.
+/// The parameters with their defaults.
 struct Settings {
     int resolution = 64;
     int orientations = 1;
@@ -47,15 +47,15 @@ struct Settings {
     }
 };
 
-// Where the voxels of a part lie in the model.
+/// Where the voxels of a part lie in the model.
 struct PartFrame {
     double origin[3]; // corner of its bounding box
     int crop[3];      // empty voxels cut off in front
 };
 
-// Where a placed part ends up in the model: turned by rot9, then moved by t. The voxelization,
-// crop, rotation and placement compose to one rigid transform world = R*p + t with t = pc - R*oc,
-// where oc and pc are the middle of the part's first voxel before and after.
+/// Where a placed part ends up in the model: turned by rot9, then moved by t. The voxelization,
+/// crop, rotation and placement compose to one rigid transform world = R*p + t with t = pc - R*oc,
+/// where oc and pc are the middle of the part's first voxel before and after.
 static void placement_pose(
     const ItemPlacement& place,
     const PartFrame& frame,
@@ -78,12 +78,12 @@ static void placement_pose(
         rot9[i] = (double)R[i];
 }
 
-// Every part as voxels.
+/// Every part as voxels.
 struct VoxelParts {
     std::vector<Grid> grids;
     std::vector<PartFrame> frames;
 
-    // Also gives `sp` the true size of every part and the voxels to keep free around it.
+    /// Also gives `sp` the true size of every part and the voxels to keep free around it.
     void add(
         const MeshView& mesh,
         double pitch,
@@ -116,7 +116,7 @@ struct VoxelParts {
     }
 };
 
-// The part of every copy, in the order of the host's arrays.
+/// The part of every copy, in the order of the host's arrays.
 static std::vector<int> part_of_copies(int part_count, const int* quantities) {
     std::vector<int> out;
 

@@ -13,12 +13,14 @@ namespace nest_physics {
 using namespace nest_physics;
 
 // ---- overlap_proxy.rs : Algorithm 3 ----
-// Four circles at a time (geometry/simd4.hpp). max(pd, eps^2 / (2 eps - min(pd, eps))) is the decay
-// of the paper without a branch; circles of radius 0 fill the last four up.
-//
-// `enough(partial)` is asked after rows 1, 2, 4, 8, ... All terms are positive, so `partial` is a
-// lower bound, and a caller that only compares with a limit can stop there. Without a stop the
-// result is the same bits.
+
+/// Four circles at a time (geometry/simd4.hpp). max(pd, eps^2 / (2 eps - min(pd, eps))) is the
+/// decay
+/// of the paper without a branch; circles of radius 0 fill the last four up.
+///
+/// `enough(partial)` is asked after rows 1, 2, 4, 8, ... All terms are positive, so `partial` is a
+/// lower bound, and a caller that only compares with a limit can stop there. Without a stop the
+/// result is the same bits.
 template <class Enough>
 inline f32 overlap_area_proxy(
     const Surrogate& sp1,
@@ -201,7 +203,7 @@ inline f32 shape_size_penalty(const Polygon& s1, const Polygon& s2) {
 // Measured in research/EXPERIMENT_LOG_COLLISION.md on the branch research.
 inline bool g_area_loss = true;
 
-// Algorithm 4
+/// Algorithm 4.
 inline f32 pairwise_overlap_loss(const Polygon& s1, const Polygon& s2) {
     f32 epsilon = max_f(s1.diameter, s2.diameter) * OVERLAP_PROXY_EPSILON_DIAM_RATIO;
 
@@ -218,8 +220,8 @@ inline f32 pairwise_overlap_loss(const Polygon& s1, const Polygon& s2) {
     return p * std::sqrt(shape_size_penalty(s1, s2));
 }
 
-// pairwise_overlap_loss, but it may stop: `too_much(loss)` is asked with lower bounds, and after a
-// yes that bound is returned. Most poses are rejected after a few rows of circles.
+/// pairwise_overlap_loss, but it may stop: `too_much(loss)` is asked with lower bounds, and after a
+/// yes that bound is returned. Most poses are rejected after a few rows of circles.
 template <class TooMuch>
 inline f32 pairwise_overlap_loss_capped(const Polygon& s1, const Polygon& s2, TooMuch too_much) {
     if (!g_area_loss)
@@ -261,8 +263,8 @@ struct OverlapEntry {
     f32 loss = 0.0f;
     f32 weight = 1.0f;
 
-    // Loss-overflow guard (sparrow PR #161 analogue): an infinite weight times a loss of 0 would be
-    // NaN.
+    /// Loss-overflow guard (sparrow PR #161 analogue): an infinite weight times a loss of 0 would
+    /// be NaN.
     f32 weighted_loss() const {
         if (loss == 0.0f)
             return 0.0f;
@@ -364,10 +366,10 @@ struct OverlapTracker {
         });
     }
 
-    // After Relaxer::change_strip_width only the parts right of the split have moved, all by the
-    // same way, and the right wall. So the losses are computed again for the moved parts and for
-    // parts that reach the new wall or had a loss at the old one. All others are unchanged to the
-    // last bit. The weights start at 1 again; keeping them packed looser.
+    /// After Relaxer::change_strip_width only the parts right of the split have moved, all by the
+    /// same way, and the right wall. So the losses are computed again for the moved parts and for
+    /// parts that reach the new wall or had a loss at the old one. All others are unchanged to the
+    /// last bit. The weights start at 1 again; keeping them packed looser.
     void rebuild_after_width_change(
         const Layout& l, const std::vector<std::pair<PartKey, PartKey>>& remaps
     ) {
@@ -429,7 +431,7 @@ struct OverlapTracker {
         recompute_loss_for_item(new_pk, l);
     }
 
-    // Algorithm 8
+    /// Algorithm 8.
     void update_gls_weights() {
         f32 max_loss = 0.0f;
 
@@ -512,7 +514,7 @@ struct OverlapTracker {
         return container_collisions[idx].loss + hole_collisions[idx].loss + pair_loss;
     }
 
-    // get_loss(pk) > 0, but it stops at the first loss: none is negative.
+    /// get_loss(pk) > 0, but it stops at the first loss: none is negative.
     bool has_loss(PartKey pk) const {
         usize idx = idx_of(pk);
 
@@ -529,9 +531,9 @@ struct OverlapTracker {
         return false;
     }
 
-    // has_loss for every part at once, by tracker index: one pass over the pair matrix. Asking
-    // has_loss part by part reads every pair twice and computes its index each time, which showed
-    // with some hundred parts.
+    /// has_loss for every part at once, by tracker index: one pass over the pair matrix. Asking
+    /// has_loss part by part reads every pair twice and computes its index each time, which showed
+    /// with some hundred parts.
     std::vector<char> parts_with_loss() const {
         std::vector<char> flagged(size, 0);
         usize k = 0; // data index of (row, col), col >= row, as calc_idx

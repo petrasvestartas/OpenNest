@@ -5,8 +5,8 @@
 
 namespace nest_physics {
 
-// The search can leave a part that fits nowhere on a sheet all the same, hanging over the edge or
-// on a keep-out. The host lays parts without a sheet out beside the sheets.
+/// The search can leave a part that fits nowhere on a sheet all the same, hanging over the edge or
+/// on a keep-out. The host lays parts without a sheet out beside the sheets.
 inline void drop_invalid_placements(
     Sheets& layout, const std::vector<std::pair<Part, usize>>& parts, const SheetSet& sheets
 ) {

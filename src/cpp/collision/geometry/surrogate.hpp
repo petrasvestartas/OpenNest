@@ -47,7 +47,8 @@ struct Surrogate {
     SurrogateConfig config;
 
     Surrogate() = default;
-    // Expensive: builds convex hull, poles and piers.
+
+    /// Expensive: builds convex hull, poles and piers.
     static Surrogate make(const Polygon& simple_poly, const SurrogateConfig& config);
 
     void transform(const AffineTransform& t) {

@@ -33,7 +33,7 @@ bool pointInRing(const std::vector<double>& ring, double x, double y) {
     return in;
 }
 
-// The middle of the points of a ring.
+/// The middle of the points of a ring.
 std::pair<double, double> middleOf(const std::vector<double>& ring) {
     double x = 0;
     double y = 0;
@@ -59,7 +59,7 @@ public:
         }
     }
 
-    // Nests every hole as a sheet. False when no part found a place.
+    /// Nests every hole as a sheet. False when no part found a place.
     bool fill() {
         Quiet quiet(true);
 
@@ -73,15 +73,15 @@ public:
         return planned > 0;
     }
 
-    // Does the layout of the usual search have as much in the holes?
+    /// Does the layout of the usual search have as much in the holes?
     bool noBetterThan(const Layout& layout) const {
         return areaInHoles(layout) >= planned * (1.0 - 1e-9);
     }
 
-    // The job with blocks: every copy of a part with filled holes is one solid part; the holes that
-    // stayed empty stay holes while a part is left that may fit into them. Copies with the same
-    // outline and the same open holes are one part with that many copies, whatever lies in their
-    // holes: pairs and rows need many copies of one part.
+    /// The job with blocks: every copy of a part with filled holes is one solid part; the holes
+    /// that stayed empty stay holes while a part is left that may fit into them. Copies with the
+    /// same outline and the same open holes are one part with that many copies, whatever lies in
+    /// their holes: pairs and rows need many copies of one part.
     BlockList blocks() const {
         BlockList list;
 
@@ -169,8 +169,8 @@ private:
         double area;
     };
 
-    // Smallest first: a part goes into the smallest hole that takes it, the large holes keep their
-    // room.
+    /// Smallest first: a part goes into the smallest hole that takes it, the large holes keep their
+    /// room.
     std::vector<Hole> findHoles() {
         std::vector<Hole> holes;
 
@@ -200,9 +200,9 @@ private:
         return holes;
     }
 
-    // What may go into the hole: solid parts that are small enough and may stand at every angle its
-    // part may get. A part wider than the hole at every angle cannot go in, whatever its area.
-    // `who`: the parts in the list.
+    /// What may go into the hole: solid parts that are small enough and may stand at every angle
+    /// its part may get. A part wider than the hole at every angle cannot go in, whatever its area.
+    /// `who`: the parts in the list.
     PartList candidates(const Hole& hole, std::vector<int>& who) const {
         const PartShape& host = parts[hole.part];
         const std::vector<double>& ring = host.holes[hole.hole];
@@ -238,7 +238,7 @@ private:
         return list;
     }
 
-    // The hole as a sheet, once per copy of its part.
+    /// The hole as a sheet, once per copy of its part.
     void fillHole(const Hole& hole) {
         std::vector<int> who;
         PartList list = candidates(hole, who);
@@ -354,7 +354,7 @@ private:
         return p;
     }
 
-    // Is a part left that may fit into this hole of part `host`?
+    /// Is a part left that may fit into this hole of part `host`?
     bool mayTake(int host, const std::vector<double>& ring) const {
         const double hole_area = std::fabs(ringArea(ring));
         const double hole_width = leastWidth(ring.data(), pointCount(ring));
@@ -367,7 +367,7 @@ private:
         return false;
     }
 
-    // The area of the solid parts that lie in holes: the middle of their points does.
+    /// The area of the solid parts that lie in holes: the middle of their points does.
     double areaInHoles(const Layout& on) const {
         double sum = 0;
         int k = 0;

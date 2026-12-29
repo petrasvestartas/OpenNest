@@ -36,7 +36,7 @@ inline double norm(const V3& a) {
     return std::sqrt(dot(a, a));
 }
 
-// Position and derivatives at one parameter pair.
+/// Position and derivatives at one parameter pair.
 struct SurfacePoint {
     V3 s;
     V3 su;
@@ -74,8 +74,8 @@ struct NurbsSurface {
         return knots_v[count_v];
     }
 
-    // On a knot line the derivatives are those of the side behind it, or of the side before it when
-    // asked for.
+    /// On a knot line the derivatives are those of the side behind it, or of the side before it
+    /// when asked for.
     SurfacePoint at(
         double u,
         double v,
@@ -83,15 +83,15 @@ struct NurbsSurface {
         bool v_from_below = false
     ) const;
 
-    // Diagonal of the box around the control points: the size all relative tolerances refer to.
+    /// Diagonal of the box around the control points: the size all relative tolerances refer to.
     double size() const;
 
-    // Parameters of the point of the surface nearest to p. Returns the distance.
+    /// Parameters of the point of the surface nearest to p. Returns the distance.
     double closest(const V3& p, double& u, double& v) const;
 };
 
-// The search for the nearest point with its grid of starting points kept: for many points on one
-// surface.
+/// The search for the nearest point with its grid of starting points kept: for many points on one
+/// surface.
 class NearestOnSurface {
 public:
     explicit NearestOnSurface(const NurbsSurface& surface);
@@ -121,8 +121,8 @@ private:
     std::vector<V3> grid_;
 };
 
-// The plane patch origin + u * x + v * y for u in [u0, u1], v in [v0, v1]; x and y are unit vectors
-// at a right angle.
+/// The plane patch origin + u * x + v * y for u in [u0, u1], v in [v0, v1]; x and y are unit
+/// vectors at a right angle.
 NurbsSurface plane_patch(
     const V3& origin,
     const V3& x,

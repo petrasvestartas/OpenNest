@@ -21,8 +21,8 @@ namespace nest_physics {
 using f32 = float;
 using usize = std::size_t;
 
-// Rust f32::min / f32::max propagate the non-NaN operand. Our data is NaN-free,
-// so the simple branch form matches in all real cases and is faster than libm fmin.
+/// Rust f32::min / f32::max propagate the non-NaN operand. Our data is NaN-free, so the simple
+/// branch form matches in all real cases and is faster than libm fmin.
 inline f32 min_f(f32 a, f32 b) {
     if (a < b)
         return a;
@@ -41,7 +41,7 @@ inline f32 sq(f32 x) {
     return x * x;
 }
 
-// f32::midpoint
+/// f32::midpoint.
 inline f32 midpoint(f32 a, f32 b) {
     return (a + b) * 0.5f;
 }
@@ -58,7 +58,7 @@ inline bool g_geom_fixes = true;
 // (solver/driver.hpp).
 inline bool g_robust_contain = true;
 
-// nest-rs geometry/geo_enums.rs
+/// nest-rs geometry/geo_enums.rs.
 enum class GeoPosition {
     Exterior,
     Interior
@@ -124,7 +124,7 @@ inline bool operator!=(FPA a, FPA b) {
     return !(a == b);
 }
 
-// partial_cmp: Equal if approx-eq, else raw ordering.
+/// partial_cmp: Equal if approx-eq, else raw ordering.
 inline bool operator<=(FPA a, FPA b) {
     return (a == b) || a.v < b.v;
 }

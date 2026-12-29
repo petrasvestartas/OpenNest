@@ -19,8 +19,8 @@
 
 namespace nest {
 
-// A free rectangle inside a bin, in the frame of the bin's origin. The caller uses the coordinates
-// of the sheet.
+/// A free rectangle inside a bin, in the frame of the bin's origin. The caller uses the coordinates
+/// of the sheet.
 struct RectFree {
     double x;
     double y;
@@ -28,10 +28,10 @@ struct RectFree {
     double h;
 };
 
-// An item to pack. w and h are its footprint: the caller adds the gap. canRotate: it may stand on
-// its side. canRotateMin: canRotate if the rotation setting of the whole job were off. It is true
-// for a part whose own setting lets it turn, so that the passes without rotation are a job the user
-// could really ask for.
+/// An item to pack. w and h are its footprint: the caller adds the gap. canRotate: it may stand on
+/// its side. canRotateMin: canRotate if the rotation setting of the whole job were off. It is true
+/// for a part whose own setting lets it turn, so that the passes without rotation are a job the
+/// user could really ask for.
 struct RectToPack {
     double w;
     double h;
@@ -40,8 +40,8 @@ struct RectToPack {
     bool canRotateMin = false;
 };
 
-// Item `id` lies in bin `bin` with the lower left corner of its footprint at (x, y); `rotated`: it
-// stands on its side.
+/// Item `id` lies in bin `bin` with the lower left corner of its footprint at (x, y); `rotated`: it
+/// stands on its side.
 struct RectPacked {
     int id;
     int bin;
@@ -50,7 +50,7 @@ struct RectPacked {
     bool rotated;
 };
 
-// One bin's free-rectangle set with MaxRects split/prune.
+/// One bin's free-rectangle set with MaxRects split/prune.
 class MaxRectsBin {
 public:
     double W;
@@ -73,8 +73,8 @@ public:
         refreshCaps();
     }
 
-    // Best-Short-Side-Fit scoring across all free rects. On success sets the placement corner
-    // (bx,by), whether the item was rotated, and returns true.
+    /// Best-Short-Side-Fit scoring across all free rects. On success sets the placement corner
+    /// (bx,by), whether the item was rotated, and returns true.
     bool score(
         const RectToPack& it,
         bool& outRot,
@@ -134,7 +134,8 @@ public:
         return found;
     }
 
-    // Place a footprint (already oriented) at (x,y): split every overlapping free rect, then prune.
+    /// Place a footprint (already oriented) at (x,y): split every overlapping free rect, then
+    /// prune.
     void place(
         double x,
         double y,
@@ -219,10 +220,10 @@ private:
                b.y + b.h <= a.y + a.h + E;
     }
 
-    // Drops every free rectangle that lies in another one. free[0..nKept) did not meet the new
-    // placement and do not contain each other, so only pairs with one of the new pieces are tested.
-    // Testing all pairs gives the same rectangles and took 72 to 88 % of the time with 500 to 4000
-    // items.
+    /// Drops every free rectangle that lies in another one. free[0..nKept) did not meet the new
+    /// placement and do not contain each other, so only pairs with one of the new pieces are
+    /// tested. Testing all pairs gives the same rectangles and took 72 to 88 % of the time with 500
+    /// to 4000 items.
     void prune(size_t nKept) {
         for (size_t j = nKept; j < free.size();) {
             bool dropJ = false;
@@ -258,9 +259,9 @@ private:
 
 namespace detail {
 
-// The order of a pass. The first two are both "largest first" but differ on long thin items. Input:
-// as given (NestConfig::inputOrder). Strict: also never back to an earlier sheet
-// (NestConfig::strictOrder).
+/// The order of a pass. The first two are both "largest first" but differ on long thin items.
+/// Input: as given (NestConfig::inputOrder). Strict: also never back to an earlier sheet
+/// (NestConfig::strictOrder).
 enum class RectOrder {
     MaxSide,
     Area,
@@ -268,7 +269,7 @@ enum class RectOrder {
     Strict
 };
 
-// One complete deterministic pass, plus the summary the portfolio ranks on.
+/// One complete deterministic pass, plus the summary the portfolio ranks on.
 struct RectPass {
     std::vector<RectPacked> placements;
     int bins = 0; // sheets that actually carry a part — the number the C API reports
@@ -276,7 +277,7 @@ struct RectPass {
     double bboxArea = 0; // sum over used bins of the layout bounding-box area (compactness)
 };
 
-// Bin b with its blocked regions and nothing else.
+/// Bin b with its blocked regions and nothing else.
 inline MaxRectsBin emptyBin(
     const std::vector<std::array<double, 4>>& binDims,
     const std::vector<std::vector<RectFree>>* blockedPerBin, size_t b
@@ -300,9 +301,9 @@ inline MaxRectsBin emptyBin(
     return bin;
 }
 
-// Largest first. `id` is the final key so the comparator is a strict total order: equal-sized items
-// then sort identically regardless of std::sort's (unspecified) handling of ties, which keeps the
-// whole fast path reproducible across platforms and standard libraries.
+/// Largest first. `id` is the final key so the comparator is a strict total order: equal-sized
+/// items then sort identically regardless of std::sort's (unspecified) handling of ties, which
+/// keeps the whole fast path reproducible across platforms and standard libraries.
 inline void sortLargest(std::vector<RectToPack>& items, RectOrder order) {
     std::sort(items.begin(), items.end(), [order](const RectToPack& a, const RectToPack& b) {
         const double sideA = std::max(a.w, a.h);
@@ -323,7 +324,7 @@ inline void sortLargest(std::vector<RectToPack>& items, RectOrder order) {
     });
 }
 
-// One pass over the items.
+/// One pass over the items.
 class RectPacker {
 public:
     RectPacker(
@@ -386,9 +387,9 @@ private:
             put(it, at);
     }
 
-    // Only the last bin is open. Without room on it the item goes to the next bin that can take it,
-    // and the bins in between stay empty; without such a bin the item is left out and the last bin
-    // stays open.
+    /// Only the last bin is open. Without room on it the item goes to the next bin that can take
+    /// it, and the bins in between stay empty; without such a bin the item is left out and the last
+    /// bin stays open.
     void addStrict(const RectToPack& it) {
         Place at;
 
@@ -435,8 +436,8 @@ private:
         return false;
     }
 
-    // Opens further bins until the item fits. Doesn't stop at the first empty bin that can't take
-    // it: with per-sheet voids (or differing sheet sizes) a LATER sheet may still fit it.
+    /// Opens further bins until the item fits. Doesn't stop at the first empty bin that can't take
+    /// it: with per-sheet voids (or differing sheet sizes) a LATER sheet may still fit it.
     bool openBinFor(const RectToPack& it, Place& at) {
         while (bins_.size() < binDims_.size()) {
             at.bin = bins_.size();
@@ -486,8 +487,8 @@ private:
         e.y1 = std::max(e.y1, at.y + h);
     }
 
-    // The parts of the last bin and `it` packed anew, largest first. True when the bin takes them
-    // all.
+    /// The parts of the last bin and `it` packed anew, largest first. True when the bin takes them
+    /// all.
     bool packTogether(const RectToPack& it) {
         const size_t b = bins_.size() - 1;
         const double area = it.w * it.h;
@@ -548,9 +549,9 @@ private:
     double refusedArea_ = std::numeric_limits<double>::infinity();
 };
 
-// Strict order: a pass that turns nothing, or turns everything, asks a bin for one of the two ways
-// an item may stand. It is refused when an item passes, or is left out before, a bin that takes it
-// as `items` allow.
+/// Strict order: a pass that turns nothing, or turns everything, asks a bin for one of the two ways
+/// an item may stand. It is refused when an item passes, or is left out before, a bin that takes it
+/// as `items` allow.
 inline bool passesABin(
     const std::vector<RectToPack>& items,
     const std::vector<std::array<double, 4>>& binDims,
@@ -608,21 +609,21 @@ inline bool betterPass(const RectPass& a, const RectPass& b) {
 
 } // namespace detail
 
-// Packs items into bins. binDims[i] = {originX, originY, W, H}. Items that fit nowhere are left
-// out.
-//
-// Items have the gap added, so W and H and the blocked rectangles need one gap more too: k items
-// take
-// k * size + (k - 1) * gap.
-//
-// Passes: {longest side first, largest area first} x {with rotation, without}. The best one places
-// most items, then uses fewest bins, then has the smallest boxes. So more freedom to turn never
-// places fewer parts. The passes without rotation are left out when they would be the same.
-//
-// Time: at most 1.6 times one pass up to 1000 parts, 1 s for 8000 parts on 41 sheets. After a
-// change run the dataset `manyrects` of the benchmark.
-//
-// blockedPerBin: rectangles that stay free, such as holes of sheets.
+/// Packs items into bins. binDims[i] = {originX, originY, W, H}. Items that fit nowhere are left
+/// out.
+///
+/// Items have the gap added, so W and H and the blocked rectangles need one gap more too: k items
+/// take
+/// k * size + (k - 1) * gap.
+///
+/// Passes: {longest side first, largest area first} x {with rotation, without}. The best one places
+/// most items, then uses fewest bins, then has the smallest boxes. So more freedom to turn never
+/// places fewer parts. The passes without rotation are left out when they would be the same.
+///
+/// Time: at most 1.6 times one pass up to 1000 parts, 1 s for 8000 parts on 41 sheets. After a
+/// change run the dataset `manyrects` of the benchmark.
+///
+/// blockedPerBin: rectangles that stay free, such as holes of sheets.
 inline std::vector<RectPacked> packMaxRects(
     std::vector<RectToPack> items,
     const std::vector<std::array<double, 4>>& binDims,

@@ -10,7 +10,7 @@ namespace nest_physics {
 
 constexpr usize N_QUALITIES = 10;
 
-// RotationRange (geo_enums.rs)
+/// RotationRange (geo_enums.rs).
 enum class RotationKind {
     None,
     Continuous,
@@ -197,7 +197,7 @@ struct PlacedPart {
     }
 };
 
-// abstract Instance
+/// Abstract Instance.
 struct Instance {
     virtual ~Instance() = default;
     virtual const Part& part(usize id) const = 0;
@@ -227,8 +227,8 @@ struct Layout {
             engine.register_obstacle(obstacle);
     }
 
-    // For a new width of the strip: replaces only the outline, when the new container lies inside
-    // the root of the quadtree and neither has holes. Otherwise swap_container.
+    /// For a new width of the strip: replaces only the outline, when the new container lies inside
+    /// the root of the quadtree and neither has holes. Otherwise swap_container.
     void swap_container_incremental(Container c) {
         bool holes_old = false;
         bool holes_new = false;

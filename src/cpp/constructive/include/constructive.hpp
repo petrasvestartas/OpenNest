@@ -77,25 +77,25 @@ struct Config {
     int workers = 1;
     int seed = 100;
     int rotations = 16;
-    int variant_limit =
-        8; // sampled bounds-fitting variants per expansion; exhaustive failure fallback
+    /// Sampled bounds-fitting variants per expansion; exhaustive failure fallback.
+    int variant_limit = 8;
     bool smart_orientations = true;
     bool conservative_proxies = true;
     double time_limit = 30;
     double scan_step = 20;
     double scale = 100000;
     // Appended search options. Off reproduces the earlier search exactly.
-    bool skip_known_failures =
-        true; // a part that found no position on a sheet is not retried as the sheet fills
+    /// A part that found no position on a sheet is not retried as the sheet fills.
+    bool skip_known_failures = true;
     // every fourth restart keeps the densest sheets of the best layout and rebuilds the rest
     bool rebuild_worst = false;
-    bool share_rotated_nfp =
-        false; // quarter-turn copies of a part reuse one no-fit polygon per relative rotation
-    bool area_first =
-        false; // an incomplete layout with more placed area beats one with more placed parts
+    /// quarter-turn copies of a part reuse one no-fit polygon per relative rotation.
+    bool share_rotated_nfp = false;
+    /// An incomplete layout with more placed area beats one with more placed parts.
+    bool area_first = false;
     double priority_feedback = 0;
-    bool completion_guide =
-        false; // beam states are selected by the area a greedy completion of the sheet reaches
+    /// Beam states are selected by the area a greedy completion of the sheet reaches.
+    bool completion_guide = false;
     // Appended by the layout-search work. Zero reproduces the earlier search exactly.
     // 0: sheets (the smaller of used width and used height is the remnant measure);
     // 1: strip along x (positions column by column, used length along x is the measure); 2: strip
@@ -111,12 +111,12 @@ struct Config {
     // orientation choice of the layout search: 0 nearest far edge of the bounding box, 1 nearest
     // near edge
     int layout_rule = 0;
-    bool align_rotations =
-        false; // a part drawn tilted also gets the uniform rotations that start where its
+    /// A part drawn tilted also gets the uniform rotations that start where its.
+    bool align_rotations = false;
     // minimum-area bounding rectangle is axis-parallel (explicit angle lists stay as given)
-    bool tight_proxies =
-        false; // proxy outlines leave the exact outline to the outside only and keep straight edges
-               // and notches exactly (no inflation); implies proxies
+    /// Proxy outlines leave the exact outline to the outside only and keep straight edges and
+    /// notches exactly (no inflation); implies proxies.
+    bool tight_proxies = false;
     // largest distance between proxy and exact outline, model units; 0: min(width,height)/2000
     double proxy_tolerance = 0;
     // layout search, forced entry: a stalled search lets a waiting part enter among the first
@@ -126,16 +126,16 @@ struct Config {
     // watches the solve, or stops it early, soon has every part on a sheet
     bool quick_start = false;
     // Large parts first. Zero reproduces the earlier search exactly.
-    double large_share =
-        0; // >0: a part without an angle list whose outline covers at least this share of the sheet
-           // also gets the directions of its four longest hull edges and a grid of `large_grid` as
-           // extra orientations. The constructions do not use them. The layout search first places
-           // these parts alone, where trying many orientations is cheap, and then never gives them
-           // up while it fills the sheets with the other parts.
-    double large_grid =
-        0.17453292519943295; // grid of the extra orientations in radians (10 degrees); 0: no grid
-    double large_time =
-        0.3; // largest share of the layout-search time that placing the large parts alone may take
+    /// >0: a part without an angle list whose outline covers at least this share of the sheet also
+    /// gets the directions of its four longest hull edges and a grid of `large_grid` as extra
+    /// orientations. The constructions do not use them. The layout search first places these parts
+    /// alone, where trying many orientations is cheap, and then never gives them up while it fills
+    /// the sheets with the other parts.
+    double large_share = 0;
+    /// Grid of the extra orientations in radians (10 degrees); 0: no grid.
+    double large_grid = 0.17453292519943295;
+    /// Largest share of the layout-search time that placing the large parts alone may take.
+    double large_time = 0.3;
     // a hole that another part fits into is cut out of the no-fit polygons, and a position inside
     // a hole comes before open ground (the smallest hole first); false: the earlier search
     bool hole_places = true;
@@ -156,7 +156,7 @@ struct GeometryStats {
     std::uint64_t misses = 0;
 };
 
-// Independent integer polygon backend, shared cached reflected-polygon sums.
+/// Independent integer polygon backend, shared cached reflected-polygon sums.
 class Geometry {
 public:
     Geometry(const Problem&, const Config&);
@@ -164,9 +164,10 @@ public:
     Geometry(const Geometry&) = delete;
     const std::vector<Variant>& variants() const;
     const std::vector<int>& variants_for(int part) const;
-    // Every returned position has already passed valid() against `placed` on `sheet`.
-    // Positions inside a hole of a placed part come first, the smallest hole that holds the shape
-    // before larger ones. direction + 16 with limit 1: a position inside a hole, or none.
+
+    /// Every returned position has already passed valid() against `placed` on `sheet`. Positions
+    /// inside a hole of a placed part come first, the smallest hole that holds the shape before
+    /// larger ones. direction + 16 with limit 1: a position inside a hole, or none.
     std::vector<Point> positions(
         int moving,
         const std::vector<Placement>& placed,
@@ -181,15 +182,17 @@ public:
         const std::vector<Placement>& placed,
         int sheet
     ) const;
-    // Whether the variant at p lies inside a hole of one of `placed` on `sheet` (p is a valid
-    // position).
+
+    /// Whether the variant at p lies inside a hole of one of `placed` on `sheet` (p is a valid
+    /// position).
     bool in_hole(
         int moving,
         Point p,
         const std::vector<Placement>& placed,
         int sheet
     ) const;
-    // Whether some part has a hole that another part fits into (Config::hole_places).
+
+    /// Whether some part has a hole that another part fits into (Config::hole_places).
     bool fills_holes() const;
     GeometryStats stats() const;
 
@@ -223,7 +226,8 @@ struct Result {
 
 // Called with every new best layout, one call at a time, while the search goes on. It only reads.
 using Watch = std::function<void(const std::vector<Placement>&, const Geometry&)>;
-// Fresh constructive beam search, randomized strategy portfolio and tail rebuilding.
+
+/// Fresh constructive beam search, randomized strategy portfolio and tail rebuilding.
 Result solve(
     const Problem&,
     const Config&,

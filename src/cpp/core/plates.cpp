@@ -17,7 +17,7 @@ namespace {
 
 using namespace plate_reading;
 
-// work(0) to work(n - 1) on at most three threads. The first exception reaches the caller.
+/// work(0) to work(n - 1) on at most three threads. The first exception reaches the caller.
 template <class F>
 void in_parallel(int n, const F& work) {
     std::atomic<int> next{0};
@@ -56,7 +56,7 @@ struct Turn { // x' = R(angle) x + shift
     }
 };
 
-// The edges of a plate, sorted into squares, to find the nearest one.
+/// The edges of a plate, sorted into squares, to find the nearest one.
 class Edges {
 public:
     explicit Edges(const Rings (&rings)[3]) {
@@ -93,7 +93,7 @@ public:
         }
     }
 
-    // Nearest point of the edges with this tag within `limit`; returns the distance, or BIG.
+    /// Nearest point of the edges with this tag within `limit`; returns the distance, or BIG.
     double nearest(
         const Pt& p,
         int tag,
@@ -151,7 +151,7 @@ private:
     int n_ = 1;
 };
 
-// a corner or a hole, seen from the middle
+/// A corner or a hole, seen from the middle.
 struct Feature {
     int kind;
     double radius;
@@ -165,13 +165,13 @@ struct Outline {
     double around[3] = {0, 0, 0};
     double reach = 0;
     std::vector<Feature> features;
-    std::vector<std::vector<Feature>>
-        classes; // features that a turn could exchange, the rarest first
+    /// Features that a turn could exchange, the rarest first.
+    std::vector<std::vector<Feature>> classes;
     std::unique_ptr<Edges> edges;
     const Shape* shape = nullptr; // its edges count too, see same_lines
 };
 
-// Whether every edge of a body lies on one of the other body, at the same height. t brings b to a.
+/// Whether every edge of a body lies on one of the other body, at the same height. t brings b to a.
 bool same_lines(
     const Shape& a,
     const Shape& b,
@@ -234,7 +234,7 @@ bool same_lines(
     return true;
 }
 
-// A mark as a feature: they tell the directions of a round body apart.
+/// A mark as a feature: they tell the directions of a round body apart.
 Feature feature_of(const Shape::Line& mark) {
     Pt c{0, 0};
     double all = 0;
@@ -256,7 +256,7 @@ Feature feature_of(const Shape::Line& mark) {
         std::atan2(c[1], c[0])};
 }
 
-// The hole that ring `r` of set `t` is, and its corners.
+/// The hole that ring `r` of set `t` is, and its corners.
 void add_features(
     std::vector<Feature>& features,
     const Ring& r,
@@ -296,8 +296,8 @@ void add_features(
     }
 }
 
-// The features in classes of equal ones: the four with the fewest members, of equal ones the
-// farthest from the middle.
+/// The features in classes of equal ones: the four with the fewest members, of equal ones the
+/// farthest from the middle.
 std::vector<std::vector<Feature>> classes_of(
     std::vector<Feature> features, double reach, double equal
 ) {
@@ -345,7 +345,7 @@ std::vector<std::vector<Feature>> classes_of(
     return classes;
 }
 
-// Of a smooth outline: the points farthest from the middle, one per swell.
+/// Of a smooth outline: the points farthest from the middle, one per swell.
 std::vector<Feature> farthest_points(const Rings& rings, double reach, double equal) {
     std::vector<Feature> far;
 
@@ -374,7 +374,7 @@ std::vector<Feature> farthest_points(const Rings& rings, double reach, double eq
     return far;
 }
 
-// The direction the area stretches in, both ways; empty when it stretches in none.
+/// The direction the area stretches in, both ways; empty when it stretches in none.
 std::vector<Feature> long_axis(const Rings& rings) {
     double xx = 0;
     double yy = 0;
@@ -444,7 +444,7 @@ Outline outline_of(const Rings (&rings)[3], double equal, const Shape* shape = n
     return o;
 }
 
-// The move that brings the points `from` nearest to `to`; t: the turn when they give none.
+/// The move that brings the points `from` nearest to `to`; t: the turn when they give none.
 Turn best_move(const std::vector<Pt>& from, const std::vector<Pt>& to, const Turn& t) {
     Pt f{0, 0};
     Pt g{0, 0};
@@ -482,8 +482,8 @@ Turn best_move(const std::vector<Pt>& from, const std::vector<Pt>& to, const Tur
     return out;
 }
 
-// Greatest distance between the two outlines when b is moved by t, both ways. With `better` also
-// the move that brings the nearest points together. Ends early beyond `limit`.
+/// Greatest distance between the two outlines when b is moved by t, both ways. With `better` also
+/// the move that brings the nearest points together. Ends early beyond `limit`.
 double distance(
     const Outline& a,
     const Outline& b,
@@ -526,7 +526,7 @@ double distance(
     return worst;
 }
 
-// b turned by `angle` and moved until it lies on a as well as it can. True when they are the same.
+/// b turned by `angle` and moved until it lies on a as well as it can. True when they are the same.
 bool same_at(
     const Outline& a,
     const Outline& b,
@@ -586,7 +586,7 @@ bool same_at(
     return true;
 }
 
-// Too different to be tried at all.
+/// Too different to be tried at all.
 bool may_be_same(const Outline& a, const Outline& b, double equal) {
     if (std::fabs(a.reach - b.reach) > 3 * equal)
         return false;
@@ -599,7 +599,7 @@ bool may_be_same(const Outline& a, const Outline& b, double equal) {
     return true;
 }
 
-// Whether b, moved by `out`, is a.
+/// Whether b, moved by `out`, is a.
 bool same_outline(
     Outline& a,
     Outline& b,
@@ -668,7 +668,7 @@ struct PlateSettings {
     double gap;
 };
 
-// One call of find_plates.
+/// One call of find_plates.
 class PlateFinder {
     struct Found { // a part, like out.parts
         Outline outline;
@@ -769,8 +769,8 @@ private:
         });
     }
 
-    // No group is wider than `equal`. Bodies with a side of their own come first: the ones that may
-    // be turned over follow them.
+    /// No group is wider than `equal`. Bodies with a side of their own come first: the ones that
+    /// may be turned over follow them.
     std::vector<std::vector<int>> groups_by_thickness() {
         std::vector<std::vector<int>> groups;
 
@@ -838,7 +838,7 @@ private:
                o.slanted_planar == s.slanted_planar && o.slanted_curved == s.slanted_curved;
     }
 
-    // The first part from `begin` on with this outline, found.size() when there is none.
+    /// The first part from `begin` on with this outline, found.size() when there is none.
     size_t equal_part(int i, Outline& mine, size_t begin) {
         for (size_t p = begin; p < found.size(); p++)
             if (alike(found[p], i) && same_outline(
@@ -852,7 +852,7 @@ private:
         return found.size();
     }
 
-    // The same for the body turned over. twin: there is one, also when the body may not be turned.
+    /// The same for the body turned over. twin: there is one, also when the body may not be turned.
     size_t part_turned_over(int i, size_t begin, bool& twin) {
         size_t q = begin;
 
@@ -900,7 +900,7 @@ private:
         return found.size();
     }
 
-    // The side of every body that lies up, back in the model.
+    /// The side of every body that lies up, back in the model.
     void write_sides() {
         out.sides.resize(n);
 
@@ -932,7 +932,7 @@ private:
         return q;
     }
 
-    // Its upper left corner at the origin.
+    /// Its upper left corner at the origin.
     static Laid lay_long_side_along_x(const Shape& s) {
         const Ring& outer = s.rings[0][0];
         Pt along;
@@ -966,7 +966,7 @@ private:
         return l;
     }
 
-    // Rows from x, y to the right and down, a new one for every thickness.
+    /// Rows from x, y to the right and down, a new one for every thickness.
     void put_in_rows(std::vector<Laid>& laid, double x, double y) const {
         double widest = 0;
         double boxes = 0;
@@ -1016,7 +1016,7 @@ private:
         }
     }
 
-    // From the model to the place of the part, for each of its solids. first: gave the outline.
+    /// From the model to the place of the part, for each of its solids. first: gave the outline.
     void write_moves(const PlatePart& part, const Shape& first, const Turn& place) {
         for (int i : part.solids) {
             const Shape& o = shapes[i];

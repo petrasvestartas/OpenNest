@@ -71,7 +71,7 @@ struct Box {
         x1 = std::max(x1, p.x), y1 = std::max(y1, p.y);
     }
 
-    // Do both share more than `depth` of their width and height? Below 0: do they come that close?
+    /// Do both share more than `depth` of their width and height? Below 0: do they come that close?
     bool meets(const Box& o, double depth) const {
         return x0 < o.x1 - depth && o.x0 < x1 - depth && y0 < o.y1 - depth && o.y0 < y1 - depth;
     }
@@ -117,7 +117,7 @@ double distance(const Rings& rings, Vec p) {
     return least;
 }
 
-// Without points that lie on one another or in the middle of an edge.
+/// Without points that lie on one another or in the middle of an edge.
 void drop_idle_points(Ring& r, double near) {
     for (size_t i = 0, still = 0; r.size() > 3 && still < r.size();) {
         const size_t n = r.size();
@@ -139,8 +139,8 @@ void drop_idle_points(Ring& r, double near) {
     }
 }
 
-// Rounded corners made sharp: a short edge between two corners that turn to the side `way` goes,
-// and the edges beside it are extended until they meet.
+/// Rounded corners made sharp: a short edge between two corners that turn to the side `way` goes,
+/// and the edges beside it are extended until they meet.
 void sharpen(Ring& r, int way, double shortest) {
     for (size_t i = 0, still = 0; r.size() > 3 && still < r.size();) {
         const size_t n = r.size();
@@ -168,7 +168,7 @@ void sharpen(Ring& r, int way, double shortest) {
     }
 }
 
-// Every edge moved outward by the same distance.
+/// Every edge moved outward by the same distance.
 Ring grown(const Ring& r, double by) {
     Ring out;
 
@@ -204,8 +204,8 @@ struct Choice {
     double value = 0;
 };
 
-// A corner of the free room, which lies on the left of both edges, and the ways to lay a part into
-// it.
+/// A corner of the free room, which lies on the left of both edges, and the ways to lay a part into
+/// it.
 struct Corner {
     Vec point; // directions of the edges
     Vec in;
@@ -232,7 +232,7 @@ public:
         seam_ = 1e-6 * size_;
     }
 
-    // Reads the outlines. False: these copies do not have the area of so many sheets.
+    /// Reads the outlines. False: these copies do not have the area of so many sheets.
     bool read(
         const std::vector<TidyGroup>& groups,
         const TidySheet& sheet,
@@ -370,8 +370,8 @@ private:
         return settings_.seconds > 0 && spent.count() > settings_.seconds;
     }
 
-    // Lays parts into the free room, and into further sheets, until none waits. `before`: the
-    // corners one part earlier.
+    /// Lays parts into the free room, and into further sheets, until none waits. `before`: the
+    /// corners one part earlier.
     bool fill(Rings room, const std::vector<Corner>& before, int sheets) {
         if (placed_.size() == copies_)
             return true;
@@ -491,7 +491,7 @@ private:
         return corners;
     }
 
-    // The number of choices, where one that is much better than the others counts nearly alone.
+    /// The number of choices, where one that is much better than the others counts nearly alone.
     static double open_ways(const Corner& c) {
         double best = -1e300;
         double sum = 0;
@@ -505,8 +505,8 @@ private:
         return sum;
     }
 
-    // A corner that was there before the last part has the same choices, without those that the
-    // part hits.
+    /// A corner that was there before the last part has the same choices, without those that the
+    /// part hits.
     void find_choices(const Rings& room, const std::vector<Corner>& before, Corner& c) {
         const auto known = std::find_if(before.begin(), before.end(), [&](const Corner& b) {
             return length(b.point - c.point) < depth_ &&
@@ -588,7 +588,7 @@ private:
         }
     }
 
-    // The angle that turns `edge` into the direction `along`.
+    /// The angle that turns `edge` into the direction `along`.
     static bool allowed_angle(
         const Shape& s,
         Vec edge,
@@ -611,7 +611,7 @@ private:
         return true;
     }
 
-    // The shape with its corner `i` on `point`.
+    /// The shape with its corner `i` on `point`.
     Pose pose_at(
         int group,
         double angle,
@@ -636,7 +636,7 @@ private:
         return p;
     }
 
-    // Of a rectangle two corners give the same place.
+    /// Of a rectangle two corners give the same place.
     bool same_outline(const Pose& a, const Pose& b) const {
         const Ring& ring = b.outline[0];
         return std::all_of(a.outline[0].begin(), a.outline[0].end(), [&](Vec v) {
@@ -654,7 +654,7 @@ private:
         return !inside(rings, p) && distance(rings, p) > depth_;
     }
 
-    // Does the part lie in the free room? Deeper than depth_ it may not leave it anywhere.
+    /// Does the part lie in the free room? Deeper than depth_ it may not leave it anywhere.
     bool fits(const Rings& room, const Pose& p) {
         const Ring& ring = p.outline[0];
 
@@ -694,8 +694,8 @@ private:
                edge.y1 > box.y0 + depth_ && edge.y0 < box.y1 - depth_;
     }
 
-    // Has each of the two edges its ends on both sides of the other one, further than depth_ from
-    // it?
+    /// Has each of the two edges its ends on both sides of the other one, further than depth_ from
+    /// it?
     bool crossing(
         Vec a,
         Vec b,
@@ -727,9 +727,9 @@ private:
                );
     }
 
-    // What speaks for a place: corners that meet, which chance seldom brings about, the share of
-    // the outline that touches, and a large part, because later there is no room for it. The
-    // weights are the best of a few on 150 jobs.
+    /// What speaks for a place: corners that meet, which chance seldom brings about, the share of
+    /// the outline that touches, and a large part, because later there is no room for it. The
+    /// weights are the best of a few on 150 jobs.
     double value(const Rings& room, const Pose& p) const {
         const Ring& ring = p.outline[0];
         double touching = 0;
@@ -760,7 +760,7 @@ private:
         return meeting + 2 * touching / around + 3 * std::sqrt(shapes_[p.group].area) / size_;
     }
 
-    // The free room beside the part. Gaps narrower than a seam close.
+    /// The free room beside the part. Gaps narrower than a seam close.
     Rings without(const Rings& room, const Pose& p) {
         using namespace Clipper2Lib;
         const double scale = 1e10 / size_;

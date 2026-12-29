@@ -21,7 +21,7 @@
 
 namespace on_core {
 
-// A copy: x' = R(angle) x + (x, y), radians.
+/// A copy: x' = R(angle) x + (x, y), radians.
 struct RowSeat {
     double angle;
     double x;
@@ -29,15 +29,15 @@ struct RowSeat {
 };
 
 struct RowLayout {
-    std::vector<RowSeat>
-        seats;         // from left to right; the box of all of them stands at 0, 0 or above
+    /// From left to right; the box of all of them stands at 0, 0 or above.
+    std::vector<RowSeat> seats;
     double length = 0; // how far they reach along the length (upwards: the height) of the rectangle
     double density = 0; // share of the plane the repeat fills
 };
 
-// Whether rows are worth a try: many copies of a part that is no rectangle and that cover much of a
-// sheet, or of what is used of a single one. used: sheets in use, the last one up to a straight
-// cut.
+/// Whether rows are worth a try: many copies of a part that is no rectangle and that cover much of
+/// a sheet, or of what is used of a single one. used: sheets in use, the last one up to a straight
+/// cut.
 inline bool rowsMayHelp(
     int copies,
     double area,
@@ -55,8 +55,8 @@ inline bool rowsMayHelp(
 
 class RegularRows {
 public:
-    // ring: x,y without holes. rotations: the part turns by steps of 360 / rotations; any_angle: by
-    // any angle as well.
+    /// ring: x,y without holes. rotations: the part turns by steps of 360 / rotations; any_angle:
+    /// by any angle as well.
     RegularRows(
         const std::vector<double>& ring,
         int rotations,
@@ -99,8 +99,8 @@ public:
         return ok_;
     }
 
-    // The best layout of at most `count` copies on length x height: all of them on the least
-    // length, or as many as fit. upwards: on the least height.
+    /// The best layout of at most `count` copies on length x height: all of them on the least
+    /// length, or as many as fit. upwards: on the least height.
     RowLayout fill(
         double length,
         double height,
@@ -140,9 +140,9 @@ public:
         return best;
     }
 
-    // The same on a sheet of any shape: rings, the outline first, then its holes; `edge` is the
-    // distance to all of them. The seats are in the coordinates of the rings. The repeat is laid
-    // over the sheet and the copies that fit stay.
+    /// The same on a sheet of any shape: rings, the outline first, then its holes; `edge` is the
+    /// distance to all of them. The seats are in the coordinates of the rings. The repeat is laid
+    /// over the sheet and the copies that fit stay.
     RowLayout fill(
         const std::vector<std::vector<double>>& sheet,
         double edge,
@@ -267,7 +267,7 @@ private:
         return {std::cos(a) * p.x - std::sin(a) * p.y, std::sin(a) * p.x + std::cos(a) * p.y};
     }
 
-    // The shortest steps of the same repeat.
+    /// The shortest steps of the same repeat.
     static void shorten(Vec& v, Vec& w) {
         for (int k = 0; k < 60; k++) {
             if (v.x * v.x + v.y * v.y > w.x * w.x + w.y * w.y)
@@ -284,7 +284,8 @@ private:
     }
 
     // ---- the part -------------------------------------------------------------------------------
-    // Of the box around a ring; 0 when it is no outline.
+
+    /// Of the box around a ring; 0 when it is no outline.
     static double diagonal(const std::vector<double>& ring) {
         if (ring.size() < 6)
             return 0;
@@ -304,8 +305,8 @@ private:
         return std::hypot(x1 - x0, y1 - y0);
     }
 
-    // The part grown by half the distance, by what the chords of a round corner cut off (2000), and
-    // by a little more than the tolerance of the tests. Sets its area as drawn.
+    /// The part grown by half the distance, by what the chords of a round corner cut off (2000),
+    /// and by a little more than the tolerance of the tests. Sets its area as drawn.
     std::vector<nest::Point> grown(const std::vector<double>& ring, double scale) {
         using namespace Clipper2Lib;
         Path64 drawn;
@@ -345,7 +346,7 @@ private:
         return out;
     }
 
-    // At most about 60 points, never smaller than the part.
+    /// At most about 60 points, never smaller than the part.
     std::vector<nest::Point> few_points(const std::vector<nest::Point>& ring) const {
         if (ring.empty())
             return {};
@@ -391,7 +392,8 @@ private:
     }
 
     // ---- a sheet of any shape -------------------------------------------------------------------
-    // The sheet, and where on it a copy may stand at each angle.
+
+    /// The sheet, and where on it a copy may stand at each angle.
     class Region {
     public:
         Region(const RegularRows& of, const std::vector<std::vector<double>>& sheet, double edge)
@@ -432,8 +434,8 @@ private:
             }
         }
 
-        // Lays the repeat with one copy at `at` and leaves the copies that fit in seats_, sorted:
-        // how many of them count, at most `count`, and how far those reach.
+        /// Lays the repeat with one copy at `at` and leaves the copies that fit in seats_, sorted:
+        /// how many of them count, at most `count`, and how far those reach.
         Score lay(
             const Laid& l,
             const Vec& at,
@@ -471,7 +473,7 @@ private:
             double up = 0;
         };
 
-        // Part k of the cell in every row; false when there are far too many.
+        /// Part k of the cell in every row; false when there are far too many.
         bool add_copies(
             const Laid& l,
             int k,
@@ -530,7 +532,7 @@ private:
             return true;
         }
 
-        // Between which heights over the line through o along u the places lie.
+        /// Between which heights over the line through o along u the places lie.
         static std::pair<double, double> heights(
             const Places& p,
             const Vec& o,
@@ -554,7 +556,7 @@ private:
             return {lo, hi};
         }
 
-        // Where the line through `at` along u enters and leaves the places, into cuts_.
+        /// Where the line through `at` along u enters and leaves the places, into cuts_.
         void cut_row(const Places& p, const Vec& at, const Vec& u) {
             cuts_.clear();
 
@@ -575,9 +577,9 @@ private:
             std::sort(cuts_.begin(), cuts_.end());
         }
 
-        // An outline with many points, as a finely drawn round sheet has them, with about 100:
-        // never larger, a hole never smaller. The work grows with the points: 30 s for one filling
-        // at 1000 points, 0.2 s at 72.
+        /// An outline with many points, as a finely drawn round sheet has them, with about 100:
+        /// never larger, a hole never smaller. The work grows with the points: 30 s for one filling
+        /// at 1000 points, 0.2 s at 72.
         Clipper2Lib::Path64 fewer(Clipper2Lib::Path64 ring, bool hole) const {
             using namespace Clipper2Lib;
             const double most = 6e-3 * rows_.size_ * scale_;
@@ -644,8 +646,8 @@ private:
             return out;
         }
 
-        // Where the part may stand: its first point lies on the sheet, its border crosses no
-        // border, and it covers no hole.
+        /// Where the part may stand: its first point lies on the sheet, its border crosses no
+        /// border, and it covers no hole.
         Clipper2Lib::Paths64 free_places(
             const Clipper2Lib::Path64& back, const Clipper2Lib::Point64& first
         ) const {
@@ -691,7 +693,7 @@ private:
         std::vector<double> cuts_;
     };
 
-    // More copies, or as many on less length.
+    /// More copies, or as many on less length.
     bool more(const Score& a, const Score& b) const {
         if (a.taken != b.taken)
             return a.taken > b.taken;
@@ -699,7 +701,8 @@ private:
         return a.taken > 0 && a.reach < b.reach - 1e-9 * size_;
     }
 
-    // The turns a repeat may have; along_edges: also those that lay one of its steps along an edge.
+    /// The turns a repeat may have; along_edges: also those that lay one of its steps along an
+    /// edge.
     std::vector<double> turns_of(const Repeat& r, bool along_edges) const {
         const int steps = std::min(rotations_, 24);
         std::vector<double> turns;
@@ -743,7 +746,7 @@ private:
         }
     }
 
-    // The 80 densest repeats at every turn and nine places each: the 16 best.
+    /// The 80 densest repeats at every turn and nine places each: the 16 best.
     std::vector<Laid> best_laid(Region& region, int count, bool upwards) const {
         std::vector<const Repeat*> tried;
 
@@ -793,7 +796,7 @@ private:
         return laid;
     }
 
-    // In smaller and smaller steps, as long as it gets better.
+    /// In smaller and smaller steps, as long as it gets better.
     void move_closer(
         Laid& l,
         Region& region,
@@ -816,7 +819,8 @@ private:
     }
 
     // ---- which repeats are free -----------------------------------------------------------------
-    // t lies deeper than the tolerance inside the polygon
+
+    /// T lies deeper than the tolerance inside the polygon.
     bool inside(const std::vector<Line>& polygon, double x, double y) const {
         int winding = 0;
 
@@ -846,7 +850,7 @@ private:
         return true;
     }
 
-    // The cell moved by t meets the cell. t and -t give the same answer.
+    /// The cell moved by t meets the cell. t and -t give the same answer.
     bool meets(const Vec& t, const Cell& c) const {
         return inside(same_, t.x, t.y) || (c.pair && (inside(other_, c.q.x + t.x, c.q.y + t.y) ||
                                                          inside(other_, c.q.x - t.x, c.q.y - t.y)));
@@ -881,7 +885,7 @@ private:
         return true;
     }
 
-    // One part, or a pair with the second one at place t along the border.
+    /// One part, or a pair with the second one at place t along the border.
     Cell cell_at(bool pair, double t) const {
         Cell c{{0, 0}, pair, same_};
 
@@ -925,8 +929,8 @@ private:
         int sign;
     };
 
-    // The lowest valid row above the row with step v, below `limit`. Along each shift the borders
-    // are crossed one after another; where as many were left as entered the row is free.
+    /// The lowest valid row above the row with step v, below `limit`. Along each shift the borders
+    /// are crossed one after another; where as many were left as entered the row is free.
     bool lowest(
         const Cell& c,
         const Vec& v,
@@ -965,7 +969,7 @@ private:
         return false;
     }
 
-    // Per shift: the borders over the row, repeated along it.
+    /// Per shift: the borders over the row, repeated along it.
     static std::vector<std::vector<Crossing>> crossings(
         const Cell& c, const Vec& v, const Shifts& shifts
     ) {
@@ -1039,7 +1043,7 @@ private:
         return {l.x0 + f * (l.x1 - l.x0), l.y0 + f * (l.y1 - l.y0)};
     }
 
-    // Places along a border, by its length, with every corner as well. In units of along().
+    /// Places along a border, by its length, with every corner as well. In units of along().
     static std::vector<double> samples(const std::vector<Line>& lines, int count) {
         double total = 0;
         double walked = 0;
@@ -1068,7 +1072,7 @@ private:
         return out;
     }
 
-    // The densest repeat with step v; limit: the area of a cell it must stay below.
+    /// The densest repeat with step v; limit: the area of a cell it must stay below.
     bool repeat(
         const Cell& c,
         const Vec& v,
@@ -1156,8 +1160,8 @@ private:
                0.05 * size_;
     }
 
-    // For every place of the second part all steps along the borders; straight: rows along the
-    // edges of the sheet.
+    /// For every place of the second part all steps along the borders; straight: rows along the
+    /// edges of the sheet.
     std::vector<Found> all_repeats(bool pair, std::vector<Repeat>& straight) const {
         std::vector<Found> found;
         std::vector<double> places{0.0};
@@ -1209,7 +1213,7 @@ private:
         return found;
     }
 
-    // The first ones, not all from the same place.
+    /// The first ones, not all from the same place.
     std::vector<Found> best_ones(const std::vector<Found>& found) const {
         std::vector<Found> chosen;
 
@@ -1226,7 +1230,7 @@ private:
         return chosen;
     }
 
-    // Moved along the borders in smaller and smaller steps.
+    /// Moved along the borders in smaller and smaller steps.
     Repeat refined(Found f) const {
         for (double step = 0.5; step > 0.002; step *= 0.5) {
             try_moved(f, 0, -step);
@@ -1254,7 +1258,7 @@ private:
             f = {better, f.q + dq, f.v + dv};
     }
 
-    // The shortest free step in one direction.
+    /// The shortest free step in one direction.
     static bool first_free(const std::vector<Line>& lines, double angle, Vec& v) {
         const double ux = std::cos(angle);
         const double uy = std::sin(angle);
@@ -1294,7 +1298,7 @@ private:
         double slack;
     };
 
-    // One copy stands at the left edge, one at the lower edge: every such choice is a layout.
+    /// One copy stands at the left edge, one at the lower edge: every such choice is a layout.
     void place(
         const Repeat& r,
         double turn,
@@ -1350,7 +1354,7 @@ private:
                     }
     }
 
-    // Empty when one is larger than the rectangle.
+    /// Empty when one is larger than the rectangle.
     std::vector<Member> members_of(const Repeat& r, double turn, const Rectangle& on) const {
         std::vector<Member> members;
 
@@ -1379,7 +1383,7 @@ private:
         return members;
     }
 
-    // False when far too many copies would have to be looked at.
+    /// False when far too many copies would have to be looked at.
     bool make_grid(
         const Repeat& r,
         double turn,
@@ -1404,7 +1408,7 @@ private:
         return true;
     }
 
-    // All copies on the rectangle, the grid moved by o, into seats_.
+    /// All copies on the rectangle, the grid moved by o, into seats_.
     void lay_on(
         const Rectangle& on,
         const std::vector<Member>& members,
@@ -1447,7 +1451,7 @@ private:
             }
     }
 
-    // Limits the multiples of a step `by` from `at` to those between least and most.
+    /// Limits the multiples of a step `by` from `at` to those between least and most.
     void clip(
         double at,
         double by,
@@ -1472,7 +1476,7 @@ private:
         range.second = std::min(range.second, b);
     }
 
-    // Takes the copies in seats_ that reach least when they are more or reach less than the best.
+    /// Takes the copies in seats_ that reach least when they are more or reach less than the best.
     void keep_better(int count, double density, RowLayout& best) const {
         const auto less = [](const auto& a, const auto& b) {
             return a.first < b.first;
@@ -1517,7 +1521,7 @@ private:
     mutable std::vector<std::pair<double, RowSeat>> seats_;
 };
 
-// The largest distance from the first point of a ring.
+/// The largest distance from the first point of a ring.
 inline double extent(const std::vector<double>& ring) {
     double size = 0;
 
@@ -1562,8 +1566,8 @@ inline Clipper2Lib::Paths64 copiesAt(
     return copies;
 }
 
-// The copies as holes of their sheet, `grow` larger. Slits between them that are narrow against the
-// part are closed.
+/// The copies as holes of their sheet, `grow` larger. Slits between them that are narrow against
+/// the part are closed.
 inline std::vector<std::vector<double>> asHoles(
     const std::vector<double>& ring,
     const std::vector<RowSeat>& seats,

@@ -58,17 +58,17 @@ struct Rng {
         return result;
     }
 
-    // f32 in [0, 1)
+    /// f32 in [0, 1).
     f32 gen_f32() {
         return static_cast<f32>(next_u64() >> 40) * (1.0f / 16777216.0f);
     }
 
-    // f32 in [lo, hi)
+    /// f32 in [lo, hi).
     f32 random_range_f32(f32 lo, f32 hi) {
         return lo + (hi - lo) * gen_f32();
     }
 
-    // integer in [lo, hi)
+    /// Integer in [lo, hi).
     usize random_range_usize(usize lo, usize hi) {
         usize range = hi - lo;
         return lo + static_cast<usize>(next_u64() % range);
@@ -84,7 +84,7 @@ struct Rng {
         return v[random_range_usize(0, v.size())];
     }
 
-    // Fisher-Yates from the back. Not the same sequence as SliceRandom::shuffle of rand 0.10.
+    /// Fisher-Yates from the back. Not the same sequence as SliceRandom::shuffle of rand 0.10.
     template <class T>
     void shuffle(std::vector<T>& v) {
         for (usize i = v.size(); i > 1;) {
@@ -94,7 +94,7 @@ struct Rng {
         }
     }
 
-    // Standard normal via Box-Muller (used for solution-pool selection stddev)
+    /// Standard normal via Box-Muller (used for solution-pool selection stddev).
     f32 gen_normal() {
         f32 u1 = gen_f32();
 

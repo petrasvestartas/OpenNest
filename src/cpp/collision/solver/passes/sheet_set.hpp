@@ -9,10 +9,10 @@ struct SheetSet {
     SheetDims dims;
     f32 width = 0.0f; // of the first sheet
     f32 height = 0.0f;
-    std::vector<std::vector<Polygon>>
-        keepouts; // of every sheet, in its own frame. Empty when no sheet has any
+    /// Of every sheet, in its own frame. Empty when no sheet has any.
+    std::vector<std::vector<Polygon>> keepouts;
 
-    // A sheet beyond the given ones is like the last one.
+    /// A sheet beyond the given ones is like the last one.
     std::pair<f32, f32> size_of(int sheet) const {
         return dims_for(
             &dims,
@@ -57,9 +57,9 @@ inline bool same_keepouts(const std::vector<Polygon>& a, const std::vector<Polyg
     return true;
 }
 
-// May the parts of one sheet lie on any other one? The same size is not enough: with other
-// keep-outs on three equal sheets, 9 of 10 parts ended on a keep-out after their sheet got another
-// number, and the check before had passed.
+/// May the parts of one sheet lie on any other one? The same size is not enough: with other
+/// keep-outs on three equal sheets, 9 of 10 parts ended on a keep-out after their sheet got another
+/// number, and the check before had passed.
 inline bool interchangeable(const SheetSet& sheets) {
     if (!same_size(sheets.dims))
         return false;
@@ -71,9 +71,9 @@ inline bool interchangeable(const SheetSet& sheets) {
     return true;
 }
 
-// After parts have moved between sheets or were taken off: counts the sheets anew. Sheets that are
-// interchangeable are numbered without the empty ones; of others an empty one stays in the count,
-// since the number says which sheet it is.
+/// After parts have moved between sheets or were taken off: counts the sheets anew. Sheets that are
+/// interchangeable are numbered without the empty ones; of others an empty one stays in the count,
+/// since the number says which sheet it is.
 inline void recount_sheets(Sheets& layout, const SheetSet& sheets) {
     if (!interchangeable(sheets)) {
         int last = 0;

@@ -29,8 +29,8 @@ struct SpectralParams {
     std::vector<Grid> keep_free;
     // Optional: the container may end inside its last voxel. Then the true size of the parts
     // decides at the far walls.
-    std::vector<std::array<double, 3>>
-        extents; // of the parts from the low corner of their voxels, in voxels
+    /// Of the parts from the low corner of their voxels, in voxels.
+    std::vector<std::array<double, 3>> extents;
     // how far a part may reach: the container less the clearance
     std::array<double, 3> reach = {1e300, 1e300, 1e300};
 };
@@ -47,10 +47,10 @@ struct ItemPlacement {
     double score = 0.0;
 };
 
-// Exact voxel-overlap test of `item` placed at `pos` against the tray. Used to verify a candidate
-// the (single-precision GPU) FFT reported collision-free, since float rounding on a large tray can
-// turn a real few-voxel overlap into a metric of 0. O(item voxels); pos is guaranteed in-bounds by
-// the caller.
+/// Exact voxel-overlap test of `item` placed at `pos` against the tray. Used to verify a candidate
+/// the (single-precision GPU) FFT reported collision-free, since float rounding on a large tray can
+/// turn a real few-voxel overlap into a metric of 0. O(item voxels); pos is guaranteed in-bounds by
+/// the caller.
 inline bool overlaps(
     const Grid& item,
     const Grid& tray,
@@ -67,8 +67,8 @@ inline bool overlaps(
     return false;
 }
 
-// OR an item's voxels into the tray at `pos`, tagged with `val`. Returns false on (unexpected)
-// overlap.
+/// OR an item's voxels into the tray at `pos`, tagged with `val`. Returns false on (unexpected)
+/// overlap.
 inline bool place(
     const Grid& item,
     Grid& tray,
@@ -96,7 +96,7 @@ inline bool place(
     return true;
 }
 
-// One orientation of a part: its voxels, and the voxels that must stay free of other parts.
+/// One orientation of a part: its voxels, and the voxels that must stay free of other parts.
 struct Turned {
     int orient = 0;
     int rotmin[3] = {0, 0, 0};
@@ -105,8 +105,8 @@ struct Turned {
     double last[3] = {1e300, 1e300, 1e300};
 };
 
-// The orientations of a part that fit the tray. One that repeats the voxels of an earlier one is
-// left out: it would score the same everywhere, and the earlier one wins ties.
+/// The orientations of a part that fit the tray. One that repeats the voxels of an earlier one is
+/// left out: it would score the same everywhere, and the earlier one wins ties.
 inline std::vector<Turned> turned_part(
     const Grid& part,
     const Grid* keep_free,
@@ -164,7 +164,7 @@ inline std::vector<Turned> turned_part(
     return all;
 }
 
-// The items in the order they are placed.
+/// The items in the order they are placed.
 inline std::vector<int> packing_order(
     const std::vector<Grid>& parts, const std::vector<int>& item_part, bool by_volume
 ) {
@@ -208,7 +208,7 @@ public:
         return correlator_.on_gpu();
     }
 
-    // Places one more copy of a part where it scores best, if it fits anywhere.
+    /// Places one more copy of a part where it scores best, if it fits anywhere.
     void add(int part, ItemPlacement& item) {
         if (part_failed_[part])
             return;
@@ -287,7 +287,7 @@ private:
         return best;
     }
 
-    // The last position along one axis.
+    /// The last position along one axis.
     static int limit(const Turned& t, int cells, int d) {
         return (int)std::floor(std::min((double)cells, std::max(-1.0, t.last[d])));
     }
@@ -337,9 +337,9 @@ private:
     Grid proximity_;
 };
 
-// Greedy pack of items into a TX*TY*TZ tray; item i is a copy of the binary voxel grid
-// parts[item_part[i]]. Fills `tray_out` (voxels tagged 1..n_placed) and returns a placement per
-// item.
+/// Greedy pack of items into a TX*TY*TZ tray; item i is a copy of the binary voxel grid
+/// parts[item_part[i]]. Fills `tray_out` (voxels tagged 1..n_placed) and returns a placement per
+/// item.
 inline std::vector<ItemPlacement> pack(
     const std::vector<Grid>& parts,
     const std::vector<int>& item_part,
@@ -367,7 +367,7 @@ inline std::vector<ItemPlacement> pack(
     return result;
 }
 
-// Density of the packed tray = occupied voxels / volume of the occupied bounding box.
+/// Density of the packed tray = occupied voxels / volume of the occupied bounding box.
 inline double packing_density(const Grid& tray) {
     int lo[3];
     int hi[3];

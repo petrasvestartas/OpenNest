@@ -75,7 +75,7 @@ private:
         return flatten(s, p, z);
     }
 
-    // How far the solid reaches up, down and to the sides.
+    /// How far the solid reaches up, down and to the sides.
     void measure() {
         const auto add = [&](const Point3a& p) {
             top = std::max(top, height(p));
@@ -96,7 +96,7 @@ private:
         }
     }
 
-    // Does the face lie parallel to the front, and between it and the back or on one of them?
+    /// Does the face lie parallel to the front, and between it and the back or on one of them?
     bool is_level(const PlateFace& face, double& low, double& high) const {
         low = BIG;
         high = -BIG;
@@ -113,7 +113,7 @@ private:
         return high - low <= tol && std::fabs(dot(n, s.z)) > 0.5;
     }
 
-    // Finds what every face is to the plate. PLATE, or the state of what is none.
+    /// Finds what every face is to the plate. PLATE, or the state of what is none.
     int sort_faces() {
         bool pocket = false;
         bool back = false;
@@ -181,7 +181,7 @@ private:
         return out;
     }
 
-    // PLATE, or the state of what is none.
+    /// PLATE, or the state of what is none.
     int make_outline() {
         const Grid grid(reach, tol);
         Paths64 front;
@@ -243,7 +243,7 @@ private:
         return PLATE;
     }
 
-    // Rounded edges stay inside the outline and outside of what front and back have in common.
+    /// Rounded edges stay inside the outline and outside of what front and back have in common.
     int check_rounded(const Rings& both) const {
         for (size_t f = 0; f < solid.size(); f++) {
             if (role[f] != Role::slanted || solid[f].planar)
@@ -264,8 +264,8 @@ private:
         return PLATE;
     }
 
-    // Where front or back is missing there is a slanted edge, along the outline or a hole, or else
-    // a pocket.
+    /// Where front or back is missing there is a slanted edge, along the outline or a hole, or else
+    /// a pocket.
     bool has_pocket(const Paths64& outline, const Paths64& both, const Grid& grid) const {
         Clipper2Lib::PolyTree64 thinner;
         Clipper2Lib::Clipper64 clip;
@@ -299,7 +299,7 @@ private:
         return false;
     }
 
-    // A piece that is only noise, or of whose border at least a fifth lies on the outline.
+    /// A piece that is only noise, or of whose border at least a fifth lies on the outline.
     bool is_edge(const Paths64& rings, const Grid& grid) const {
         double area = 0;
         double around = 0;
@@ -342,7 +342,7 @@ private:
         }
     };
 
-    // The loops of front and back, sorted by their left end.
+    /// The loops of front and back, sorted by their left end.
     std::vector<Known> known_loops() const {
         std::vector<Known> known;
 
@@ -369,7 +369,7 @@ private:
         return known;
     }
 
-    // A ring that is a loop of a face is taken from there, for its curves.
+    /// A ring that is a loop of a face is taken from there, for its curves.
     void find_sources() {
         const std::vector<Known> known = known_loops();
 

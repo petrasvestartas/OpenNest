@@ -23,20 +23,20 @@
 // theta jumps there by the change of the angle between frame and line.
 namespace on_core {
 
-// How a surface bends at a point.
+/// How a surface bends at a point.
 struct Bending {
     double gauss = 0; // K = (LN - M^2) / (EG - F^2)
-    double large =
-        0; // principal curvatures, by absolute value; small is 0 on a developable surface
+    /// Principal curvatures, by absolute value; small is 0 on a developable surface.
+    double large = 0;
     double small = 0;
     double area = 0; // |Su x Sv|
 };
 
 Bending bending_at(const SurfacePoint& q);
 
-// Direction (du, dv) of the ruling at a point: the direction in which the normal does not turn,
-// II(d, .) = 0. False where the surface is flat (every direction is one) or the parametrisation
-// breaks down.
+/// Direction (du, dv) of the ruling at a point: the direction in which the normal does not turn,
+/// II(d, .) = 0. False where the surface is flat (every direction is one) or the parametrisation
+/// breaks down.
 bool ruling_at(
     const SurfacePoint& q,
     double size,
@@ -52,14 +52,14 @@ struct Flat {
 
 class FlatMap {
 public:
-    // tolerance: error allowed per path. min_sine: a path ends as failed where the sine of the
-    // angle between Su and Sv falls below it. Along a line on which they are parallel (the edge of
-    // regression of a tangent surface) the normal is not known well enough to follow that line; a
-    // path that only ends there does not need it.
+    /// tolerance: error allowed per path. min_sine: a path ends as failed where the sine of the
+    /// angle between Su and Sv falls below it. Along a line on which they are parallel (the edge of
+    /// regression of a tangent surface) the normal is not known well enough to follow that line; a
+    /// path that only ends there does not need it.
     FlatMap(const NurbsSurface& surface, double tolerance, double min_sine = 0.0);
 
-    // Carries `state` from (u0, v0) along the straight parameter line to (u1, v1). False when the
-    // integration does not settle: a kink or a singular point on the way.
+    /// Carries `state` from (u0, v0) along the straight parameter line to (u1, v1). False when the
+    /// integration does not settle: a kink or a singular point on the way.
     bool advance(
         double u0,
         double v0,
@@ -68,8 +68,8 @@ public:
         Flat& state
     ) const;
 
-    // The flat direction of the parameter direction (du, dv) at a point whose state is known. Not
-    // normalised.
+    /// The flat direction of the parameter direction (du, dv) at a point whose state is known. Not
+    /// normalised.
     std::array<double, 2> direction(
         double u,
         double v,
@@ -78,7 +78,7 @@ public:
         double dv
     ) const;
 
-    // Length in space of the straight parameter line between two points.
+    /// Length in space of the straight parameter line between two points.
     double length(
         double u0,
         double v0,
@@ -116,13 +116,13 @@ private:
     double size_;
 };
 
-// Numbers over the trimmed region of a face. Loops in (u, v): outer first, then holes, closed
-// implicitly.
+/// Numbers over the trimmed region of a face. Loops in (u, v): outer first, then holes, closed
+/// implicitly.
 struct RegionMeasure {
     double area = 0;            // of the region in space
     double total_curvature = 0; // integral of |K| over the region: an angle in radians
-    double ruling_bend =
-        0; // largest |small principal curvature| * size: turn along a ruling across the face
+    /// Largest |small principal curvature| * size: turn along a ruling across the face.
+    double ruling_bend = 0;
 };
 
 using ParameterLoop = std::vector<std::array<double, 2>>;

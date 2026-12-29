@@ -18,12 +18,12 @@ struct ToolRoom {
     // An opening is left out, that is filled, when an edge in it is slanted.
     std::vector<std::vector<Point2a>> rings;
     std::vector<int> ring; // of the plate, for each of them
-    double most =
-        0; // so far at most the tool goes beyond its diameter from the plate; 0 = no room needed
+    /// So far at most the tool goes beyond its diameter from the plate; 0 = no room needed.
+    double most = 0;
 };
 
-// path: tool_path(input). An edge that the tool cannot follow (ToolPath::holds) has no way and gets
-// no room. The tool stays within one diameter and one tolerance of the outline.
+/// path: tool_path(input). An edge that the tool cannot follow (ToolPath::holds) has no way and
+/// gets no room. The tool stays within one diameter and one tolerance of the outline.
 ToolRoom tool_room(const ToolPathInput& input, const ToolPath& path);
 
 } // namespace on_core

@@ -17,9 +17,9 @@ namespace constructive {
 namespace {
 using namespace detail;
 
-// The layout that leaves the solver is tested once more, copy by copy, with the exact material
-// test: whatever the search kept in its books, no copy is given out twice, on a sheet that does not
-// exist, or overlapping another.
+/// The layout that leaves the solver is tested once more, copy by copy, with the exact material
+/// test: whatever the search kept in its books, no copy is given out twice, on a sheet that does
+/// not exist, or overlapping another.
 std::vector<Placement> verified_layout(const std::vector<Placement>& placed, const Job& job) {
     const auto within = [](int i, std::size_t count) {
         return i >= 0 && i < static_cast<int>(count);
@@ -51,7 +51,7 @@ std::vector<Placement> verified_layout(const std::vector<Placement>& placed, con
     return verified;
 }
 
-// The layout of an earlier solve (Problem::start), or none when it is not one of this problem.
+/// The layout of an earlier solve (Problem::start), or none when it is not one of this problem.
 std::optional<State> given_layout(const Job& job) {
     if (job.problem.start.empty())
         return std::nullopt;
@@ -91,8 +91,8 @@ bool moves_parts_into_holes(const Config& config) {
     return config.fill_holes && config.hole_places;
 }
 
-// Seconds of the time limit that the hole pass keeps for itself: a guess, until rehearse_hole_pass
-// measures it.
+/// Seconds of the time limit that the hole pass keeps for itself: a guess, until rehearse_hole_pass
+/// measures it.
 double hole_reserve(const Job& job, const SolveClock& clock) {
     if (!moves_parts_into_holes(job.config) || !clock.limited() || !job.geometry.fills_holes())
         return 0;
@@ -100,8 +100,8 @@ double hole_reserve(const Job& job, const SolveClock& clock) {
     return std::min(2.0, std::max(0.05, 0.05 * job.config.time_limit));
 }
 
-// Runs the pass on a copy of the best layout. Four times what it takes, at least 10 ms, stays
-// reserved; the layout search gets the rest back.
+/// Runs the pass on a copy of the best layout. Four times what it takes, at least 10 ms, stays
+/// reserved; the layout search gets the rest back.
 void rehearse_hole_pass(const Job& job, SolveClock& clock, State layout) {
     if (!(clock.reserved() > 0))
         return;

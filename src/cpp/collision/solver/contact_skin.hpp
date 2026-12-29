@@ -23,17 +23,18 @@ inline bool g_post_fixes = true;
 // two skins.
 inline constexpr f32 OVERLAP_EPS_FRAC = 1e-3f;
 
-// Uniform inward offset (miter joins, limited). Scaling towards the centroid would not do: the
-// centroid of a U or C lies outside the material, so its inner walls would move into the channel,
-// and a bar in that channel with a gap of 0.01 to 0.05 units would count as overlapping (wrong in 7
-// of 24 runs of np_bench --shape=u and --shape=c, 0 of 24 with the offset).
-//
-// CCW is guaranteed by Polygon::create (it reverses on negative area), so the interior is on the
-// LEFT of
-// every edge and the inward unit normal of edge (v_i -> v_i+1) is (-dy, dx)/|e|. The offset vertex
-// is the intersection of the two offset edge lines (the standard miter formula); the limit clamps
-// the spike at
-// very sharp corners, which only makes the shrink more conservative there.
+/// Uniform inward offset (miter joins, limited). Scaling towards the centroid would not do: the
+/// centroid of a U or C lies outside the material, so its inner walls would move into the channel,
+/// and a bar in that channel with a gap of 0.01 to 0.05 units would count as overlapping (wrong in
+/// 7
+/// of 24 runs of np_bench --shape=u and --shape=c, 0 of 24 with the offset).
+///
+/// CCW is guaranteed by Polygon::create (it reverses on negative area), so the interior is on the
+/// LEFT of
+/// every edge and the inward unit normal of edge (v_i -> v_i+1) is (-dy, dx)/|e|. The offset vertex
+/// is the intersection of the two offset edge lines (the standard miter formula); the limit clamps
+/// the spike at
+/// very sharp corners, which only makes the shrink more conservative there.
 inline std::optional<Polygon> offset_inward(const Polygon& p, f32 d) {
     usize n = p.n_vertices();
 
@@ -90,8 +91,8 @@ inline std::optional<Polygon> offset_inward(const Polygon& p, f32 d) {
     }
 }
 
-// Certificate that `in` lies wholly within `out`: every vertex inside and no edge crossing. For two
-// simple polygons that is exactly the subset relation.
+/// Certificate that `in` lies wholly within `out`: every vertex inside and no edge crossing. For
+/// two simple polygons that is exactly the subset relation.
 inline bool poly_subset(const Polygon& in, const Polygon& out) {
     for (const Point& v : in.vertices)
         if (!collides(out, v))
@@ -105,13 +106,13 @@ inline bool poly_subset(const Polygon& in, const Polygon& out) {
     return true;
 }
 
-// Shrink a placed part by the contact skin, VERIFIED to be a subset. The offset can only fail on a
-// feature thinner than twice the skin (it would self-intersect, or the step falls below f32
-// resolution at sheet-scale coordinates); back the distance off and, if even that fails, decline —
-// every caller then falls back to the strict, un-shrunk test, which is the conservative direction.
-// (Measured: a 1000 x 0.05 sliver declines and falls back — its nominal skin, 2.5e-5, is below the
-// f32 resolution of a coordinate near 1000; U, C, L, plus and rect all verify as a subset on the
-// first try.)
+/// Shrink a placed part by the contact skin, VERIFIED to be a subset. The offset can only fail on a
+/// feature thinner than twice the skin (it would self-intersect, or the step falls below f32
+/// resolution at sheet-scale coordinates); back the distance off and, if even that fails, decline —
+/// every caller then falls back to the strict, un-shrunk test, which is the conservative direction.
+/// (Measured: a 1000 x 0.05 sliver declines and falls back — its nominal skin, 2.5e-5, is below the
+/// f32 resolution of a coordinate near 1000; U, C, L, plus and rect all verify as a subset on the
+/// first try.).
 inline std::optional<Polygon> shrink_verified(const Polygon& p) {
     f32 d = OVERLAP_EPS_FRAC * 0.5f * min_f(p.bbox.width(), p.bbox.height());
 
@@ -125,8 +126,8 @@ inline std::optional<Polygon> shrink_verified(const Polygon& p) {
     return std::nullopt;
 }
 
-// `sa`/`sb` are the pre-shrunk copies of `a`/`b` (nullptr => the shrink declined for that one, so
-// use the strict test). Callers shrink ONCE per placed part and reuse it across every pair.
+/// `sa`/`sb` are the pre-shrunk copies of `a`/`b` (nullptr => the shrink declined for that one, so
+/// use the strict test). Callers shrink ONCE per placed part and reuse it across every pair.
 inline bool real_overlap(
     const Polygon& a,
     const Polygon& b,

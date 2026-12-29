@@ -8,8 +8,8 @@ namespace nest_physics {
 // every move, so they can stop at any time; drop_invalid_placements and the final check always run.
 inline double g_post_deadline = 0.0;
 
-// A stop by the caller counts too: on 1000 parts the gap search alone went on for 10 to 20 s after
-// it.
+/// A stop by the caller counts too: on 1000 parts the gap search alone went on for 10 to 20 s after
+/// it.
 inline bool post_expired() {
     if (g_cancel.load(std::memory_order_relaxed))
         return true;
@@ -17,9 +17,9 @@ inline bool post_expired() {
     return g_post_deadline > 0.0 && now_seconds() > g_post_deadline;
 }
 
-// The angles a pass tries for a part: its own when they are limited, at most `n` of them, evenly
-// picked; else `n` equal steps. With equal steps for all, parts with a grain came back turned by a
-// multiple of 360 / n degrees.
+/// The angles a pass tries for a part: its own when they are limited, at most `n` of them, evenly
+/// picked; else `n` equal steps. With equal steps for all, parts with a grain came back turned by a
+/// multiple of 360 / n degrees.
 inline std::vector<f32> post_pass_angles(const Part& part, int n) {
     std::vector<f32> out;
 

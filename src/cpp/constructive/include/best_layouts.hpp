@@ -15,7 +15,7 @@
 
 namespace constructive::detail {
 
-// Where a restart begins: finished sheets that it keeps, and the first one it fills.
+/// Where a restart begins: finished sheets that it keeps, and the first one it fills.
 struct RestartFrom {
     State state;
     int first_sheet = 0;
@@ -47,7 +47,7 @@ public:
         return best_;
     }
 
-    // Any valid layout, whole or partial.
+    /// Any valid layout, whole or partial.
     void publish(const State& state) {
         const Score score = job_.score(state);
         std::lock_guard<std::mutex> lock(mutex_);
@@ -66,8 +66,8 @@ public:
             say_best();
     }
 
-    // A layout whose last sheet is finished too. Such sheets are combined anew: a layout of sheets
-    // from several restarts can be better than each of them.
+    /// A layout whose last sheet is finished too. Such sheets are combined anew: a layout of sheets
+    /// from several restarts can be better than each of them.
     void publish_sheets(const State& state) {
         const Score score = job_.score(state);
         {
@@ -85,7 +85,8 @@ public:
         combine_sheets(kEnoughPatterns);
     }
 
-    // Combines the finished sheets when there are at least `enough` new ones. One thread at a time.
+    /// Combines the finished sheets when there are at least `enough` new ones. One thread at a
+    /// time.
     void combine_sheets(std::size_t enough) {
         if (clock_.over() || combining_.exchange(true))
             return;
@@ -135,8 +136,9 @@ public:
                       << " stopped=" << (found.stopped ? 1 : 0) << "\n";
     }
 
-    // The quick layout is shown until the search has a better one. The search never starts from it:
-    // it is complete but plain, and would hide a partial layout with which the search does better.
+    /// The quick layout is shown until the search has a better one. The search never starts from
+    /// it: it is complete but plain, and would hide a partial layout with which the search does
+    /// better.
     void show_quick(const State& state) {
         const Score score = job_.score(state);
         std::lock_guard<std::mutex> lock(mutex_);
@@ -151,7 +153,7 @@ public:
             show_(quick_.placed, job_.geometry);
     }
 
-    // After all searches: the best layout, the quick one included.
+    /// After all searches: the best layout, the quick one included.
     State final_layout() const {
         std::lock_guard<std::mutex> lock(mutex_);
 
@@ -163,8 +165,8 @@ public:
 
     // ---- for the next restart ----
 
-    // Every even restart begins with nothing, every odd one with sheets of an earlier layout, and
-    // with Config::rebuild_worst every fourth one with the densest sheets of the best.
+    /// Every even restart begins with nothing, every odd one with sheets of an earlier layout, and
+    /// with Config::rebuild_worst every fourth one with the densest sheets of the best.
     RestartFrom start_of(int iteration, std::mt19937_64& rng) const {
         std::lock_guard<std::mutex> lock(mutex_);
 
@@ -211,8 +213,8 @@ private:
         return areas;
     }
 
-    // Ruin and recreate: all sheets of the best layout but the one or two emptiest, whatever their
-    // place (the sheets are equal).
+    /// Ruin and recreate: all sheets of the best layout but the one or two emptiest, whatever their
+    /// place (the sheets are equal).
     RestartFrom densest_sheets(int iteration) const {
         std::vector<double> fill(best_score_.sheets, 0);
 
@@ -244,8 +246,8 @@ private:
         return {std::move(state), best_score_.sheets - destroy};
     }
 
-    // The first sheets of an earlier layout: every other time those with the most area on them,
-    // else any.
+    /// The first sheets of an earlier layout: every other time those with the most area on them,
+    /// else any.
     RestartFrom earlier_sheets(int iteration, std::mt19937_64& rng) const {
         std::vector<std::size_t> levels; // numbers of sheets, less one, for which there are any
 
@@ -275,7 +277,7 @@ private:
         return {entries[chosen].payload.state, static_cast<int>(level) + 1};
     }
 
-    // The first sheets of any layout, never its last one. Nothing when it has only one.
+    /// The first sheets of any layout, never its last one. Nothing when it has only one.
     RestartFrom cut_layout(std::mt19937_64& rng) const {
         const State& from = archive_.entries().empty()
                                 ? best_
@@ -295,7 +297,7 @@ private:
         return {job_.state_of(std::move(placed)), kept};
     }
 
-    // At most once a second.
+    /// At most once a second.
     void say_best() {
         if (clock_.elapsed() - last_said_ < 1)
             return;
@@ -322,8 +324,8 @@ private:
     PrefixArchive<State> prefixes_; // by the number of finished sheets
     SheetPatterns patterns_;        // single finished sheets
     std::size_t new_patterns_ = 0;  // since they were combined last
-    std::vector<double>
-        left_out_; // how often a restart ended without all copies of a part (priority_feedback)
+    /// How often a restart ended without all copies of a part (priority_feedback).
+    std::vector<double> left_out_;
     double last_said_ = -2;
     std::atomic<bool> combining_{false};
 };

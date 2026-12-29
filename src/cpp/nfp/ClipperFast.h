@@ -248,7 +248,7 @@ private:
         return Clipper2Lib::CrossProductSign(Point64(0, 0), u, u + v);
     }
 
-    // All edges in the order of their directions. Of equal directions those of A come second.
+    /// All edges in the order of their directions. Of equal directions those of A come second.
     void sortEdges() {
         dir_.resize(n_ + m_);
 
@@ -286,8 +286,8 @@ private:
         }
     }
 
-    // At every vertex of one outline, whose edges start at `first`, the edges of the `other` one
-    // that lie in its turn.
+    /// At every vertex of one outline, whose edges start at `first`, the edges of the `other` one
+    /// that lie in its turn.
     template <class MakeLine>
     void turns(
         size_t count,
@@ -375,7 +375,7 @@ private:
         int idx;
     };
 
-    // The bounds and the cells of the grid, false when there is nothing to do.
+    /// The bounds and the cells of the grid, false when there is nothing to do.
     bool measure() {
         size_t edges = 0;
 
@@ -435,7 +435,7 @@ private:
         }
     }
 
-    // Is s on the edge from p to q, but at neither end?
+    /// Is s on the edge from p to q, but at neither end?
     static bool within(const Point64& s, const Point64& p, const Point64& q) {
         if (s.x < std::min(p.x, q.x) || s.x > std::max(p.x, q.x) || s.y < std::min(p.y, q.y) ||
             s.y > std::max(p.y, q.y))
@@ -452,7 +452,7 @@ private:
         );
     }
 
-    // Notes the point at the first edge it lies on.
+    /// Notes the point at the first edge it lies on.
     void offer(const Point64& s) {
         if (s.x < minx_ || s.x > maxx_ || s.y < miny_ || s.y > maxy_)
             return;

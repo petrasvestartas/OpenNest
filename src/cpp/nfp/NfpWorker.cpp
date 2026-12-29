@@ -20,7 +20,7 @@ namespace nest {
 
 // Fast hash combining for integer cache keys (replaces string concatenation)
 namespace {
-// Env-gated section timers (NFP_PROFILE): accumulated ns per section, printed by the C API.
+/// Env-gated section timers (NFP_PROFILE): accumulated ns per section, printed by the C API.
 struct ProfTimer {
     std::atomic<long long>* acc;
     std::chrono::steady_clock::time_point t0;

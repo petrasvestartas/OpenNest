@@ -28,7 +28,7 @@ using Ring = std::vector<Pt>;
 
 // ---- flat objects -------------------------------------------------------------------------------
 
-// Closed lines sorted into outlines and holes. An outline inside a hole is a polygon of its own.
+/// Closed lines sorted into outlines and holes. An outline inside a hole is a polygon of its own.
 std::vector<FilePolygon> sort_lines(
     const std::string& name, const std::vector<DrawingPiece>& lines, double tolerance
 ) {
@@ -72,7 +72,7 @@ std::vector<FilePolygon> sort_lines(
     return out;
 }
 
-// Points at the same place get one number.
+/// Points at the same place get one number.
 std::vector<int> joined(const std::vector<Point3a>& points, double tolerance) {
     std::map<std::array<long long, 3>, int> places;
     std::vector<int> out;
@@ -89,7 +89,7 @@ std::vector<int> joined(const std::vector<Point3a>& points, double tolerance) {
     return out;
 }
 
-// The sides of faces that no other face has, or the lines of an object without faces.
+/// The sides of faces that no other face has, or the lines of an object without faces.
 std::vector<DrawingPiece> border(
     const MeshFile& file, const MeshObject& object, const std::vector<int>& same
 ) {
@@ -128,7 +128,7 @@ std::vector<DrawingPiece> border(
 
 using Triangle = std::array<int, 3>;
 
-// Cuts one ear after the other off a face, seen along its normal.
+/// Cuts one ear after the other off a face, seen along its normal.
 void triangulate(
     const std::vector<Point3a>& points, std::vector<int> face, std::vector<Triangle>& out
 ) {
@@ -218,7 +218,7 @@ FilePolygon lay_flat(const MeshFile& file, const MeshObject& object, double tole
     return out;
 }
 
-// Faces that touch each other are one solid.
+/// Faces that touch each other are one solid.
 std::vector<MeshObject> solids_of(const MeshObject& object, const std::vector<int>& same) {
     std::vector<int> parent(same.size());
     std::iota(parent.begin(), parent.end(), 0);
@@ -323,7 +323,7 @@ const Value* first_of(const Value& item, std::initializer_list<const char*> name
     return nullptr;
 }
 
-// A list of points, or a Polyline or Polygon of COMPAS. z has to be the same everywhere.
+/// A list of points, or a Polyline or Polygon of COMPAS. z has to be the same everywhere.
 Ring json_ring(const Value& value) {
     if (const Value* data = value.find("data"))
         return json_ring(*data);

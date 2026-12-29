@@ -15,9 +15,9 @@
 
 namespace nest_physics {
 
-// The largest distance a simplified outline may have from the given one: 1e-4 x the diagonal of the
-// first sheet, 0.63 mm on 6 x 2 m, 0.14 mm on 1 x 1 m. Relative, so it means the same in
-// millimetres and in metres.
+/// The largest distance a simplified outline may have from the given one: 1e-4 x the diagonal of
+/// the first sheet, 0.63 mm on 6 x 2 m, 0.14 mm on 1 x 1 m. Relative, so it means the same in
+/// millimetres and in metres.
 inline float outline_deviation_cap(const NestInput& in) {
     if (in.sheet_count <= 0 || !in.sheet_sizes || !in.sheet_xy || in.sheet_sizes[0] <= 0)
         return 0.0f;
@@ -42,8 +42,8 @@ inline float outline_deviation_cap(const NestInput& in) {
     return 0.0f;
 }
 
-// How outlines are simplified and which angles a part is given. Read before the first part is
-// built.
+/// How outlines are simplified and which angles a part is given. Read before the first part is
+/// built.
 inline void read_outline_switches(const NestInput& in, bool legacy) {
     g_geom_fixes = env_flag("NP_GEOM_FIXES", !legacy);
     g_robust_contain = env_flag("NP_ROBUST_CONTAIN", !legacy);
@@ -132,8 +132,8 @@ inline void read_pass_switches(const NpParams& params, bool legacy) {
 #endif
 }
 
-// Retries of the priority search (prio_fill_one): the budget of each as a share of the plain run,
-// and how many.
+/// Retries of the priority search (prio_fill_one): the budget of each as a share of the plain run,
+/// and how many.
 inline void read_priority_switches() {
     g_prio_retry_frac = 1.0;
 
@@ -152,7 +152,7 @@ inline void read_priority_switches() {
         g_prio_max_retries = 6;
 }
 
-// What the solve before may have left behind: counters, a stop, a time limit.
+/// What the solve before may have left behind: counters, a stop, a time limit.
 inline void reset_counters() {
     g_gls_overflows.store(0, std::memory_order_relaxed);
     g_gls_nan_hazards.store(0, std::memory_order_relaxed);

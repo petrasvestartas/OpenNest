@@ -74,9 +74,9 @@ struct Polygon {
         const std::vector<Point>& points, f32 diameter
     ); // after compute_pole
 
-    // Builds a simple polygon, counter-clockwise; throws when the points give none. The last few
-    // outlines are remembered: the preparation of a part asks for the same one several times, and
-    // the checks cost more than the comparison.
+    /// Builds a simple polygon, counter-clockwise; throws when the points give none. The last few
+    /// outlines are remembered: the preparation of a part asks for the same one several times, and
+    /// the checks cost more than the comparison.
     static Polygon create(std::vector<Point> points) {
         struct Recent {
             std::vector<Point> points;
@@ -373,17 +373,19 @@ inline std::vector<usize> convex_hull_indices(const Polygon& shape) {
 // levels f32 cannot represent the middle of a node.
 constexpr usize POI_TREE_DEPTHS[4] = {10, 14, 18, 22};
 
-// The widest circle inside an outline, clear of other circles: squares are divided as long as one
-// can hold a wider circle than the best so far. The result is that of sparrow's search level by
-// level (np_speed_equiv_test compares), but faster:
-//   * the most promising square comes first; equal circles are told apart by `path`, which gives the plain order;
-//   * squares stay from one search to the next, because a new circle can only make widths smaller;
-//   * a square asks only the edges that can be nearest to it.
-// `slack` is far above all rounding. Where squares get as small as that, and for a single search in
-// a rectangle, it goes level by level.
+/// The widest circle inside an outline, clear of other circles: squares are divided as long as one
+/// can hold a wider circle than the best so far. The result is that of sparrow's search level by
+/// level (np_speed_equiv_test compares), but faster:
+///   * the most promising square comes first; equal circles are told apart by `path`, which gives
+///   the plain order;
+///   * squares stay from one search to the next, because a new circle can only make widths smaller;
+///   * a square asks only the edges that can be nearest to it.
+/// `slack` is far above all rounding. Where squares get as small as that, and for a single search
+/// in
+/// a rectangle, it goes level by level.
 class PoleSearch {
 public:
-    // once: `next` is called a single time, so squares that cannot win any more are not kept.
+    /// once: `next` is called a single time, so squares that cannot win any more are not kept.
     PoleSearch(const Polygon& shape_, usize depth_, bool once_ = false)
         : shape(shape_), depth(depth_), once(once_), root(shape_.bbox.inflate_to_square()) {
         const f32 radius = root.diameter() / 2.0f;
@@ -395,8 +397,8 @@ public:
         nodes.reserve(256);
     }
 
-    // The widest circle that keeps clear of the outline and of `poles`. From call to call circles
-    // may only be added.
+    /// The widest circle that keeps clear of the outline and of `poles`. From call to call circles
+    /// may only be added.
     std::optional<Circle> next(const std::vector<Circle>& poles) {
         if (nodes.empty()) {
             for (uint32_t i = 0; i < shape.n_vertices(); ++i)
@@ -495,8 +497,8 @@ private:
     std::vector<uint32_t> edges;
     std::vector<uint32_t> queue;
     std::vector<f32> sq_dist;
-    std::vector<Entry>
-        widths; // heaps: the widths above zero, and the bounds of the boxes not opened yet
+    /// heaps: the widths above zero, and the bounds of the boxes not opened yet.
+    std::vector<Entry> widths;
     std::vector<Entry> bounds;
 
     static void push(std::vector<Entry>& heap, Entry e) {
@@ -512,7 +514,7 @@ private:
         return e;
     }
 
-    // Looks at the circles that are new to the node.
+    /// Looks at the circles that are new to the node.
     void see(uint32_t i, const std::vector<Circle>& poles) {
         Node& n = nodes[i];
 
@@ -607,7 +609,7 @@ private:
                 poles);
     }
 
-    // edges_at, n_edges: the edges the box around this one has kept.
+    /// edges_at, n_edges: the edges the box around this one has kept.
     void add(
         const Rect& box,
         usize level,

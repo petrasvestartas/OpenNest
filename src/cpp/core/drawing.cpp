@@ -82,7 +82,7 @@ private:
         return line;
     }
 
-    // A closed chain, unless the same one is there already.
+    /// A closed chain, unless the same one is there already.
     void add_loop(const std::vector<int>& pieces) {
         std::vector<Pt> line = line_of(pieces);
         const Box own = box_of(line);
@@ -112,7 +112,7 @@ private:
         return on(a, b) && on(b, a);
     }
 
-    // Loose lines that lie on a closed curve.
+    /// Loose lines that lie on a closed curve.
     void drop_doubles(std::vector<int>& loose) {
         std::vector<Box> boxes;
 
@@ -136,8 +136,8 @@ private:
         );
     }
 
-    // The loose pieces run by run, each run in order: pieces that follow each other where exactly
-    // two ends meet. Long runs first.
+    /// The loose pieces run by run, each run in order: pieces that follow each other where exactly
+    /// two ends meet. Long runs first.
     std::vector<int> runs(const std::vector<int>& loose) const {
         std::vector<Pt> ends;
 
@@ -203,8 +203,8 @@ private:
         return out;
     }
 
-    // Lines that lie on several others together: the same curve drawn twice as polylines with
-    // different corners. Whole runs go, or the rest would be bits of both curves.
+    /// Lines that lie on several others together: the same curve drawn twice as polylines with
+    /// different corners. Whole runs go, or the rest would be bits of both curves.
     void drop_covered(std::vector<int>& loose) {
         loose = runs(loose);
         std::vector<Box> boxes;
@@ -267,7 +267,7 @@ private:
         double to;
     };
 
-    // Adds the part of a line that another one, number `by`, lies on.
+    /// Adds the part of a line that another one, number `by`, lies on.
     void cover(
         const std::vector<Pt>& line,
         const std::vector<Pt>& other,
@@ -294,7 +294,7 @@ private:
         covers.push_back({by, from, to});
     }
 
-    // Whether the lines that are not gone cover most of a line of this length, up to its end.
+    /// Whether the lines that are not gone cover most of a line of this length, up to its end.
     bool covered(double whole, std::vector<Cover>& c, const std::vector<char>& gone) const {
         c.erase(
             std::remove_if(
@@ -339,7 +339,7 @@ private:
         loose.resize(n);
     }
 
-    // Lines and arcs that lie on each other become one; of equal curves one stays.
+    /// Lines and arcs that lie on each other become one; of equal curves one stays.
     void merge(std::vector<int>& loose) {
         for (bool again = true; again;) {
             again = false;
@@ -397,7 +397,7 @@ private:
         );
     }
 
-    // Two lines or two arcs as one, empty where they do not lie on each other.
+    /// Two lines or two arcs as one, empty where they do not lie on each other.
     std::vector<Pt> united(const DrawingPiece& a, const DrawingPiece& b) const {
         if (a.kind != b.kind || a.kind == PIECE_CURVE)
             return {};
@@ -448,7 +448,7 @@ private:
         return points_of(c, tol_);
     }
 
-    // An end that touches a line or an arc between its ends divides it there.
+    /// An end that touches a line or an arc between its ends divides it there.
     void split(std::vector<int>& loose) {
         std::vector<Box> boxes;
 
@@ -494,8 +494,8 @@ private:
         }
     }
 
-    // Cuts a line or an arc at these places. The parts in order, the first keeps the number of the
-    // piece.
+    /// Cuts a line or an arc at these places. The parts in order, the first keeps the number of the
+    /// piece.
     std::vector<int> divide(int piece, const std::vector<Pt>& cuts) {
         const DrawingPiece whole = out_.pieces[piece];
         Circle c;
@@ -571,7 +571,7 @@ private:
         return parts;
     }
 
-    // Moves the end of a line to a point on the same straight line.
+    /// Moves the end of a line to a point on the same straight line.
     bool reaches(DrawingPiece& line, Pt& end, Pt to) const {
         if (line.kind != PIECE_LINE)
             return false;
@@ -588,7 +588,7 @@ private:
         return true;
     }
 
-    // node_[2 i] and node_[2 i + 1]: where loose piece i begins and ends.
+    /// node_[2 i] and node_[2 i + 1]: where loose piece i begins and ends.
     void join_ends(std::vector<int>& loose) {
         std::vector<Pt> ends;
 
@@ -654,7 +654,7 @@ private:
         int b;
     };
 
-    // Pairs of ends with a small gap, the nearest first; ends without one are joined in `same`.
+    /// Pairs of ends with a small gap, the nearest first; ends without one are joined in `same`.
     std::vector<Near> near_ends(const std::vector<Pt>& ends, Union& same) const {
         std::vector<Near> near;
         std::vector<Box> boxes;
@@ -683,7 +683,7 @@ private:
         return near;
     }
 
-    // p and q: the ends of two lines, moved into the corner when it is near.
+    /// p and q: the ends of two lines, moved into the corner when it is near.
     bool meet_in_corner(
         DrawingPiece& a,
         Pt& p,
@@ -711,7 +711,7 @@ private:
         return true;
     }
 
-    // Closed chains out of the loose pieces, and the rest as open ones.
+    /// Closed chains out of the loose pieces, and the rest as open ones.
     void trace(const std::vector<int>& loose) {
         std::vector<std::vector<Pt>> lines;
 
@@ -784,7 +784,7 @@ private:
         });
     }
 
-    // Whether most of a line lies inside of a loop; points on the loop do not count.
+    /// Whether most of a line lies inside of a loop; points on the loop do not count.
     bool inside(const std::vector<Pt>& line, size_t loop) const {
         const std::vector<Pt>& r = loops_[loop];
         const RingView ring{static_cast<int>(r.size()) - 1, &r[0].x};
@@ -813,7 +813,7 @@ private:
         return 2 * in > all;
     }
 
-    // Whether a loop crosses the one around it and reaches out of it: no hole that could be cut.
+    /// Whether a loop crosses the one around it and reaches out of it: no hole that could be cut.
     bool reaches_out(int loop, int around) const {
         if (!crossed_.count(std::minmax(loop, around)))
             return false;
@@ -830,8 +830,8 @@ private:
         return corner(loop, around, false) || corner(around, loop, true);
     }
 
-    // A loop that three or more smaller ones lie on, clear of each other: the circle a ring of
-    // drill holes is drawn on.
+    /// A loop that three or more smaller ones lie on, clear of each other: the circle a ring of
+    /// drill holes is drawn on.
     bool guides(int loop, const std::vector<double>& area) const {
         std::vector<int> on;
 
@@ -859,8 +859,8 @@ private:
         return on.size() >= 3;
     }
 
-    // Open lines of a part, cut where they leave its outline: outside they would engrave the
-    // neighbour on the sheet.
+    /// Open lines of a part, cut where they leave its outline: outside they would engrave the
+    /// neighbour on the sheet.
     void engrave(const std::vector<int>& pieces, int loop, int outline) {
         const std::vector<Pt>& r = loops_[loop];
         const RingView ring{static_cast<int>(r.size()) - 1, &r[0].x};
@@ -929,7 +929,7 @@ private:
         return line[line.size() / 2];
     }
 
-    // Where a line meets a loop.
+    /// Where a line meets a loop.
     static std::vector<Pt> meetings(const std::vector<Pt>& line, const std::vector<Pt>& loop) {
         std::vector<Pt> found;
 
@@ -955,8 +955,8 @@ private:
         return found;
     }
 
-    // One rectangle holds every other closed chain and has parts in its holes: maybe the border of
-    // the paper. Only a question.
+    /// One rectangle holds every other closed chain and has parts in its holes: maybe the border of
+    /// the paper. Only a question.
     void ask_paper(const std::vector<int>& order, const std::vector<int>& depth) {
         int outer = -1;
         int within = 0;
@@ -1019,7 +1019,7 @@ private:
         std::vector<Box> boxes;
     };
 
-    // The smallest of the first `before` loops around a line, -1 = none.
+    /// The smallest of the first `before` loops around a line, -1 = none.
     int loop_around(const std::vector<Pt>& line, size_t before, const Nested& nested) const {
         const Box own = box_of(line);
 
@@ -1033,7 +1033,7 @@ private:
         return -1;
     }
 
-    // Outline, hole or engraving.
+    /// Outline, hole or engraving.
     void sort_loop(size_t k, Nested& nested) {
         const int l = nested.order[k];
         int in = -1;
@@ -1072,7 +1072,7 @@ private:
         out_.chains.push_back(chain);
     }
 
-    // Notes, engravings and lines outside of all parts.
+    /// Notes, engravings and lines outside of all parts.
     void sort_open(const Nested& nested) {
         std::vector<std::vector<Pt>> lines;
         std::vector<int> in; // the outline or hole around every open chain
@@ -1127,7 +1127,7 @@ private:
         return {0.5 * (b.x0 + b.x1), 0.5 * (b.y0 + b.y1)};
     }
 
-    // For each end the nearest one of another line. The ends of line c are 2 c and 2 c + 1.
+    /// For each end the nearest one of another line. The ends of line c are 2 c and 2 c + 1.
     static std::vector<int> nearest_ends(const std::vector<Pt>& ends) {
         const int n = static_cast<int>(ends.size());
         PointTree tree(ends);
@@ -1148,7 +1148,7 @@ private:
         return next;
     }
 
-    // Lines one after the other, each next one nearest to the end of the one before.
+    /// Lines one after the other, each next one nearest to the end of the one before.
     struct DashRow {
         std::vector<int> lines;
         std::vector<double> gaps;
@@ -1187,8 +1187,8 @@ private:
         return row;
     }
 
-    // Dashed outlines: rows of short lines that lead back to their beginning, with a gap at every
-    // end. Only the gap to set is found.
+    /// Dashed outlines: rows of short lines that lead back to their beginning, with a gap at every
+    /// end. Only the gap to set is found.
     std::vector<char> dashes(
         const std::vector<std::vector<Pt>>& lines, const std::vector<int>& chains
     ) {
@@ -1267,9 +1267,9 @@ private:
     std::vector<int> node_;
 };
 
-// The border of the paper around a drawing. A plate can be a rectangle too, so two signs out of
-// four are asked for, one of them ticks or a title block: a second line inside along all sides,
-// ticks on the sides, a ruled block in a corner, the shape of a paper size.
+/// The border of the paper around a drawing. A plate can be a rectangle too, so two signs out of
+/// four are asked for, one of them ticks or a title block: a second line inside along all sides,
+/// ticks on the sides, a ruled block in a corner, the shape of a paper size.
 class Frame {
 public:
     Frame(const Box& box, const std::vector<DrawingPiece>& input, double tolerance)
@@ -1295,7 +1295,7 @@ public:
         return found_;
     }
 
-    // The pieces of the frame: between its two lines, ticks, and all in the title block.
+    /// The pieces of the frame: between its two lines, ticks, and all in the title block.
     std::vector<int> pieces() const {
         std::vector<int> out;
 
@@ -1318,7 +1318,7 @@ public:
     }
 
 private:
-    // Sides: 0 left, 1 right, 2 bottom, 3 top. How far from the side, and how far along it.
+    /// Sides: 0 left, 1 right, 2 bottom, 3 top. How far from the side, and how far along it.
     double deep(Pt p, int s) const {
         if (s == 0)
             return p.x - box_.x0;
@@ -1360,7 +1360,7 @@ private:
         std::vector<std::pair<double, double>> parts;
     };
 
-    // Lines along a side, by their distance from it.
+    /// Lines along a side, by their distance from it.
     std::vector<Row> rows(int s, double from, double to) const {
         std::vector<std::pair<double, int>> found;
 
@@ -1500,7 +1500,7 @@ private:
         return best > 0;
     }
 
-    // How far a row runs from side `from` of the frame without a gap.
+    /// How far a row runs from side `from` of the frame without a gap.
     double reach(const Row& row, int from) const {
         std::vector<std::pair<double, double>> parts = row.parts;
 
@@ -1523,7 +1523,7 @@ private:
         return to;
     }
 
-    // The box of this width and height in the corner between the sides x and y.
+    /// The box of this width and height in the corner between the sides x and y.
     Box corner_box(
         int x,
         int y,
@@ -1550,7 +1550,7 @@ private:
         return box_of({{b.x0, b.y0}, {b.x1, b.y1}}, tol_);
     }
 
-    // Do lines divide the box into fields, as in a title block?
+    /// Do lines divide the box into fields, as in a title block?
     bool is_ruled(
         const Box& b,
         int x,
@@ -1575,7 +1575,7 @@ private:
         return std::count_if(own_.begin(), own_.end(), divides) >= LEAST;
     }
 
-    // a side that is as long as the way across from side s
+    /// A side that is as long as the way across from side s.
     static int r_side(int s) {
         if (s < 2)
             return 2;
@@ -1603,7 +1603,7 @@ private:
     bool found_ = false;
 };
 
-// Rectangles that hold other closed chains, in a drawing that was sorted already.
+/// Rectangles that hold other closed chains, in a drawing that was sorted already.
 std::vector<Box> borders(const Drawing& d) {
     std::vector<char> holds(d.chains.size(), 0);
 

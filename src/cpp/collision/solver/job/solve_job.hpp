@@ -13,7 +13,7 @@ namespace nest_physics {
 
 inline constexpr int NEST_OK = 0, NEST_FAILED = 1, NEST_BAD_INPUT = 2;
 
-// Until the solve says otherwise no part has a sheet, and every mandatory one is missing.
+/// Until the solve says otherwise no part has a sheet, and every mandatory one is missing.
 inline void clear_result(const NestInput& in, const NestOutput& out) {
     clear_poses(in.part_count, out);
     const int mandatory = count_mandatory(in);
@@ -23,8 +23,8 @@ inline void clear_result(const NestInput& in, const NestOutput& out) {
     g_p_offered_area.store(0.0, std::memory_order_relaxed);
 }
 
-// The rounds or seconds of the search. A time limit of the caller holds for the passes too: the
-// search gets 90 % of it, less what the preparation took.
+/// The rounds or seconds of the search. A time limit of the caller holds for the passes too: the
+/// search gets 90 % of it, less what the preparation took.
 inline double share_budget(const NpParams& params, double started) {
     g_post_deadline = 0.0;
 
@@ -41,7 +41,7 @@ inline double share_budget(const NpParams& params, double started) {
     return std::max(0.9 * seconds - (now_seconds() - started), 0.05 * seconds);
 }
 
-// NP_LOSS_TRACE=1, prints only.
+/// NP_LOSS_TRACE=1, prints only.
 inline void say_weight_overflows() {
     std::cerr << "[np] gls weight updates ending at +inf: "
               << g_gls_overflows.load(std::memory_order_relaxed)
@@ -115,7 +115,7 @@ inline int solve_steps(const NestInput& in, const NestOutput& out) {
     return NEST_OK;
 }
 
-// No exception leaves it: they would end the program of the caller.
+/// No exception leaves it: they would end the program of the caller.
 inline int solve_job(const NestInput& in, const NestOutput& out) {
     int result = NEST_FAILED;
 

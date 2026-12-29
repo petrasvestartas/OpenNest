@@ -15,7 +15,7 @@ inline double circularDistDeg(double a, double b) {
     return d;
 }
 
-// Append `a` unless an angle within 0.5 deg is already present.
+/// Append `a` unless an angle within 0.5 deg is already present.
 inline void addAngleDedup(std::vector<float>& list, float a) {
     for (float b : list)
         if (circularDistDeg(a, b) < 0.5)

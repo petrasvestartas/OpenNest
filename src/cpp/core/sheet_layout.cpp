@@ -36,7 +36,7 @@ double cross_sum(const std::vector<P2>& p) {
     return std::fabs(a) * 0.5;
 }
 
-// One slab piece: left edge from (l0, y0) to (l1, y1), right edge from (r0, y0) to (r1, y1).
+/// One slab piece: left edge from (l0, y0) to (l1, y1), right edge from (r0, y0) to (r1, y1).
 void add_trapezoid(
     std::vector<std::vector<double>>& out,
     double l0,
@@ -78,7 +78,7 @@ struct Crossing { // of an edge and a slab
     double high;
 };
 
-// What an outline leaves of its box, in horizontal slabs.
+/// What an outline leaves of its box, in horizontal slabs.
 class FramePieces {
     std::vector<P2> v;
     double x0 = 0;
@@ -130,9 +130,9 @@ public:
         return std::max(x1 - x0, y1 - y0) * 1e-6;
     }
 
-    // Heights closer than a millionth of the box are one. A round outline that was offset is not
-    // quite the same left and right, and each difference would give a strip too thin for the
-    // solvers. The lowest and highest height stay. Returns whether a point moved.
+    /// Heights closer than a millionth of the box are one. A round outline that was offset is not
+    /// quite the same left and right, and each difference would give a strip too thin for the
+    /// solvers. The lowest and highest height stay. Returns whether a point moved.
     bool level_heights() {
         std::vector<P2*> by_height;
 
@@ -163,7 +163,7 @@ public:
         return moved > eps;
     }
 
-    // Cut at every vertex, so each edge crosses a slab as one straight piece.
+    /// Cut at every vertex, so each edge crosses a slab as one straight piece.
     std::vector<std::vector<double>> cut() {
         std::set<double> levels;
 
@@ -204,7 +204,7 @@ private:
         return c;
     }
 
-    // Inside the outline between crossings 0-1, 2-3, ...; everything else belongs to the frame.
+    /// Inside the outline between crossings 0-1, 2-3, ...; everything else belongs to the frame.
     void cut_slab(double lo, double hi) {
         const std::vector<Crossing> c = crossings(lo, hi);
 
@@ -438,7 +438,7 @@ Placed place_ring(
     return p;
 }
 
-// Sheets that only touch do not overlap; far from the origin coordinates are coarser.
+/// Sheets that only touch do not overlap; far from the origin coordinates are coarser.
 double slack(const Placed& a, const Placed& b) {
     double size = 0;
 
@@ -491,7 +491,7 @@ bool overlap(const Placed& a, const Placed& b) {
            1e-6 * std::min(std::fabs(Clipper2Lib::Area(pa)), std::fabs(Clipper2Lib::Area(pb)));
 }
 
-// One call of sheet_places.
+/// One call of sheet_places.
 class SheetPlacing {
     struct Source {
         const SheetSource& wanted;
@@ -580,7 +580,7 @@ private:
         return false;
     }
 
-    // To the right from x on, one gap behind whatever is in the way.
+    /// To the right from x on, one gap behind whatever is in the way.
     Placed put_beside(
         const std::vector<double>& outline,
         double x,
@@ -613,7 +613,7 @@ private:
         }
     }
 
-    // What is there stays, unless it lies on a sheet of another source. Returns those that do.
+    /// What is there stays, unless it lies on a sheet of another source. Returns those that do.
     std::vector<Copy> keep_given_sheets() {
         std::vector<Copy> crowded;
 
@@ -690,8 +690,8 @@ private:
         source.row_end.assign(source.row.back() + 1, right);
     }
 
-    // First the copies that will likely be used, together for every source, then the others in
-    // turn.
+    /// First the copies that will likely be used, together for every source, then the others in
+    /// turn.
     std::vector<Copy> order_of_copies() const {
         std::vector<Copy> order;
         std::vector<int> next; // the sheets that are there already count
@@ -722,7 +722,7 @@ private:
         return order;
     }
 
-    // Sheet number i of a source: to its place in the rows, or beside everything.
+    /// Sheet number i of a source: to its place in the rows, or beside everything.
     void place_copy(int s, int i) {
         Source& source = sources[s];
         const SheetSource& wanted = source.wanted;

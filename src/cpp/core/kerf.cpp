@@ -30,8 +30,8 @@ RingView view(const std::vector<double>& xy) {
     return {static_cast<int>(xy.size() / 2), xy.data()};
 }
 
-// A ring on a grid of a thousand-millionth of its size, counter-clockwise, without repeated points
-// and spikes.
+/// A ring on a grid of a thousand-millionth of its size, counter-clockwise, without repeated points
+/// and spikes.
 struct Grid {
     double cx = 0; // half: of the kerf, in grid units
     double cy = 0;
@@ -91,7 +91,7 @@ struct Turn {
     bool opens;
 }; // corner, normals to the outside and lengths of its edges
 
-// opens: the line goes around the corner; otherwise it cuts it short
+/// opens: the line goes around the corner; otherwise it cuts it short.
 std::vector<Turn> turns_of(const Path64& path, bool hole) {
     std::vector<Turn> out;
     const size_t n = path.size();
@@ -125,8 +125,8 @@ Pt tip_of(const Turn& t, double by) {
     return {t.p.x + far * (t.n1.x + t.n2.x), t.p.y + far * (t.n1.y + t.n2.y)};
 }
 
-// The ring moved by half a kerf, before the union: it crosses itself at some corners. rounded:
-// corners that must not be sharp.
+/// The ring moved by half a kerf, before the union: it crosses itself at some corners. rounded:
+/// corners that must not be sharp.
 Path64 raw_loop(
     const Grid& grid,
     const std::vector<Turn>& turns,
@@ -174,7 +174,7 @@ Path64 raw_loop(
     return raw;
 }
 
-// The loops of one ring.
+/// The loops of one ring.
 Paths64 loops_of(
     const Grid& grid,
     const std::vector<Turn>& turns,
@@ -260,8 +260,8 @@ double distance(const Segment& s, const Segment& t) {
     );
 }
 
-// The middle between the points of two edges that are nearest to each other, or the point where
-// they cross.
+/// The middle between the points of two edges that are nearest to each other, or the point where
+/// they cross.
 Pt between(const Segment& s, const Segment& t) {
     const Pt u = s.b - s.a;
     const Pt v = t.b - t.a;
@@ -316,7 +316,7 @@ struct Spike {
     Segment after;
 }; // a line around a corner: from beside it to the tip and back
 
-// Whether a sharp line comes nearer than half the kerf to an edge.
+/// Whether a sharp line comes nearer than half the kerf to an edge.
 bool touches(const Spike& s, const Segment& edge, double half) {
     const double by = half * (1 - KERF_SLACK);
     const Box e = around(edge, 0);
@@ -335,8 +335,8 @@ struct Ring {
     std::vector<Spike> spikes;
 };
 
-// The corners of a ring. Two of them on both sides of a narrow notch are round: so the tool gets as
-// deep into it as it can.
+/// The corners of a ring. Two of them on both sides of a narrow notch are round: so the tool gets
+/// as deep into it as it can.
 Ring ring_of(
     const std::vector<double>& xy,
     bool hole,
@@ -408,8 +408,8 @@ struct ToolLine {
     }
 };
 
-// Whether the tool passes over the `count` edges from corner i on: it touches none of them, and a
-// corner in between stays uncut.
+/// Whether the tool passes over the `count` edges from corner i on: it touches none of them, and a
+/// corner in between stays uncut.
 bool passed_over(
     const Ring& ring,
     size_t i,
@@ -447,8 +447,9 @@ bool passed_over(
     return deep;
 }
 
-// Shallow notches the tool passes over: from one corner to the next one less than a kerf away, with
-// nothing in between touched. Gentle corners do not count, or fine curves would be full of notches.
+/// Shallow notches the tool passes over: from one corner to the next one less than a kerf away,
+/// with nothing in between touched. Gentle corners do not count, or fine curves would be full of
+/// notches.
 Paths64 bridged(const Ring& ring, const Paths64& loops) {
     const std::vector<Turn>& turns = ring.turns;
     const size_t n = turns.size();
@@ -491,14 +492,14 @@ Paths64 bridged(const Ring& ring, const Paths64& loops) {
     return out;
 }
 
-// What the parts look like to their neighbours.
+/// What the parts look like to their neighbours.
 struct Outline {
     std::vector<Segment> edges;
     std::vector<Spike> spikes;
     Box box;
 };
 
-// Spikes that would come too near to another part get round corners.
+/// Spikes that would come too near to another part get round corners.
 void round_near_others(
     const std::vector<KerfPart>& parts,
     const std::vector<Outline>& outlines,
@@ -773,7 +774,7 @@ std::vector<KerfPolyline> read_polylines(
     return given;
 }
 
-// The one cut_lines would take; 0 without parts and lines.
+/// The one cut_lines would take; 0 without parts and lines.
 double usual_tolerance(const std::vector<KerfPolyline>& lines) {
     std::vector<double> diagonals;
     double largest = 0;
@@ -825,7 +826,7 @@ struct SortedParts {
     }
 };
 
-// Which outline is a hole of which part follows from what lies inside what.
+/// Which outline is a hole of which part follows from what lies inside what.
 SortedParts sorted_parts(const std::vector<KerfPolyline>& lines, const int* sheets) {
     std::map<int, std::vector<int>> outlines; // sheet by sheet
 
@@ -862,7 +863,7 @@ SortedParts sorted_parts(const std::vector<KerfPolyline>& lines, const int* shee
     return out;
 }
 
-// Fills gaps, cores and states of the report.
+/// Fills gaps, cores and states of the report.
 void report_problems(const SortedParts& sorted, double kerf, KerfReport& report) {
     std::vector<char> tight(sorted.parts.size(), 0);
     report.gaps = kerf_gaps(sorted.parts, kerf);

@@ -7,10 +7,10 @@
 #include <mutex>
 #include <thread>
 
-// An engine keeps its settings and the request to stop once per process, so it makes one solve at a
-// time. Solves take turns in the order they came. Only the one whose turn it is may cancel the
-// engine or ask it for progress.
-// Give one engine back before waiting for another, or two solves can wait for each other.
+/// An engine keeps its settings and the request to stop once per process, so it makes one solve at
+/// a time. Solves take turns in the order they came. Only the one whose turn it is may cancel the
+/// engine or ask it for progress. Give one engine back before waiting for another, or two solves
+/// can wait for each other.
 class EngineTurn {
 public:
     enum Engine {
@@ -19,8 +19,8 @@ public:
         constructive
     };
 
-    // Waits for as long as `on` says so, which is asked every few milliseconds. Within a turn of
-    // the same thread there is no wait.
+    /// Waits for as long as `on` says so, which is asked every few milliseconds. Within a turn of
+    /// the same thread there is no wait.
     explicit EngineTurn(Engine engine, const std::function<bool()>& on = {}) : at_(queue(engine)) {
         std::unique_lock<std::mutex> lock(at_.mutex);
 
@@ -59,7 +59,7 @@ public:
     EngineTurn(const EngineTurn&) = delete;
     EngineTurn& operator=(const EngineTurn&) = delete;
 
-    // false: the wait was given up
+    /// false: the wait was given up.
     explicit operator bool() const {
         return mine_;
     }

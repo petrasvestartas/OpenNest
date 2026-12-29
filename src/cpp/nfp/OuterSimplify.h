@@ -159,8 +159,8 @@ private:
         return best;
     }
 
-    // Where the neighbours of the edge from vertex i to the next meet, beyond both its ends. Vertex
-    // i is convex.
+    /// Where the neighbours of the edge from vertex i to the next meet, beyond both its ends.
+    /// Vertex i is convex.
     bool meeting(size_t i, Point& X) const {
         const Point& a = P_[previous(i)];
         const Point& b = P_[i];
@@ -191,7 +191,7 @@ private:
         return true;
     }
 
-    // No vertex inside the triangle that the move adds?
+    /// No vertex inside the triangle that the move adds?
     bool isClear(const Move& move) const {
         const size_t in = next(move.i);
         size_t from = move.i;

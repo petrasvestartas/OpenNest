@@ -99,7 +99,7 @@ inline ShapeModifyConfig part_modify() {
     return m;
 }
 
-// Moves the lower left corner of the bounding box to the origin; returns where it was.
+/// Moves the lower left corner of the bounding box to the origin; returns where it was.
 inline Point move_to_origin(std::vector<Point>& pts) {
     Point corner(F32_MAX, F32_MAX);
 
@@ -132,7 +132,7 @@ inline std::vector<Point> without_repeats(std::vector<Point> pts) {
     return clean;
 }
 
-// The angles a part may take: any, or `count` of them in equal steps.
+/// The angles a part may take: any, or `count` of them in equal steps.
 inline RotationRange rotation_range(int count) {
     if (count <= 0)
         return RotationRange::continuous();
@@ -146,12 +146,12 @@ inline RotationRange rotation_range(int count) {
     return RotationRange::discrete_of(std::move(angles));
 }
 
-// Build a Part from a raw polyline. Default = FREE continuous rotation; rotation_count > 0
-// restricts the part to N DISCRETE orientations (2π/N step; 1 = fixed at 0 rad — e.g. grain
-// direction). nullopt if degenerate.
-// If `input_centroid` is non-null it receives the centroid of the ORIGINAL (un-shifted) input;
-// translate(-input_centroid) is exactly the part->internal pre-transform (used by the C ABI to
-// report a single rigid transform mapping the host's original geometry to its placed pose).
+/// Build a Part from a raw polyline. Default = FREE continuous rotation; rotation_count > 0
+/// restricts the part to N DISCRETE orientations (2π/N step; 1 = fixed at 0 rad — e.g. grain
+/// direction). nullopt if degenerate. If `input_centroid` is non-null it receives the centroid of
+/// the ORIGINAL (un-shifted) input; translate(-input_centroid) is exactly the part->internal
+/// pre-transform (used by the C ABI to report a single rigid transform mapping the host's original
+/// geometry to its placed pose).
 inline std::optional<Part> build_part(
     usize id,
     std::vector<Point> pts,
@@ -228,16 +228,15 @@ inline bool g_strip_full_budget = false;
 // touched: they are a unit of work per sheet that hosts and the regression gates are calibrated on.
 inline bool g_time_budget_total = true;
 
-// Exact overlap test of two polygons: an edge pair that meets, or one polygon inside the other.
-// Containment is probed with the pole of inaccessibility, as the collision engine does. It used to
-// be probed with vertex 0, and the point-in-polygon test (tolerant comparisons, by design) calls a
-// point within a rounding error of an edge "outside". A part lying inside a larger one with its
-// first vertex a few 1e-8 above the other's flush edge therefore passed as "no overlap", and the
-// final compaction, which bisects its slides with this test, could move a part completely into
-// another one (measured: blaz1, 28 parts, final_compact 1).
-// Only edges that reach the other polygon's bounding box can meet one of its edges, so the others
-// are skipped first; the edge test rejects on the same box comparison, so the result is the same as
-// testing every pair.
+/// Exact overlap test of two polygons: an edge pair that meets, or one polygon inside the other.
+/// Containment is probed with the pole of inaccessibility, as the collision engine does. It used to
+/// be probed with vertex 0, and the point-in-polygon test (tolerant comparisons, by design) calls a
+/// point within a rounding error of an edge "outside". A part lying inside a larger one with its
+/// first vertex a few 1e-8 above the other's flush edge therefore passed as "no overlap", and the
+/// final compaction, which bisects its slides with this test, could move a part completely into
+/// another one (measured: blaz1, 28 parts, final_compact 1). Only edges that reach the other
+/// polygon's bounding box can meet one of its edges, so the others are skipped first; the edge test
+/// rejects on the same box comparison, so the result is the same as testing every pair.
 inline bool edge_misses_box(const Edge& e, const Rect& r) {
     return max_f(min_f(e.start.x, e.end.x), r.x_min) > min_f(max_f(e.start.x, e.end.x), r.x_max) ||
            max_f(min_f(e.start.y, e.end.y), r.y_min) > min_f(max_f(e.start.y, e.end.y), r.y_max);
@@ -277,11 +276,11 @@ inline bool brute_overlap(const Polygon& a, const Polygon& b) {
     return false;
 }
 
-// Minimum bounding height of a polygon over all rotations (= its minimum width): rotate the verts
-// and take the smallest (max_y - min_y) across `samples` orientations spanning [0,pi). A part whose
-// min width exceeds a strip's height can't fit that strip at ANY orientation. (Lives here rather
-// than in the C ABI because greedy_fill needs it too, to defer a part that doesn't fit THIS sheet
-// to a taller later one.)
+/// Minimum bounding height of a polygon over all rotations (= its minimum width): rotate the verts
+/// and take the smallest (max_y - min_y) across `samples` orientations spanning [0,pi). A part
+/// whose min width exceeds a strip's height can't fit that strip at ANY orientation. (Lives here
+/// rather than in the C ABI because greedy_fill needs it too, to defer a part that doesn't fit THIS
+/// sheet to a taller later one.).
 inline f32 min_bounding_height(const Polygon& p, int samples) {
     const std::vector<Point>& V = p.vertices;
 
@@ -316,10 +315,10 @@ inline f32 min_bounding_height(const Polygon& p, int samples) {
     return best;
 }
 
-// Is this part too tall for a sheet of height h? With NP_EXACT_FIT the answer is the sampler's own
-// (it honours fixed and discrete rotations); before, only the bbox height sampled over ALL angles
-// was compared, so a grain-locked part that did not fit went into the strip and made the whole nest
-// fail.
+/// Is this part too tall for a sheet of height h? With NP_EXACT_FIT the answer is the sampler's own
+/// (it honours fixed and discrete rotations); before, only the bbox height sampled over ALL angles
+/// was compared, so a grain-locked part that did not fit went into the strip and made the whole
+/// nest fail.
 inline bool too_tall(const Part& part, f32 h, int samples) {
     if (!part.collision_shape)
         return false;
@@ -330,7 +329,7 @@ inline bool too_tall(const Part& part, f32 h, int samples) {
     return min_bounding_height(*part.collision_shape, samples) > h * 1.001f;
 }
 
-// Re-id a subset of master parts to consecutive ids 0..k-1 (StripInstance indexes by position).
+/// Re-id a subset of master parts to consecutive ids 0..k-1 (StripInstance indexes by position).
 inline std::vector<std::pair<Part, usize>> subset_items(
     const std::vector<std::pair<Part, usize>>& master, const std::vector<usize>& idxs
 ) {
@@ -382,10 +381,11 @@ struct StripResult {
 };
 
 // ---- E1: rank a strip layout by what the sheet-width CUT keeps (fit 1 with part priorities) ----
-// fit 1 keeps the parts lying wholly inside [0, cut_w]. Rank: fewer MANDATORY parts lost first (a
-// layout missing a mandatory part is below every layout that has them all), then more kept AREA
-// (sum of Part::area), then the narrower strip. Only used when np_nest_prio is active; nothing else
-// calls it.
+
+/// Fit 1 keeps the parts lying wholly inside [0, cut_w]. Rank: fewer MANDATORY parts lost first (a
+/// layout missing a mandatory part is below every layout that has them all), then more kept AREA
+/// (sum of Part::area), then the narrower strip. Only used when np_nest_prio is active; nothing
+/// else calls it.
 struct CutScore {
     int missing = 0;
     f32 kept_area = 0.0f;
@@ -426,10 +426,10 @@ inline CutScore cut_score(
     return s;
 }
 
-// Forwards every report unchanged and keeps a copy of the best-by-cut FEASIBLE layout seen (the LBF
-// start, every feasible exploration width, every compression success, the final). Watching the
-// reports lets run_strip pick a wider intermediate layout whose cut keeps every mandatory part,
-// without touching the exploration / compression themselves.
+/// Forwards every report unchanged and keeps a copy of the best-by-cut FEASIBLE layout seen (the
+/// LBF start, every feasible exploration width, every compression success, the final). Watching the
+/// reports lets run_strip pick a wider intermediate layout whose cut keeps every mandatory part,
+/// without touching the exploration / compression themselves.
 struct CutRankListener : SolutionListener {
     SolutionListener* fwd = nullptr;
     f32 cut_w = 0.0f;
@@ -459,7 +459,7 @@ struct CutRankListener : SolutionListener {
     }
 };
 
-// What the exploration of one strip run aims at. The switches go back to their values at the end.
+/// What the exploration of one strip run aims at. The switches go back to their values at the end.
 struct StripTarget {
     const f32 saved_target = g_expl_target;
     const f32 saved_coarse = g_coarse_above;
@@ -481,9 +481,9 @@ struct StripTarget {
     StripTarget& operator=(const StripTarget&) = delete;
 };
 
-// A part that fits the height only exactly would have to TOUCH both edges of the strip, and the
-// collision engine counts touching as a collision: such a strip gets a hair more (4e-6 of its
-// height, 1/25 of bounds_tol).
+/// A part that fits the height only exactly would have to TOUCH both edges of the strip, and the
+/// collision engine counts touching as a collision: such a strip gets a hair more (4e-6 of its
+/// height, 1/25 of bounds_tol).
 inline f32 height_with_headroom(const std::vector<std::pair<Part, usize>>& parts, f32 height) {
     if (g_exact_fit)
         for (const std::pair<Part, usize>& item : parts)
@@ -568,15 +568,15 @@ inline f32 area_of_all(const std::vector<std::pair<Part, usize>>& parts) {
     return area;
 }
 
-// Packs the parts into a strip of the given height, as short as possible, in several passes: each
-// goes on from the best layout so far with another seed, instead of building a new one. Ends early
-// when the strip is no longer than `perp_limit`, the width of the sheet.
-//   holes        keep-outs in the frame of the strip
-//   rank_cut_w   > 0: the feasible layout that keeps most when cut there (cut_score), if it is
-//                better than the shortest one
-//   warm         the first pass starts from these poses on a strip of warm_width
-//   stop_at_fit  the search aims at perp_limit and ends with the first layout that short
-//   all_passes   goes on when the layout fits the sheet: a shorter one leaves a larger rest
+/// Packs the parts into a strip of the given height, as short as possible, in several passes: each
+/// goes on from the best layout so far with another seed, instead of building a new one. Ends early
+/// when the strip is no longer than `perp_limit`, the width of the sheet.
+///   holes        keep-outs in the frame of the strip
+///   rank_cut_w   > 0: the feasible layout that keeps most when cut there (cut_score), if it is
+///                better than the shortest one
+///   warm         the first pass starts from these poses on a strip of warm_width
+///   stop_at_fit  the search aims at perp_limit and ends with the first layout that short
+///   all_passes   goes on when the layout fits the sheet: a shorter one leaves a larger rest
 inline StripResult run_strip(
     const std::vector<std::pair<Part, usize>>& parts,
     const CollisionConfig& collision_cfg,
@@ -710,10 +710,10 @@ inline StripResult run_strip(
     );
 }
 
-// Continues a strip run whose layout is a little longer than the sheet, in passes of `per_pass`
-// rounds or seconds, each from the best layout so far. Ends when all parts are on the sheet, when
-// `budget` is used, on cancel, or when a pass brings less than a quarter of what is needed at this
-// pace.
+/// Continues a strip run whose layout is a little longer than the sheet, in passes of `per_pass`
+/// rounds or seconds, each from the best layout so far. Ends when all parts are on the sheet, when
+/// `budget` is used, on cancel, or when a pass brings less than a quarter of what is needed at this
+/// pace.
 inline StripResult push_onto_sheet(
     StripResult r,
     const std::vector<std::pair<Part, usize>>& parts,
@@ -769,14 +769,14 @@ struct SheetPlacement {
     RigidTransform d_transf;  // placement transform of the centered collision shape
 };
 
-// Greedy sequential bin fill: pack ALL remaining parts into one strip (h=sheet_h, minimize width),
-// then take everything inside the first sheet_w-wide column as the next FINISHED sheet and carry
-// the overflow (parts crossing x=sheet_w) to the next iteration. Sheet 1 ends up as full as
-// possible; later sheets hold only the spill. A subset of a feasible (overlap-free) strip packing
-// is itself overlap-free and in-bounds, so every emitted sheet is valid (re-verified here by brute
-// force). If the whole strip fits in one column the result is a single sheet.
-// `per_sheet_holes[s]` (optional) are the forbidden interior regions of sheet s (sheet-local
-// coords); sheets beyond the supplied set reuse the last sheet's holes.
+/// Greedy sequential bin fill: pack ALL remaining parts into one strip (h=sheet_h, minimize width),
+/// then take everything inside the first sheet_w-wide column as the next FINISHED sheet and carry
+/// the overflow (parts crossing x=sheet_w) to the next iteration. Sheet 1 ends up as full as
+/// possible; later sheets hold only the spill. A subset of a feasible (overlap-free) strip packing
+/// is itself overlap-free and in-bounds, so every emitted sheet is valid (re-verified here by brute
+/// force). If the whole strip fits in one column the result is a single sheet. `per_sheet_holes[s]`
+/// (optional) are the forbidden interior regions of sheet s (sheet-local coords); sheets beyond the
+/// supplied set reuse the last sheet's holes.
 struct Sheets {
     std::vector<SheetPlacement> placements;
     std::vector<usize> counts; // parts per sheet
@@ -823,79 +823,84 @@ inline std::pair<f32, f32> dims_for(
 // Orders of magnitude above f32 round-off at these coords.)
 inline constexpr f32 PACKER_SLACK = 1e-3f;
 
-// BOUNDS TOLERANCE for "is this placed part inside the sheet it was placed on?", used by BOTH the
-// demotion pass (drop_invalid_placements) and the final quality verification, so the two can never
-// drift.
-//
-// The RELATIVE term is deliberately relative to the geometry. It used to be an absolute 1.0 model
-// units, which is 0.1% of a 1000 mm sheet but 100% of a 1 m sheet — so the very same defective
-// layout was caught in a millimetre document and completely invisible in a metre one (proven by
-// running one broken layout at both scales). Reference length is the SMALLER of the sheet span and
-// the part's own bbox diagonal, so the check also stays tight when small parts sit on a very large
-// sheet.
-//
-// THE FLOOR IS ABSOLUTE, AND THE VERDICT IS THEREFORE ONLY SCALE-INVARIANT ABOVE IT. The floor is
-// 2 x PACKER_SLACK = 0.002 MODEL UNITS, so it dominates the relative term whenever the reference
-// length is below 20 model units — i.e. in any document whose parts are ~20 units or smaller
-// across, which is what a metre-unit Rhino file looks like. What that costs, in units of the
-// geometry: with the bench's 400x300 parts (diagonal 500) the tolerance is the relative term, 1e-4
-// x 500 = 0.05 units = 0.01% of the part; scale the identical job by 0.001 and the diagonal is 0.5,
-// the relative term is 5e-5, and the floor takes over at 0.002 = 0.4% of the part — 40x looser. So
-// a defect sized between 0.01% and 0.4% of the part is caught at millimetre scale and invisible at
-// metre scale. That band IS the whole statement.
-//
-// DEMONSTRATED with np_bench (seams armed: -DNEST_PHYSICS_BUILD_BENCH=ON). The --shift seam runs
-// AFTER every packing pass, so the excursion it produces is exactly linear in the flag; dial
-// --shift until the harness line "max edge excursion = ... (X% of the sheet span)" reads the SAME X
-// at both scales, and the two runs then carry the identical RELATIVE defect. It needs two DIFFERENT
-// --shift values to get there, because f32 rounding makes the two layouts non-identical — which is
-// exactly why the single --shift=0.1 this note used to quote demonstrated nothing: at --scale=1 it
-// lands the part 0.046 units out, INSIDE the 0.05 tolerance, so nothing is demoted at either scale
-// and the two excursions differ ~7x in relative terms. The pair that does work (both --parts=12
-// --sheets=4 --seed=100):
-//     --scale=1     --shift=0.1005    -> excursion 0.545971   units = 0.0273% of the sheet span
-//                                        -> DEMOTED (demoted=1, unplaced=1, VERDICT:
-//                                        UNPLACED-SPILL)
-//     --scale=0.001 --shift=0.100223  -> excursion 0.000545965 units = 0.0273% of the sheet span
-//                                        -> KEPT (clean=1, out_of_bounds=0, demoted=0): it SHIPS
-//                                        hanging
-//                                           outside the sheet, and only np_bench's own measurement
-//                                           sees it ("VERDICT: OUT-OF-BOUNDS *** GATE DISAGREES
-//                                           ***")
-// Same relative defect to three significant figures, opposite verdicts, and the floor is the only
-// difference between them. (Append --dropinvalid=0 to the first command to read its excursion: the
-// demotion removes the part before the harness can measure it.) The analytic width of that blind
-// band is the floor itself: 0.002 units, which on a 1x1 m sheet is 0.1% of the span, against
-// 0.0025% at mm scale.
-//
-// The floor is required, not cosmetic: the PACKER's own slack epsilons are absolute (PACKER_SLACK
-// above and the 1e-3f literals listed below), so without a floor of 2 x PACKER_SLACK this exit
-// check would demote placements the packer itself deliberately allowed to graze the wall. The
-// honest fix is to make THOSE relative — but they set slide fixpoints and admission tests, so
-// changing them moves layouts that are required to stay byte-identical, and it is a separate
-// change. Until then this comment, and the np_last_quality contract in nest_physics_capi.h, state
-// the floor rather than claiming invariance.
-//
-// AUDIT of the other absolute epsilons, since this class of bug hides in all of them:
-//   * real_overlap's OVERLAP_EPS_FRAC (capi) shrinks each polygon by a fraction of ITS OWN size —
-//     that part was always relative, but the SHRINK ITSELF was wrong: it scaled toward the area
-//     centroid, which is not an erosion for a concave part (a U/C centroid is outside the
-//     material). Replaced with a genuine miter inward offset, verified to be a subset.
-//     Scale-relative and now also shape-correct.
-//   * the 1e-3f slacks in compact_left (above), greedy_fill's keep test, fill_cavities,
-//     precompute_hole_pairs and fill_sheet_gaps are all PERMISSIVE — they only widen what a pass
-//     will ADMIT, and every admitted candidate is then exactly re-verified (brute_overlap) before
-//     it commits. They can make the packer slightly more generous at small model scale; they cannot
-//     ship overlapping or escaped geometry, because this tolerance guards the exit.
-//   * greedy_fill's out.inf test (1e-2f) IS scale-blind, but it feeds only out.ok -> the
-//     multi-start score, i.e. which candidate layout is preferred. Anything it waves through still
-//     meets drop_invalid_placements, which now uses THIS tolerance and is strictly tighter at metre
-//     scale. Left absolute deliberately: changing it perturbs multi-start selection and would move
-//     layouts that are required to stay byte-identical.
-//   * dims_uniform's 1e-4f only decides whether sheets count as interchangeable for renumbering —
-//     and size alone was NOT a sufficient test, see sheets_interchangeable() in the capi: keep-out
-//     holes are indexed by sheet id, so identically-sized sheets with different holes are not
-//     interchangeable.
+/// BOUNDS TOLERANCE for "is this placed part inside the sheet it was placed on?", used by BOTH the
+/// demotion pass (drop_invalid_placements) and the final quality verification, so the two can never
+/// drift.
+///
+/// The RELATIVE term is deliberately relative to the geometry. It used to be an absolute 1.0 model
+/// units, which is 0.1% of a 1000 mm sheet but 100% of a 1 m sheet — so the very same defective
+/// layout was caught in a millimetre document and completely invisible in a metre one (proven by
+/// running one broken layout at both scales). Reference length is the SMALLER of the sheet span and
+/// the part's own bbox diagonal, so the check also stays tight when small parts sit on a very large
+/// sheet.
+///
+/// THE FLOOR IS ABSOLUTE, AND THE VERDICT IS THEREFORE ONLY SCALE-INVARIANT ABOVE IT. The floor is
+/// 2 x PACKER_SLACK = 0.002 MODEL UNITS, so it dominates the relative term whenever the reference
+/// length is below 20 model units — i.e. in any document whose parts are ~20 units or smaller
+/// across, which is what a metre-unit Rhino file looks like. What that costs, in units of the
+/// geometry: with the bench's 400x300 parts (diagonal 500) the tolerance is the relative term, 1e-4
+/// x 500 = 0.05 units = 0.01% of the part; scale the identical job by 0.001 and the diagonal is
+/// 0.5,
+/// the relative term is 5e-5, and the floor takes over at 0.002 = 0.4% of the part — 40x looser. So
+/// a defect sized between 0.01% and 0.4% of the part is caught at millimetre scale and invisible at
+/// metre scale. That band IS the whole statement.
+///
+/// DEMONSTRATED with np_bench (seams armed: -DNEST_PHYSICS_BUILD_BENCH=ON). The --shift seam runs
+/// AFTER every packing pass, so the excursion it produces is exactly linear in the flag; dial
+/// --shift until the harness line "max edge excursion = ... (X% of the sheet span)" reads the SAME
+/// X
+/// at both scales, and the two runs then carry the identical RELATIVE defect. It needs two
+/// DIFFERENT
+/// --shift values to get there, because f32 rounding makes the two layouts non-identical — which is
+/// exactly why the single --shift=0.1 this note used to quote demonstrated nothing: at --scale=1 it
+/// lands the part 0.046 units out, INSIDE the 0.05 tolerance, so nothing is demoted at either scale
+/// and the two excursions differ ~7x in relative terms. The pair that does work (both --parts=12
+/// --sheets=4 --seed=100):
+///     --scale=1     --shift=0.1005    -> excursion 0.545971   units = 0.0273% of the sheet span
+///                                        -> DEMOTED (demoted=1, unplaced=1, VERDICT:
+///                                        UNPLACED-SPILL)
+///     --scale=0.001 --shift=0.100223  -> excursion 0.000545965 units = 0.0273% of the sheet span
+///                                        -> KEPT (clean=1, out_of_bounds=0, demoted=0): it SHIPS
+///                                        hanging
+///                                           outside the sheet, and only np_bench's own measurement
+///                                           sees it ("VERDICT: OUT-OF-BOUNDS *** GATE DISAGREES
+///                                           ***")
+/// Same relative defect to three significant figures, opposite verdicts, and the floor is the only
+/// difference between them. (Append --dropinvalid=0 to the first command to read its excursion: the
+/// demotion removes the part before the harness can measure it.) The analytic width of that blind
+/// band is the floor itself: 0.002 units, which on a 1x1 m sheet is 0.1% of the span, against
+/// 0.0025% at mm scale.
+///
+/// The floor is required, not cosmetic: the PACKER's own slack epsilons are absolute (PACKER_SLACK
+/// above and the 1e-3f literals listed below), so without a floor of 2 x PACKER_SLACK this exit
+/// check would demote placements the packer itself deliberately allowed to graze the wall. The
+/// honest fix is to make THOSE relative — but they set slide fixpoints and admission tests, so
+/// changing them moves layouts that are required to stay byte-identical, and it is a separate
+/// change. Until then this comment, and the np_last_quality contract in nest_physics_capi.h, state
+/// the floor rather than claiming invariance.
+///
+/// AUDIT of the other absolute epsilons, since this class of bug hides in all of them:
+///   * real_overlap's OVERLAP_EPS_FRAC (capi) shrinks each polygon by a fraction of ITS OWN size —
+///     that part was always relative, but the SHRINK ITSELF was wrong: it scaled toward the area
+///     centroid, which is not an erosion for a concave part (a U/C centroid is outside the
+///     material). Replaced with a genuine miter inward offset, verified to be a subset.
+///     Scale-relative and now also shape-correct.
+///   * the 1e-3f slacks in compact_left (above), greedy_fill's keep test, fill_cavities,
+///     precompute_hole_pairs and fill_sheet_gaps are all PERMISSIVE — they only widen what a pass
+///     will ADMIT, and every admitted candidate is then exactly re-verified (brute_overlap) before
+///     it commits. They can make the packer slightly more generous at small model scale; they
+///     cannot
+///     ship overlapping or escaped geometry, because this tolerance guards the exit.
+///   * greedy_fill's out.inf test (1e-2f) IS scale-blind, but it feeds only out.ok -> the
+///     multi-start score, i.e. which candidate layout is preferred. Anything it waves through still
+///     meets drop_invalid_placements, which now uses THIS tolerance and is strictly tighter at
+///     metre
+///     scale. Left absolute deliberately: changing it perturbs multi-start selection and would move
+///     layouts that are required to stay byte-identical.
+///   * dims_uniform's 1e-4f only decides whether sheets count as interchangeable for renumbering —
+///     and size alone was NOT a sufficient test, see sheets_interchangeable() in the capi: keep-out
+///     holes are indexed by sheet id, so identically-sized sheets with different holes are not
+///     interchangeable.
 inline f32 bounds_tol(f32 sheet_w, f32 sheet_h, f32 part_diag) {
     f32 ref = sheet_w + sheet_h;
 
@@ -912,17 +917,18 @@ inline f32 bounds_tol(f32 sheet_w, f32 sheet_h, f32 part_diag) {
 }
 
 // ---- Live layout streaming (for an interactive host's animated preview) ----
-// While a solve runs on a background thread, the host (Grasshopper) polls the current best layout
-// via np_poll_layout to draw a "tightening" preview. greedy_fill publishes the running strip layout
-// here (the optimizer's listener fires on every improvement); np_poll_layout reads it under the
-// lock, bands the long strip into sheet-width columns, and folds in part-centering. mutex-guarded
-// because the solve thread writes while the UI thread reads.
+
+/// While a solve runs on a background thread, the host (Grasshopper) polls the current best layout
+/// via np_poll_layout to draw a "tightening" preview. greedy_fill publishes the running strip
+/// layout here (the optimizer's listener fires on every improvement); np_poll_layout reads it under
+/// the lock, bands the long strip into sheet-width columns, and folds in part-centering.
+/// mutex-guarded because the solve thread writes while the UI thread reads.
 struct LiveLayout {
     std::mutex mtx;
     bool active = false; // a solve is in progress
     f32 sheet_w = 0.0f;  // sheet width (for banding the strip into columns)
-    f32 col_pitch =
-        0.0f;         // column pitch for banding (> 0: bin_driver's sheet+gap pitch; 0 => sheet_w)
+    /// Column pitch for banding (> 0: bin_driver's sheet+gap pitch; 0 => sheet_w).
+    f32 col_pitch = 0.0f;
     int max_bins = 6; // cap on sheets
     int sheet_base = 0;          // greedy_fill's current sheet index
     std::vector<usize> sub2glob; // subset part_id -> global color_id (= the `remaining` vector)
@@ -947,11 +953,11 @@ struct LiveLayout {
 
 inline LiveLayout g_live;
 
-// Optimizer listener that snapshots the running strip layout into g_live on every report.
+/// Optimizer listener that snapshots the running strip layout into g_live on every report.
 struct ProgressListener : SolutionListener {
-    // Reads the snapshot itself. It used to rebuild a whole Layout from it first (a new collision
-    // engine with every part entered into the quadtree) only to read the same three values per
-    // part, in the same order.
+    /// Reads the snapshot itself. It used to rebuild a whole Layout from it first (a new collision
+    /// engine with every part entered into the quadtree) only to read the same three values per
+    /// part, in the same order.
     void report(ReportType, const StripSolution& sol, const StripInstance&) override {
         std::lock_guard<std::mutex> lk(g_live.mtx);
         g_live.items.clear();
@@ -969,23 +975,23 @@ struct ProgressListener : SolutionListener {
     }
 };
 
-// Axis-aligned bbox overlap (cheap reject before the O(verts^2) brute_overlap).
+/// Axis-aligned bbox overlap (cheap reject before the O(verts^2) brute_overlap).
 inline bool bbox_overlap(const Rect& a, const Rect& b) {
     return a.x_min < b.x_max && b.x_min < a.x_max && a.y_min < b.y_max && b.y_min < a.y_max;
 }
 
-// Slides the parts of a layout towards the lower left corner until they touch: the search leaves a
-// few millimetres everywhere, and without them fewer parts lie across the end of the sheet. Every
-// slide goes to the largest free distance found by bisection, with the exact outlines, so it cannot
-// make an overlap.
+/// Slides the parts of a layout towards the lower left corner until they touch: the search leaves a
+/// few millimetres everywhere, and without them fewer parts lie across the end of the sheet. Every
+/// slide goes to the largest free distance found by bisection, with the exact outlines, so it
+/// cannot make an overlap.
 class Compaction {
     static constexpr f32 TOL = 1e-3f;
     static constexpr f32 UNBOUNDED = std::numeric_limits<f32>::max();
 
-    // Every tried outline is the outline at the start (`first`, at the pose `first_pose`) moved
-    // ONCE, by the difference of the two poses. Moving the outline on from slide to slide rounded
-    // its vertices every time, while the pose was rounded on its own: after some dozen slides they
-    // were up to 0.005 apart at x = 4000, and so much overlapped in the pose that is returned.
+    /// Every tried outline is the outline at the start (`first`, at the pose `first_pose`) moved
+    /// ONCE, by the difference of the two poses. Moving the outline on from slide to slide rounded
+    /// its vertices every time, while the pose was rounded on its own: after some dozen slides they
+    /// were up to 0.005 apart at x = 4000, and so much overlapped in the pose that is returned.
     struct Slider {
         PartKey key;
         Polygon outline;
@@ -1043,8 +1049,8 @@ public:
     }
 
 private:
-    // Only the parts and keep-outs that reach into the box a part sweeps on its way can stop it.
-    // The margin is far above the rounding of poses and outlines.
+    /// Only the parts and keep-outs that reach into the box a part sweeps on its way can stop it.
+    /// The margin is far above the rounding of poses and outlines.
     void look_ahead(const Slider& moving, f32 dx, f32 dy) {
         const Rect& b = moving.outline.bbox;
         f32 reach = 0.0f;
@@ -1093,8 +1099,8 @@ private:
                box.x_max <= limits.x_max + TOL && box.y_max <= limits.y_max + TOL;
     }
 
-    // Slides a part along the unit direction, at most by `most` and with its box inside `limits`.
-    // True when it moved. A part that already touches another one stays.
+    /// Slides a part along the unit direction, at most by `most` and with its box inside `limits`.
+    /// True when it moved. A part that already touches another one stays.
     bool slide(
         Slider& moving,
         Point direction,
@@ -1143,7 +1149,7 @@ private:
         return true;
     }
 
-    // Leftmost first, so that each clears the way for the next.
+    /// Leftmost first, so that each clears the way for the next.
     bool slide_left(const Rect& limits) {
         std::sort(sliders.begin(), sliders.end(), [](const Slider& a, const Slider& b) {
             return a.outline.bbox.x_min < b.outline.bbox.x_min;
@@ -1178,7 +1184,7 @@ private:
         return moved;
     }
 
-    // Only the wall a part slides towards counts.
+    /// Only the wall a part slides towards counts.
     bool slide_left_and_down() {
         const bool left = slide_left(Rect(
             0.0f,
@@ -1196,8 +1202,8 @@ private:
         return left || down;
     }
 
-    // Left, down, then towards the middle of the layout and towards the nearest part, never beyond
-    // the width in use (CG:SHOP 2024, Shadoks).
+    /// Left, down, then towards the middle of the layout and towards the nearest part, never beyond
+    /// the width in use (CG:SHOP 2024, Shadoks).
     bool slide_all_ways() {
         const Rect sheet(
             0.0f,
@@ -1274,7 +1280,7 @@ private:
     }
 };
 
-// Does nothing unless g_final_compact. `sheet_holes`: keep-outs in the frame of the layout.
+/// Does nothing unless g_final_compact. `sheet_holes`: keep-outs in the frame of the layout.
 inline void compact_left(Layout& layout, f32 sheet_h, const std::vector<Polygon>* sheet_holes) {
     if (!g_final_compact)
         return;
@@ -1285,20 +1291,20 @@ inline void compact_left(Layout& layout, f32 sheet_h, const std::vector<Polygon>
     Compaction(layout, sheet_h, sheet_holes).run(g_compact_multidir);
 }
 
-// `per_sheet_dims` (optional) gives each sheet its OWN width x height. Without it every sheet is
-// sheet_w x sheet_h — the original behaviour, and the path a uniform sheet set still takes
-// byte-for-byte. With it, each greedy iteration strip-packs against THAT sheet's real size, which
-// is what makes a mixed-size sheet set correct: the old code took the size from sheet 0 alone, so
-// every part placed on a SMALLER later sheet was reported "placed" while it hung metres outside
-// that sheet's outline (and a LARGER later sheet was packed as if it were tiny).
-// A part on a sheet: its number in the whole list, outline and pose there.
+/// `per_sheet_dims` (optional) gives each sheet its OWN width x height. Without it every sheet is
+/// sheet_w x sheet_h — the original behaviour, and the path a uniform sheet set still takes
+/// byte-for-byte. With it, each greedy iteration strip-packs against THAT sheet's real size, which
+/// is what makes a mixed-size sheet set correct: the old code took the size from sheet 0 alone, so
+/// every part placed on a SMALLER later sheet was reported "placed" while it hung metres outside
+/// that sheet's outline (and a LARGER later sheet was packed as if it were tiny). A part on a
+/// sheet: its number in the whole list, outline and pose there.
 struct KeptPart {
     usize part;
     std::vector<Point> verts;
     RigidTransform transform;
 };
 
-// Adds a finished sheet and counts its faults: parts out of bounds and overlapping pairs.
+/// Adds a finished sheet and counts its faults: parts out of bounds and overlapping pairs.
 inline void emit_sheet(
     Sheets& out,
     int sheet,
@@ -1339,7 +1345,7 @@ inline void emit_sheet(
     out.widths.push_back(width);
 }
 
-// One call of greedy_fill.
+/// One call of greedy_fill.
 class GreedyFill {
     const std::vector<std::pair<Part, usize>>& parts;
     const CollisionConfig& engine;
@@ -1444,7 +1450,7 @@ private:
         );
     }
 
-    // Sheets beyond the given ones have the holes of the last.
+    /// Sheets beyond the given ones have the holes of the last.
     const std::vector<Polygon>* holes_of_sheet() const {
         if (sheet_holes.empty())
             return nullptr;
@@ -1469,9 +1475,9 @@ private:
         return total_budget * 0.25;
     }
 
-    // Every sheet gets its share of the time that is left, by the number of sheets the remaining
-    // parts are expected to need (their area at 75 % fill), so that all together stay within the
-    // budget. With fixed shares 20 s on nine sheets became 53 s. One sheet: 0.65 of the budget.
+    /// Every sheet gets its share of the time that is left, by the number of sheets the remaining
+    /// parts are expected to need (their area at 75 % fill), so that all together stay within the
+    /// budget. With fixed shares 20 s on nine sheets became 53 s. One sheet: 0.65 of the budget.
     double share_of_time(std::pair<f32, f32> size) const {
         double area = 0.0;
 
@@ -1494,9 +1500,9 @@ private:
         return std::max(1e-3, std::min(most, 1.3 * left / (double)n_sheets));
     }
 
-    // Sheets of several sizes: takes the parts out of `remaining` that are too tall for this one at
-    // any angle. One part that cannot fit spoils the search for all others. They wait for a taller
-    // sheet.
+    /// Sheets of several sizes: takes the parts out of `remaining` that are too tall for this one
+    /// at any angle. One part that cannot fit spoils the search for all others. They wait for a
+    /// taller sheet.
     std::vector<usize> defer_too_tall(f32 height) {
         std::vector<usize> deferred;
 
@@ -1517,8 +1523,8 @@ private:
         return deferred;
     }
 
-    // What np_poll_layout needs to show the strip. It has one sheet width only, so with several
-    // sizes the preview is approximate until the sheet is finished.
+    /// What np_poll_layout needs to show the strip. It has one sheet width only, so with several
+    /// sizes the preview is approximate until the sheet is finished.
     void publish_start(f32 width) const {
         if (!publish_live)
             return;
@@ -1530,8 +1536,8 @@ private:
         g_live.max_bins = max_sheets;
     }
 
-    // The finished sheet stays in the preview while the next ones are solved. The strip goes: its
-    // parts are on the sheet now or wait for the next strip.
+    /// The finished sheet stays in the preview while the next ones are solved. The strip goes: its
+    /// parts are on the sheet now or wait for the next strip.
     void publish_sheet(const std::vector<KeptPart>& kept) const {
         if (!publish_live)
             return;
@@ -1576,8 +1582,8 @@ private:
         return Layout::from_snapshot(strip.sol.layout_snapshot);
     }
 
-    // More search when the parts nearly fit one sheet. If they do not in the end, the first layout
-    // stays, as if nothing had been tried; with one sheet the layout that keeps more on it.
+    /// More search when the parts nearly fit one sheet. If they do not in the end, the first layout
+    /// stays, as if nothing had been tried; with one sheet the layout that keeps more on it.
     void push_if_near(
         StripResult& strip, const std::vector<std::pair<Part, usize>>& subset,
         std::pair<f32, f32> size
@@ -1630,8 +1636,8 @@ private:
         );
     }
 
-    // The parts of the strip that lie on the sheet, at least the leftmost one. The others stay in
-    // `remaining`.
+    /// The parts of the strip that lie on the sheet, at least the leftmost one. The others stay in
+    /// `remaining`.
     std::vector<KeptPart> cut(const Layout& strip, f32 width) {
         usize leftmost = 0;
         f32 least = F32_MAX;
@@ -1662,12 +1668,12 @@ private:
 
     // ---- after a stop: the strip as it is, on as many sheets as it needs ----
 
-    // A column starts at the leftmost part without a sheet and takes every part that ends within
-    // the sheet; the others wait for the next. Every sheet gets a part of the strip moved as a
-    // whole, so nothing hangs over an edge or overlaps that did not in the strip. Columns at fixed
-    // multiples of the width cut through parts (35 of 1000 were lost). Parts left when the sheets
-    // run out come back unplaced, and so do those too tall for this sheet: they have no place in
-    // the strip.
+    /// A column starts at the leftmost part without a sheet and takes every part that ends within
+    /// the sheet; the others wait for the next. Every sheet gets a part of the strip moved as a
+    /// whole, so nothing hangs over an edge or overlaps that did not in the strip. Columns at fixed
+    /// multiples of the width cut through parts (35 of 1000 were lost). Parts left when the sheets
+    /// run out come back unplaced, and so do those too tall for this sheet: they have no place in
+    /// the strip.
     void freeze(const Layout& strip, f32 strip_sheet_width) {
         std::vector<const PlacedPart*> waiting;
         strip.placed_parts.for_each([&](PartKey, const PlacedPart& p) {
@@ -1726,7 +1732,7 @@ private:
         return moved;
     }
 
-    // Whether a sheet from this number on holds a part.
+    /// Whether a sheet from this number on holds a part.
     static bool any_part_from(const std::vector<usize>& counts, int from) {
         return std::any_of(counts.begin() + from, counts.end(), [](usize n) {
             return n > 0;
@@ -1812,15 +1818,15 @@ inline thread_local int g_prio_retries_tl = -1;
 // default path).
 inline thread_local int g_prio_alone_cap_tl = -1;
 
-// One call of prio_fill_one.
+/// One call of prio_fill_one.
 class PriorityFill {
-    // The parts of a strip that lie inside the sheet, and their rank.
+    /// The parts of a strip that lie inside the sheet, and their rank.
     struct Cut {
         std::vector<KeptPart> kept;
         CutScore score;
     };
 
-    // One strip run: its cut, and every part of the strip for later warm starts.
+    /// One strip run: its cut, and every part of the strip for later warm starts.
     struct Run {
         Cut cut;
         std::vector<KeptPart> all;
@@ -1934,7 +1940,7 @@ private:
         return marked;
     }
 
-    // Like greedy_fill: what lies inside the sheet, at least the leftmost part.
+    /// Like greedy_fill: what lies inside the sheet, at least the leftmost part.
     Cut cut_of(const std::vector<KeptPart>& placed) const {
         Cut cut;
         f32 least = F32_MAX;
@@ -1985,7 +1991,7 @@ private:
         return run;
     }
 
-    // Packs parts into a strip as high as the sheet and slides them to the left.
+    /// Packs parts into a strip as high as the sheet and slides them to the left.
     Layout pack_strip(
         const std::vector<usize>& ids,
         const std::vector<Polygon>* keepouts,
@@ -2091,7 +2097,7 @@ private:
         }
     }
 
-    // Whether everything that is still offered found a place.
+    /// Whether everything that is still offered found a place.
     bool retry_without(const std::vector<usize>& dropped) {
         ++retries;
         g_prio_retries.fetch_add(1, std::memory_order_relaxed);
@@ -2124,7 +2130,7 @@ private:
         return runs.back().all_kept;
     }
 
-    // The best run so far that was offered all these parts, or none.
+    /// The best run so far that was offered all these parts, or none.
     const Run* best_run_with(const std::vector<usize>& ids) const {
         const Run* found = nullptr;
 
@@ -2140,7 +2146,7 @@ private:
         return found;
     }
 
-    // Goes on from an earlier layout without the parts that are not offered now.
+    /// Goes on from an earlier layout without the parts that are not offered now.
     Run pack_from(const Run& source, const std::vector<usize>& ids, const std::string& name) {
         const usize none = (usize)-1;
         std::vector<usize> index_of(parts.size(), none);
@@ -2199,7 +2205,7 @@ private:
         return ids;
     }
 
-    // The best layout and those of `ids` that fit between its parts.
+    /// The best layout and those of `ids` that fit between its parts.
     Cut insert(const std::vector<usize>& ids, double run_budget) {
         std::vector<Polygon> frozen;
 
@@ -2232,8 +2238,8 @@ private:
         return cut;
     }
 
-    // All together first, then each one still missing alone, the largest first: one hopeless part
-    // must not hide a small one that fits.
+    /// All together first, then each one still missing alone, the largest first: one hopeless part
+    /// must not hide a small one that fits.
     void insert_missing() {
         std::vector<usize> ids = missing_normals();
 
@@ -2357,8 +2363,8 @@ inline Sheets prio_fill_one(
         .run(std::move(offered), deferred);
 }
 
-// One call of warm_repair_one: a strip with all parts on it, those without a place to the right of
-// the sheet, that is then packed onto the sheet.
+/// One call of warm_repair_one: a strip with all parts on it, those without a place to the right of
+/// the sheet, that is then packed onto the sheet.
 class WarmRepair {
     const std::vector<std::pair<Part, usize>>& parts;
     const CollisionConfig& engine;
@@ -2388,7 +2394,7 @@ public:
           problem(instance) {
     }
 
-    // Empty when not every part got a place.
+    /// Empty when not every part got a place.
     Sheets run(const std::vector<Placement>& incumbent, double budget) {
         if (!place_incumbent(incumbent) || !append_missing() || !clear_overlaps(budget) ||
             g_cancel.load())
@@ -2449,7 +2455,7 @@ private:
         return strip;
     }
 
-    // False for an unknown part, one that comes twice or lies off the sheet.
+    /// False for an unknown part, one that comes twice or lies off the sheet.
     bool place_incumbent(const std::vector<Placement>& incumbent) {
         std::vector<bool> seen(parts.size(), false);
 
@@ -2473,7 +2479,7 @@ private:
         return true;
     }
 
-    // The missing parts in a row to the right of the sheet, each at its narrowest angle.
+    /// The missing parts in a row to the right of the sheet, each at its narrowest angle.
     bool append_missing() {
         const f32 gap = std::max(0.001f, std::max(sheet_w, sheet_h) * 0.0001f);
         f32 right = sheet_w + gap;
@@ -2512,7 +2518,7 @@ private:
         return true;
     }
 
-    // Nothing when the part is too high for the sheet at every allowed angle.
+    /// Nothing when the part is too high for the sheet at every allowed angle.
     std::optional<f32> narrowest_angle(usize id) const {
         const RotationRange& allowed = parts[id].first.allowed_rotation;
         std::vector<f32> angles = allowed.discrete;
@@ -2541,8 +2547,8 @@ private:
         return best;
     }
 
-    // Poses given in double precision can touch once they are rounded, and the search must start
-    // without overlap. Takes a tenth of the budget when there is something to clear.
+    /// Poses given in double precision can touch once they are rounded, and the search must start
+    /// without overlap. Takes a tenth of the budget when there is something to clear.
     bool clear_overlaps(double& budget) {
         const f32 loss = OverlapTracker(problem.layout).get_total_loss();
 
@@ -2597,8 +2603,8 @@ private:
     }
 };
 
-// Puts the missing parts between those that lie on the sheet; these may move. Empty when not every
-// part got a place.
+/// Puts the missing parts between those that lie on the sheet; these may move. Empty when not every
+/// part got a place.
 inline Sheets warm_repair_one(
     const std::vector<std::pair<Part, usize>>& parts,
     const CollisionConfig& engine,

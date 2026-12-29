@@ -20,9 +20,9 @@ typedef struct NsParams {
     //   (pitch = max(cx,cy,cz)/voxel_resolution). Higher = finer + slower. 0 -> 64.
     int num_orientations; // discrete cube orientations tried per part: 1, 4 (z-spins), 6 (per face),
                           //   or 24 (full cube group). Other values fall back to 1.
-    double
-        height_penalty; // weight on (z/Lz)^3 in the placement score: biases parts toward the floor
-                        //   (z is the "up" axis). <=0 -> default 1e8.
+    /// Weight on (z/Lz)^3 in the placement score: biases parts toward the floor (z is the "up"
+    /// axis). <=0 -> default 1e8.
+    double height_penalty;
     int sort_by_volume; // 1 = greedy largest-first (default); 0 = input order.
     int threads;        // FFT worker threads per transform. <=0 -> 1.
     double clearance; // smallest distance between parts AND to the container walls, in MODEL units.
@@ -30,25 +30,26 @@ typedef struct NsParams {
     //   voxel larger.
 } NsParams;
 
-// Packs meshes into one box of cx x cy x cz with its lowest corner at the origin.
-//
-// Inputs:
-//   part_vertex_counts[part_count]          vertices per part
-//   part_xyz[3*sum(part_vertex_counts)]     x,y,z of all parts, one after another
-//   part_tri_counts[part_count]             triangles per part
-//   part_tris[3*sum(part_tri_counts)]       vertex numbers, from 0 in every part
-//   part_quantities[part_count]             copies per part, NULL = 1 each
-//
-// Outputs, one per copy: all of part 0, then all of part 1, ... A point p of the mesh goes to R * p
-// + (tx, ty, tz).
-//   out_tx, out_ty, out_tz    move
-//   out_rot[9*instance_count] R, row by row, a rotation by quarter turns
-//   out_container_id          0 in the box, -1 no room
-//   out_part_index            number of the part
-//   out_n_containers          (one value) boxes used, 0 or 1
-//   out_used_gpu              (one value, may be NULL) 1 = computed on the graphics card
-//
-// Returns the number of copies placed, below 0 an error.
+/// Packs meshes into one box of cx x cy x cz with its lowest corner at the origin.
+///
+/// Inputs:
+///   part_vertex_counts[part_count]          vertices per part
+///   part_xyz[3*sum(part_vertex_counts)]     x,y,z of all parts, one after another
+///   part_tri_counts[part_count]             triangles per part
+///   part_tris[3*sum(part_tri_counts)]       vertex numbers, from 0 in every part
+///   part_quantities[part_count]             copies per part, NULL = 1 each
+///
+/// Outputs, one per copy: all of part 0, then all of part 1, ... A point p of the mesh goes to R *
+/// p
+/// + (tx, ty, tz).
+///   out_tx, out_ty, out_tz    move
+///   out_rot[9*instance_count] R, row by row, a rotation by quarter turns
+///   out_container_id          0 in the box, -1 no room
+///   out_part_index            number of the part
+///   out_n_containers          (one value) boxes used, 0 or 1
+///   out_used_gpu              (one value, may be NULL) 1 = computed on the graphics card
+///
+/// Returns the number of copies placed, below 0 an error.
 NS_EXPORT int nest_spectral(
     int part_count,
     const int* part_vertex_counts,

@@ -14,8 +14,8 @@ using namespace nest;
 
 namespace {
 
-// The outlines of the parts with fewer points, or none when that saves less than a fifth of them:
-// not worth two passes. The holes stay as given, a simpler one would have to shrink.
+/// The outlines of the parts with fewer points, or none when that saves less than a fifth of them:
+/// not worth two passes. The holes stay as given, a simpler one would have to shrink.
 PartList simplerOutlines(const Job& job, const std::vector<PartShape>& parts) {
     const double cap = 0.05 * smallestPartSide(job);
     PartList list;
@@ -51,8 +51,8 @@ PartList simplerOutlines(const Job& job, const std::vector<PartShape>& parts) {
     return list;
 }
 
-// All copies in the order in which the search placed them, then those it left out, which get
-// another try. With a strict order that of the parts.
+/// All copies in the order in which the search placed them, then those it left out, which get
+/// another try. With a strict order that of the parts.
 std::vector<int> orderOfCopies(const std::vector<int>& placed, int copies, bool strict) {
     std::vector<int> all(copies);
     std::iota(all.begin(), all.end(), 0);
@@ -75,8 +75,8 @@ std::vector<int> orderOfCopies(const std::vector<int>& placed, int copies, bool 
     return order;
 }
 
-// Every copy as a part of its own, in this order. The next search gets the angles of `found`, and
-// for every copy the first one of the same part: they share their no-fit polygons.
+/// Every copy as a part of its own, in this order. The next search gets the angles of `found`, and
+/// for every copy the first one of the same part: they share their no-fit polygons.
 PartList copiesInOrder(
     const std::vector<PartShape>& parts, const std::vector<int>& order, const Layout& found
 ) {
@@ -110,7 +110,7 @@ PartList copiesInOrder(
     return list;
 }
 
-// One placement in the order given.
+/// One placement in the order given.
 NfpParams onePlacement(const NfpParams* params) {
     NfpParams once = *params;
     once.exactNfp = 1;

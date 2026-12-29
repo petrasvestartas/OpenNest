@@ -12,7 +12,7 @@
 
 namespace nest_physics {
 
-// The longest side of all sheets.
+/// The longest side of all sheets.
 inline double longest_side(const NestInput& in) {
     double side = 0.0;
     const double* at = in.sheet_xy;
@@ -37,7 +37,7 @@ inline double longest_side(const NestInput& in) {
     return side;
 }
 
-// A copy of a job in which every length is `times` as long.
+/// A copy of a job in which every length is `times` as long.
 class EnlargedJob {
     const double times;
     std::vector<double> parts;
@@ -143,7 +143,7 @@ public:
     EnlargedJob& operator=(const EnlargedJob&) = delete;
 };
 
-// What all exported nesting functions call: 0 done, 1 failed, 2 not a job for this function.
+/// What all exported nesting functions call: 0 done, 1 failed, 2 not a job for this function.
 inline int nest(const NestInput& in, const NestOutput& out) {
     try {
         const bool usable =

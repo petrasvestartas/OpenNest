@@ -10,7 +10,7 @@ namespace nest_physics {
 using ObstacleKey = SlotKey; // key into CollisionEngine::obstacles_map
 using PartKey = SlotKey;     // key into Layout::placed_parts
 
-// Entity inducing a obstacle (Rust enum ObstacleRef). Tagged union.
+/// Entity inducing a obstacle (Rust enum ObstacleRef). Tagged union.
 enum class ObstacleKind {
     PlacedPart,
     Exterior,
@@ -62,7 +62,7 @@ struct ObstacleRef {
         return e;
     }
 
-    // Whether the entity induces a obstacle over its interior or exterior.
+    /// Whether the entity induces a obstacle over its interior or exterior.
     GeoPosition scope() const {
         if (kind == ObstacleKind::Exterior)
             return GeoPosition::Exterior;
@@ -93,7 +93,7 @@ struct ObstacleRef {
     }
 };
 
-// Any spatial constraint affecting placement feasibility.
+/// Any spatial constraint affecting placement feasibility.
 struct Obstacle {
     ObstacleRef entity;
     std::shared_ptr<Polygon> shape; // Arc<Polygon> in Rust
@@ -107,15 +107,16 @@ struct Obstacle {
 };
 
 // ---- Obstacle filters ----
-// Rust uses the ObstacleFilter trait (generics). In C++ we template the query
-// functions on the filter type; each filter exposes `bool is_irrelevant(ObstacleKey)`.
+
+/// Rust uses the ObstacleFilter trait (generics). In C++ we template the query functions on the
+/// filter type; each filter exposes `bool is_irrelevant(ObstacleKey)`.
 struct NoFilter {
     bool is_irrelevant(ObstacleKey) const {
         return false;
     }
 };
 
-// Deems a single obstacle (itself) irrelevant.
+/// Deems a single obstacle (itself) irrelevant.
 struct SelfKeyFilter {
     ObstacleKey self;
 
@@ -127,7 +128,7 @@ struct SelfKeyFilter {
     }
 };
 
-// Deems a set of HazKeys irrelevant.
+/// Deems a set of HazKeys irrelevant.
 struct ObstacleKeyFilter {
     SecondaryMap<char> set; // present == irrelevant
 
@@ -140,8 +141,8 @@ struct ObstacleKeyFilter {
     }
 };
 
-// BasicHazardCollector: SecondaryMap<ObstacleKey, ObstacleRef>. Also acts as a filter
-// (entities already collected are irrelevant).
+/// BasicHazardCollector: SecondaryMap<ObstacleKey, ObstacleRef>. Also acts as a filter (entities
+/// already collected are irrelevant).
 struct ObstacleCollector {
     SecondaryMap<ObstacleRef> map;
 

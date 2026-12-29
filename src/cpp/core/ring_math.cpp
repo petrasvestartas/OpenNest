@@ -14,8 +14,8 @@ namespace {
 
 constexpr double kMax = std::numeric_limits<double>::max();
 
-// Centre and half-extent of the ring. The integer grid is anchored at the centre, so its resolution
-// depends on the ring's size and not on where the ring sits in the model.
+/// Centre and half-extent of the ring. The integer grid is anchored at the centre, so its
+/// resolution depends on the ring's size and not on where the ring sits in the model.
 bool ring_frame(
     RingView r,
     double& cx,
@@ -55,10 +55,10 @@ double grid_scale(double ext, double d) {
     return scale;
 }
 
-// Clipper2 insets a tip sharper than about 2.6 degrees (cosine of the turn below -0.999) by
-// slightly less than asked. Cutting such tips back by a few grid units gives two ordinary corners
-// and an exact inset. Expects a counter-clockwise path; only the tips that the offset moves inwards
-// are touched.
+/// Clipper2 insets a tip sharper than about 2.6 degrees (cosine of the turn below -0.999) by
+/// slightly less than asked. Cutting such tips back by a few grid units gives two ordinary corners
+/// and an exact inset. Expects a counter-clockwise path; only the tips that the offset moves
+/// inwards are touched.
 Clipper2Lib::Path64 blunt_needles(const Clipper2Lib::Path64& path, bool shrink) {
     constexpr double kCut = 100.0; // grid units
     Clipper2Lib::Path64 out;
@@ -90,8 +90,8 @@ Clipper2Lib::Path64 blunt_needles(const Clipper2Lib::Path64& path, bool shrink) 
     return out;
 }
 
-// Adaptive walk along the curve for max_escape: splits an interval until its probes are closer
-// together than the ring edges near them.
+/// Adaptive walk along the curve for max_escape: splits an interval until its probes are closer
+/// together than the ring edges near them.
 class EscapeScan {
 public:
     struct Probe {
@@ -379,8 +379,8 @@ double round_sagitta_target(double distance, double units_per_mm) {
 
 namespace {
 
-// Keeps the largest loop. When a shrink splits a ring, dropping the other lobes turns lost hole
-// area into solid material, which is the safe side.
+/// Keeps the largest loop. When a shrink splits a ring, dropping the other lobes turns lost hole
+/// area into solid material, which is the safe side.
 const Clipper2Lib::Path64& largest_loop(const Clipper2Lib::Paths64& loops) {
     size_t best = 0;
     double best_area = -1.0;
@@ -424,7 +424,7 @@ Clipper2Lib::Paths64 inflated(
     );
 }
 
-// offset_ring on a grid of `scale` steps a unit.
+/// offset_ring on a grid of `scale` steps a unit.
 std::vector<double> offset_on_grid(
     RingView r,
     double d,
@@ -566,12 +566,12 @@ std::vector<double> margin_ring(RingView r, double distance, bool hole) {
 
 namespace {
 
-// One call of sheet_ring with a distance below 0, on the grid. What is forbidden, a hole or the
-// outside of the outline, is made smaller by e, and the parts' own growth has to bring it back. At
-// its corners it does not: the corner of the smaller region lies further than e from the real one
-// (0.41 e further at a right angle), and a part could end that much inside the hole. So the smaller
-// region gets a spike at every such corner, up to e from it. The straight edges stay where they are
-// and parts still fit exactly.
+/// One call of sheet_ring with a distance below 0, on the grid. What is forbidden, a hole or the
+/// outside of the outline, is made smaller by e, and the parts' own growth has to bring it back. At
+/// its corners it does not: the corner of the smaller region lies further than e from the real one
+/// (0.41 e further at a right angle), and a part could end that much inside the hole. So the
+/// smaller region gets a spike at every such corner, up to e from it. The straight edges stay where
+/// they are and parts still fit exactly.
 class ForbiddenRegion {
     struct Corner {
         double x;
@@ -603,8 +603,8 @@ public:
             ));
     }
 
-    // The ring moved by e. Where growing it again would leave anything of the region open, as where
-    // a narrow neck closed, everything moves less; empty when only the drawn ring is safe.
+    /// The ring moved by e. Where growing it again would leave anything of the region open, as
+    /// where a narrow neck closed, everything moves less; empty when only the drawn ring is safe.
     Clipper2Lib::Path64 smaller() const {
         for (double by = e; by > 0.03 * e; by *= 0.85) {
             Clipper2Lib::Path64 ring = moved(by);
@@ -648,7 +648,7 @@ private:
         return c;
     }
 
-    // From the corner: `along` its direction, and `dx`, `dy` aside.
+    /// From the corner: `along` its direction, and `dx`, `dy` aside.
     static Clipper2Lib::Point64 at(
         const Corner& c,
         double along,
@@ -667,7 +667,7 @@ private:
         spikes.push_back(std::move(spike));
     }
 
-    // On a round edge, with short sides and shallow corners, the spikes run together.
+    /// On a round edge, with short sides and shallow corners, the spikes run together.
     static bool joined(const Corner& c, const Corner& d, double by) {
         return d.edge < 2.0 * by && c.far > 0.0 && d.far > 0.0 && std::max(c.far, d.far) < 1.02;
     }
@@ -710,7 +710,7 @@ private:
         return spikes;
     }
 
-    // The largest piece of the region made smaller by `by`, with its spikes.
+    /// The largest piece of the region made smaller by `by`, with its spikes.
     Clipper2Lib::Path64 moved(double by) const {
         using namespace Clipper2Lib;
         const Paths64 spikes = spikes_of(by);
@@ -738,7 +738,7 @@ private:
         return *largest;
     }
 
-    // Whether growing the ring by e covers the whole region again.
+    /// Whether growing the ring by e covers the whole region again.
     bool closed_again(const Clipper2Lib::Path64& ring) const {
         using namespace Clipper2Lib;
         const Paths64 back = InflatePaths(
@@ -851,8 +851,8 @@ int furthest_from_first(RingView r) {
     return far;
 }
 
-// Keeps the point between a and b that is furthest from their line, and so on in both halves,
-// until none is further than eps.
+/// Keeps the point between a and b that is furthest from their line, and so on in both halves,
+/// until none is further than eps.
 void keep_furthest(
     RingView r,
     double eps,

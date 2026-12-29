@@ -14,7 +14,7 @@ struct Cavity {
     std::vector<Polygon> taken;
 };
 
-// Every hole of a placed part, with the parts that reach into it already.
+/// Every hole of a placed part, with the parts that reach into it already.
 inline std::vector<Cavity> find_cavities(
     const Sheets& layout, const std::vector<std::pair<Part, usize>>& parts,
     const std::vector<std::vector<Polygon>>& part_holes
@@ -51,7 +51,7 @@ inline bool holds_parts(const std::vector<Cavity>& cavities, int host) {
     });
 }
 
-// The holes of a moved part go with it (a ring in a larger ring).
+/// The holes of a moved part go with it (a ring in a larger ring).
 inline void move_cavities(std::vector<Cavity>& cavities, int host, const SheetPlacement& moved) {
     for (Cavity& cavity : cavities) {
         if (cavity.host != host)
@@ -62,9 +62,9 @@ inline void move_cavities(std::vector<Cavity>& cavities, int host, const SheetPl
     }
 }
 
-// The search uses a hole only when that makes the strip shorter. On a sheet with room to spare the
-// small parts lie in the open; here they move into the holes, longest first: a long part needs a
-// slot in one piece, and fillers follow.
+/// The search uses a hole only when that makes the strip shorter. On a sheet with room to spare the
+/// small parts lie in the open; here they move into the holes, longest first: a long part needs a
+/// slot in one piece, and fillers follow.
 inline void fill_cavities(
     Sheets& layout,
     const std::vector<std::pair<Part, usize>>& parts,

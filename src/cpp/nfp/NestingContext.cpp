@@ -27,7 +27,7 @@ int sourceOf(const NFP& p) {
     return p.source.value_or(-1);
 }
 
-// What the engine needs of the caller's polygons, with their number as Id.
+/// What the engine needs of the caller's polygons, with their number as Id.
 NfpList copiesOf(const NfpList& given) {
     const auto copy = [](const NFP& p) {
         std::shared_ptr<NFP> c = std::make_shared<NFP>();
@@ -53,7 +53,7 @@ NfpList copiesOf(const NfpList& given) {
     return copies;
 }
 
-// One item for all copies of a source, in the order in which the sources come first.
+/// One item for all copies of a source, in the order in which the sources come first.
 void addItems(const NfpList& polygons, bool sheets, std::vector<NestItem>& items) {
     std::unordered_map<int, size_t> item_of; // by source
 
@@ -72,7 +72,7 @@ void addItems(const NfpList& polygons, bool sheets, std::vector<NestItem>& items
     }
 }
 
-// What the no-fit polygons depend on: the outlines by source, and how they are computed.
+/// What the no-fit polygons depend on: the outlines by source, and how they are computed.
 std::vector<double> keyOfOutlines(const std::vector<NestItem>& items, const NestConfig& config) {
     std::vector<double> key{config.clipperScale,
         config.spacing,

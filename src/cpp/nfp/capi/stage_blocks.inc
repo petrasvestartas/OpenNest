@@ -15,9 +15,9 @@ using namespace nest;
 
 namespace {
 
-// The outline of a block: the copies of `ring` at their seats as one solid part. Gaps between them
-// that are narrow against the part are closed. Empty when they do not hang together. Never smaller
-// than the copies, never larger than their box.
+/// The outline of a block: the copies of `ring` at their seats as one solid part. Gaps between them
+/// that are narrow against the part are closed. Empty when they do not hang together. Never smaller
+/// than the copies, never larger than their box.
 std::vector<double> blockOutline(
     const std::vector<double>& ring, const std::vector<on_core::RowSeat>& seats, double gap
 ) {
@@ -88,9 +88,9 @@ std::vector<double> blockOutline(
     return {};
 }
 
-// What the rows cost, as NfpWorker::Work (about a microsecond each), so that a limit by work holds
-// for them too. Measured: the preparation grows with the square of the points, a filled sheet takes
-// half a second when any angle is tried.
+/// What the rows cost, as NfpWorker::Work (about a microsecond each), so that a limit by work holds
+/// for them too. Measured: the preparation grows with the square of the points, a filled sheet
+/// takes half a second when any angle is tried.
 void countRows(int points) {
     NfpWorker::Work += 5LL * points * points;
 }
@@ -112,8 +112,8 @@ on_core::RowLayout filled(
     );
 }
 
-// On another sheet the points of the part times those of the sheet count, of which an outline keeps
-// about 100.
+/// On another sheet the points of the part times those of the sheet count, of which an outline
+/// keeps about 100.
 on_core::RowLayout filled(
     on_core::RegularRows& rows,
     bool any_angle,
@@ -138,7 +138,7 @@ on_core::RowLayout filled(
     );
 }
 
-// The job of a call, its usual layout, and the layouts with blocks that are tried against it.
+/// The job of a call, its usual layout, and the layouts with blocks that are tried against it.
 class Blocks {
 public:
     Blocks(
@@ -170,7 +170,7 @@ public:
         return placed;
     }
 
-    // Two copies of a part as one, four where that fills their box still better.
+    /// Two copies of a part as one, four where that fills their box still better.
     void tryPairs() {
         BlockList list;
 
@@ -185,11 +185,12 @@ public:
             search(list, false);
     }
 
-    // Regular rows. On a job of one part a block fills whole sheets. With other parts beside it, or
-    // for the slanted ends of the rows, a smaller block leaves more to the search: a full sheet, 8
-    // and 6 tenths of it, along both directions of the sheet. They pay where a part covers much of
-    // a sheet, or of what is used of a single one: swim, 10 kinds of 6 copies or less, needed four
-    // times the time for nothing. Where the first two tries are both behind, the others are too.
+    /// Regular rows. On a job of one part a block fills whole sheets. With other parts beside it,
+    /// or for the slanted ends of the rows, a smaller block leaves more to the search: a full
+    /// sheet, 8 and 6 tenths of it, along both directions of the sheet. They pay where a part
+    /// covers much of a sheet, or of what is used of a single one: swim, 10 kinds of 6 copies or
+    /// less, needed four times the time for nothing. Where the first two tries are both behind, the
+    /// others are too.
     void tryRows() {
         usual = best;
         sheets = sheetsFromTheirCorners();
@@ -264,7 +265,7 @@ private:
                 list.addHole(ring);
     }
 
-    // Two copies of `ring` in a box that they fill much better than one does, or none.
+    /// Two copies of `ring` in a box that they fill much better than one does, or none.
     std::optional<on_core::PairBlock> pairOf(const std::vector<double>& ring, int i) const {
         on_core::TidyGroup group;
         group.rings.push_back(ring);
@@ -371,8 +372,8 @@ private:
 
     // ---- searches ----
 
-    // A third of the generations of the usual search: the job with blocks has about half the parts,
-    // so that is about a sixth more time. False when hardly any time is left.
+    /// A third of the generations of the usual search: the job with blocks has about half the
+    /// parts, so that is about a sixth more time. False when hardly any time is left.
     bool thirdOfSearch(NfpParams& third) const {
         third = *params;
         third.generations = std::max(1, params->generations / 3);
@@ -385,7 +386,7 @@ private:
         return !time.timed() || third.timeBudgetSecs >= 0.05 * time.limit;
     }
 
-    // Takes a layout when it is better. Equal: that with pairs, but not that with rows.
+    /// Takes a layout when it is better. Equal: that with pairs, but not that with rows.
     void compare(const Trial& all, bool rows) {
         const Worth now = all.worthIn(job);
         last = now;
@@ -422,7 +423,7 @@ private:
             compare(list.unfold(found, parts), rows);
     }
 
-    // Counts a try with rows. True when the first two are both behind the usual layout.
+    /// Counts a try with rows. True when the first two are both behind the usual layout.
     bool behind() {
         if (last && last->left <= usual.left)
             least = std::min(least, last->used);
@@ -434,7 +435,7 @@ private:
 
     using Rings = std::vector<std::vector<double>>; // of a sheet: its outline, then its holes
 
-    // The sheets that may be used, each from the lowest corner of its box, as positions count.
+    /// The sheets that may be used, each from the lowest corner of its box, as positions count.
     std::vector<Rings> sheetsFromTheirCorners() {
         std::vector<Rings> all(
             params->maxSheets > 0 ? std::min(params->maxSheets, job.sheet_count) : job.sheet_count
@@ -490,8 +491,8 @@ private:
         return all;
     }
 
-    // The parts that are worth rows, and how these repeat. Returns their number, 0 when the time is
-    // over.
+    /// The parts that are worth rows, and how these repeat. Returns their number, 0 when the time
+    /// is over.
     int findRepeats() {
         repeats.resize(parts.size());
         int kinds = 0;
@@ -535,9 +536,9 @@ private:
         return kinds;
     }
 
-    // Other sheets than rectangles: the rows are laid over the sheet and stay there, the copies
-    // that fit. The search gets the sheets with these copies as holes, and the other parts. False:
-    // no further tries.
+    /// Other sheets than rectangles: the rows are laid over the sheet and stay there, the copies
+    /// that fit. The search gets the sheets with these copies as holes, and the other parts. False:
+    /// no further tries.
     bool layRowsOverSheets() {
         std::vector<int> order; // the part that covers most first
 
@@ -588,8 +589,8 @@ private:
         return true;
     }
 
-    // Up to two blocks of rows on every sheet. Their copies become holes in `rest`. False when the
-    // time is over.
+    /// Up to two blocks of rows on every sheet. Their copies become holes in `rest`. False when the
+    /// time is over.
     bool layRows(
         const std::vector<int>& order,
         bool upwards,
@@ -663,7 +664,7 @@ private:
         no_time
     };
 
-    // The copies that lie in no row, on what the rows leave of the sheets.
+    /// The copies that lie in no row, on what the rows leave of the sheets.
     Placing placeOthers(const std::vector<Rings>& rest, const std::vector<int>& laid, Trial& all) {
         BlockList others;
 
@@ -727,7 +728,7 @@ private:
         return Placing::done;
     }
 
-    // `count` copies in rows, or as many as the first sheet takes.
+    /// `count` copies in rows, or as many as the first sheet takes.
     on_core::RowLayout rowsOnSheet(int i, int count, bool upwards) {
         const double edge = params->sheetSpacing;
 
@@ -755,7 +756,7 @@ private:
         );
     }
 
-    // Jobs in which rows are blocks that the search places. False: no further tries.
+    /// Jobs in which rows are blocks that the search places. False: no further tries.
     bool tryRowBlocks(bool upwards) {
         std::vector<on_core::RowLayout> full(parts.size()); // as many copies as a sheet takes
 
@@ -805,7 +806,7 @@ private:
         return true;
     }
 
-    // Adds the copies of part `i` that lie in blocks. Returns how many are left.
+    /// Adds the copies of part `i` that lie in blocks. Returns how many are left.
     int addRowBlocks(
         int i,
         int tenths,

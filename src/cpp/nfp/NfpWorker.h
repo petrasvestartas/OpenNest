@@ -28,7 +28,7 @@ public:
     NfpWorker() = default;
     ~NfpWorker() = default;
 
-    // Move constructor/assignment — transfer state, create fresh mutex
+    /// Move constructor/assignment — transfer state, create fresh mutex.
     NfpWorker(NfpWorker&& o) noexcept
         : cacheMutex_(std::make_unique<std::mutex>()),
           window(std::move(o.window)),
@@ -55,7 +55,7 @@ public:
         return *this;
     }
 
-    // Copy constructor/assignment — copy data, fresh mutex & window
+    /// Copy constructor/assignment — copy data, fresh mutex & window.
     NfpWorker(const NfpWorker& o)
         : cacheMutex_(std::make_unique<std::mutex>()),
           callCounter(o.callCounter.load()),
@@ -97,8 +97,8 @@ public:
     // any number of threads.
     static std::atomic<long long> Work;
 
-    // A pair of outlines with so many points: from half of its microseconds to three times as many
-    // as it takes, on twelve jobs.
+    /// A pair of outlines with so many points: from half of its microseconds to three times as many
+    /// as it takes, on twelve jobs.
     static long long pairWork(long long a, long long b) {
         return a + b + a * b / 40;
     }
@@ -114,8 +114,8 @@ public:
     static std::atomic<bool> ClockEnded;
     static std::atomic<long long> ProfNs[8]; // NFP_PROFILE section timers (ns)
 
-    // NFP_PROFILE work counters (see ProfCounter). Timers and counters cost one branch when the
-    // variable is not set; both are cleared by profReset() at the start of a solve.
+    /// NFP_PROFILE work counters (see ProfCounter). Timers and counters cost one branch when the
+    /// variable is not set; both are cleared by profReset() at the start of a solve.
     enum ProfCounter {
         kSteps, // (part, sheet) placement attempts after the first part of a sheet
         // ... that found no position (all their unions and differences were wasted)
@@ -140,17 +140,18 @@ public:
     static void profReset();
     static void profPrint();
     static bool aborted();
-    // Upper bound on worker threads for every parallel section (hardware threads, or NFP_THREADS).
+
+    /// Upper bound on worker threads for every parallel section (hardware threads, or NFP_THREADS).
     static int maxThreads();
 
     // --- Instance caches (per-NfpWorker, protected by cacheMutex_) ---
     std::unique_ptr<std::mutex> cacheMutex_ = std::make_unique<std::mutex>();
-    std::shared_ptr<NfpCache> window =
-        std::make_shared<NfpCache>(); // NfpStore: other searches may use it as well
+    /// NfpStore: other searches may use it as well.
+    std::shared_ptr<NfpCache> window = std::make_shared<NfpCache>();
     std::atomic<int> callCounter{0};
     long long LastPlacePartTime = 0;
 
-    // --- Simple utility methods (pure, no mutable state) ---
+    /// --- Simple utility methods (pure, no mutable state) ---.
     static std::shared_ptr<NFP> clone(const NFP& nfp);
     static std::vector<std::shared_ptr<NFP>> cloneNfp(
         const std::vector<std::shared_ptr<NFP>>& nfp, bool inner = false
@@ -158,29 +159,33 @@ public:
     static NFP rotatePolygon(const NFP& polygon, float degrees);
     static std::shared_ptr<NFP> getHull(const NFP& polygon);
 
-    // --- Smart rotations (NestConfig::smartRotations) ---
-    // Normalise to [0,360) and round to 1e-4 deg so every copy of an angle has the SAME float bits
-    // (the rotation-keyed caches hash raw float bits / 1e-4-rounded values).
+    /// --- Smart rotations (NestConfig::smartRotations) --- Normalise to [0,360) and round to 1e-4
+    /// deg so every copy of an angle has the SAME float bits (the rotation-keyed caches hash raw
+    /// float bits / 1e-4-rounded values).
     static float normalizeOwnAngle(double degrees);
-    // A part's own sensible orientations: the rotation that aligns its min-area bounding rectangle
-    // (rotating calipers on the convex hull) with the axes, and the one that makes its longest
-    // outline edge horizontal, each with quarter turns; deduped within 0.5 deg.
+
+    /// A part's own sensible orientations: the rotation that aligns its min-area bounding rectangle
+    /// (rotating calipers on the convex hull) with the axes, and the one that makes its longest
+    /// outline edge horizontal, each with quarter turns; deduped within 0.5 deg.
     static std::vector<float> computeOwnAngles(const NFP& polygon);
-    // Ordered, deduped (0.5 deg) placement candidates: [gene, own..., own+-tilt..., grid angles
-    // nearest the gene], capped (see NestConfig::rotationCandidateCap).
+
+    /// Ordered, deduped (0.5 deg) placement candidates: [gene, own..., own+-tilt..., grid angles
+    /// nearest the gene], capped (see NestConfig::rotationCandidateCap).
     static std::vector<float> smartCandidateAngles(
         float geneAngle, const std::vector<float>& own, const NestConfig& config
     );
-    // Angles for a part that fits the empty sheet at none of its own: the middles of the widest
-    // ranges in which the box of its hull fits the box of the sheet, at most maxAngles. Empty when
-    // it fits at no angle or at all.
+
+    /// Angles for a part that fits the empty sheet at none of its own: the middles of the widest
+    /// ranges in which the box of its hull fits the box of the sheet, at most maxAngles. Empty when
+    /// it fits at no angle or at all.
     static std::vector<float> computeFitAngles(
         const NFP& part, const NFP& sheet, int maxAngles = 4
     );
-    // The same for a part limited to steps of 360 / steps degrees, of which the All Rotations cap
-    // tried only a few (`tried`): the other steps at which the bounding box fits the sheet's, at
-    // most maxAngles, evenly spread. Empty when a tried angle fits the bounding box of any of
-    // `sheets` (width, height).
+
+    /// The same for a part limited to steps of 360 / steps degrees, of which the All Rotations cap
+    /// tried only a few (`tried`): the other steps at which the bounding box fits the sheet's, at
+    /// most maxAngles, evenly spread. Empty when a tried angle fits the bounding box of any of
+    /// `sheets` (width, height).
     static std::vector<float> computeFitSteps(
         const NFP& part,
         int steps,
@@ -190,7 +195,7 @@ public:
         int maxAngles = 8
     );
 
-    // --- Coordinate conversion (pure, no mutable state) ---
+    /// --- Coordinate conversion (pure, no mutable state) ---.
     static std::vector<Clipper2Lib::Path64> nfpToClipperCoordinates(
         NFP& nfp, double clipperScale = 10000000
     );
@@ -205,7 +210,7 @@ public:
     );
     static NFP toNestCoordinates(const Clipper2Lib::Path64& polygon, double scale);
 
-    // --- NFP computation (instance — uses window) ---
+    /// --- NFP computation (instance — uses window) ---.
     std::shared_ptr<NFP> getOuterNfp(NFP& A, NFP& B, int type);
     std::vector<std::shared_ptr<NFP>> getInnerNfp(
         NFP& A,
@@ -223,7 +228,8 @@ public:
     static std::atomic<bool> SymmetricNfp;
     static bool latticeAngle(float degrees);
     void registerSources(const std::vector<std::shared_ptr<NFP>>& unrotatedParts);
-    // NFP of rotated A (holes = children) and rotated B, in the cache's frame (locus of B[0]).
+
+    /// NFP of rotated A (holes = children) and rotated B, in the cache's frame (locus of B[0]).
     std::shared_ptr<NFP> computeOuterNfp(NFP& A, NFP& B);
     // Test hook only: false sweeps the outlines edge pair by edge pair instead (ClipperFast.h).
     // Same region either way.
@@ -234,7 +240,7 @@ public:
     std::shared_ptr<NFP> baseOuterNfp(int sourceA, int sourceB, float relDegrees);
     std::shared_ptr<NFP> symmetricOuterNfp(NFP& A, NFP& B, bool& handled);
 
-    // Compute, on up to maxThreads() threads, every base entry these (A@a, B@b) requests need.
+    /// Compute, on up to maxThreads() threads, every base entry these (A@a, B@b) requests need.
     struct PairRequest {
         int sourceA;
         int sourceB;
@@ -244,14 +250,14 @@ public:
     };
 
     void prewarmSymmetric(const std::vector<PairRequest>& requests);
-    std::unordered_map<int, std::shared_ptr<NFP>>
-        sourceGeom; // unrotated source parts (cacheMutex_)
+    /// Unrotated source parts (cacheMutex_).
+    std::unordered_map<int, std::shared_ptr<NFP>> sourceGeom;
     // Largest k for which the part of a source maps onto itself after a turn of 360/k (1 = none);
     // see NestConfig::skipEquivalentRotations. Filled on first use (cacheMutex_).
     std::unordered_map<int, int> sourceSymmetry;
     static int rotationalSymmetry(const NFP& part, double tolerance);
 
-    // --- Placement (instance — calls NFP computation methods) ---
+    /// --- Placement (instance — calls NFP computation methods) ---.
     SheetPlacement placeParts(
         std::vector<std::shared_ptr<NFP>> sheets,
         std::vector<std::shared_ptr<NFP>> parts,
@@ -265,9 +271,9 @@ public:
         const NestConfig& config
     );
 
-    // Adds to `feasible` the places of `candPart` in the holes of placed parts, less what lies
-    // there already (placedOfpUnion). excludeIndex: a host to leave out, as for the part that is
-    // being moved.
+    /// Adds to `feasible` the places of `candPart` in the holes of placed parts, less what lies
+    /// there already (placedOfpUnion). excludeIndex: a host to leave out, as for the part that is
+    /// being moved.
     void addHoleFillRegions(
         Clipper2Lib::Paths64& feasible,
         const Clipper2Lib::Paths64& placedOfpUnion,
@@ -285,9 +291,10 @@ public:
     std::function<void(SheetPlacement)> ResponseAction;
 
     void BackgroundStart(DataInfo data);
-    // Places the parts of one candidate. Uses only its own state and the shared caches, so several
-    // threads may call it. The placements in d must be its own copies, and the sheets must have
-    // their ids.
+
+    /// Places the parts of one candidate. Uses only its own state and the shared caches, so several
+    /// threads may call it. The placements in d must be its own copies, and the sheets must have
+    /// their ids.
     SheetPlacement evaluateCandidate(DataInfo d);
     void sync();
     std::shared_ptr<NFP> getPart(int source, const std::vector<std::shared_ptr<NFP>>& parts);

@@ -38,7 +38,7 @@ struct FRange {
     }
 };
 
-// Positions of [lo, hi] inside [c_min, c_max].
+/// Positions of [lo, hi] inside [c_min, c_max].
 inline FRange container_range(
     f32 c_min,
     f32 c_max,
@@ -70,7 +70,7 @@ inline f32 g_smart_rot_p = 0.5f;
 // parts.
 inline f32 g_smart_tilt = 3.0f * PI_F / 180.0f;
 
-// Nearest smart angle to r, expressed in r's own winding (so |result - r| <= pi).
+/// Nearest smart angle to r, expressed in r's own winding (so |result - r| <= pi).
 inline f32 nearest_smart_angle(const std::vector<std::pair<f32, Rect>>& set, f32 r) {
     f32 best = 0.0f;
     f32 bd = std::numeric_limits<f32>::max();
@@ -96,7 +96,8 @@ struct RotEntry {
     FRange y_range;
 };
 
-// The orientation list UniformBBoxSampler::make enumerates for `part` (identical order and values).
+/// The orientation list UniformBBoxSampler::make enumerates for `part` (identical order and
+/// values).
 inline std::vector<f32> sampler_rotations(const Part& part) {
     std::vector<f32> rotations;
 
@@ -120,9 +121,9 @@ inline std::vector<f32> sampler_rotations(const Part& part) {
     return rotations;
 }
 
-// The box of the collision shape at every orientation of the sampler, computed once per part by
-// build_part (driver.hpp): with 3600 orientations, turning the shape in every search took most of
-// the time. The boxes are computed as make() does it, so they are the same to the last bit.
+/// The box of the collision shape at every orientation of the sampler, computed once per part by
+/// build_part (driver.hpp): with 3600 orientations, turning the shape in every search took most of
+/// the time. The boxes are computed as make() does it, so they are the same to the last bit.
 inline std::vector<std::pair<f32, Rect>> rotated_bboxes(const Part& part) {
     std::vector<std::pair<f32, Rect>> out;
     std::vector<f32> rotations = sampler_rotations(part);
@@ -137,7 +138,7 @@ inline std::vector<std::pair<f32, Rect>> rotated_bboxes(const Part& part) {
     return out;
 }
 
-// Width and height of the box around the points turned by `angle`.
+/// Width and height of the box around the points turned by `angle`.
 inline std::pair<f32, f32> turned_extent(const std::vector<Point>& points, f32 angle) {
     const f32 c = std::cos(angle);
     const f32 s = std::sin(angle);
@@ -158,7 +159,7 @@ inline std::pair<f32, f32> turned_extent(const std::vector<Point>& points, f32 a
     return {x1 - x0, y1 - y0};
 }
 
-// The turn that lays the hull edge with the least box along x.
+/// The turn that lays the hull edge with the least box along x.
 inline f32 least_box_turn(const std::vector<Point>& hull) {
     f32 best_area = std::numeric_limits<f32>::max();
     f32 turn = 0.0f;
@@ -204,8 +205,8 @@ inline f32 longest_edge_turn(const std::vector<Point>& ring) {
     return turn;
 }
 
-// Those angles, at most 8, in [0, 2pi): the hull edge with the least box and the longest edge of
-// the outline laid along x, each with its quarter turns.
+/// Those angles, at most 8, in [0, 2pi): the hull edge with the least box and the longest edge of
+/// the outline laid along x, each with its quarter turns.
 inline std::vector<f32> smart_rotation_angles(const Polygon& shape) {
     const std::vector<Point>& ring = shape.vertices;
     std::vector<f32> out;
@@ -235,8 +236,8 @@ inline std::vector<f32> smart_rotation_angles(const Polygon& shape) {
     return out;
 }
 
-// (r, bbox of the collision shape rotated by r) for the smart set, computed exactly like
-// rotated_bboxes.
+/// (r, bbox of the collision shape rotated by r) for the smart set, computed exactly like
+/// rotated_bboxes.
 inline std::vector<std::pair<f32, Rect>> smart_rot_bboxes(const Part& part) {
     std::vector<std::pair<f32, Rect>> out;
     Polygon shape_buffer = *part.collision_shape;
@@ -249,10 +250,10 @@ inline std::vector<std::pair<f32, Rect>> smart_rot_bboxes(const Part& part) {
     return out;
 }
 
-// Can the sampler place this part in a strip of this height at all (at any orientation the part may
-// take)? A part it cannot place makes the initial placement fail for EVERY part of the strip, so
-// callers set such parts aside first. `slack` (negative allowed) demands that much more room than
-// an exact fit.
+/// Can the sampler place this part in a strip of this height at all (at any orientation the part
+/// may take)? A part it cannot place makes the initial placement fail for EVERY part of the strip,
+/// so callers set such parts aside first. `slack` (negative allowed) demands that much more room
+/// than an exact fit.
 inline bool fits_strip_height(const Part& part, f32 height, f32 slack = 0.0f) {
     height -= slack;
     auto fits = [&](const Rect& rb) {
@@ -333,7 +334,8 @@ struct UniformBBoxSampler {
         return s;
     }
 
-    // Where a part turned by r, with the box rb, may stand: in the container and in the sample box.
+    /// Where a part turned by r, with the box rb, may stand: in the container and in the sample
+    /// box.
     static RotEntry positions(
         const Rect& sample,
         const Rect& container,

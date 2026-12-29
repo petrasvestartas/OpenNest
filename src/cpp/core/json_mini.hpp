@@ -78,7 +78,7 @@ struct Value {
         return str;
     }
 
-    // Object member lookup; nullptr when absent (or when this is not an object).
+    /// Object member lookup; nullptr when absent (or when this is not an object).
     const Value* find(const std::string& key) const {
         if (!is_object())
             return nullptr;
@@ -478,7 +478,7 @@ inline std::string quote(const std::string& s) {
     return o + "\"";
 }
 
-// Shortest-safe round-trip formatting: 17 significant digits, -0 written as 0, non-finite as null.
+/// Shortest-safe round-trip formatting: 17 significant digits, -0 written as 0, non-finite as null.
 inline std::string number(double d) {
     if (!std::isfinite(d))
         return "null";

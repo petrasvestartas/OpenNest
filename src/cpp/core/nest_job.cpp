@@ -74,8 +74,8 @@ Box box_of(const std::vector<Point3>& ring) {
     return b;
 }
 
-// Rotation by `angle` radians about the group's first point, which then lands on (x, y, z). Quarter
-// turns come out exact, the way Rhino's rotations do.
+/// Rotation by `angle` radians about the group's first point, which then lands on (x, y, z).
+/// Quarter turns come out exact, the way Rhino's rotations do.
 on_placement turn_about_first(
     const Point3& first,
     double angle,
@@ -137,7 +137,7 @@ const double* ptr(const std::vector<double>& v) {
     return v.data();
 }
 
-// Appends a ring relative to `from`, without its last point.
+/// Appends a ring relative to `from`, without its last point.
 int append_open(const std::vector<Point3>& ring, const Point3& from, std::vector<double>& xy) {
     const int n = std::max(0, static_cast<int>(ring.size()) - 1);
 
@@ -149,8 +149,8 @@ int append_open(const std::vector<Point3>& ring, const Point3& from, std::vector
     return n;
 }
 
-// The rings of a group relative to its first point, without closing points. Holes with fewer than
-// three points go.
+/// The rings of a group relative to its first point, without closing points. Holes with fewer than
+/// three points go.
 std::vector<std::vector<Point3>> local_rings(const GroupEntry& group) {
     std::vector<std::vector<Point3>> local;
 
@@ -495,7 +495,7 @@ struct NestJob::NfpInput {
     }
 };
 
-// An entry per kind of part, group after group.
+/// An entry per kind of part, group after group.
 void NestJob::add_nfp_parts(
     int batch,
     const on_nfp_settings& settings,
@@ -537,7 +537,7 @@ void NestJob::add_nfp_parts(
     }
 }
 
-// The sheets as numbered in the batch. only: leave out the others.
+/// The sheets as numbered in the batch. only: leave out the others.
 void NestJob::add_nfp_sheets(
     int batch,
     const std::set<int>* only,
@@ -654,7 +654,7 @@ NfpParams NestJob::nfp_params_of(
     return params;
 }
 
-// From now on the preview looks at this run.
+/// From now on the preview looks at this run.
 void NestJob::show_live(int batch, bool wide, const NfpRun& run) {
     std::lock_guard<std::mutex> lock(live_mutex);
 
@@ -768,7 +768,7 @@ std::vector<Instance> NestJob::nfp_batch(
     );
 }
 
-// The result another engine gave for a batch, measured: copies without a sheet and sheets in use.
+/// The result another engine gave for a batch, measured: copies without a sheet and sheets in use.
 static std::pair<int, int> left_and_used(const std::vector<Instance>& parts) {
     int left = 0;
     std::vector<int> seen;
@@ -783,8 +783,8 @@ static std::pair<int, int> left_and_used(const std::vector<Instance>& parts) {
     return {left, static_cast<int>(seen.size())};
 }
 
-// used: what the parts need now, the last sheet up to a straight cut, in sheets as large as the
-// first.
+/// used: what the parts need now, the last sheet up to a straight cut, in sheets as large as the
+/// first.
 bool NestJob::rows_may_help(int batch, const std::vector<Instance>& parts) const {
     const std::vector<int> own = sheets_of_batch(batch);
     const LayoutValue v = value(batch, parts);
@@ -815,7 +815,7 @@ bool NestJob::rows_may_help(int batch, const std::vector<Instance>& parts) const
     });
 }
 
-// The NFP engine on a batch that another engine nested, after its sheets are known.
+/// The NFP engine on a batch that another engine nested, after its sheets are known.
 class NestJob::ExactFit {
     using Clock = std::chrono::steady_clock;
 
@@ -844,7 +844,7 @@ public:
           best(of.engine_results[of_batch].parts) {
     }
 
-    // The fewest sheets whose area holds the parts.
+    /// The fewest sheets whose area holds the parts.
     static int sheets_needed(const NestJob& job, int batch) {
         const double parts_area = job.area_of(job.engine_results[batch].parts);
         std::vector<double> largest;
@@ -866,9 +866,9 @@ public:
         search(settings, EXACT_FIT_WORK);
     }
 
-    // All copies have a place, but on more sheets than their area asks for. The engine looks for
-    // exact rows and grids only while copies are left out, so it gets the sheets in use without the
-    // last one, for the work that is left.
+    /// All copies have a place, but on more sheets than their area asks for. The engine looks for
+    /// exact rows and grids only while copies are left out, so it gets the sheets in use without
+    /// the last one, for the work that is left.
     void save_sheets(int needed) {
         while (!job.stop_requested) {
             const auto [out, on] = left_and_used(best);
@@ -900,7 +900,7 @@ public:
         search(few, ROWS_WORK);
     }
 
-    // Puts the best layout in place of the given one, false when that is still the best.
+    /// Puts the best layout in place of the given one, false when that is still the best.
     bool write() {
         if (!taken)
             return false;
@@ -926,8 +926,8 @@ private:
         return std::chrono::duration<double>(Clock::now() - start).count();
     }
 
-    // The classic search, as up to 2.110: these few generations are there to place the parts that
-    // are left. True when its layout is better.
+    /// The classic search, as up to 2.110: these few generations are there to place the parts that
+    /// are left. True when its layout is better.
     bool search(const on_nfp_settings& with, int work, const std::set<int>* only = nullptr) {
         double time = 0.0;
 
@@ -955,8 +955,8 @@ private:
         return true;
     }
 
-    // The sheets in use without the last one, never an earlier one: the sheets are filled in the
-    // given order. Empty when the others have no room for the parts.
+    /// The sheets in use without the last one, never an earlier one: the sheets are filled in the
+    /// given order. Empty when the others have no room for the parts.
     std::set<int> one_sheet_less() const {
         std::set<int> offered;
         double room = -job.area_of(job.engine_results[batch].parts);
@@ -975,8 +975,8 @@ private:
         return offered;
     }
 
-    // A copy per entry of the given result, the copies of a group as the engine gave them; flats
-    // holds only the last run of sheets of different shape.
+    /// A copy per entry of the given result, the copies of a group as the engine gave them; flats
+    /// holds only the last run of sheets of different shape.
     std::vector<Instance> in_order_of(const std::vector<Instance>& given) const {
         std::map<int, std::vector<Instance>> by_group;
 
@@ -1071,8 +1071,8 @@ bool NestJob::exact_fit(
     return fit.write();
 }
 
-// Engine output to one entry per copy, group after group. The engine names a part per entry; the
-// k-th entry of a part is its k-th copy.
+/// Engine output to one entry per copy, group after group. The engine names a part per entry; the
+/// k-th entry of a part is its k-th copy.
 std::vector<Instance> NestJob::read_nfp(
     const NfpRun& run,
     const std::vector<double>& tx,
@@ -1497,7 +1497,7 @@ void NestJob::assemble() {
     park_left_out();
 }
 
-// A sheet that a search has opened after assemble(): the copies without a sheet lie beside it too.
+/// A sheet that a search has opened after assemble(): the copies without a sheet lie beside it too.
 void NestJob::show_sheet(int batch, int index) {
     const Box box = box_of(sheets[sheets_of_batch(batch)[index]].rings[0]);
     const Point3 move = batch_move(batch);
@@ -1518,7 +1518,7 @@ void NestJob::show_sheet(int batch, int index) {
     }
 }
 
-// The copies without a sheet lie in a row to the right of all sheets.
+/// The copies without a sheet lie in a row to the right of all sheets.
 void NestJob::park_left_out() {
     std::vector<double> boxes;
     std::vector<Instance*> left_out;
@@ -1561,8 +1561,8 @@ void NestJob::park_left_out() {
         );
 }
 
-// The engines count angles in single precision. A part with a limit gets the multiple of its step
-// that is meant. Then the turns for a grain are put back.
+/// The engines count angles in single precision. A part with a limit gets the multiple of its step
+/// that is meant. Then the turns for a grain are put back.
 std::vector<Instance> NestJob::exact_result() const {
     std::vector<Instance> all = instances;
 
@@ -1615,8 +1615,8 @@ Instance NestJob::exact(Instance i) const {
 
 // ---- constructive engine ------------------------------------------------------------------------
 
-// The engine knows one sheet size: null when all these sheets are the same axis-aligned rectangle
-// with the same holes.
+/// The engine knows one sheet size: null when all these sheets are the same axis-aligned rectangle
+/// with the same holes.
 const char* NestJob::unequal_sheets(const std::vector<int>& which) const {
     const std::vector<std::vector<Point3>>& reference = sheets[which[0]].rings;
     const Box box = box_of(reference[0]);
@@ -1699,7 +1699,7 @@ on_constructive_input ConstructiveArrays::input(int sheets, double width, double
         ptr(angle_counts)};
 }
 
-// A closed flat ring relative to `from`, without its last point.
+/// A closed flat ring relative to `from`, without its last point.
 static std::vector<Point3> prepared_ring(const std::vector<Point3>& ring, const Point3& from) {
     const bool closed = ring.size() >= 4 && ring.front().x == ring.back().x &&
                         ring.front().y == ring.back().y && ring.front().z == ring.back().z;
@@ -1720,7 +1720,7 @@ static std::vector<Point3> prepared_ring(const std::vector<Point3>& ring, const 
     return out;
 }
 
-// In radians; every eighth of a turn when none are given.
+/// In radians; every eighth of a turn when none are given.
 static std::vector<double> requested_angles(int count, const double* degrees) {
     std::vector<double> requested{0, 45, 90, 135, 180, 225, 270, 315};
 
@@ -1821,7 +1821,7 @@ std::vector<Point3> hull_of(const std::vector<Point3>& ring) {
     return out;
 }
 
-// Turned by the angle with the cosine c and the sine s.
+/// Turned by the angle with the cosine c and the sine s.
 Size turned_size(const std::vector<Point3>& hull, double c, double s) {
     Box b;
 
@@ -1851,9 +1851,9 @@ Size smallest_rectangle(const std::vector<Point3>& hull) {
     return smallest;
 }
 
-// Angles for a part that is free to turn but fits the sheet at none of the engine's angles: at none
-// of the `steps` even ones, and not with its smallest rectangle upright, which the engine tries
-// too. Empty when it fits, or never does.
+/// Angles for a part that is free to turn but fits the sheet at none of the engine's angles: at
+/// none of the `steps` even ones, and not with its smallest rectangle upright, which the engine
+/// tries too. Empty when it fits, or never does.
 std::vector<double> tilted_angles(
     const std::vector<Point3>& ring,
     int steps,
@@ -1931,8 +1931,8 @@ void NestJob::constructive_batch(
     );
 }
 
-// Two sheets of the same shape. Upright rectangles may start at any corner, other outlines must
-// have the same points.
+/// Two sheets of the same shape. Upright rectangles may start at any corner, other outlines must
+/// have the same points.
 bool NestJob::same_sheet(int a, int b) const {
     if (!unequal_sheets({a, b}))
         return true;
@@ -2235,8 +2235,8 @@ int NestJob::keep_run(
     return static_cast<int>(open.size());
 }
 
-// The engine's arrays for these sheets, all equal, and so many copies of every group.
-// Holes of the sheet, and what an outline that is no upright rectangle leaves of its box.
+/// The engine's arrays for these sheets, all equal, and so many copies of every group. Holes of the
+/// sheet, and what an outline that is no upright rectangle leaves of its box.
 void NestJob::add_keep_outs(ConstructiveArrays& a, int sheet) const {
     const std::vector<std::vector<Point3>>& stock = sheets[sheet].rings;
     const Box box = box_of(stock[0]);
@@ -2295,7 +2295,7 @@ std::vector<int> NestJob::constructive_order(const std::vector<int>& copies, boo
     return order;
 }
 
-// An empty list leaves the choice of the even steps to the engine.
+/// An empty list leaves the choice of the even steps to the engine.
 std::vector<double> NestJob::constructive_angles(
     const GroupEntry& group,
     const std::vector<Point3>& outline,
@@ -2455,7 +2455,7 @@ TidySheet NestJob::tidy_sheet(int sheet, Point3 corner) const {
     return made;
 }
 
-// Where a copy lies, seen from the corner of its sheet.
+/// Where a copy lies, seen from the corner of its sheet.
 TidyCopy NestJob::tidy_copy(const Instance& i, Point3 corner) const {
     const Point3& first = groups[i.group].rings[0][0];
     return {i.group,
@@ -2466,7 +2466,7 @@ TidyCopy NestJob::tidy_copy(const Instance& i, Point3 corner) const {
         i.at.m10 * first.x + i.at.m11 * first.y + i.at.ty - corner.y};
 }
 
-// And back.
+/// And back.
 on_placement NestJob::placement(const TidyCopy& c, Point3 corner) const {
     return turn_about_first(
         groups[c.group].rings[0][0],
@@ -2565,7 +2565,7 @@ std::vector<TidyCopy> NestJob::tidy_copies(const std::vector<Point3>& corner) co
     return copies;
 }
 
-// A part that did not move keeps its placement to the last digit.
+/// A part that did not move keeps its placement to the last digit.
 void NestJob::move_to(
     Instance& i,
     const TidyCopy& now,
@@ -2595,7 +2595,7 @@ void NestJob::move_to(
     i.sheet = now.sheet;
 }
 
-// Last sheets that stayed empty or gave all their parts away are not used any more.
+/// Last sheets that stayed empty or gave all their parts away are not used any more.
 void NestJob::drop_empty_sheets(const std::vector<TidyCopy>& before, bool free_sheets) {
     const auto in_use = [&](int u) {
         return std::any_of(instances.begin(), instances.end(), [&](const Instance& i) {

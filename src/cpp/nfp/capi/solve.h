@@ -44,8 +44,8 @@ struct Snapshot {
     std::vector<int> partIndex;
 };
 
-// What a caller may poll while a call runs. A call beside another one (struct Beside) has its own,
-// which nobody sees.
+/// What a caller may poll while a call runs. A call beside another one (struct Beside) has its own,
+/// which nobody sees.
 struct Polled {
     std::atomic<long long> progress{0};
     std::atomic<double> fitness{0.0};
@@ -55,9 +55,9 @@ struct Polled {
 inline Polled g_shown;
 inline thread_local Polled* g_poll = &g_shown;
 
-// While it lives, calls of this thread may run at the same time as one of another thread: they are
-// not shown, and do not clear a cancel. For calls without a time limit, which is one for the whole
-// process.
+/// While it lives, calls of this thread may run at the same time as one of another thread: they are
+/// not shown, and do not clear a cancel. For calls without a time limit, which is one for the whole
+/// process.
 struct Beside {
     Beside() {
         g_poll = &own;
@@ -76,8 +76,8 @@ private:
     Polled own;
 };
 
-// Research switches without an ABI field: NFP_X_<NAME> in the environment (what tools/nfp_job.py
-// --set <name>=<value> writes for keys that are not NfpParams fields). Unset = the default.
+/// Research switches without an ABI field: NFP_X_<NAME> in the environment (what tools/nfp_job.py
+/// --set <name>=<value> writes for keys that are not NfpParams fields). Unset = the default.
 inline double envNumber(const char* name, double fallback) {
     const char* v = std::getenv(name);
 
@@ -111,7 +111,7 @@ inline thread_local long long g_hardEnd = -1;
 // NfpWorker::Work when that call began: every solve computes with the same numbers
 inline thread_local long long g_workBegan = 0;
 
-// Seconds for the limits of a call: of the clock or, with workLimit, a million steps of work each.
+/// Seconds for the limits of a call: of the clock or, with workLimit, a million steps of work each.
 inline long long clockMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()
@@ -130,7 +130,7 @@ inline double seconds() {
 inline thread_local bool g_inHoles =
     false; // true while the stage for the holes of parts runs its searches
 
-// The input arrays of one nfp_nest_ex call, named as there. A view: nothing is owned.
+/// The input arrays of one nfp_nest_ex call, named as there. A view: nothing is owned.
 struct Job {
     int part_count;
     const int* part_vertex_counts;
@@ -147,7 +147,7 @@ struct Job {
     const int* sheet_hole_vertex_counts;
     const double* sheet_hole_xy;
 
-    // The same sheets with other parts.
+    /// The same sheets with other parts.
     Job withParts(
         int count,
         const int* vertex_counts,
@@ -172,7 +172,7 @@ struct Job {
     }
 };
 
-// The output arrays of one nfp_nest_ex call: one entry per copy, part after part.
+/// The output arrays of one nfp_nest_ex call: one entry per copy, part after part.
 struct Layout {
     double* tx;
     double* ty;
@@ -209,8 +209,8 @@ inline Extent boxOf(const double* ring, int n) {
     return {x1 - x0, y1 - y0, std::fabs(0.5 * twice)};
 }
 
-// The value of a layout, how many sheets it uses, and the same with the emptiest one counted up to
-// its best straight cut.
+/// The value of a layout, how many sheets it uses, and the same with the emptiest one counted up to
+/// its best straight cut.
 struct Worth : on_core::LayoutValue {
     int sheets = 0;
     double used = 0;
@@ -292,8 +292,8 @@ inline Worth worth(
     return r;
 }
 
-// nfp_nest_ex without its bookkeeping per call (nfp_nest_capi.cpp): the stages call it for the
-// searches they run within themselves.
+/// nfp_nest_ex without its bookkeeping per call (nfp_nest_capi.cpp): the stages call it for the
+/// searches they run within themselves.
 int solve(
     const Job& given,
     const NfpParams* params,
@@ -301,9 +301,8 @@ int solve(
     const Layout& out
 );
 
-// The stages, one file each. They return what nfp_nest_ex returns, or kStageSkipped when the job
-// gives them nothing to do (holes, thin outlines, simplified search).
-// stage_holes.inc
+/// The stages, one file each. They return what nfp_nest_ex returns, or kStageSkipped when the job
+/// gives them nothing to do (holes, thin outlines, simplified search). stage_holes.inc.
 int holesSolve(
     const Job& job,
     const NfpParams* params,
@@ -316,28 +315,32 @@ int tidySolve(
     const NfpOptions* options,
     const Layout& out
 ); // stage_tidy.inc
-// stage_exact_fit.inc
+
+/// stage_exact_fit.inc.
 int exactFitSolve(
     const Job& job,
     const NfpParams* params,
     const NfpOptions* options,
     const Layout& out
 );
-// stage_thin_outlines.inc
+
+/// stage_thin_outlines.inc.
 int thinOutlinesSolve(
     const Job& job,
     const NfpParams* params,
     const NfpOptions* options,
     const Layout& out
 );
-// stage_blocks.inc
+
+/// stage_blocks.inc.
 int blocksSolve(
     const Job& job,
     const NfpParams* params,
     const NfpOptions* options,
     const Layout& out
 );
-// stage_simplified_search.inc
+
+/// stage_simplified_search.inc.
 int simplifiedSearchSolve(
     const Job& job,
     const NfpParams* params,
@@ -345,7 +348,7 @@ int simplifiedSearchSolve(
     const Layout& out
 );
 
-// One search: the rectangle packer or the genetic search (search.inc).
+/// One search: the rectangle packer or the genetic search (search.inc).
 int search(
     const Job& job,
     const NfpParams* params,
@@ -362,7 +365,7 @@ long long searchesRun();                 // searches since the library was loade
     ((options) &&                      \
         (options)->structSize >= static_cast<int>(offsetof(NfpOptions, field) + sizeof(int)))
 
-// The caller's options as a full block: the fields it does not know are 0.
+/// The caller's options as a full block: the fields it does not know are 0.
 inline NfpOptions fullOptions(const NfpOptions* options) {
     NfpOptions full{};
     std::memcpy(
@@ -372,8 +375,8 @@ inline NfpOptions fullOptions(const NfpOptions* options) {
     return full;
 }
 
-// While it lives, the searches do not touch the layout, fitness and (if asked) progress a caller
-// may poll: their parts are not those of the caller.
+/// While it lives, the searches do not touch the layout, fitness and (if asked) progress a caller
+/// may poll: their parts are not those of the caller.
 struct Quiet {
     double fitness = g_poll->fitness;
     long long progress = g_poll->progress;
@@ -397,9 +400,9 @@ struct Quiet {
 // were off.
 inline constexpr int kStageSkipped = -2;
 
-// The smallest width of a ring: the least distance between two parallel lines that hold it. It does
-// not change when the ring is turned, and what lies inside another ring is never wider than that
-// ring: a sure test for "cannot fit".
+/// The smallest width of a ring: the least distance between two parallel lines that hold it. It
+/// does not change when the ring is turned, and what lies inside another ring is never wider than
+/// that ring: a sure test for "cannot fit".
 inline double leastWidth(const double* ring, int n) {
     std::vector<std::pair<double, double>> p(n);
     std::vector<std::pair<double, double>> hull;

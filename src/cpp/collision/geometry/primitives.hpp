@@ -68,7 +68,7 @@ struct Edge {
     Edge(Point s, Point e) : start(s), end(e) {
     }
 
-    // try_new: degenerate edges (start == end) are rejected in Rust; we assert.
+    /// try_new: degenerate edges (start == end) are rejected in Rust; we assert.
     static Edge try_new(Point s, Point e) {
         assert(!(s == e) && "degenerate edge");
         return Edge(s, e);
@@ -168,11 +168,11 @@ struct Edge {
         return e;
     }
 
-    // edge_intersection helper result + collides_at (returns intersection point)
+    /// edge_intersection helper result + collides_at (returns intersection point).
     std::optional<Point> collides_at(const Edge& other) const;
 };
 
-// edge-edge intersection (Wikipedia line-line); calc_loc controls whether to compute the point.
+/// edge-edge intersection (Wikipedia line-line); calc_loc controls whether to compute the point.
 inline bool edge_intersection(
     const Edge& e1,
     const Edge& e2,
@@ -237,7 +237,7 @@ inline std::optional<Point> Edge::collides_at(const Edge& other) const {
     return std::nullopt;
 }
 
-// Edge collisions / distances
+/// Edge collisions / distances.
 inline bool collides(const Edge& a, const Edge& b) {
     Point p;
     return edge_intersection(
@@ -248,8 +248,8 @@ inline bool collides(const Edge& a, const Edge& b) {
     );
 }
 
-// Many edges against one: the same arithmetic as edge_intersection, four edges at a time, so the
-// same answers.
+/// Many edges against one: the same arithmetic as edge_intersection, four edges at a time, so the
+/// same answers.
 struct EdgeList {
     std::vector<f32> x1; // only ever grow, so that the memory is reused
     std::vector<f32> y1;
@@ -284,7 +284,7 @@ struct EdgeList {
             set(i, last);
     }
 
-    // collides(e, f) for any edge f of the list
+    /// collides(e, f) for any edge f of the list.
     bool any_collides(const Edge& e) const {
         if constexpr (!F4_IS_SCALAR_EXACT) {
             for (usize i = 0; i < n; ++i)
@@ -456,7 +456,7 @@ struct Rect {
         return resize_by(dx, dy).value();
     }
 
-    // corners, in the same order as quadrants (Q1=+,+ ; Q2=-,+ ; Q3=-,- ; Q4=+,-)
+    /// Corners, in the same order as quadrants (Q1=+,+ ; Q2=-,+ ; Q3=-,- ; Q4=+,-).
     std::array<Point, 4> corners() const {
         return {Point(x_max, y_max),
             Point(x_min, y_max),

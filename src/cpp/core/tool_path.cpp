@@ -87,7 +87,7 @@ double to_origin(Vec a, Vec b) {
     return length(a + d * f);
 }
 
-// The axis of the tool, by where it passes both faces.
+/// The axis of the tool, by where it passes both faces.
 struct Axis {
     Vec low;
     Vec high;
@@ -111,8 +111,8 @@ struct Wall {
     double least = 0;
 };
 
-// Seen along the axis every point of a wall lies on a fixed place, and a wall is a quadrilateral:
-// how far it is from the axis.
+/// Seen along the axis every point of a wall lies on a fixed place, and a wall is a quadrilateral:
+/// how far it is from the axis.
 class View {
 public:
     View(const Axis& axis, double thickness) : axis_(axis) {
@@ -131,7 +131,7 @@ public:
         return {dot(p, along_) * short_, cross(along_, p)};
     }
 
-    // least: nearest point. most: the largest distance of one height
+    /// least: nearest point. most: the largest distance of one height.
     double distance(const Wall& w, double* most = nullptr) const {
         const Vec q[4] = {place(w.a, 0),
             place(w.b, 0),
@@ -251,7 +251,7 @@ private:
         return area;
     }
 
-    // In the direction of the tool, without edges that have no length.
+    /// In the direction of the tool, without edges that have no length.
     std::vector<Point> corner_lines(
         const std::vector<Point2a>& low, const std::vector<Point2a>& high, bool forward
     ) const {
@@ -307,8 +307,8 @@ private:
         return std::max(length(a.low - b.low), length(a.high - b.high)) < tol_ / 4;
     }
 
-    // The outside of a wall at the share q of its length, at a right angle to the line that the
-    // tool follows there.
+    /// The outside of a wall at the share q of its length, at a right angle to the line that the
+    /// tool follows there.
     Vec3 outside(const Wall& w, double q) const {
         const Vec u = (w.b.low + w.b.high - w.a.low - w.a.high) * 0.5;
         const Vec l = mix(w.a.high - w.a.low, w.b.high - w.b.low, q);
@@ -320,7 +320,7 @@ private:
         return Vec3{0, 0, 1};
     }
 
-    // The axis along the line from low to high, moved by `far` along the normal n of that line.
+    /// The axis along the line from low to high, moved by `far` along the normal n of that line.
     Axis beside(
         Vec low,
         Vec high,
@@ -333,8 +333,8 @@ private:
         return {low + d, high + d};
     }
 
-    // The axis of a tool of this radius that touches the wall at the share q of its length. left:
-    // what stays of a twisted wall.
+    /// The axis of a tool of this radius that touches the wall at the share q of its length. left:
+    /// what stays of a twisted wall.
     Axis on_edge(
         const Wall& w,
         double q,
@@ -390,7 +390,7 @@ private:
         return axis;
     }
 
-    // Free space around the tool, with the tolerance taken off. Only the walls that can come near.
+    /// Free space around the tool, with the tolerance taken off. Only the walls that can come near.
     double room(const Axis& axis, const std::vector<const Wall*>& near) const {
         const View view(axis, T_);
         double d = 1e300;
@@ -459,9 +459,9 @@ private:
         return out;
     }
 
-    // Where the tool fits between 0 and 1. speed: no point of the axis moves faster. It goes ahead
-    // by the room it has; along a wall that it just touches by a step in which it cannot enter a
-    // corner by more than a quarter of the tolerance.
+    /// Where the tool fits between 0 and 1. speed: no point of the axis moves faster. It goes ahead
+    /// by the room it has; along a wall that it just touches by a step in which it cannot enter a
+    /// corner by more than a quarter of the tolerance.
     std::vector<Span> free_spans(
         const std::function<Axis(double)>& at, const std::vector<const Wall*>& near, double speed
     ) const {
@@ -574,7 +574,7 @@ private:
         join(k, made, cut);
     }
 
-    // The moves along an edge. Returns the shares of it that are cut.
+    /// The moves along an edge. Returns the shares of it that are cut.
     std::vector<Span> cut_edge(int k, int i, std::vector<Made>& made) {
         const Wall& w = rings_[k].walls[i];
         const bool forward = rings_[k].forward;
@@ -639,7 +639,7 @@ private:
         return spans;
     }
 
-    // The moves round the outer corner at the end of an edge, if it is one.
+    /// The moves round the outer corner at the end of an edge, if it is one.
     void round_corner(int k, int i, std::vector<Made>& made) {
         const std::vector<Wall>& walls = rings_[k].walls;
         const Wall& w = walls[i];
@@ -690,9 +690,9 @@ private:
                 open * angle * 180 / PI);
     }
 
-    // From the end of every move to the next one. Where the tool gets there without entering the
-    // part, an inner corner stays round; elsewhere the way is broken, and what is missing of the
-    // edges is said.
+    /// From the end of every move to the next one. Where the tool gets there without entering the
+    /// part, an inner corner stays round; elsewhere the way is broken, and what is missing of the
+    /// edges is said.
     void join(int k, std::vector<Made>& made, const std::vector<std::vector<Span>>& cut) {
         const size_t n = rings_[k].walls.size();
         const size_t count = made.size();
@@ -769,7 +769,7 @@ private:
         return std::max(length(p.low - q.low), length(p.high - q.high));
     }
 
-    // A straight move from p to q, when the tool stays out of the part on it.
+    /// A straight move from p to q, when the tool stays out of the part on it.
     bool link(
         int k,
         int wall,
@@ -894,7 +894,7 @@ private:
         }
     }
 
-    // The sections of the tool at two places touch on every height: nothing is left between them.
+    /// The sections of the tool at two places touch on every height: nothing is left between them.
     bool overlap(const Axis& a, const Axis& b) const {
         auto reach = [&](const Axis& x, Vec n) {
             const double s = dot(x.high - x.low, n) / T_;
@@ -912,8 +912,8 @@ private:
         return true;
     }
 
-    // The edges that are not cut between the end of one move and the start of the next one; without
-    // moves the whole ring.
+    /// The edges that are not cut between the end of one move and the start of the next one;
+    /// without moves the whole ring.
     void open_between(
         int k,
         const Made* a,
@@ -990,7 +990,7 @@ private:
         });
     }
 
-    // reason 0: to be found.
+    /// reason 0: to be found.
     void hold(
         int k,
         const Wall& w,
@@ -1063,7 +1063,7 @@ private:
             h.reason = TOOL_HOLD_LEAN;
     }
 
-    // The wall that a tool of this radius enters most when it cuts w at q, or null.
+    /// The wall that a tool of this radius enters most when it cuts w at q, or null.
     const Wall* entered(
         const Wall& w,
         double q,
@@ -1096,7 +1096,7 @@ private:
         return -1;
     }
 
-    // Only outer corners on the short way between two edges of a ring.
+    /// Only outer corners on the short way between two edges of a ring.
     bool round_outside(int k, const Wall* a, const Wall* b) const {
         const std::vector<Wall>& walls = rings_[k].walls;
         const int n = static_cast<int>(walls.size());
@@ -1181,8 +1181,8 @@ public:
           scale_(std::exp2(std::ceil(std::log2(1024 / tolerance)))) {
     }
 
-    // Between two poses the tool covers the hull of its sections with both faces at the start and
-    // at the end.
+    /// Between two poses the tool covers the hull of its sections with both faces at the start and
+    /// at the end.
     Paths64 cover(const ToolMove& move) const {
         Paths64 pieces;
         const size_t last = move.poses.size() - 1;
@@ -1205,7 +1205,7 @@ public:
         return pieces;
     }
 
-    // Neighbours first: small unions stay small.
+    /// Neighbours first: small unions stay small.
     static Paths64 unite(std::vector<Paths64> groups) {
         while (groups.size() > 1) {
             std::vector<Paths64> next;
@@ -1247,7 +1247,7 @@ public:
     }
 
 private:
-    // The ellipses in which the tool passes both faces, as polygons around them.
+    /// The ellipses in which the tool passes both faces, as polygons around them.
     void add_sections(const ToolPose& pose, std::vector<Vec>& points) const {
         auto at = [&](double z) {
             return Vec{pose.end[0], pose.end[1]} +

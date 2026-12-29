@@ -15,11 +15,11 @@ using namespace nest_physics;
 // workers.
 inline std::atomic<bool> g_cancel{false};
 
-// An exception that leaves a thread ends the whole program (std::terminate), and with it Rhino.
-// Every thread the solver starts therefore runs its work inside `guard`, which keeps the first
-// exception; the thread that started them calls `rethrow` after the join, so the error travels on
-// to the try block of the C interface (np_nest returns an error code) like one from the calling
-// thread itself.
+/// An exception that leaves a thread ends the whole program (std::terminate), and with it Rhino.
+/// Every thread the solver starts therefore runs its work inside `guard`, which keeps the first
+/// exception; the thread that started them calls `rethrow` after the join, so the error travels on
+/// to the try block of the C interface (np_nest returns an error code) like one from the calling
+/// thread itself.
 struct ThreadErrors {
     std::mutex m;
     std::exception_ptr first;

@@ -96,8 +96,8 @@ private:
         }
     }
 
-    // Until no place of the tool is more than a diameter and a tolerance away. Returns the most
-    // that was missing.
+    /// Until no place of the tool is more than a diameter and a tolerance away. Returns the most
+    /// that was missing.
     double grow(std::vector<Paths64>& rings, std::vector<char>& larger) const {
         Paths64 swept; // in slices, not simplified by more than an eighth of the tolerance
 
@@ -161,7 +161,7 @@ private:
         return out;
     }
 
-    // A ring of the plate; its points are found again as given.
+    /// A ring of the plate; its points are found again as given.
     Path64 positive(const Ring& r) {
         Path64 out = to_path(r);
 
@@ -211,7 +211,7 @@ private:
         return Paths64{};
     }
 
-    // Both faces and the walls between them.
+    /// Both faces and the walls between them.
     Paths64 from_above() {
         const Ring& low = in_.below[0];
         const Ring& high = in_.above[0];
@@ -321,8 +321,8 @@ private:
         return s;
     }
 
-    // What every ring has to give: from the nearest edge towards each place of the tool that is too
-    // far away.
+    /// What every ring has to give: from the nearest edge towards each place of the tool that is
+    /// too far away.
     std::vector<Paths64> pull(
         const std::vector<Paths64>& rings, const Paths64& swept, double& most
     ) const {
@@ -386,7 +386,7 @@ private:
         return all;
     }
 
-    // In a pocket the place that is furthest from every edge can lie inside.
+    /// In a pocket the place that is furthest from every edge can lie inside.
     std::vector<Sample> samples_inside(const std::vector<Paths64>& rings, const Path64& p) const {
         std::vector<Sample> all;
 
@@ -400,7 +400,7 @@ private:
         return all;
     }
 
-    // A stretch as one piece while its points lie on two lines.
+    /// A stretch as one piece while its points lie on two lines.
     void add_pieces(const std::vector<Sample>& all, std::vector<Paths64>& out) const {
         for (size_t i = 0; i < all.size();) {
             size_t end = i;
@@ -429,7 +429,7 @@ private:
         }
     }
 
-    // One place alone: the corners of a thin strip.
+    /// One place alone: the corners of a thin strip.
     Path64 strip(const Sample& s) const {
         const int64_t w = std::max<int64_t>(1, std::llround(tol_ * scale_ / 4));
         Path64 out;
@@ -442,7 +442,7 @@ private:
         return out;
     }
 
-    // Places inside a small region, on four levels down to its deepest one.
+    /// Places inside a small region, on four levels down to its deepest one.
     std::vector<Point2a> inside(const Path64& p) const {
         double yes = 0;
         double no = std::sqrt(std::fabs(Area(p)));
@@ -483,7 +483,7 @@ private:
         return a.ring == b.ring && apart(a.near, b.near) <= 3 * d_ / 8 + apart(a.far, b.far);
     }
 
-    // Where the nearest edge changes, up to half a tolerance from that place.
+    /// Where the nearest edge changes, up to half a tolerance from that place.
     void refine(
         const std::vector<Paths64>& rings, std::vector<Sample>& all, const Sample& next
     ) const {
@@ -496,7 +496,7 @@ private:
         }
     }
 
-    // The hull of the two ends has all that is needed between them, and little more.
+    /// The hull of the two ends has all that is needed between them, and little more.
     bool straight(const std::vector<Sample>& all, size_t from, size_t to) const {
         if (to - from > 64)
             return false;
@@ -535,8 +535,8 @@ private:
         return true;
     }
 
-    // Fewer points where the outline has grown, never less of it than before by more than an eighth
-    // of the tolerance. The points of the plate and those on its edges stay.
+    /// Fewer points where the outline has grown, never less of it than before by more than an
+    /// eighth of the tolerance. The points of the plate and those on its edges stay.
     Path64 plain(const Path64& p) const {
         struct Node {
             Point64 at;
@@ -604,8 +604,8 @@ private:
                f <= x * x + y * y + 2 * (std::fabs(x) + std::fabs(y));
     }
 
-    // Clipper may leave spikes and rings that touch themselves; a second look at its own result
-    // takes them away.
+    /// Clipper may leave spikes and rings that touch themselves; a second look at its own result
+    /// takes them away.
     static Paths64 clean(Paths64 all) {
         for (int k = 0; k < 4; k++) {
             Paths64 next = unite(all, {});

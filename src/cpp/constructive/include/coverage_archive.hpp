@@ -14,8 +14,8 @@ struct Coverage {
     double extent = 0;
 };
 
-// Bounded nondominated coverage archive. It is deliberately separate from the
-// public best-result order: fewer large/difficult parts can seed useful tails.
+/// Bounded nondominated coverage archive. It is deliberately separate from the public best-result
+/// order: fewer large/difficult parts can seed useful tails.
 template <class Payload>
 class CoverageArchive {
 public:

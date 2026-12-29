@@ -32,7 +32,7 @@ namespace {
 
 constexpr double TURN = 2.0 * 3.14159265358979323846;
 
-// The engines clear a stop when they start, so it is repeated until the solve has ended.
+/// The engines clear a stop when they start, so it is repeated until the solve has ended.
 class StopRepeater {
 public:
     explicit StopRepeater(std::function<void()> look)
@@ -61,7 +61,7 @@ private:
     std::thread thread_;
 };
 
-// Steps of a full turn; 0 = the solver decides.
+/// Steps of a full turn; 0 = the solver decides.
 int turns_of(const on_nest_options& o) {
     if (o.rotations >= 0)
         return o.rotations;
@@ -72,7 +72,7 @@ int turns_of(const on_nest_options& o) {
     return 4;
 }
 
-// The same for the finish and the exact fit, where 0 = any angle.
+/// The same for the finish and the exact fit, where 0 = any angle.
 int steps_of(const on_nest_options& o) {
     if (turns_of(o) > 0)
         return turns_of(o);
@@ -83,8 +83,8 @@ int steps_of(const on_nest_options& o) {
     return 8;
 }
 
-// For the search which parts share a sheet: with edge angles the steps are no limit, but nobody
-// types 1 or 2 without a reason (grain).
+/// For the search which parts share a sheet: with edge angles the steps are no limit, but nobody
+/// types 1 or 2 without a reason (grain).
 int search_turns(const on_nest_options& o) {
     if (o.edge_angles && turns_of(o) > 2)
         return 0;
@@ -92,8 +92,8 @@ int search_turns(const on_nest_options& o) {
     return turns_of(o);
 }
 
-// The most equal steps of a full turn that lead from every allowed angle to an allowed angle; 1 =
-// no turn does.
+/// The most equal steps of a full turn that lead from every allowed angle to an allowed angle; 1 =
+/// no turn does.
 bool allowed(const std::vector<double>& angles, double a) {
     return std::any_of(angles.begin(), angles.end(), [a](double b) {
         return std::fabs(std::remainder(a - b, TURN)) < 1e-9;
@@ -110,8 +110,8 @@ int equal_steps(const std::vector<double>& angles) {
     return 1;
 }
 
-// The finest of quarter turns, half turns and none, counted from 0 degrees, that are all allowed; 0
-// = not even 0 degrees is.
+/// The finest of quarter turns, half turns and none, counted from 0 degrees, that are all allowed;
+/// 0 = not even 0 degrees is.
 int quarter_steps(const std::vector<double>& angles) {
     if (!allowed(angles, 0.0))
         return 0;
@@ -142,7 +142,7 @@ RingView view(const std::vector<double>& xy) {
     return {static_cast<int>(xy.size() / 2), xy.data()};
 }
 
-// With the first point again at the end, at the height of the ring it was made from.
+/// With the first point again at the end, at the height of the ring it was made from.
 Ring closed(const std::vector<double>& xy, const Ring& from) {
     Ring ring;
 
@@ -155,7 +155,7 @@ Ring closed(const std::vector<double>& xy, const Ring& from) {
     return ring;
 }
 
-// Without closing points.
+/// Without closing points.
 void open_rings(Rings& shape) {
     for (Ring& r : shape.rings) {
         if (r.size() >= 2 && r.front().x == r.back().x && r.front().y == r.back().y)
@@ -245,7 +245,7 @@ int NestJob::add_drawn_part(GroupEntry part) {
     return static_cast<int>(drawn_parts.size()) - 1;
 }
 
-// Makes sheets and groups of the drawn ones.
+/// Makes sheets and groups of the drawn ones.
 class NestJob::DrawnWork {
     NestJob& job;
     const on_nest_options& o;
@@ -331,7 +331,7 @@ private:
             );
     }
 
-    // The sheets of a set without a number: as many copies as the largest of its batches needs.
+    /// The sheets of a set without a number: as many copies as the largest of its batches needs.
     void copy_sheets(int set) {
         std::vector<char> open;
 
@@ -704,8 +704,8 @@ double seconds_since(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }
 
-// The seconds the user gave, 0 = none. The searches after the solve take at most as long again;
-// without it they end by work.
+/// The seconds the user gave, 0 = none. The searches after the solve take at most as long again;
+/// without it they end by work.
 double given_seconds(const on_nest_options& o) {
     if (o.solver != ON_SOLVER_CONSTRUCTIVE)
         return std::max(0.0, o.time_limit);
@@ -766,7 +766,7 @@ void NestJob::solve_once(const on_nest_options& options) {
     ); // the search turns a part to any angle it may have
 }
 
-// All batches in one call: the engine has the exact fit and the attempts itself.
+/// All batches in one call: the engine has the exact fit and the attempts itself.
 void NestJob::solve_with_nfp(SolvePlan& plan) {
     const on_nest_options& o = plan.options;
     on_nfp_settings s = exact_fit_settings(
@@ -825,8 +825,8 @@ void NestJob::solve_with_nfp(SolvePlan& plan) {
         finish(o, search_turns(o));
 }
 
-// One batch with Collision or Constructive: the engine, the exact fit, the search for fewer sheets.
-// True when that search has made the layout.
+/// One batch with Collision or Constructive: the engine, the exact fit, the search for fewer
+/// sheets. True when that search has made the layout.
 bool NestJob::solve_batch(int b, SolvePlan& plan) {
     const on_nest_options& o = plan.options;
     const double given = plan.given;
@@ -903,8 +903,8 @@ bool NestJob::solve_batch(int b, SolvePlan& plan) {
     return regroup_batch(plan, run);
 }
 
-// The search for fewer sheets on the layout of the batch. The time it leaves goes back to
-// Constructive, which goes on from its layout.
+/// The search for fewer sheets on the layout of the batch. The time it leaves goes back to
+/// Constructive, which goes on from its layout.
 bool NestJob::regroup_batch(SolvePlan& plan, BatchRun& run) {
     const int b = run.batch;
     const double given = plan.given;
@@ -969,7 +969,7 @@ bool NestJob::regroup_batch(SolvePlan& plan, BatchRun& run) {
     return true;
 }
 
-// For live_drawn: the layout of the batch before stays, this one begins empty.
+/// For live_drawn: the layout of the batch before stays, this one begins empty.
 void NestJob::begin_batch(int b) {
     std::lock_guard<std::mutex> lock(live_mutex);
     live_before.insert(live_before.end(), live_parts.begin(), live_parts.end());
@@ -1071,8 +1071,8 @@ NestJob::Kept NestJob::kept_of(int batch) const {
     return k;
 }
 
-// How many attempts run at the same time. Each needs the memory of a solve, and the engine has
-// threads of its own.
+/// How many attempts run at the same time. Each needs the memory of a solve, and the engine has
+/// threads of its own.
 static size_t attempts_at_once() {
 #ifdef OPENNEST_WEB
     return 1;
@@ -1081,7 +1081,7 @@ static size_t attempts_at_once() {
 #endif
 }
 
-// One call of try_attempts: the best layout of every batch goes into job.kept.
+/// One call of try_attempts: the best layout of every batch goes into job.kept.
 class NestJob::AttemptRuns {
     using Clock = std::chrono::steady_clock;
 
@@ -1151,7 +1151,7 @@ private:
         return std::max(1e-3, seconds - spent.count()); // 0 would be no limit
     }
 
-    // The attempts that go on with the better order of the sheets wait until it is known.
+    /// The attempts that go on with the better order of the sheets wait until it is known.
     size_t end_of_round(size_t first, size_t at_once) const {
         bool open = plan[first].sheets == SheetOrder::largest_first;
         size_t end = first + 1;
@@ -1165,7 +1165,7 @@ private:
         return end;
     }
 
-    // The first attempt runs in the job itself, the others in copies beside it.
+    /// The first attempt runs in the job itself, the others in copies beside it.
     void prepare(size_t first, size_t end) {
         std::lock_guard<std::mutex> lock(job.live_mutex);
         job.attempt = plan[first];
@@ -1282,7 +1282,7 @@ void NestJob::try_attempts(
         .run();
 }
 
-// own: the engine's parameters when the caller set them, or null.
+/// own: the engine's parameters when the caller set them, or null.
 static NpParams collision_params(const on_nest_options& o, const NpParams* own, int sheets) {
     NpParams p{};
 
@@ -1321,7 +1321,7 @@ static NpParams collision_params(const on_nest_options& o, const NpParams* own, 
     return p;
 }
 
-// What Collision writes: a move, an angle and a sheet per part.
+/// What Collision writes: a move, an angle and a sheet per part.
 struct CollisionLayout {
     std::vector<double> x;
     std::vector<double> y;
@@ -1340,7 +1340,7 @@ struct CollisionLayout {
     }
 };
 
-// Tolerances meant for millimetres: a model in metres or inches is seen larger. Returns how much.
+/// Tolerances meant for millimetres: a model in metres or inches is seen larger. Returns how much.
 static double enlarge_flat(FlatBatch& flat) {
     const double enlarged = nfp_enlargement(flat.sheet_xy);
 
@@ -1455,7 +1455,7 @@ void NestJob::run_collision(int batch, const on_nest_options& o) {
     );
 }
 
-// Of the run of Collision that just ended with this code.
+/// Of the run of Collision that just ended with this code.
 void NestJob::read_quality(const Engines& engine, int code) {
     if (engine.np_progress) {
         std::lock_guard<std::mutex> lock(live_mutex);

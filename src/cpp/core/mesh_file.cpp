@@ -11,7 +11,7 @@
 namespace on_core {
 namespace {
 
-// Words of a text. Numbers have a point, whatever the language of the computer is.
+/// Words of a text. Numbers have a point, whatever the language of the computer is.
 std::istringstream words_of(const std::string& text) {
     std::istringstream words(text);
     words.imbue(std::locale::classic());
@@ -82,7 +82,7 @@ private:
         return text_.rfind("o ", 0) == 0 || text_.find("\no ") != std::string::npos;
     }
 
-    // A line that ends with a backslash goes on in the next one.
+    /// A line that ends with a backslash goes on in the next one.
     bool next_line(std::istringstream& lines, std::string& line) {
         line.clear();
 
@@ -124,7 +124,7 @@ private:
         return p;
     }
 
-    // "7", "7/1" or "7/1/3"; a number below 0 counts back from the last point.
+    /// "7", "7/1" or "7/1/3"; a number below 0 counts back from the last point.
     std::vector<int> corners(std::istringstream& words, size_t at_least) const {
         std::vector<int> out;
         const long long count = static_cast<long long>(file_.points.size());

@@ -31,9 +31,9 @@ struct ShapeModifyConfig {
 // the part is rejected.
 inline constexpr f32 MIN_EDGE_LENGTH_RATIO = 1e-6f;
 
-// Drops every vertex closer than MIN_EDGE_LENGTH_RATIO x diameter to the previous KEPT vertex,
-// closing edge included (comparing with the kept vertex thins a dense run of short edges instead of
-// removing all of it).
+/// Drops every vertex closer than MIN_EDGE_LENGTH_RATIO x diameter to the previous KEPT vertex,
+/// closing edge included (comparing with the kept vertex thins a dense run of short edges instead
+/// of removing all of it).
 inline std::vector<Point> remove_short_edges(std::vector<Point> pts) {
     if (pts.size() < 4)
         return pts;
@@ -60,7 +60,7 @@ inline bool g_simpl_bbox = false;
 
 namespace shapemod_detail {
 
-// Corner: left-hand side of points 0-1-2 (indices into the vertex array).
+/// Corner: left-hand side of points 0-1-2 (indices into the vertex array).
 struct Corner {
     int a;
     int b;
@@ -113,7 +113,7 @@ struct Candidate {
     Corner c2; // ConvexConvex: the corner
 };
 
-// intersection of l1 and l2 extended "in front" (t<0 && u<0 branch), else nullopt.
+/// Intersection of l1 and l2 extended "in front" (t<0 && u<0 branch), else nullopt.
 inline std::optional<Point> intersection_in_front(const Edge& l1, const Edge& l2) {
     f32 x1 = l1.start.x;
     f32 y1 = l1.start.y;
@@ -265,7 +265,7 @@ inline std::vector<Point> execute_candidate(
     return points;
 }
 
-// All steps that take one corner away and only add area (inflate) or only remove it (deflate).
+/// All steps that take one corner away and only add area (inflate) or only remove it (deflate).
 inline std::vector<Candidate> simplify_candidates(
     const std::vector<Point>& points, ShapeModifyMode mode
 ) {
@@ -317,7 +317,7 @@ inline bool stays_in_box(const std::vector<Point>& points, const Candidate& c, c
            rv->y <= box.y_max;
 }
 
-// jagua-rs 2.0.0 (#137): a step may not leave an edge short enough to collapse under f32 rounding.
+/// jagua-rs 2.0.0 (#137): a step may not leave an edge short enough to collapse under f32 rounding.
 inline bool keeps_long_edges(const std::vector<Point>& points, const Candidate& c, f32 min_sq) {
     if (!g_geom_fixes)
         return true;
@@ -341,9 +341,9 @@ inline bool hits_outline(const Polygon& shape, const Edge& edge) {
     return false;
 }
 
-// Area of the region cut off by the closing edge j -> i. jagua-rs 2.0.0 (#138): it includes vertex
-// j (without it the sign can flip and the shape is replaced by its own concavity) and is positive
-// when deflating.
+/// Area of the region cut off by the closing edge j -> i. jagua-rs 2.0.0 (#138): it includes vertex
+/// j (without it the sign can flip and the shape is replaced by its own concavity) and is positive
+/// when deflating.
 inline f32 area_cut_off(const Polygon& shape, int i, int j) {
     const std::vector<Point>& v = shape.vertices;
     int last = 0;
@@ -363,8 +363,8 @@ inline f32 area_cut_off(const Polygon& shape, int i, int j) {
     return Polygon::calculate_area(sub);
 }
 
-// May the edge between the corners i and j close the concavity between them? cutoff: its greatest
-// length, as a share of the diameter, and the greatest area, as a share of the shape's.
+/// May the edge between the corners i and j close the concavity between them? cutoff: its greatest
+/// length, as a share of the diameter, and the greatest area, as a share of the shape's.
 inline bool closes_concavity(
     const Polygon& shape,
     ShapeModifyMode mode,
@@ -402,7 +402,7 @@ inline bool closes_concavity(
     return !(std::fabs(area) > cutoff.second * shape.area);
 }
 
-// The points without those between i and j, counted around the end.
+/// The points without those between i and j, counted around the end.
 inline std::vector<Point> without_between(std::vector<Point> points, int i, int j) {
     const int n = (int)points.size();
     const int start = i + 1;

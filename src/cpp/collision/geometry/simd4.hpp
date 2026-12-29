@@ -47,7 +47,7 @@ struct Mask4 {
         return _mm_movemask_ps(v) == 15;
     }
 
-    // lane l -> bit l
+    /// Lane l -> bit l.
     int bits() const {
         return _mm_movemask_ps(v);
     }

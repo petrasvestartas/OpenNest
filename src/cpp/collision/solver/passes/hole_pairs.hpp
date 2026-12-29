@@ -12,7 +12,7 @@ struct HolePair {
     f32 hole_w;         // width of the hole, for NP_TEST_POKE
 };
 
-// The parts without a host that are smaller than the hole, the largest first.
+/// The parts without a host that are smaller than the hole, the largest first.
 inline std::vector<int> candidates_for_hole(
     const std::vector<std::pair<Part, usize>>& parts,
     int host,
@@ -35,8 +35,8 @@ inline std::vector<int> candidates_for_hole(
     return found;
 }
 
-// Fills the holes of all parts before the nest. `rides[i]`: part i has a host and is not for the
-// search.
+/// Fills the holes of all parts before the nest. `rides[i]`: part i has a host and is not for the
+/// search.
 inline std::vector<HolePair> precompute_hole_pairs(
     const std::vector<std::pair<Part, usize>>& parts,
     const std::vector<std::vector<Polygon>>& part_holes, std::vector<char>& rides
@@ -81,7 +81,7 @@ inline std::vector<HolePair> precompute_hole_pairs(
     return pairs;
 }
 
-// The hole of another part on the same sheet in which part `small` lies wholly, or none.
+/// The hole of another part on the same sheet in which part `small` lies wholly, or none.
 inline std::optional<HolePair> host_in_layout(
     const std::vector<std::pair<Part, usize>>& parts,
     const std::vector<std::vector<Polygon>>& part_holes,
@@ -114,9 +114,9 @@ inline std::optional<HolePair> host_in_layout(
     return std::nullopt;
 }
 
-// Takes the pairs from a layout (np_nest_multi) in place of searching them. The search sees parts
-// as solid: without this every part in a hole would start in collision with its host. A part whose
-// host rides itself is searched. `sheet[i]` < 0: part i has no place yet.
+/// Takes the pairs from a layout (np_nest_multi) in place of searching them. The search sees parts
+/// as solid: without this every part in a hole would start in collision with its host. A part whose
+/// host rides itself is searched. `sheet[i]` < 0: part i has no place yet.
 inline std::vector<HolePair> seeded_hole_pairs(
     const std::vector<std::pair<Part, usize>>& parts,
     const std::vector<std::vector<Polygon>>& part_holes,

@@ -11,7 +11,7 @@
 
 namespace nest_physics {
 
-// Puts the riders into the holes of their hosts. One whose host has no sheet has none either.
+/// Puts the riders into the holes of their hosts. One whose host has no sheet has none either.
 inline void seat_riders(
     Sheets& layout, const std::vector<HolePair>& riders, const PreparedParts& prepared
 ) {
@@ -41,8 +41,8 @@ inline void seat_riders(
     }
 }
 
-// Every pass moves or adds a part only to a place that is checked, so none can make a layout
-// invalid.
+/// Every pass moves or adds a part only to a place that is checked, so none can make a layout
+/// invalid.
 inline void run_passes(
     Sheets& layout,
     const NestInput& in,
@@ -90,7 +90,7 @@ inline int count_mandatory(const NestInput& in) {
     return count;
 }
 
-// For np_last_quality: measured on the layout the caller gets, after all passes.
+/// For np_last_quality: measured on the layout the caller gets, after all passes.
 inline void publish_quality(
     const Sheets& layout,
     const NestInput& in,
@@ -116,8 +116,8 @@ inline void publish_quality(
     );
 }
 
-// For np_last_prio: the mandatory parts of the input without a sheet, whatever the reason, and the
-// areas.
+/// For np_last_prio: the mandatory parts of the input without a sheet, whatever the reason, and the
+/// areas.
 inline void publish_priority(
     const Sheets& layout,
     const NestInput& in,
@@ -156,14 +156,14 @@ inline void publish_priority(
                   << ", strip runs " << g_prio_runs.load(std::memory_order_relaxed) << "\n";
 }
 
-// One rigid move for the outline as given: to its centre, then to its place.
+/// One rigid move for the outline as given: to its centre, then to its place.
 inline RigidTransform pose_as_given(const RigidTransform& placed, Point centre) {
     return AffineTransform::from_translation(-centre.x, -centre.y)
         .transform(placed.compose())
         .decompose();
 }
 
-// No part placed.
+/// No part placed.
 inline void clear_poses(int part_count, const NestOutput& out) {
     for (int i = 0; i < part_count; ++i) {
         if (out.tx)

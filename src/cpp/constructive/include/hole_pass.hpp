@@ -16,7 +16,7 @@ public:
     HolePass(const Job& job, const Stop& stop) : job_(job), stop_(stop) {
     }
 
-    // With an order of parts a part stays on its sheet and nothing is added.
+    /// With an order of parts a part stays on its sheet and nothing is added.
     void run(State& state) {
         const int sheets = sheets_of(state.placed);
         move_into_holes(state.placed, sheets);
@@ -60,7 +60,7 @@ private:
         }
     }
 
-    // The holes on its own sheet first, then those of the others in order.
+    /// The holes on its own sheet first, then those of the others in order.
     bool move_into_hole(Placement& part, const std::vector<Placement>& others, int sheets) const {
         const int own = part.sheet;
 
@@ -106,7 +106,7 @@ private:
         return false;
     }
 
-    // Puts `part` on `sheet` in the first of its orientations that has a position.
+    /// Puts `part` on `sheet` in the first of its orientations that has a position.
     bool place(
         Placement& part,
         const std::vector<Placement>& others,
@@ -142,7 +142,7 @@ private:
         return false;
     }
 
-    // Part and copy, the largest first.
+    /// Part and copy, the largest first.
     std::vector<std::pair<int, int>> left_out(const std::vector<Placement>& placed) const {
         std::vector<std::vector<bool>> has_place;
 
@@ -166,7 +166,7 @@ private:
         return waiting;
     }
 
-    // The sheets after one that lost all its parts move up.
+    /// The sheets after one that lost all its parts move up.
     static void close_empty_sheets(std::vector<Placement>& placed) {
         std::vector<int> number(static_cast<std::size_t>(sheets_of(placed)), -1);
 

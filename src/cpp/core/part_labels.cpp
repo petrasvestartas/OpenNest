@@ -47,7 +47,7 @@ struct Bounds {
     }
 };
 
-// room: largest text height here, negative outside the material
+/// room: largest text height here, negative outside the material.
 struct Spot {
     double x = 0;
     double y = 0;
@@ -93,7 +93,7 @@ std::vector<Segment> segments(
     return out;
 }
 
-// Smallest max(|x|, |y|) on a segment, seen from the point (px, py).
+/// Smallest max(|x|, |y|) on a segment, seen from the point (px, py).
 double box_distance(const Segment& s, double px, double py) {
     const double ax = s.ax - px;
     const double ay = s.ay - py;
@@ -117,14 +117,14 @@ double box_distance(const Segment& s, double px, double py) {
     return best;
 }
 
-// Looks at squares, the most promising first, for the point with the most room.
+/// Looks at squares, the most promising first, for the point with the most room.
 class Search {
 public:
     explicit Search(std::function<double(double, double)> room) : room_(std::move(room)) {
         best.room = -std::numeric_limits<double>::infinity();
     }
 
-    // A place nearer to the middle, looked at first, stays unless another one is clearly better.
+    /// A place nearer to the middle, looked at first, stays unless another one is clearly better.
     void look(double x, double y, double half) {
         const double room = room_(x, y);
 
@@ -141,7 +141,7 @@ public:
             );
     }
 
-    // Stops where no square can hold more than `enough`.
+    /// Stops where no square can hold more than `enough`.
     void refine(double enough) {
         while (!cells_.empty()) {
             const Cell cell = cells_.top();
@@ -186,9 +186,9 @@ private:
     int number_ = 0;
 };
 
-// The largest text in one direction. The plane is turned to that direction and stretched so that
-// the text box is a square; then this is the search for the point furthest from all edges, measured
-// with squares instead of circles.
+/// The largest text in one direction. The plane is turned to that direction and stretched so that
+/// the text box is a square; then this is the search for the point furthest from all edges,
+/// measured with squares instead of circles.
 class Direction {
 public:
     Direction(const std::vector<Segment>& part, TextBox text, double angle)
@@ -220,8 +220,8 @@ public:
         }
     }
 
-    // enough: a direction in which less than this fits is of no interest, so the search may stop
-    // early.
+    /// enough: a direction in which less than this fits is of no interest, so the search may stop
+    /// early.
     Spot find(double enough) const {
         Search search([this](double x, double y) {
             return room_at(x, y);
@@ -360,8 +360,8 @@ private:
     Bounds box_;
 };
 
-// Text reads from the left or, on upright parts, from the right side: angles above -90 up to 90
-// degrees.
+/// Text reads from the left or, on upright parts, from the right side: angles above -90 up to 90
+/// degrees.
 double readable(double angle) {
     angle = std::remainder(angle, kPi);
 
@@ -371,7 +371,7 @@ double readable(double angle) {
     return angle;
 }
 
-// The eight directions with the most edge length; sides: those with more than a tenth of all.
+/// The eight directions with the most edge length; sides: those with more than a tenth of all.
 std::vector<double> edge_directions(const std::vector<Segment>& part, std::vector<double>& sides) {
     constexpr int kBins = 180;
     std::vector<double> length(kBins);
@@ -411,8 +411,8 @@ std::vector<double> edge_directions(const std::vector<Segment>& part, std::vecto
     return out;
 }
 
-// Directions to try: along the longest edges and every 15 degrees, the least tilted first. 0 is not
-// in the list.
+/// Directions to try: along the longest edges and every 15 degrees, the least tilted first. 0 is
+/// not in the list.
 std::vector<double> directions(const std::vector<Segment>& part) {
     std::vector<double> sides;
     std::vector<double> out = edge_directions(part, sides);
@@ -623,7 +623,7 @@ Label move_label(
 
 namespace {
 
-// The places around a part that no other part and no label takes.
+/// The places around a part that no other part and no label takes.
 class Around {
 public:
     Around(
@@ -654,7 +654,7 @@ public:
         }
     }
 
-    // Right side first, then further out. False when there is no place.
+    /// Right side first, then further out. False when there is no place.
     bool find(size_t own, double& x, double& y) {
         const Bounds& at = boxes_[own];
 
@@ -697,7 +697,7 @@ private:
         return b.x0 < x + hw_ && b.x1 > x - hw_ && b.y0 < y + hh_ && b.y1 > y - hh_;
     }
 
-    // Whether a part lies on the text at x, y.
+    /// Whether a part lies on the text at x, y.
     bool covers(size_t part, double x, double y) {
         if (lines_[part].empty())
             lines_[part] = segments(

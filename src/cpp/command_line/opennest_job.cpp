@@ -122,7 +122,7 @@ BBox bbox_of(const Ring& r) {
     return b;
 }
 
-// False for a ring that encloses (almost) nothing relative to its own extent.
+/// False for a ring that encloses (almost) nothing relative to its own extent.
 bool ring_has_area(const Ring& r) {
     if (r.size() < 6)
         return false;
@@ -139,8 +139,8 @@ struct PartSpec {
     int rotations = 0;
     Ring outer;
     std::vector<Ring> holes;
-    double shift_x =
-        0.0; // input bbox min: the rings above are relative to it (see prepare_geometry)
+    /// Input bbox min: the rings above are relative to it (see prepare_geometry).
+    double shift_x = 0.0;
     double shift_y = 0.0;
 };
 
@@ -264,7 +264,7 @@ void check_keys(
     }
 }
 
-// Defaults = the call of the Grasshopper component (tools/bench3dm/configs.json "gh_np").
+/// Defaults = the call of the Grasshopper component (tools/bench3dm/configs.json "gh_np").
 NpParams default_params(int total_sheets) {
     NpParams p{};
     p.num_rotations = 3600;
@@ -280,7 +280,7 @@ NpParams default_params(int total_sheets) {
     return p;
 }
 
-// A length or a time of `object`, when it is given.
+/// A length or a time of `object`, when it is given.
 void read_positive(
     const Value& object,
     const std::string& where,
@@ -435,7 +435,7 @@ NpParams read_params(const Value* given, int total_sheets) {
     return p;
 }
 
-// The id as it was given, or the number of the part or sheet.
+/// The id as it was given, or the number of the part or sheet.
 Value read_id(const Value& object, size_t number) {
     if (const Value* id = object.find("id"))
         return *id;
@@ -519,7 +519,7 @@ SheetSpec read_sheet(const Value& object, size_t number) {
     return sheet;
 }
 
-// "parts" or "sheets": at least one.
+/// "parts" or "sheets": at least one.
 const std::vector<Value>& read_list(const Value& root, const std::string& key) {
     const std::string where = "job." + key;
     const Value* list = root.find(key.c_str());
@@ -535,7 +535,7 @@ const std::vector<Value>& read_list(const Value& root, const std::string& key) {
     return out;
 }
 
-// The limit in seconds, 0 = none.
+/// The limit in seconds, 0 = none.
 double read_wall_seconds(const Value* limits) {
     if (!limits || limits->is_null())
         return 0;
@@ -606,20 +606,21 @@ Job read_job(const Value& root) {
 }
 
 // ---- the outlines for the solver
-//
-// 1. Every part and sheet is moved to its own corner. The solver works in float32: 50 m from the
-//    origin that is a grid of 4 um. The move goes back into the result: R*(p - m) + t = R*p + (t -
-//    R*m).
-// 2. The solver knows no distances. Parts grow by spacing / 2 and their holes shrink by it; sheets
-//    shrink by
-//    margin - spacing / 2 and their holes grow by it. Every offset goes a little further to the
-//    safe side, by `tol` for the chords of arcs and `eps` for step 3.
-// 3. The solver rejects outlines that touch themselves in float32, and drops such a keep-out
-//    without a word. So every outline is simplified (at most `eps` off) and tested as the solver
-//    does it. When it still touches, `eps` is doubled, up to half the offset; then the job is
-//    refused with the name of the outline.
-//
-// The solver takes a sheet as its box, so any other shape is that box with keep-outs.
+
+///
+/// 1. Every part and sheet is moved to its own corner. The solver works in float32: 50 m from the
+///    origin that is a grid of 4 um. The move goes back into the result: R*(p - m) + t = R*p + (t -
+///    R*m).
+/// 2. The solver knows no distances. Parts grow by spacing / 2 and their holes shrink by it; sheets
+///    shrink by
+///    margin - spacing / 2 and their holes grow by it. Every offset goes a little further to the
+///    safe side, by `tol` for the chords of arcs and `eps` for step 3.
+/// 3. The solver rejects outlines that touch themselves in float32, and drops such a keep-out
+///    without a word. So every outline is simplified (at most `eps` off) and tested as the solver
+///    does it. When it still touches, `eps` is doubled, up to half the offset; then the job is
+///    refused with the name of the outline.
+///
+/// The solver takes a sheet as its box, so any other shape is that box with keep-outs.
 void shift_ring(Ring& r, double dx, double dy) {
     for (size_t k = 0; k + 1 < r.size(); k += 2) {
         r[k] += dx;
@@ -627,8 +628,8 @@ void shift_ring(Ring& r, double dx, double dy) {
     }
 }
 
-// The float32 bbox minimum the solver subtracts from a ring's float32 coordinates (build_part / the
-// sheet reader use min_f over the float values, not a double minimum cast afterwards).
+/// The float32 bbox minimum the solver subtracts from a ring's float32 coordinates (build_part /
+/// the sheet reader use min_f over the float values, not a double minimum cast afterwards).
 std::pair<float, float> f32_frame(const Ring& r) {
     float fx = std::numeric_limits<float>::max();
     float fy = fx;
@@ -647,7 +648,7 @@ std::pair<float, float> f32_frame(const Ring& r) {
     return {fx, fy};
 }
 
-// The solver's edge test, float32 arithmetic included (geometry/primitives.hpp edge_intersection).
+/// The solver's edge test, float32 arithmetic included (geometry/primitives.hpp edge_intersection).
 bool f32_edges_touch(
     float x1,
     float y1,
@@ -691,9 +692,10 @@ bool f32_edges_touch(
     return t >= 0.0f && t <= 1.0f && u >= 0.0f && u <= 1.0f;
 }
 
-// True when the solver would reject the ring: cast to float32 as it reads, subtract the float frame
-// origin (fx, fy), drop consecutive duplicates (clean_ring), then test every pair of non-adjacent
-// edges with the solver's edge test. A swept pair loop keeps this near-linear for long outlines.
+/// True when the solver would reject the ring: cast to float32 as it reads, subtract the float
+/// frame origin (fx, fy), drop consecutive duplicates (clean_ring), then test every pair of
+/// non-adjacent edges with the solver's edge test. A swept pair loop keeps this near-linear for
+/// long outlines.
 bool solver_rejects(const Ring& r, float fx, float fy) {
     std::vector<float> x;
     std::vector<float> y;
@@ -788,10 +790,10 @@ Ring to_ring(const Clipper2Lib::Path64& q, double scale) {
     return c;
 }
 
-// Integer grid for Clipper: 1e12 steps across the largest coordinate, so the grid follows the size
-// of the job (a 6 m sheet in metres gets a 1e-11 m grid, in millimetres a 1e-8 mm grid) and stays
-// far inside int64. A fixed grid of 1e-4 units is 0.1 mm in a job drawn in metres and rounds a
-// clearance of 0.1 mm away.
+/// Integer grid for Clipper: 1e12 steps across the largest coordinate, so the grid follows the size
+/// of the job (a 6 m sheet in metres gets a 1e-11 m grid, in millimetres a 1e-8 mm grid) and stays
+/// far inside int64. A fixed grid of 1e-4 units is 0.1 mm in a job drawn in metres and rounds a
+/// clearance of 0.1 mm away.
 double grid_scale(double ext) {
     double scale = 1e12;
 
@@ -810,9 +812,10 @@ double ring_extent(const Ring& r) {
     return ext;
 }
 
-// Offset a closed ring by `delta` with round joins and simplify the pieces with RDP(eps). The extra
-// `tol + eps` goes to the safe side: outward for an obstacle, inward for a free region. Returns
-// every resulting piece, largest area first (an offset can split a region, or make it vanish).
+/// Offset a closed ring by `delta` with round joins and simplify the pieces with RDP(eps). The
+/// extra `tol + eps` goes to the safe side: outward for an obstacle, inward for a free region.
+/// Returns every resulting piece, largest area first (an offset can split a region, or make it
+/// vanish).
 std::vector<Ring> offset_ring(
     const Ring& r,
     double delta,
@@ -859,9 +862,9 @@ std::vector<Ring> offset_ring(
     return out;
 }
 
-// The outline of a part or of a cut-out that keeps `delta` around it, or of a part's hole that
-// keeps -delta inside (delta < 0), from the shared core: no corner is closer than that and none
-// more than `eps` further. `round_off` covers the solver's float32 numbers.
+/// The outline of a part or of a cut-out that keeps `delta` around it, or of a part's hole that
+/// keeps -delta inside (delta < 0), from the shared core: no corner is closer than that and none
+/// more than `eps` further. `round_off` covers the solver's float32 numbers.
 Ring clearance_outline(
     const Ring& r,
     double delta,
@@ -876,8 +879,8 @@ Ring clearance_outline(
     );
 }
 
-// eps schedule shared by every ring: starts at the sagitta / float floor, doubles on each retry,
-// and never exceeds half the offset distance (or 64 floors when there is no offset).
+/// Eps schedule shared by every ring: starts at the sagitta / float floor, doubles on each retry,
+/// and never exceeds half the offset distance (or 64 floors when there is no offset).
 struct EpsPlan {
     double tol;
     double eps;
@@ -901,8 +904,8 @@ struct EpsPlan {
 
 static bool g_verbose_geometry = std::getenv("OPENNEST_JOB_GEOMETRY_LOG") != nullptr;
 
-// Offset `r` and make every piece solver-safe. `frame` is the ring whose float32 bbox minimum the
-// solver subtracts (nullptr: each piece's own). Returns "" and the pieces, or the problem.
+/// Offset `r` and make every piece solver-safe. `frame` is the ring whose float32 bbox minimum the
+/// solver subtracts (nullptr: each piece's own). Returns "" and the pieces, or the problem.
 std::string make_safe(
     const Ring& r,
     double delta,
@@ -964,8 +967,8 @@ std::string make_safe(
     }
 }
 
-// Keep-outs of a sheet = bounding rectangle minus the usable pieces. An island of usable sheet
-// enclosed by a cut-out cannot be expressed (a hole inside a keep-out), so it is an error.
+/// Keep-outs of a sheet = bounding rectangle minus the usable pieces. An island of usable sheet
+/// enclosed by a cut-out cannot be expressed (a hole inside a keep-out), so it is an error.
 std::string sheet_keepouts(
     const std::vector<Ring>& usable,
     const Ring& rect,
@@ -1005,7 +1008,7 @@ std::string sheet_keepouts(
     return "";
 }
 
-// Moves the outline and the holes to the origin.
+/// Moves the outline and the holes to the origin.
 template <class Shape>
 void shift_to_origin(Shape& shape) {
     const BBox b = bbox_of(shape.outer);
@@ -1017,7 +1020,7 @@ void shift_to_origin(Shape& shape) {
         shift_ring(h, -b.x0, -b.y0);
 }
 
-// Grows the part by half the spacing. Returns "" or a problem.
+/// Grows the part by half the spacing. Returns "" or a problem.
 std::string prepare_part(PartSpec& p, double half, const std::string& what) {
     if (!ring_has_area(p.outer))
         return what + ".outer has no area";
@@ -1087,9 +1090,9 @@ BBox bbox_of(const std::vector<Ring>& rings) {
 
 const char* const SMALL = ": no usable area is left after the margin";
 
-// The outline shrunk by the margin, as its rectangle and the keep-outs in it. The solver never
-// tests the outline itself, only the keep-outs, so these decide how much it is simplified. Returns
-// "" or a problem; `not_used` is set when nothing is left.
+/// The outline shrunk by the margin, as its rectangle and the keep-outs in it. The solver never
+/// tests the outline itself, only the keep-outs, so these decide how much it is simplified. Returns
+/// "" or a problem; `not_used` is set when nothing is left.
 std::string usable_area(
     SheetSpec& s,
     const Ring& outline,
@@ -1148,7 +1151,8 @@ std::string usable_area(
     }
 }
 
-// Shrinks the sheet and grows its holes by sheet_d; below 0 the other way. Returns "" or a problem.
+/// Shrinks the sheet and grows its holes by sheet_d; below 0 the other way. Returns "" or a
+/// problem.
 std::string prepare_sheet(SheetSpec& s, double sheet_d, const std::string& what) {
     if (!ring_has_area(s.outer))
         return what + ".outer has no area";
@@ -1212,7 +1216,8 @@ std::string prepare_sheet(SheetSpec& s, double sheet_d, const std::string& what)
     return "";
 }
 
-// Returns "" or a human-readable problem. Always runs (step 1 and 3 apply even without clearances).
+/// Returns "" or a human-readable problem. Always runs (step 1 and 3 apply even without
+/// clearances).
 std::string prepare_geometry(Job& job) {
     const double half = 0.5 * job.spacing;
 
@@ -1252,7 +1257,7 @@ std::string prepare_geometry(Job& job) {
 // sheet-major)
 // -------------------------------------------------------------------------------------------------
 struct Flat {
-    // given: number among all copies of the job
+    /// given: number among all copies of the job.
     struct Copy {
         size_t spec;
         int copy;
@@ -1375,7 +1380,7 @@ std::string read_all(const std::string& path) {
     return s;
 }
 
-// Write via a temp file + rename so a reader never sees a half-written result.
+/// Write via a temp file + rename so a reader never sees a half-written result.
 void write_atomic(const std::string& path, const std::string& text) {
     if (path == "-") {
         std::cout << text << std::flush;
@@ -1519,9 +1524,9 @@ Options parse_args(int argc, char** argv) {
     return o;
 }
 
-// Fold the local frames back: the solver placed the part ring relative to its bbox minimum m on a
-// sheet ring relative to its bbox minimum, so placed = R*(p - m) + t_solver + sheet_min +
-// sheet_shift.
+/// Fold the local frames back: the solver placed the part ring relative to its bbox minimum m on a
+/// sheet ring relative to its bbox minimum, so placed = R*(p - m) + t_solver + sheet_min +
+/// sheet_shift.
 void fold_back(
     const Job& job,
     const Flat& f,
@@ -1575,7 +1580,7 @@ std::string layout_json(
     return o + "]";
 }
 
-// The arrays of np_nest: per copy its place, its angle and its sheet.
+/// The arrays of np_nest: per copy its place, its angle and its sheet.
 struct Poses {
     std::vector<double>& tx;
     std::vector<double>& ty;
@@ -1583,11 +1588,11 @@ struct Poses {
     std::vector<int>& sid;
 };
 
-// Parts that fill their sheet exactly, as in the plug-ins: when copies are left out or more sheets
-// are used than the area needs, OpenNest2 nests the job (on_nest_exact_fit), and its layout is
-// taken when it places more copies or needs fewer sheets. It gets the outlines of `drawn`, the job
-// before prepare_geometry, whose padding would leave no exact fit. Not with margin < spacing / 2:
-// the sheet would have to grow.
+/// Parts that fill their sheet exactly, as in the plug-ins: when copies are left out or more sheets
+/// are used than the area needs, OpenNest2 nests the job (on_nest_exact_fit), and its layout is
+/// taken when it places more copies or needs fewer sheets. It gets the outlines of `drawn`, the job
+/// before prepare_geometry, whose padding would leave no exact fit. Not with margin < spacing / 2:
+/// the sheet would have to grow.
 class ExactFit {
 public:
     ExactFit(const Job& drawn, const Job& job, const Flat& flat)
@@ -1598,8 +1603,8 @@ public:
           nest_(on_nest_create(), on_nest_destroy) {
     }
 
-    // seconds: at most so long; stop_now is asked every 20 ms. Returns 1 taken (the poses are new),
-    // 0 not, below 0 an error.
+    /// seconds: at most so long; stop_now is asked every 20 ms. Returns 1 taken (the poses are
+    /// new), 0 not, below 0 an error.
     int run(const Poses& poses, double seconds, const std::function<bool()>& stop_now) {
         if (!nest_)
             return -1;
@@ -1632,7 +1637,7 @@ public:
     }
 
 private:
-    // A ring of the drawn job in the frame of the prepared one, moved by -shift.
+    /// A ring of the drawn job in the frame of the prepared one, moved by -shift.
     static Ring moved(const Ring& ring, double shift_x, double shift_y) {
         Ring out(ring);
 
@@ -1644,7 +1649,7 @@ private:
         return out;
     }
 
-    // Empty = nothing is left of the ring.
+    /// Empty = nothing is left of the ring.
     template <class Function>
     static Ring offset(
         Function function,
@@ -1691,7 +1696,7 @@ private:
         sizes_.push_back(int(points));
     }
 
-    // 1 = added, 0 = the margin leaves nothing of it, below 0 an error.
+    /// 1 = added, 0 = the margin leaves nothing of it, below 0 an error.
     int add_sheet(size_t spec) {
         const SheetSpec& sheet = drawn_.sheets[spec];
         const SheetSpec& own = job_.sheets[spec];
@@ -1785,8 +1790,8 @@ private:
         return out;
     }
 
-    // The layout to beat. The nest keeps every part in a frame of its own, moved but not turned;
-    // the poses are for the frame of `outers_`.
+    /// The layout to beat. The nest keeps every part in a frame of its own, moved but not turned;
+    /// the poses are for the frame of `outers_`.
     bool give_layout(const Poses& poses) {
         const size_t n = flat_.part_copies.size();
         on_flat flat{};
@@ -1935,14 +1940,14 @@ private:
     std::vector<double> xyz_;
 };
 
-// One search with one fit mode.
+/// One search with one fit mode.
 struct Stage {
     const char* name;
     int fit_mode;
     double cap_end; // seconds from the start of the run, 0 = no limit
 };
 
-// What a stage found, in the coordinates of the input.
+/// What a stage found, in the coordinates of the input.
 struct Layout {
     bool have = false;
     bool completed = false;
@@ -1964,8 +1969,8 @@ struct Layout {
     int fit_mode = 0;
 };
 
-// Sheets that hold a part. The solver's own number is the last used sheet + 1, which counts the
-// empty ones before it.
+/// Sheets that hold a part. The solver's own number is the last used sheet + 1, which counts the
+/// empty ones before it.
 int sheets_in_use(const std::vector<int>& sid) {
     std::vector<int> ids;
 
@@ -2000,7 +2005,7 @@ std::string ring_json(const Ring& r) {
     return o + "]";
 }
 
-// For debugging: the exact rings the solver receives, after the clearances.
+/// For debugging: the exact rings the solver receives, after the clearances.
 std::string geometry_json(const Job& job) {
     std::string d = "{\"parts\":[";
 
@@ -2023,14 +2028,14 @@ std::string geometry_json(const Job& job) {
     return d + "]}\n";
 }
 
-// From a job that was read to a written result: the stages, the exact fit after them, and a thread
-// that watches each stage.
+/// From a job that was read to a written result: the stages, the exact fit after them, and a thread
+/// that watches each stage.
 class JobRun {
 public:
     using Time = std::chrono::steady_clock::time_point;
 
-    // drawn: the outlines as given. prepared: the same after prepare_geometry. start: reading the
-    // job counts too.
+    /// drawn: the outlines as given. prepared: the same after prepare_geometry. start: reading the
+    /// job counts too.
     JobRun(
         const Options& options,
         const Job& drawn,
@@ -2049,7 +2054,7 @@ public:
             cap = opt.max_wall;
     }
 
-    // The exit code. Throws std::runtime_error with the reason when there is no result.
+    /// The exit code. Throws std::runtime_error with the reason when there is no result.
     int run() {
         if (n == 0)
             throw std::runtime_error("invalid job: every part has qty 0");
@@ -2137,8 +2142,8 @@ private:
                       << std::setprecision(0) << cap << "s\n";
     }
 
-    // Fit modes 2 and 3 have no layout for a long time. So a sheet-by-sheet search runs first, for
-    // at most 40 % of the time, and the better result counts.
+    /// Fit modes 2 and 3 have no layout for a long time. So a sheet-by-sheet search runs first, for
+    /// at most 40 % of the time, and the better result counts.
     void plan_stages() {
         static const char* kNames[4] = {"sheet by sheet",
             "one sheet",
@@ -2152,9 +2157,9 @@ private:
         stages.push_back({kNames[fm], fm, cap});
     }
 
-    // A time budget is for the whole job: stage 1 gets 40 % of it (the share it has of a wall cap)
-    // and stage 2 what is left; with all of it for each, "10 s" would take 19 s. Iteration budgets
-    // stay per stage.
+    /// A time budget is for the whole job: stage 1 gets 40 % of it (the share it has of a wall cap)
+    /// and stage 2 what is left; with all of it for each, "10 s" would take 19 s. Iteration budgets
+    /// stay per stage.
     NpParams stage_params(size_t si) const {
         NpParams p = job.params;
         p.fit_mode = stages[si].fit_mode;
@@ -2262,7 +2267,7 @@ private:
         return L;
     }
 
-    // The solver's own check of its last layout. n_sheets: as np_nest gave it.
+    /// The solver's own check of its last layout. n_sheets: as np_nest gave it.
     void read_quality(Layout& L, int n_sheets) {
         if (L.have)
             L.n_sheets = sheets_in_use(L.sid);
@@ -2300,8 +2305,8 @@ private:
             );
     }
 
-    // The monitor thread, one per stage: progress events, the wall cap, the stage's own share of
-    // the time, and a signal's cancel again, because np_nest clears the flag on entry.
+    /// The monitor thread, one per stage: progress events, the wall cap, the stage's own share of
+    /// the time, and a signal's cancel again, because np_nest clears the flag on entry.
     void watch() {
         double next_event = opt.interval;
         unsigned file_checks = 0;
@@ -2355,8 +2360,8 @@ private:
             );
     }
 
-    // The layout np_nest has at this moment, in the solver's coordinates. last_sheet: its number
-    // of sheets.
+    /// The layout np_nest has at this moment, in the solver's coordinates. last_sheet: its number
+    /// of sheets.
     Layout poll(int& last_sheet) const {
         Layout L;
         L.tx.resize(size_t(n));
@@ -2380,7 +2385,7 @@ private:
         return L;
     }
 
-    // Writes the best layout known and ends the program.
+    /// Writes the best layout known and ends the program.
     [[noreturn]] void leave_with_best(double t) {
         int last_sheet = 0;
         Layout snap = poll(last_sheet);
@@ -2463,9 +2468,9 @@ private:
         return o + "]";
     }
 
-    // Parts that fill a sheet exactly. Not after a stop, and not for "one sheet" (the other search
-    // knows nothing of it). At most a tenth of the time the solver took, between 0.25 and 3
-    // seconds, and never beyond the wall cap; signal, cancel file and cap end it at once.
+    /// Parts that fill a sheet exactly. Not after a stop, and not for "one sheet" (the other search
+    /// knows nothing of it). At most a tenth of the time the solver took, between 0.25 and 3
+    /// seconds, and never beyond the wall cap; signal, cancel file and cap end it at once.
     void try_exact_fit() {
         if (!best.have || stopped || best.fit_mode == 1)
             return;
@@ -2603,7 +2608,7 @@ private:
         return "";
     }
 
-    // The opennest.result/1 document. The placements of L lie in the coordinates of the input.
+    /// The opennest.result/1 document. The placements of L lie in the coordinates of the input.
     std::string result_doc(
         const std::string& status,
         const std::string& reason,

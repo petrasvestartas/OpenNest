@@ -14,21 +14,21 @@ namespace nsp {
 
 using cd = std::complex<double>;
 
-// Smallest length >= n that pocketfft transforms quickly (only small prime factors).
+/// Smallest length >= n that pocketfft transforms quickly (only small prime factors).
 inline int fast_size(int n, bool real = false) {
     return (int)(real ? pocketfft::detail::util::good_size_real((size_t)n)
                       : pocketfft::detail::util::good_size_cmplx((size_t)n));
 }
 
-// Byte strides of a row-major array whose last two axes have the lengths y and z.
+/// Byte strides of a row-major array whose last two axes have the lengths y and z.
 template <class T>
 inline pocketfft::stride_t strides(int y, int z) {
     return {(ptrdiff_t)((size_t)y * z * sizeof(T)), (ptrdiff_t)((size_t)z * sizeof(T)),
         (ptrdiff_t)sizeof(T)};
 }
 
-// Complex transform in place along one axis of the block a * b * c at the low corner of an array
-// with y rows per plane and c values per row.
+/// Complex transform in place along one axis of the block a * b * c at the low corner of an array
+/// with y rows per plane and c values per row.
 inline void fft_axis(
     cd* buf,
     int a,
@@ -52,8 +52,8 @@ inline void fft_axis(
     );
 }
 
-// Real rows (a * b rows of z values) to their half spectra (z / 2 + 1 values, y rows per plane),
-// and back.
+/// Real rows (a * b rows of z values) to their half spectra (z / 2 + 1 values, y rows per plane),
+/// and back.
 inline void rows_to_spectrum(
     const double* rows,
     cd* spectrum,

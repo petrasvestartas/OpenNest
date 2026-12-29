@@ -10,11 +10,11 @@
 
 namespace constructive::detail {
 
-// Without a time limit the layout must not depend on the number of threads or on which of them is
-// faster. Iterations read what earlier ones found, so what they find is published in their order:
-// the iteration in turn publishes at once, a later one that runs beside it keeps its layouts until
-// it is in turn. An odd iteration starts from the layouts before it and waits for them, an even one
-// starts from nothing and does not. With a time limit nobody waits.
+/// Without a time limit the layout must not depend on the number of threads or on which of them is
+/// faster. Iterations read what earlier ones found, so what they find is published in their order:
+/// the iteration in turn publishes at once, a later one that runs beside it keeps its layouts until
+/// it is in turn. An odd iteration starts from the layouts before it and waits for them, an even
+/// one starts from nothing and does not. With a time limit nobody waits.
 class Turns {
 public:
     Turns(int count, bool in_order, const Stop& stop)
@@ -24,8 +24,8 @@ public:
           stop_(stop) {
     }
 
-    // The next iteration to run, or -1. `free`: whether it may start before the earlier ones are
-    // done.
+    /// The next iteration to run, or -1. `free`: whether it may start before the earlier ones are
+    /// done.
     template <class Free>
     int next(const Free& free) {
         std::unique_lock<std::mutex> lock(mutex_);
@@ -53,7 +53,7 @@ public:
         return -1;
     }
 
-    // For `free`: whether iteration i is done and all before it.
+    /// For `free`: whether iteration i is done and all before it.
     bool after(int i) const {
         return i < turn_;
     }
@@ -63,7 +63,7 @@ public:
         return !in_order_ || i == turn_;
     }
 
-    // Until iteration i is in turn or the solve is stopped.
+    /// Until iteration i is in turn or the solve is stopped.
     void wait(int i) {
         std::unique_lock<std::mutex> lock(mutex_);
 
@@ -96,13 +96,13 @@ private:
     const Stop& stop_;
 };
 
-// What one iteration finds. It is published at once, or, when the iteration is not in turn, as soon
-// as it is.
+/// What one iteration finds. It is published at once, or, when the iteration is not in turn, as
+/// soon as it is.
 class Findings {
 public:
     using Publish = std::function<void(const State&)>;
 
-    // `sheets`: for a layout whose sheets are finished so far.
+    /// `sheets`: for a layout whose sheets are finished so far.
     Findings(
         Turns& turns,
         int iteration,
@@ -123,7 +123,7 @@ public:
         add(state, sheets_);
     }
 
-    // After the last one.
+    /// After the last one.
     void end() {
         if (!waiting_.empty()) {
             turns_.wait(iteration_);

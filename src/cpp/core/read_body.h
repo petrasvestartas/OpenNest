@@ -25,7 +25,7 @@ inline Rings turned_over(const Rings& rings) {
     return out;
 }
 
-// Lays the other side up. Back and front change places, x runs the other way.
+/// Lays the other side up. Back and front change places, x runs the other way.
 inline void turn_over(Shape& s) {
     for (int k = 0; k < 3; k++) {
         s.origin[k] -= s.thickness * s.z[k];
@@ -56,9 +56,9 @@ inline void turn_over(Shape& s) {
     s.turned = !s.turned;
 }
 
-// Changes its sign when the outline is mirrored and stays the same when it is turned or moved. 0 =
-// equal to its mirror image. Made of moments along the edges: with z = x + iy the integrals of z^p
-// conj(z)^q.
+/// Changes its sign when the outline is mirrored and stays the same when it is turned or moved. 0 =
+/// equal to its mirror image. Made of moments along the edges: with z = x + iy the integrals of z^p
+/// conj(z)^q.
 inline double handedness(const Rings& rings) {
     using Complex = std::complex<double>;
     Complex middle = 0;
@@ -107,9 +107,9 @@ inline double handedness(const Rings& rings) {
            0.4 * (m30 * one * one * one).imag();
 }
 
-// In a mesh a round edge is a row of short lines, and the rims above each other are divided in
-// their own ways. bow: how far the round edge may bend away from its line, by the angle to the next
-// lines. Corners of more than 35 degrees are corners.
+/// In a mesh a round edge is a row of short lines, and the rims above each other are divided in
+/// their own ways. bow: how far the round edge may bend away from its line, by the angle to the
+/// next lines. Corners of more than 35 degrees are corners.
 inline void bows(std::vector<Shape::Line>& lines, double tol) {
     struct End {
         Pt p;
@@ -162,7 +162,7 @@ inline void bows(std::vector<Shape::Line>& lines, double tol) {
         }
 }
 
-// Whether p lies within d of a line. Most lines are far away, which their box shows at once.
+/// Whether p lies within d of a line. Most lines are far away, which their box shows at once.
 inline bool within(
     const Pt& p,
     const Pt& a,
@@ -191,7 +191,7 @@ inline bool within(
     return x * x + y * y <= d * d;
 }
 
-// Whether points lie inside of rings and farther than d from every edge, for many points.
+/// Whether points lie inside of rings and farther than d from every edge, for many points.
 class Inner {
 public:
     explicit Inner(const Rings& rings) {
@@ -238,8 +238,8 @@ private:
     std::vector<One> all_;
 };
 
-// Tests the segments 1 to n - 1 of a line, first the one that fitted last and its neighbours:
-// points of a curve come one after the other.
+/// Tests the segments 1 to n - 1 of a line, first the one that fitted last and its neighbours:
+/// points of a curve come one after the other.
 template <class F>
 inline bool walk(size_t n, size_t& last, const F& fits) {
     if (n < 2)
@@ -262,10 +262,10 @@ inline bool walk(size_t n, size_t& last, const F& fits) {
     return false;
 }
 
-// A body in the plane of the side that is to lie up: outline of the whole, or of that side alone,
-// and the edges seen from above. Plain plates keep what read_plate says; only the side is chosen.
-//
-// `way` in all functions: 1 = seen from above, -1 = from below.
+/// A body in the plane of the side that is to lie up: outline of the whole, or of that side alone,
+/// and the edges seen from above. Plain plates keep what read_plate says; only the side is chosen.
+///
+/// `way` in all functions: 1 = seen from above, -1 = from below.
 class BodyReader {
 public:
     BodyReader(
@@ -333,7 +333,7 @@ public:
     }
 
 private:
-    // A face in the plane of the body.
+    /// A face in the plane of the body.
     struct Laid {
         Rings loops;
         std::vector<std::vector<Point3a>> rims; // the same with their heights
@@ -354,8 +354,8 @@ private:
 
     // ---- the side that lies up ----
 
-    // The side that was asked for: the direction fits, and the point is nearest to it. Without a
-    // point the biggest one.
+    /// The side that was asked for: the direction fits, and the point is nearest to it. Without a
+    /// point the biggest one.
     const Side* wanted_side() const {
         if (!in.has_point && !in.has_normal)
             return nullptr;
@@ -384,7 +384,7 @@ private:
         return found;
     }
 
-    // From the point that was given.
+    /// From the point that was given.
     double distance_to(const Side& side) const {
         Shape frame;
         frame.origin = side.origin;
@@ -412,7 +412,7 @@ private:
         return std::hypot(away, z);
     }
 
-    // What read_plate found, with the right side up.
+    /// What read_plate found, with the right side up.
     Shape as_plate(Shape& plate) const {
         const bool plain = plate.state == PLATE;
 
@@ -449,7 +449,7 @@ private:
         return flatten(s, p, z);
     }
 
-    // Sets the frame with the highest point of the body at z = 0, and finds the faces in it.
+    /// Sets the frame with the highest point of the body at z = 0, and finds the faces in it.
     void lay_down() {
         s.origin = main->origin;
         set_frame(s, main->normal);
@@ -550,7 +550,7 @@ private:
         return Grid(reach, tol);
     }
 
-    // The outline of all faces from above. PLATE, or the state of what is none.
+    /// The outline of all faces from above. PLATE, or the state of what is none.
     int make_outline() {
         Paths64 all;
 
@@ -602,7 +602,7 @@ private:
 
     // ---- faces that are no pocket ----
 
-    // Does the border of face f pass the point?
+    /// Does the border of face f pass the point?
     bool touches(size_t f, const Pt& p, double z) const {
         const Laid& c = laid[f];
         const double d = 2 * tol;
@@ -632,8 +632,8 @@ private:
         return false;
     }
 
-    // Does the lowest edge of a face lie `there`, along at least half of the face? The end of a
-    // round groove is a short one.
+    /// Does the lowest edge of a face lie `there`, along at least half of the face? The end of a
+    /// round groove is a short one.
     template <class There>
     bool ends(size_t f, int way, const There& there) const {
         const Laid& c = laid[f];
@@ -658,9 +658,10 @@ private:
         return length >= 0.5 * std::max(c.hi[0] - c.lo[0], c.hi[1] - c.lo[1]);
     }
 
-    // Slanted, chamfered and rounded edges are no pockets: where only such faces and the flat sides
-    // meet, there is nothing to engrave. That is: the flat side itself, every face that reaches the
-    // far side, and a leaning face that ends at the outline, or on another one that does.
+    /// Slanted, chamfered and rounded edges are no pockets: where only such faces and the flat
+    /// sides meet, there is nothing to engrave. That is: the flat side itself, every face that
+    /// reaches the far side, and a leaning face that ends at the outline, or on another one that
+    /// does.
     std::vector<char> faces_without_pocket(int way) const {
         std::vector<char> found(solid.size(), 0);
         std::vector<size_t> leaning;
@@ -729,7 +730,7 @@ private:
         return found;
     }
 
-    // Do only such faces meet at the point, and more than one?
+    /// Do only such faces meet at the point, and more than one?
     bool on_harmless_edge(int way, const Pt& p, double z) const {
         if (in.drawing)
             return false;
@@ -767,7 +768,7 @@ private:
 
     // ---- the edges that are seen ----
 
-    // The lines, the highest first.
+    /// The lines, the highest first.
     std::vector<int> lines_by_height(int way) const {
         std::vector<double> heights;
 
@@ -785,7 +786,7 @@ private:
         return order;
     }
 
-    // Is the middle of segment k inside the outline, under no higher flat face and at a pocket?
+    /// Is the middle of segment k inside the outline, under no higher flat face and at a pocket?
     bool is_open(const Shape::Line& l, size_t k, int way) {
         const Pt middle{0.5 * (l.points[k][0] + l.points[k - 1][0]),
             0.5 * (l.points[k][1] + l.points[k - 1][1])};
@@ -806,7 +807,7 @@ private:
         return !on_harmless_edge(way, middle, way * z);
     }
 
-    // Does the flat face f lie over the point?
+    /// Does the flat face f lie over the point?
     bool covers(
         size_t f,
         const Pt& p,
@@ -834,8 +835,8 @@ private:
         return inner[f]->deep(p, 2 * tol);
     }
 
-    // Is the piece of line l there already? The upper and the lower edge of an upright wall look
-    // the same, and the upper one comes first.
+    /// Is the piece of line l there already? The upper and the lower edge of an upright wall look
+    /// the same, and the upper one comes first.
     bool is_twice(
         const Shape::Line& piece, const Shape::Line& l, const std::vector<Shape::Line>& marks
     ) const {
@@ -878,7 +879,8 @@ private:
         return true;
     }
 
-    // The edges seen from above or from below: not on the outline and not under a higher flat face.
+    /// The edges seen from above or from below: not on the outline and not under a higher flat
+    /// face.
     std::vector<Shape::Line> seen(int way) {
         std::vector<Shape::Line> marks;
         inner.resize(solid.size());
@@ -932,7 +934,7 @@ private:
 
     // ---- the part ----
 
-    // The biggest side that looks down.
+    /// The biggest side that looks down.
     const Side* lower_side() const {
         const Side* found = nullptr;
 
@@ -1010,8 +1012,8 @@ private:
             s.turned = false;
     }
 
-    // The outline becomes the largest piece of the flat side without its holes, less what is open
-    // all the way through.
+    /// The outline becomes the largest piece of the flat side without its holes, less what is open
+    /// all the way through.
     void keep_side_only(const Paths64& side) {
         const auto largest =
             std::max_element(side.begin(), side.end(), [](const Path64& a, const Path64& b) {
@@ -1030,7 +1032,7 @@ private:
         s.marks.erase(std::remove_if(s.marks.begin(), s.marks.end(), outside), s.marks.end());
     }
 
-    // The level face and its loop that the ring is, or -1, -1.
+    /// The level face and its loop that the ring is, or -1, -1.
     std::array<int, 2> source_of(const Ring& ring) const {
         for (size_t f = 0; f < solid.size(); f++) {
             if (!solid[f].planar || std::fabs(laid[f].lean) < 1 - 1e-9)
@@ -1054,7 +1056,7 @@ private:
         return {-1, -1};
     }
 
-    // A drawing stays where it is.
+    /// A drawing stays where it is.
     void move_to_middle() {
         Pt c;
 

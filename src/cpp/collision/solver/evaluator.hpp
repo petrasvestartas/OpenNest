@@ -45,7 +45,7 @@ inline int rank_of(SampleKind k) {
     return (k == SampleKind::Collision ? 1 : 2);
 }
 
-// returns <0 if a<b, 0 if equal, >0 if a>b (a "less" means better)
+/// Returns <0 if a<b, 0 if equal, >0 if a>b (a "less" means better).
 inline int sample_cmp(const SampleEval& a, const SampleEval& b) {
     int ra = rank_of(a.kind);
     int rb = rank_of(b.kind);
@@ -128,9 +128,10 @@ inline std::vector<usize> bit_reversal_order(usize n) {
 }
 
 // ---- specialized overlap pipeline : SpecializedHazardCollector ----
-// What one tried pose collides with, and the sum of the weighted losses. It is emptied hundreds of
-// thousands of times a second: stamp[slot] == epoch means "found for this pose", and a new pose
-// only raises `epoch`.
+
+/// What one tried pose collides with, and the sum of the weighted losses. It is emptied hundreds of
+/// thousands of times a second: stamp[slot] == epoch means "found for this pose", and a new pose
+/// only raises `epoch`.
 struct SpecializedHazardCollector {
     struct Detected {
         ObstacleKey okey;
@@ -142,14 +143,14 @@ struct SpecializedHazardCollector {
     const OverlapTracker* ct;
     PartKey current_pk;
     ObstacleKey current_obstacle_key;
-    std::vector<Detected>
-        detected; // in detection order; [0, loss_cache.first) are summed in loss_cache.second
+    /// In detection order; [0, loss_cache.first) are summed in loss_cache.second.
+    std::vector<Detected> detected;
     std::vector<uint32_t> stamp; // per obstacle slot: the epoch in which it was detected
     uint32_t epoch = 1;
     std::pair<usize, f32> loss_cache{0, 0.0f};
     f32 loss_bound = std::numeric_limits<f32>::infinity();
-    std::vector<uint32_t>
-        known_stamp;             // per obstacle slot: the epoch in which known_loss was computed
+    /// Per obstacle slot: the epoch in which known_loss was computed.
+    std::vector<uint32_t> known_stamp;
     std::vector<f32> known_loss; // complete weighted loss of this pose against that obstacle
 
     SpecializedHazardCollector(const Layout& l, const OverlapTracker& ct_, PartKey current_pk_)
@@ -170,8 +171,8 @@ struct SpecializedHazardCollector {
         loss_bound = lb;
     }
 
-    // Collector interface (used by QuadtreeNode::collect_collisions). The obstacles do not change
-    // while one pose is evaluated, so the slot index alone identifies an obstacle here.
+    /// Collector interface (used by QuadtreeNode::collect_collisions). The obstacles do not change
+    /// while one pose is evaluated, so the slot index alone identifies an obstacle here.
     bool contains_key(ObstacleKey okey) const {
         return (okey.idx < stamp.size() && stamp[okey.idx] == epoch) ||
                okey == current_obstacle_key;
@@ -189,8 +190,8 @@ struct SpecializedHazardCollector {
         return detected.empty();
     }
 
-    // calc_weighted_loss for Neighbours, which asks before the quadtree does: a complete loss is
-    // kept for loss().
+    /// calc_weighted_loss for Neighbours, which asks before the quadtree does: a complete loss is
+    /// kept for loss().
     template <class TooMuch>
     f32 loss_ahead(
         ObstacleKey okey,
@@ -217,9 +218,9 @@ struct SpecializedHazardCollector {
         return l;
     }
 
-    // Weighted loss against one obstacle. `too_much(weighted)` is asked with lower bounds of it
-    // while the pole sum is still running; after a yes the lower bound is returned (see
-    // pairwise_overlap_loss_capped).
+    /// Weighted loss against one obstacle. `too_much(weighted)` is asked with lower bounds of it
+    /// while the pole sum is still running; after a yes the lower bound is returned (see
+    /// pairwise_overlap_loss_capped).
     template <class TooMuch>
     f32 calc_weighted_loss(const Detected& obs, const Polygon& shape, TooMuch too_much) const {
         if (obs.okey.idx < known_stamp.size() && known_stamp[obs.okey.idx] == epoch)
@@ -264,9 +265,9 @@ struct SpecializedHazardCollector {
         return 0.0f; // QualityZone (quality > 0): not penalized (preserves prior behaviour)
     }
 
-    // Sum of the losses of all found so far. Above loss_bound the pose is dropped, so the sum stops
-    // there and is only a lower bound; up to it the sum is exact. Added in the order of the slots:
-    // the order of finding depends on the quadtree, and a float sum on its order.
+    /// Sum of the losses of all found so far. Above loss_bound the pose is dropped, so the sum
+    /// stops there and is only a lower bound; up to it the sum is exact. Added in the order of the
+    /// slots: the order of finding depends on the quadtree, and a float sum on its order.
     f32 loss(const Polygon& shape) {
         const usize n_summed = loss_cache.first;
         const f32 cached_loss = loss_cache.second;
@@ -300,10 +301,10 @@ struct SpecializedHazardCollector {
     }
 };
 
-// `edge_order` = bit_reversal_order(number of vertices): edges far apart on the outline are tried
-// first, which finds the obstacles around a shape sooner than walking the outline. The caller
-// computes it once per part, not per pose. `n_all`: how many obstacles the shape collides with, if
-// the caller knows; the search ends when all are found.
+/// `edge_order` = bit_reversal_order(number of vertices): edges far apart on the outline are tried
+/// first, which finds the obstacles around a shape sooner than walking the outline. The caller
+/// computes it once per part, not per pose. `n_all`: how many obstacles the shape collides with, if
+/// the caller knows; the search ends when all are found.
 inline void collect_poly_collisions_in_detector_custom(
     const CollisionEngine& engine,
     const Polygon& shape,

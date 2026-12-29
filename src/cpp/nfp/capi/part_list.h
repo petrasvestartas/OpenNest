@@ -8,7 +8,7 @@
 
 namespace nfp_capi {
 
-// Twice the area to the left of the ring, halved: below 0 for a clockwise one.
+/// Twice the area to the left of the ring, halved: below 0 for a clockwise one.
 inline double ringArea(const std::vector<double>& ring) {
     double twice = 0;
     const size_t n = ring.size() / 2;
@@ -23,7 +23,7 @@ inline int pointCount(const std::vector<double>& ring) {
     return static_cast<int>(ring.size() / 2);
 }
 
-// One part of a job, taken out of the arrays.
+/// One part of a job, taken out of the arrays.
 struct PartShape {
     std::vector<double> outer;
     std::vector<std::vector<double>> holes;
@@ -61,7 +61,7 @@ inline std::vector<PartShape> partsOf(const Job& job) {
     return parts;
 }
 
-// The number of the first copy of every part among all copies.
+/// The number of the first copy of every part among all copies.
 inline std::vector<int> firstCopies(const std::vector<PartShape>& parts) {
     std::vector<int> first(parts.size(), 0);
 
@@ -71,7 +71,7 @@ inline std::vector<int> firstCopies(const std::vector<PartShape>& parts) {
     return first;
 }
 
-// The arrays of the parts of a job.
+/// The arrays of the parts of a job.
 struct PartList {
     std::vector<int> sizes;
     std::vector<int> quantities;
@@ -89,7 +89,7 @@ struct PartList {
         hole_counts.push_back(0);
     }
 
-    // To the part added last.
+    /// To the part added last.
     void addHole(const std::vector<double>& ring) {
         hole_counts.back()++;
         hole_sizes.push_back(pointCount(ring));
@@ -105,7 +105,7 @@ struct PartList {
         return n;
     }
 
-    // These parts on the sheets of `job`. A view: the list has to outlive it.
+    /// These parts on the sheets of `job`. A view: the list has to outlive it.
     Job on(const Job& job) const {
         const bool holes = !hole_sizes.empty();
         return job.withParts(
@@ -121,7 +121,7 @@ struct PartList {
     }
 };
 
-// The layout of a search within a stage, one entry per copy.
+/// The layout of a search within a stage, one entry per copy.
 struct Trial {
     std::vector<double> x;
     std::vector<double> y;
@@ -156,7 +156,7 @@ struct Trial {
     }
 };
 
-// Hands the layout of the parts of `job` to the caller.
+/// Hands the layout of the parts of `job` to the caller.
 inline void writeLayout(const Job& job, const Trial& from, const Layout& out) {
     int k = 0;
 
@@ -175,7 +175,7 @@ inline void writeLayout(const Job& job, const Trial& from, const Layout& out) {
         *out.n_sheets = from.sheets;
 }
 
-// Where a copy of a part of the caller lies in a block (degrees).
+/// Where a copy of a part of the caller lies in a block (degrees).
 struct Seat {
     int part;
     double angle;
@@ -183,8 +183,8 @@ struct Seat {
     double y;
 };
 
-// Parts of which each stands for a block: copies of the caller's parts in a fixed position to each
-// other.
+/// Parts of which each stands for a block: copies of the caller's parts in a fixed position to each
+/// other.
 struct BlockList : PartList {
     // Of every part, per copy. One entry: the same for all copies.
     std::vector<std::vector<std::vector<Seat>>> seats;
@@ -201,7 +201,7 @@ struct BlockList : PartList {
         seats.push_back(std::move(seated));
     }
 
-    // The layout of these parts as one of the caller's: one entry per copy, part after part.
+    /// The layout of these parts as one of the caller's: one entry per copy, part after part.
     Trial unfold(const Trial& found, const std::vector<PartShape>& parts) const {
         const std::vector<int> first = firstCopies(parts);
         std::vector<int> filled(parts.size(), 0);
@@ -233,7 +233,7 @@ struct BlockList : PartList {
     }
 };
 
-// The time of a stage, in the seconds of seconds().
+/// The time of a stage, in the seconds of seconds().
 struct StageTime {
     const double limit; // 0 = none
     const double started = seconds();
@@ -253,7 +253,7 @@ struct StageTime {
         return limit - spent();
     }
 
-    // Has more than this share of the limit gone?
+    /// Has more than this share of the limit gone?
     bool past(double share) const {
         return timed() && spent() > share * limit;
     }

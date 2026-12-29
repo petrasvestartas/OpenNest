@@ -112,7 +112,7 @@ struct AffineTransform {
     static AffineTransform from(const RigidTransform& d);
 };
 
-// d_transformation.rs
+/// d_transformation.rs.
 struct RigidTransform {
     f32 rotation = 0.0f;
     f32 tx = 0.0f;
@@ -153,7 +153,7 @@ inline AffineTransform AffineTransform::transform_from_decomposed(const RigidTra
     return rotate_translate(d.rotation, d.tx, d.ty);
 }
 
-// normalize a rotation angle to [0, 2π)
+/// Normalize a rotation angle to [0, 2π).
 inline f32 normalize_rotation(f32 r) {
     f32 n = std::fmod(r, 2.0f * PI_F);
 

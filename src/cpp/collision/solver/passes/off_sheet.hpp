@@ -5,8 +5,8 @@
 
 namespace nest_physics {
 
-// Over the edge of the sheet it lies on (not of the first one, sizes may differ), or on one of its
-// keep-outs.
+/// Over the edge of the sheet it lies on (not of the first one, sizes may differ), or on one of its
+/// keep-outs.
 inline bool off_sheet(const Polygon& outline, int sheet, const SheetSet& sheets) {
     const auto [width, height] = sheets.size_of(sheet);
     const f32 slack = bounds_tol(width, height, outline.diameter);

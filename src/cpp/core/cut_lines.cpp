@@ -48,8 +48,8 @@ struct Joined { // union-find
 };
 
 struct Poly {
-    std::vector<int>
-        at; // input points without repeats; a ring does not repeat its first point at the end
+    /// Input points without repeats; a ring does not repeat its first point at the end.
+    std::vector<int> at;
     CutKind kind;
     int id; // place in the input
 
@@ -225,7 +225,7 @@ private:
         }
     }
 
-    // Sheets come last among equal pieces.
+    /// Sheets come last among equal pieces.
     bool on_sheet_edge(const Edge& e) const {
         return polys[e.poly].kind == CutKind::SheetEdge;
     }
@@ -239,7 +239,7 @@ private:
         return j;
     }
 
-    // All edges split at the nodes on them, equal pieces side by side.
+    /// All edges split at the nodes on them, equal pieces side by side.
     std::vector<Edge> sorted_pieces() {
         std::vector<Pt> at(node_at.size());
 
@@ -331,7 +331,7 @@ private:
         return edges[h >> 1].a;
     }
 
-    // 0 when the line goes straight on from one half edge to the other, 2 when it turns back.
+    /// 0 when the line goes straight on from one half edge to the other, 2 when it turns back.
     double bend(int g, int h) const {
         const Pt u = node(node_of_half(g ^ 1)) - node(node_of_half(g));
         const Pt v = node(node_of_half(h ^ 1)) - node(node_of_half(h));
@@ -350,7 +350,7 @@ private:
     static constexpr int kMany =
         24; // half edges at a node; above it the pairs are taken by angle or in order
 
-    // The half edges of every node: those of node n are ends[first[n]] to ends[first[n + 1] - 1].
+    /// The half edges of every node: those of node n are ends[first[n]] to ends[first[n + 1] - 1].
     void sort_half_edges() {
         const int half = 2 * static_cast<int>(edges.size());
         first.assign(node_at.size() + 1, 0);
@@ -368,7 +368,7 @@ private:
         mate.assign(half, -1);
     }
 
-    // Links the half edges of node n, the straightest pair first.
+    /// Links the half edges of node n, the straightest pair first.
     void link_straightest(int n) {
         const int lo = first[n];
         const int count = first[n + 1] - lo;
@@ -385,8 +385,8 @@ private:
                 link(p.second.first, p.second.second);
     }
 
-    // The same for very many half edges: opposite ones by angle, which is not always the
-    // straightest.
+    /// The same for very many half edges: opposite ones by angle, which is not always the
+    /// straightest.
     void link_opposite(int n) {
         const int lo = first[n];
         const int count = first[n + 1] - lo;
@@ -410,12 +410,12 @@ private:
         return 0.0;
     }
 
-    // The trails the edges form, and whether each is a loop.
+    /// The trails the edges form, and whether each is a loop.
     struct Trails {
         Joined of;              // by edge
         std::vector<char> loop; // by root
 
-        // Whether half edges g and h are on two trails of which one is a loop.
+        /// Whether half edges g and h are on two trails of which one is a loop.
         bool can_join(int g, int h) {
             const int a = of.root(g >> 1);
             const int b = of.root(h >> 1);
@@ -447,7 +447,7 @@ private:
         return trails;
     }
 
-    // One half edge per passage through node n; the one that ends here has no mate.
+    /// One half edge per passage through node n; the one that ends here has no mate.
     std::vector<int> passages(int n) const {
         std::vector<int> through;
 
@@ -458,7 +458,7 @@ private:
         return through;
     }
 
-    // The passages of g and h swap partners, which makes one trail of the two.
+    /// The passages of g and h swap partners, which makes one trail of the two.
     void swap_partners(int g, int h, Trails& trails) {
         const int g2 = mate[g];
         const int h2 = mate[h];
@@ -483,7 +483,7 @@ private:
         trails.join(g, h);
     }
 
-    // The two passages whose swap bends the lines least, -1 when none can join.
+    /// The two passages whose swap bends the lines least, -1 when none can join.
     std::pair<int, int> best_swap(const std::vector<int>& through, Trails& trails) const {
         std::pair<int, int> found{-1, -1};
         double best = std::numeric_limits<double>::infinity();
@@ -513,7 +513,7 @@ private:
         return found;
     }
 
-    // Joins loops to the trails they meet at node n.
+    /// Joins loops to the trails they meet at node n.
     void join_loops(int n, Trails& trails) {
         std::vector<int> through = passages(n);
 
@@ -598,8 +598,8 @@ private:
         return trails;
     }
 
-    // How far the line may pass from node v when it goes straight from u's side to w's: the noise
-    // that merging made, but never more than what is left of the tolerance.
+    /// How far the line may pass from node v when it goes straight from u's side to w's: the noise
+    /// that merging made, but never more than what is left of the tolerance.
     double slack(int u, int v, int w) const {
         const Pt a = node(v) - node(u);
         const Pt b = node(w) - node(v);
@@ -694,7 +694,7 @@ private:
         }
     };
 
-    // Everything inside a closed part comes before the group that this part's border belongs to.
+    /// Everything inside a closed part comes before the group that this part's border belongs to.
     std::vector<CutLine> arrange(
         std::vector<Trail>& trails, CutOrder order, CutReport& report
     ) const {
@@ -719,7 +719,7 @@ private:
         return std::move(path.lines);
     }
 
-    // Numbers the groups from 0 and puts the number into the trails.
+    /// Numbers the groups from 0 and puts the number into the trails.
     Groups groups_of(std::vector<Trail>& trails) const {
         std::map<int, int> number; // group key -> dense index
 
@@ -751,7 +751,7 @@ private:
         return groups;
     }
 
-    // -1 for a sheet, and for a part whose lines all lie on the sheet edge.
+    /// -1 for a sheet, and for a part whose lines all lie on the sheet edge.
     std::vector<int> group_of_polys(const std::map<int, int>& number) const {
         std::vector<int> group_of(polys.size(), -1);
         Joined joined(node_at.size());
@@ -781,7 +781,7 @@ private:
         return group_of;
     }
 
-    // In the order of the input, each part after what is inside it.
+    /// In the order of the input, each part after what is inside it.
     static void cut_part_by_part(std::vector<Trail>& trails, const Groups& groups, Path& path) {
         const size_t count = groups.box.size();
         std::vector<std::vector<int>> of_group(count);
@@ -874,7 +874,7 @@ private:
         int poly;
     };
 
-    // The closed parts from left to right.
+    /// The closed parts from left to right.
     std::vector<Ring> sorted_rings(const std::vector<int>& group_of) const {
         std::vector<Ring> rings;
 
@@ -900,8 +900,8 @@ private:
         return rings;
     }
 
-    // The group whose border lies closest around each group, or -1. A sweep over x finds the
-    // borders in question.
+    /// The group whose border lies closest around each group, or -1. A sweep over x finds the
+    /// borders in question.
     std::vector<int> parents(
         const std::vector<int>& group_of, const std::vector<Box>& box, const std::vector<Pt>& inside
     ) const {
@@ -968,9 +968,9 @@ private:
     }
 };
 
-// A ten-thousandth of the middle part size, at least 0.00003 units: far below any detail one cuts,
-// and above the gaps OpenNest2 leaves between touching parts (up to 0.013 mm on 300 mm parts, and
-// in files in metres up to 0.03 mm whatever their size). Never more than 1/500 of the size.
+/// A ten-thousandth of the middle part size, at least 0.00003 units: far below any detail one cuts,
+/// and above the gaps OpenNest2 leaves between touching parts (up to 0.013 mm on 300 mm parts, and
+/// in files in metres up to 0.03 mm whatever their size). Never more than 1/500 of the size.
 double cut_tolerance(const std::vector<Pt>& pts, const std::vector<Poly>& polys) {
     std::vector<double> sizes;
     double far = 0;
@@ -995,7 +995,7 @@ double cut_tolerance(const std::vector<Pt>& pts, const std::vector<Poly>& polys)
     return tolerance_for(sizes[sizes.size() / 2], far);
 }
 
-// Fills pts with all input points; lines of one point are left out.
+/// Fills pts with all input points; lines of one point are left out.
 std::vector<Poly> read_polys(
     int count,
     const int* sizes,
@@ -1041,7 +1041,7 @@ bool is_sheet(const Poly& p) {
     return p.kind == CutKind::SheetEdge || p.kind == CutKind::SheetArea;
 }
 
-// The boxes of the sheet outlines that lie in no other.
+/// The boxes of the sheet outlines that lie in no other.
 std::vector<Box> outer_sheets(const std::vector<Poly>& polys, const std::vector<Box>& box) {
     std::vector<Box> outer;
 
@@ -1062,8 +1062,8 @@ std::vector<Box> outer_sheets(const std::vector<Poly>& polys, const std::vector<
     return outer;
 }
 
-// sheets: of every input polyline, or null: the sheet outline around it, -1 without one. The parts
-// come first, then the edges of the sheet.
+/// sheets: of every input polyline, or null: the sheet outline around it, -1 without one. The parts
+/// come first, then the edges of the sheet.
 std::map<int, std::vector<Poly>> sorted_by_sheet(
     const std::vector<Poly>& polys, const std::vector<Pt>& pts, const int* sheets
 ) {

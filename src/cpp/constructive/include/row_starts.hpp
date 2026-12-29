@@ -99,9 +99,9 @@ public:
         return !order_.empty() && !stock_.empty();
     }
 
-    // Rows on an empty sheet: `tenths` of the copies it takes, along x or `upwards`, of the part
-    // that covers most, and of a second one on the ground that is left. Every position passes the
-    // exact test.
+    /// Rows on an empty sheet: `tenths` of the copies it takes, along x or `upwards`, of the part
+    /// that covers most, and of a second one on the ground that is left. Every position passes the
+    /// exact test.
     void lay(
         std::vector<Placement>& placed,
         std::vector<int>& used,
@@ -159,7 +159,7 @@ public:
     }
 
 private:
-    // Puts copies of the part on the seats that pass the exact test. Returns those seats.
+    /// Puts copies of the part on the seats that pass the exact test. Returns those seats.
     std::vector<on_core::RowSeat> seat(
         const std::vector<on_core::RowSeat>& seats,
         int part,
@@ -193,7 +193,7 @@ private:
         return kept;
     }
 
-    // Takes the copies of the part on these seats out of the free ground.
+    /// Takes the copies of the part on these seats out of the free ground.
     void add_holes(
         std::vector<std::vector<double>>& ground, int part,
         const std::vector<on_core::RowSeat>& seats
@@ -227,7 +227,7 @@ private:
         return -1;
     }
 
-    // The most even steps of a full turn that are all allowed for the part.
+    /// The most even steps of a full turn that are all allowed for the part.
     int even_turns(int part, int most) const {
         for (int n = std::max(most, static_cast<int>(geometry_.variants_for(part).size())); n > 0;
             --n) {
@@ -243,7 +243,7 @@ private:
         return 0;
     }
 
-    // The free ground of the sheet: the largest piece that the keep-outs leave, with its holes.
+    /// The free ground of the sheet: the largest piece that the keep-outs leave, with its holes.
     void stock() {
         using namespace Clipper2Lib;
         const double scale = 1e9 / std::max(problem_.width, problem_.height);

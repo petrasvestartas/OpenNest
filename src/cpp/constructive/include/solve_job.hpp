@@ -25,7 +25,7 @@ inline void check_config(const Problem& problem, const Config& config) {
         throw std::invalid_argument("invalid constructive search configuration");
 }
 
-// Copies of every part.
+/// Copies of every part.
 inline std::vector<int> quantities_of(const Problem& problem) {
     if (problem.quantities.empty())
         return std::vector<int>(problem.parts.size(), 1);
@@ -76,7 +76,7 @@ struct Job {
         return problem.width * problem.height;
     }
 
-    // 0 for a part that may not lie in any orientation.
+    /// 0 for a part that may not lie in any orientation.
     double part_area(int part) const {
         const std::vector<int>& allowed = geometry.variants_for(part);
 
@@ -107,8 +107,8 @@ struct Job {
         return state;
     }
 
-    // The longer and the shorter side of the boxes of a part's own orientations, each the least of
-    // them.
+    /// The longer and the shorter side of the boxes of a part's own orientations, each the least of
+    /// them.
     struct Sides {
         double longer = std::numeric_limits<double>::infinity();
         double shorter = longer;
@@ -177,8 +177,8 @@ struct Job {
     }
 
 private:
-    // The used share of a sheet: the rest beyond a cut across it, right or above, is stock for the
-    // next job.
+    /// The used share of a sheet: the rest beyond a cut across it, right or above, is stock for the
+    /// next job.
     double extent(const Bounds& used) const {
         const double x = used.max_x / problem.width;
         const double y = used.max_y / problem.height;

@@ -18,7 +18,7 @@ inline double ring_area(const std::vector<Point3>& ring) {
     return 0.5 * std::fabs(twice);
 }
 
-// Without the holes.
+/// Without the holes.
 inline double net_area(const Rings& r) {
     double sum = 0;
 
@@ -28,8 +28,8 @@ inline double net_area(const Rings& r) {
     return std::max(0.0, sum);
 }
 
-// parts: Instance::sheet counts through `sheets`. move: how far the parts lie from the sheets as
-// given.
+/// parts: Instance::sheet counts through `sheets`. move: how far the parts lie from the sheets as
+/// given.
 inline LayoutValue layout_value(
     const std::vector<Instance>& parts,
     const std::vector<GroupEntry>& groups,
@@ -84,9 +84,9 @@ inline LayoutValue layout_value(
     return v;
 }
 
-// Attempts when the caller names no number: three, but one for a very large job, where one search
-// is long already. By the number of copies and not by the clock, so that the same seed gives the
-// same layout on every computer.
+/// Attempts when the caller names no number: three, but one for a very large job, where one search
+/// is long already. By the number of copies and not by the clock, so that the same seed gives the
+/// same layout on every computer.
 inline int automatic_attempts(int copies) {
     if (copies > 1000)
         return 1;
@@ -94,9 +94,9 @@ inline int automatic_attempts(int copies) {
     return 3;
 }
 
-// The first attempt is the solve as set, so no job gets a worse layout than from one attempt. The
-// others are as long: shorter ones, or going on only with the one that starts best, gain less for
-// the same time. Starting from different orders of the parts gains more than other seeds alone.
+/// The first attempt is the solve as set, so no job gets a worse layout than from one attempt. The
+/// others are as long: shorter ones, or going on only with the one that starts best, gain less for
+/// the same time. Starting from different orders of the parts gains more than other seeds alone.
 inline std::vector<Attempt> plan_attempts(int seed, int count, bool any_sheet_order) {
     std::vector<Attempt> plan{{seed}};
 

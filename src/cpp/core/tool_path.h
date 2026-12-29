@@ -19,9 +19,9 @@ struct ToolPathInput {
     double thickness = 0;
     double diameter = 0;
     double through = 0; // so far below the sheet the highest point of the flat end is
-    double tolerance =
-        0; // 0 = a thousandth of the diameter. The tool enters the part by about this, on
-           // twisted edges by more: up to 2.8 thousandths of the diameter in the tests
+    /// 0 = a thousandth of the diameter. The tool enters the part by about this, on twisted edges
+    /// by more: up to 2.8 thousandths of the diameter in the tests.
+    double tolerance = 0;
     bool area = true; // false: ToolPath::area stays empty, which saves most of the time
 };
 
@@ -67,7 +67,7 @@ struct ToolGap {
     double size = 0;
 };
 
-// Why the tool cannot go on where it leaves an edge.
+/// Why the tool cannot go on where it leaves an edge.
 enum ToolHoldReason {
     TOOL_HOLD_NARROW =
         1, // another edge is too near: a slot, a notch or an opening is narrower than the tool
@@ -81,8 +81,8 @@ enum ToolHoldReason {
         4, // the edges are cut, but the tool cannot get round the outer corner between them
 };
 
-// Here the way of the tool is open: the part stays joined to the sheet, or the waste in an opening
-// to the part.
+/// Here the way of the tool is open: the part stays joined to the sheet, or the waste in an opening
+/// to the part.
 struct ToolHold {
     int ring = 0; // as in ToolMove. Ring 0: the part itself stays joined
     int edge = 0;
@@ -93,8 +93,8 @@ struct ToolHold {
     int by_edge = -1;
     Point2a at{};    // middle of that stretch, at half the thickness
     double size = 0; // its length. TOOL_HOLD_ROUND: 0
-    double fits =
-        0; // largest diameter that gets to `at`, below that of the tool; TOOL_HOLD_ROUND: 0
+    /// Largest diameter that gets to `at`, below that of the tool; TOOL_HOLD_ROUND: 0.
+    double fits = 0;
 };
 
 struct ToolPath {
@@ -109,8 +109,8 @@ struct ToolPath {
 
 ToolPath tool_path(const ToolPathInput& input);
 
-// What a tool of this radius covers between the faces on these moves, seen from above; rings as in
-// ToolPath::area. Round things become polygons around them, at most `tolerance` larger.
+/// What a tool of this radius covers between the faces on these moves, seen from above; rings as in
+/// ToolPath::area. Round things become polygons around them, at most `tolerance` larger.
 std::vector<std::vector<Point2a>> tool_sweep(
     const std::vector<ToolMove>& moves,
     double thickness,

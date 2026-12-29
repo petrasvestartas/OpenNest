@@ -11,8 +11,8 @@
 
 using namespace nsp;
 
-// An axis-aligned box mesh [0,a]x[0,b]x[0,c] as 8 verts + 12 triangles (winding-agnostic
-// voxelizer).
+/// An axis-aligned box mesh [0,a]x[0,b]x[0,c] as 8 verts + 12 triangles (winding-agnostic
+/// voxelizer).
 static void make_box_mesh(
     double a,
     double b,
@@ -46,7 +46,7 @@ static void make_box_mesh(
         7, 4, 1, 5, 6, 1, 6, 2};
 }
 
-// Every grid once.
+/// Every grid once.
 static std::vector<int> one_of_each(const std::vector<Grid>& grids) {
     std::vector<int> item_part(grids.size());
     std::iota(item_part.begin(), item_part.end(), 0);
@@ -136,7 +136,7 @@ static Grid make_box(int a, int b, int c) {
     return g;
 }
 
-// An L-shaped prism: a*b*c box with one quadrant column removed (a non-convex test piece).
+/// An L-shaped prism: a*b*c box with one quadrant column removed (a non-convex test piece).
 static Grid make_L(int a, int b, int c) {
     Grid g(a, b, c);
 

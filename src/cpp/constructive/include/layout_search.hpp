@@ -21,30 +21,32 @@
 #include <vector>
 
 namespace constructive::detail {
-// Local search over whole layouts.
-//
-// A layout is a sequence of parts per sheet and a pool of parts without a place. A move changes one
-// or two sequences: a part enters from the pool, changes sheet, changes place with another, moves
-// within its sequence, or gets another angle or corner. The sheet keeps what comes before the
-// change and places the rest again: every part at the first position in the packing direction, in
-// the angle that ends nearest. What no longer fits goes to the pool, and the pool is offered to
-// every sheet, largest first. Two memos save geometry: the position of a part on a sheet with
-// exactly these parts, and that it has none on a sheet with at least these.
-//
-// Smaller is better, in sheets. With parts left out: their number, or their area with area_first.
-// Else the sheets before the emptiest one, plus the mean of its fill and its extent; for a single
-// sheet, its extent. The search also likes sheets that are very full beside empty ones (sum of
-// squared fills), but only the first measure decides which layout is returned.
-//
-// Large parts first (Config::large_share): when few large parts decide whether a job fits, their
-// angle matters. They get more angles (geometry.cpp) and large_first() places them alone, where
-// trying many is cheap. If that places more of them than the usual start, the search begins there
-// and never gives a large part up. If not, the phase changes nothing.
-//
-// Published basis: decoding a sequence with a leftmost-lowest rule and searching the sequence with
-// reinsertions and swaps is the method of Burke, Hellier, Kendall and Whitwell (Operations Research
-// 54, 2006, and 58, 2010). The squared-fill term is the bin-packing fitness of Falkenauer (1996).
-// The sheets, the pool, the partial re-decode and the memos are additions.
+/// Local search over whole layouts.
+///
+/// A layout is a sequence of parts per sheet and a pool of parts without a place. A move changes
+/// one
+/// or two sequences: a part enters from the pool, changes sheet, changes place with another, moves
+/// within its sequence, or gets another angle or corner. The sheet keeps what comes before the
+/// change and places the rest again: every part at the first position in the packing direction, in
+/// the angle that ends nearest. What no longer fits goes to the pool, and the pool is offered to
+/// every sheet, largest first. Two memos save geometry: the position of a part on a sheet with
+/// exactly these parts, and that it has none on a sheet with at least these.
+///
+/// Smaller is better, in sheets. With parts left out: their number, or their area with area_first.
+/// Else the sheets before the emptiest one, plus the mean of its fill and its extent; for a single
+/// sheet, its extent. The search also likes sheets that are very full beside empty ones (sum of
+/// squared fills), but only the first measure decides which layout is returned.
+///
+/// Large parts first (Config::large_share): when few large parts decide whether a job fits, their
+/// angle matters. They get more angles (geometry.cpp) and large_first() places them alone, where
+/// trying many is cheap. If that places more of them than the usual start, the search begins there
+/// and never gives a large part up. If not, the phase changes nothing.
+///
+/// Published basis: decoding a sequence with a leftmost-lowest rule and searching the sequence with
+/// reinsertions and swaps is the method of Burke, Hellier, Kendall and Whitwell (Operations
+/// Research
+/// 54, 2006, and 58, 2010). The squared-fill term is the bin-packing fitness of Falkenauer (1996).
+/// The sheets, the pool, the partial re-decode and the memos are additions.
 class LayoutSearch {
 public:
     using Publish = std::function<void(const std::vector<Placement>&)>;
@@ -73,15 +75,15 @@ public:
         // decode directions a sheet may use (bit 0 right, bit 1 top, bit 2 column-major)
         std::vector<int> directions{0};
         std::vector<int> corners; // directions a single part may be given by a move; empty: none
-        int variant_rule =
-            0; // orientation choice: 0 nearest far edge of the bounding box, 1 nearest near edge
+        /// Orientation choice: 0 nearest far edge of the bounding box, 1 nearest near edge.
+        int variant_rule = 0;
         double temperature = 0.25; // start temperature, in mean part areas
         double cooling = 40;       // start temperature / end temperature
         // moves without a new best before the search returns to the best layout; 0: automatic
         int patience = 0;
         double square_weight = 0.25;
-        double earlier =
-            0.35; // chance that an entering part moves one more place towards the front
+        /// Chance that an entering part moves one more place towards the front.
+        double earlier = 0.35;
         double weight_insert = 4;
         double weight_relocate = 2;
         double weight_exchange = 1.5;
@@ -92,8 +94,8 @@ public:
         double weight_corner = 0.5;
         double wish_turn = 0; // chance that an entering part is given a random orientation / corner
         double wish_corner = 0;
-        double kick =
-            0; // >0: a stalled search continues from the best layout after one large random change
+        /// >0: a stalled search continues from the best layout after one large random change.
+        double kick = 0;
         // chance that an entering part goes directly behind a part of the same shape, turned the
         // same way (off: against no rule it lost on 7 of 12 generated jobs and won on 1)
         double follow = 0;
@@ -114,10 +116,10 @@ public:
         int variants = 0;
         // (0: Config::variant_limit)
         bool trace = false; // partition() reports every set it tests on stderr
-        bool rich_choice =
-            true; // large_first(): the greedy rule samples among all orientations of a large part.
-                  // false: among the usual ones, extra orientations being wishes only (cheaper per
-                  // query; a set that needs a turned part is then found by a wish or not at all)
+        /// large_first(): the greedy rule samples among all orientations of a large part. false:
+        /// among the usual ones, extra orientations being wishes only (cheaper per query; a set
+        /// that needs a turned part is then found by a wish or not at all).
+        bool rich_choice = true;
     };
 
     LayoutSearch(
@@ -277,7 +279,7 @@ public:
         return top_count_;
     }
 
-    // copies that large_first() tried to place, 0: it did not run
+    /// Copies that large_first() tried to place, 0: it did not run.
     int large_requested() const {
         return large_requested_;
     }
@@ -286,8 +288,8 @@ public:
         return large_placed_;
     }
 
-    // Large parts first, before start(): greedy starts, then partition(). Ends when all large parts
-    // are placed, when `more` says so, or after `max_moves` moves.
+    /// Large parts first, before start(): greedy starts, then partition(). Ends when all large
+    /// parts are placed, when `more` says so, or after `max_moves` moves.
     void large_first(const std::function<bool()>& more, long long max_moves) {
         if (!tiered_ || started_)
             return;
@@ -341,8 +343,8 @@ public:
         bench_ = 0;
     }
 
-    // Start from a valid layout (placements in insertion order). Greedy constructions from the
-    // empty layout are built too, and the best of all becomes the start.
+    /// Start from a valid layout (placements in insertion order). Greedy constructions from the
+    /// empty layout are built too, and the best of all becomes the start.
     void start(const std::vector<Placement>& layout) {
         current_ = completed(layout);
         greedy_start(!layout.empty());
@@ -358,8 +360,8 @@ public:
         consider(current_);
     }
 
-    // `moves` neighbourhood evaluations at the temperature that belongs to `progress` in [0,1],
-    // the consumed share of the whole budget.
+    /// `moves` neighbourhood evaluations at the temperature that belongs to `progress` in [0,1],
+    /// the consumed share of the whole budget.
     void run(int moves, double progress) {
         if (!started_)
             return;
@@ -436,9 +438,9 @@ private:
         bool narrow = false;
     };
 
-    // variant, direction: -1 leaves the choice to the greedy rule / the sheet. For one decode only:
-    // strict, the wished orientation or no place at all; narrow, the greedy rule asks the usual
-    // orientations even while large_first() runs.
+    /// Variant, direction: -1 leaves the choice to the greedy rule / the sheet. For one decode
+    /// only: strict, the wished orientation or no place at all; narrow, the greedy rule asks the
+    /// usual orientations even while large_first() runs.
     struct Sheet {
         // prefix[i]: hash of the first i+1 placements
         std::vector<Placement> placed;
@@ -527,9 +529,10 @@ private:
         return fitting_[part];
     }
 
-    // Orientations the greedy rule chooses from: those a part has without Config::large_share. An
-    // extra orientation is always a wish (a turn move, a trial of turn_and_enter()): every new pair
-    // of orientations costs a no-fit polygon, and the usual ones are known from the constructions.
+    /// Orientations the greedy rule chooses from: those a part has without Config::large_share. An
+    /// extra orientation is always a wish (a turn move, a trial of turn_and_enter()): every new
+    /// pair of orientations costs a no-fit polygon, and the usual ones are known from the
+    /// constructions.
     const std::vector<int>& choices(int part) {
         if (rich_ && options_.rich_choice)
             return fitting_[part];
@@ -537,7 +540,8 @@ private:
         return base_[part];
     }
 
-    // Greedy rule for one item on a set of placements, remembered per (set, part, direction, wish).
+    /// Greedy rule for one item on a set of placements, remembered per (set, part, direction,
+    /// wish).
     Entry query(
         const std::vector<Placement>& placed,
         Key state,
@@ -610,7 +614,7 @@ private:
         return entry;
     }
 
-    // How far the orientation reaches along the packing direction.
+    /// How far the orientation reaches along the packing direction.
     double reach(int variant, bool columns) const {
         const Bounds& b = geometry_.variants()[variant].bounds;
 
@@ -620,8 +624,8 @@ private:
         return b.max_y - b.min_y;
     }
 
-    // The orientations to ask, in turn. The first `sampled` are asked in any case, the others only
-    // until one has a position.
+    /// The orientations to ask, in turn. The first `sampled` are asked in any case, the others only
+    /// until one has a position.
     std::vector<int> orientations(const Item& item, bool columns, std::size_t& sampled) {
         sampled = 1;
 
@@ -654,8 +658,8 @@ private:
         return order;
     }
 
-    // Smaller is better: distances of the placed bounding box from the two edges the direction
-    // packs towards.
+    /// Smaller is better: distances of the placed bounding box from the two edges the direction
+    /// packs towards.
     std::array<double, 4> distances(int variant, Point p, int direction) const {
         struct Span {
             double near;
@@ -687,7 +691,7 @@ private:
             side.far};
     }
 
-    // Asks the geometry for the position that ends nearest. False when stopped.
+    /// Asks the geometry for the position that ends nearest. False when stopped.
     bool nearest(
         const std::vector<Placement>& placed,
         const Item& item,
@@ -749,7 +753,7 @@ private:
         return true;
     }
 
-    // True when the part is known to have no position on a subset of what the sheet holds.
+    /// True when the part is known to have no position on a subset of what the sheet holds.
     bool certified(const Sheet& sheet, int part, std::size_t upto) const {
         if (!options_.certificates || failures_.empty())
             return false;
@@ -766,7 +770,7 @@ private:
         return false;
     }
 
-    // Smallest number of leading placements (up to `upto`) on which the part is known to fail.
+    /// Smallest number of leading placements (up to `upto`) on which the part is known to fail.
     std::size_t first_certified(const Sheet& sheet, int part, std::size_t upto) const {
         const std::size_t none = std::numeric_limits<std::size_t>::max();
 
@@ -839,7 +843,7 @@ private:
         return true;
     }
 
-    // Keep the first `keep` placements of a sheet and place `sequence[keep..]` again in order.
+    /// Keep the first `keep` placements of a sheet and place `sequence[keep..]` again in order.
     void rebuild(
         Layout& layout,
         std::size_t s,
@@ -866,7 +870,7 @@ private:
         layout.sheets[s] = std::move(fresh);
     }
 
-    // Number of leading placements that rank at least as high as `part`.
+    /// Number of leading placements that rank at least as high as `part`.
     std::size_t rank_position(const Sheet& sheet, int part) const {
         std::size_t position = 0;
 
@@ -877,8 +881,8 @@ private:
         return position;
     }
 
-    // Offer the pool to the sheets, highest rank first and fullest sheet first; open another
-    // sheet while the stock allows.
+    /// Offer the pool to the sheets, highest rank first and fullest sheet first; open another sheet
+    /// while the stock allows.
     void refill(Layout& layout) {
         if (layout.pool.empty())
             return;
@@ -897,7 +901,7 @@ private:
         in_refill_ = false;
     }
 
-    // Puts the part on the fullest sheet that takes it.
+    /// Puts the part on the fullest sheet that takes it.
     bool onto_fullest(Layout& layout, int part) {
         std::vector<std::size_t> order(layout.sheets.size());
         std::iota(order.begin(), order.end(), 0);
@@ -920,8 +924,8 @@ private:
         return false;
     }
 
-    // After a fresh failure on the full sheet. Asks once whether the part already fails among the
-    // placements that rank above it: that answer outlives most later moves on this sheet.
+    /// After a fresh failure on the full sheet. Asks once whether the part already fails among the
+    /// placements that rank above it: that answer outlives most later moves on this sheet.
     void certify_failure(const Sheet& sheet, int part) {
         const std::size_t leading = rank_position(sheet, part);
 
@@ -1037,7 +1041,7 @@ private:
         return sheet.items;
     }
 
-    // Random placed part, weighted towards large ones (they decide what else fits).
+    /// Random placed part, weighted towards large ones (they decide what else fits).
     bool pick(const Layout& layout, std::size_t& s, std::size_t& i) {
         double total = 0;
 
@@ -1068,8 +1072,8 @@ private:
         return false;
     }
 
-    // Entry place of a part in the sequence of a sheet: where it ranks, sometimes earlier. A sheet
-    // whose higher-ranked placements already exclude the part is entered before one of them.
+    /// Entry place of a part in the sequence of a sheet: where it ranks, sometimes earlier. A sheet
+    /// whose higher-ranked placements already exclude the part is entered before one of them.
     std::size_t entry_position(const Sheet& sheet, int part, Item* item = nullptr) {
         std::uniform_real_distribution<double> unit(0, 1);
 
@@ -1115,8 +1119,8 @@ private:
         return position;
     }
 
-    // An entering part: mostly left to the greedy rule, sometimes with a random orientation or
-    // corner.
+    /// An entering part: mostly left to the greedy rule, sometimes with a random orientation or
+    /// corner.
     Item entering(int part) {
         Item item{part, -1, -1};
         std::uniform_real_distribution<double> unit(0, 1);
@@ -1136,7 +1140,7 @@ private:
         return item;
     }
 
-    // Index of one of the three highest-ranked placements of a sheet.
+    /// Index of one of the three highest-ranked placements of a sheet.
     std::size_t leading_item(const Sheet& sheet) {
         std::vector<std::size_t> order(sheet.items.size());
         std::iota(order.begin(), order.end(), 0);
@@ -1147,9 +1151,9 @@ private:
         return order[rng_() % std::min<std::size_t>(3, order.size())];
     }
 
-    // Forced entry after a stall: a large waiting part goes near the front of a sheet, and the
-    // parts behind it make room. The entries are tried once and sorted by cost; each stall takes
-    // the next one and holds the part until the next stall.
+    /// Forced entry after a stall: a large waiting part goes near the front of a sheet, and the
+    /// parts behind it make room. The entries are tried once and sorted by cost; each stall takes
+    /// the next one and holds the part until the next stall.
     void release() {
         if (!holding_)
             return;
@@ -1164,7 +1168,7 @@ private:
             }
     }
 
-    // True when a held part has more copies waiting in the pool than its limit allows.
+    /// True when a held part has more copies waiting in the pool than its limit allows.
     bool gives_up(const Layout& layout) {
         if (!holding_)
             return false;
@@ -1178,8 +1182,8 @@ private:
         return false;
     }
 
-    // One waiting copy of `part` enters sheet `s` at place `at`. False when it has no position
-    // there, when a held part had to leave for it, or when the search was stopped.
+    /// One waiting copy of `part` enters sheet `s` at place `at`. False when it has no position
+    /// there, when a held part had to leave for it, or when the search was stopped.
     bool enter(
         Layout& layout,
         int part,
@@ -1236,7 +1240,7 @@ private:
         ++counters_.kicks;
     }
 
-    // Different parts of the pool, largest first.
+    /// Different parts of the pool, largest first.
     std::vector<int> largest_waiting(const Layout& layout, std::size_t most) const {
         std::vector<int> waiting = layout.pool;
         std::sort(waiting.begin(), waiting.end(), [&](int a, int b) {
@@ -1254,7 +1258,7 @@ private:
         return waiting;
     }
 
-    // Tries every entry of force() once and sorts them by cost. False when stopped.
+    /// Tries every entry of force() once and sorts them by cost. False when stopped.
     bool list_entries(const Layout& layout, int places) {
         entries_.clear();
         entry_next_ = 0;
@@ -1293,10 +1297,10 @@ private:
         return true;
     }
 
-    // The two ways out of a stall of large_first(). A waiting part enters a sheet in each angle at
-    // each of the first places; or (`both`) it enters where it ranks while one part of the sheet is
-    // turned, all of them and all angles in turn. The first try that leaves fewer parts waiting
-    // becomes `layout`. The second way costs several times as many no-fit polygons.
+    /// The two ways out of a stall of large_first(). A waiting part enters a sheet in each angle at
+    /// each of the first places; or (`both`) it enters where it ranks while one part of the sheet
+    /// is turned, all of them and all angles in turn. The first try that leaves fewer parts waiting
+    /// becomes `layout`. The second way costs several times as many no-fit polygons.
     bool turn_and_enter(Layout& layout, const std::function<bool()>& within, bool both = true) {
         // Sheets with the most free room first.
         std::vector<std::size_t> sheets(layout.sheets.size());
@@ -1338,9 +1342,9 @@ private:
         STOPPED // an interrupted trial changes nothing
     };
 
-    // The parts of the sheet with the orientation they stand in as a wish: placed again behind a
-    // new neighbour, a part then asks for one no-fit polygon and not for one per orientation of the
-    // greedy rule (the rule still decides when the wish has no position).
+    /// The parts of the sheet with the orientation they stand in as a wish: placed again behind a
+    /// new neighbour, a part then asks for one no-fit polygon and not for one per orientation of
+    /// the greedy rule (the rule still decides when the wish has no position).
     static std::vector<Item> standing(const Sheet& sheet) {
         std::vector<Item> items = sheet.items;
 
@@ -1423,8 +1427,8 @@ private:
         return NO_GAIN;
     }
 
-    // Places the sequence, which holds one more copy of `part`, from `keep` on. A gain when fewer
-    // parts wait.
+    /// Places the sequence, which holds one more copy of `part`, from `keep` on. A gain when fewer
+    /// parts wait.
     Trial try_sequence(
         Layout& layout,
         int part,
@@ -1467,7 +1471,7 @@ private:
         return GAIN;
     }
 
-    // The layout, with what it leaves out offered to its sheets.
+    /// The layout, with what it leaves out offered to its sheets.
     Layout completed(const std::vector<Placement>& layout) {
         Layout out;
         std::vector<int> used(quantities_.size(), 0);
@@ -1503,8 +1507,8 @@ private:
         return out;
     }
 
-    // Constructions from nothing, in every start order and direction. The best one replaces
-    // current_ when it is better, or when no layout was given.
+    /// Constructions from nothing, in every start order and direction. The best one replaces
+    /// current_ when it is better, or when no layout was given.
     void greedy_start(bool has_given) {
         const int ranks = static_cast<int>(ranks_.size());
         const bool forced = options_.start_rank >= 0 && options_.start_rank < ranks;
@@ -1558,9 +1562,9 @@ private:
         return n;
     }
 
-    // The layout of the large parts, completed with the other parts in rank order. It becomes the
-    // start when it holds more large parts than the best start found without it. Otherwise the
-    // large parts were no obstacle, and nothing of the first phase is kept: no hold, no wish.
+    /// The layout of the large parts, completed with the other parts in rank order. It becomes the
+    /// start when it holds more large parts than the best start found without it. Otherwise the
+    /// large parts were no obstacle, and nothing of the first phase is kept: no hold, no wish.
     bool start_with_large() {
         Layout big = puzzle_;
 
@@ -1595,8 +1599,8 @@ private:
         );
     }
 
-    // A held part may not have more copies waiting in the pool than its limit. The first parts of
-    // the rank are held as they stand in the start.
+    /// A held part may not have more copies waiting in the pool than its limit. The first parts of
+    /// the rank are held as they stand in the start.
     void hold_parts() {
         no_holds();
 
@@ -1625,7 +1629,7 @@ private:
         base_limit_ = limit_;
     }
 
-    // No move may give up a large part that the start holds.
+    /// No move may give up a large part that the start holds.
     void hold_large_parts() {
         for (std::size_t q = 0; q < quantities_.size(); ++q)
             if (large_[q]) {
@@ -1636,8 +1640,8 @@ private:
         base_limit_ = limit_;
     }
 
-    // Greedy starts for a set of parts (one entry per copy): every start order in every decode
-    // direction.
+    /// Greedy starts for a set of parts (one entry per copy): every start order in every decode
+    /// direction.
     bool greedy_starts(const std::vector<int>& parts, Layout& best) {
         bool have = false;
 
@@ -1666,9 +1670,9 @@ private:
         return have;
     }
 
-    // The systematic trials of turn_and_enter() on a layout of large parts, then up to `moves`
-    // moves of the main search, with the trials and forced entry at a stall. Ends when no part
-    // waits or `within` says so.
+    /// The systematic trials of turn_and_enter() on a layout of large parts, then up to `moves`
+    /// moves of the main search, with the trials and forced entry at a stall. Ends when no part
+    /// waits or `within` says so.
     void improve(
         Layout& best,
         int items,
@@ -1747,9 +1751,9 @@ private:
         entries_listed_ = false;
     }
 
-    // First the systematic trials on the best layout. If none helps, a waiting part is forced into
-    // the front of a sheet and held: what it displaces waits now and gets the trials. False when
-    // the time is up.
+    /// First the systematic trials on the best layout. If none helps, a waiting part is forced into
+    /// the front of a sheet and held: what it displaces waits now and gets the trials. False when
+    /// the time is up.
     bool leave_stall(
         Layout& best,
         Layout& current,
@@ -1786,19 +1790,20 @@ private:
         return true;
     }
 
-    // Which large parts share a sheet (second step of large_first()).
-    //
-    // Moves find a better split only by chance, because it usually changes three sheets at once.
-    // But whether one set of parts fits on a sheet is a small question, and the answer can be kept.
-    // A plan is the best split into sets that fit and sets not yet given up; a set counts less the
-    // fuller it is and the more tests it has failed. The most doubtful set is tested, smaller sets
-    // inside it first, and the plan is made again. It ends when the plan has only sets that fit,
-    // when no plan can beat the layout, or when the time is up. A set has three tests: all angles
-    // in turn, then with moves, then with eight times as many. After that it is given up, with
-    // every set that contains it.
-    //
-    // False when the job is not of this kind: one sheet, more than 14 large parts, or more than
-    // 6000 sets.
+    /// Which large parts share a sheet (second step of large_first()).
+    ///
+    /// Moves find a better split only by chance, because it usually changes three sheets at once.
+    /// But whether one set of parts fits on a sheet is a small question, and the answer can be
+    /// kept.
+    /// A plan is the best split into sets that fit and sets not yet given up; a set counts less the
+    /// fuller it is and the more tests it has failed. The most doubtful set is tested, smaller sets
+    /// inside it first, and the plan is made again. It ends when the plan has only sets that fit,
+    /// when no plan can beat the layout, or when the time is up. A set has three tests: all angles
+    /// in turn, then with moves, then with eight times as many. After that it is given up, with
+    /// every set that contains it.
+    ///
+    /// False when the job is not of this kind: one sheet, more than 14 large parts, or more than
+    /// 6000 sets.
     bool partition(
         const std::vector<int>& parts, Layout& best, const std::function<bool()>& within
     ) {
@@ -1864,7 +1869,7 @@ private:
 
     using SolvedSets = std::unordered_map<std::uint32_t, Sheet>;
 
-    // What the layout in hand shows. Returns its gain.
+    /// What the layout in hand shows. Returns its gain.
     double learn_from(const Layout& layout, SetPlan& plan, SolvedSets& solved) const {
         std::vector<std::size_t> used(quantities_.size(), 0);
         double gain = 0;
@@ -1905,7 +1910,7 @@ private:
         return made;
     }
 
-    // Tries to put the set on one sheet, with the effort that belongs to its failed tests so far.
+    /// Tries to put the set on one sheet, with the effort that belongs to its failed tests so far.
     void test_set(
         std::uint32_t set,
         SetPlan& plan,
@@ -1966,8 +1971,8 @@ private:
         }
     }
 
-    // A set with one part less that is known to fit is a start too: its layout, with the missing
-    // part waiting. What was found for the smaller set (a turned part) is kept that way.
+    /// A set with one part less that is known to fit is a start too: its layout, with the missing
+    /// part waiting. What was found for the smaller set (a turned part) is kept that way.
     void start_from_smaller(
         std::uint32_t set,
         const SetPlan& plan,
@@ -2020,8 +2025,8 @@ private:
                   << " positions=" << counters_.positions - before.positions << "\n";
     }
 
-    // One large random change, accepted as it comes: the way out of a layout that no small move
-    // improves.
+    /// One large random change, accepted as it comes: the way out of a layout that no small move
+    /// improves.
     void kick(Layout& layout) {
         const std::size_t n = layout.sheets.size();
 
@@ -2082,7 +2087,7 @@ private:
         ++counters_.kicks;
     }
 
-    // Large parts more often.
+    /// Large parts more often.
     int draw_from_pool(Layout& layout) {
         std::uniform_real_distribution<double> unit(0, 1);
         double sum = 0;
@@ -2141,7 +2146,7 @@ private:
         );
     }
 
-    // Item i of sheet s moves to the front of sheet t.
+    /// Item i of sheet s moves to the front of sheet t.
     void lead_other_sheet(
         Layout& layout,
         std::size_t s,
@@ -2166,8 +2171,8 @@ private:
         );
     }
 
-    // Item i of the sequence a and item j of the sequence b change places. False when they are the
-    // same part.
+    /// Item i of the sequence a and item j of the sequence b change places. False when they are the
+    /// same part.
     bool exchange(
         Layout& layout,
         std::size_t s,
@@ -2201,7 +2206,7 @@ private:
         return true;
     }
 
-    // One small random change. False when nothing changed.
+    /// One small random change. False when nothing changed.
     bool mutate(Layout& layout) {
         using Move = bool (LayoutSearch::*)(Layout&);
 
@@ -2253,7 +2258,7 @@ private:
         return true;
     }
 
-    // A part enters a sheet; what no longer fits behind it leaves.
+    /// A part enters a sheet; what no longer fits behind it leaves.
     void enter(Layout& layout, std::size_t s, int part) {
         std::vector<Item> sequence = items_of(layout.sheets[s]);
         Item item = entering(part);
@@ -2267,7 +2272,7 @@ private:
         );
     }
 
-    // Sheets with more free room are tried more often.
+    /// Sheets with more free room are tried more often.
     bool insert_from_pool(Layout& layout) {
         const int part = draw_from_pool(layout);
         std::uniform_real_distribution<double> unit(0, 1);
@@ -2315,7 +2320,7 @@ private:
         return true;
     }
 
-    // Two parts on different sheets change places.
+    /// Two parts on different sheets change places.
     bool exchange_two(Layout& layout) {
         std::size_t s;
         std::size_t i;
@@ -2336,7 +2341,7 @@ private:
         );
     }
 
-    // A part moves to another place in its own sequence.
+    /// A part moves to another place in its own sequence.
     bool reorder(Layout& layout) {
         std::size_t s;
         std::size_t i;
@@ -2363,7 +2368,7 @@ private:
         return true;
     }
 
-    // Two parts of one sheet change places.
+    /// Two parts of one sheet change places.
     bool swap_two(Layout& layout) {
         std::size_t s;
         std::size_t i;
@@ -2392,7 +2397,7 @@ private:
         return true;
     }
 
-    // Another one than `current`, in at most eight draws.
+    /// Another one than `current`, in at most eight draws.
     int draw_other(const std::vector<int>& from, int current) {
         int wish = current;
 
@@ -2402,7 +2407,7 @@ private:
         return wish;
     }
 
-    // A sheet is decoded in another direction.
+    /// A sheet is decoded in another direction.
     bool change_direction(Layout& layout) {
         Sheet& sheet = layout.sheets[rng_() % layout.sheets.size()];
         const std::vector<Item> sequence = items_of(sheet);
@@ -2422,8 +2427,8 @@ private:
         return true;
     }
 
-    // All orientations while the large parts are placed alone. The main search adds the orientation
-    // of that first phase to the usual ones.
+    /// All orientations while the large parts are placed alone. The main search adds the
+    /// orientation of that first phase to the usual ones.
     std::vector<int> orientations_of(int part) {
         if (rich_)
             return fitting(part);
@@ -2441,7 +2446,7 @@ private:
         return allowed;
     }
 
-    // A part is given another orientation.
+    /// A part is given another orientation.
     bool turn_one(Layout& layout) {
         std::size_t s;
         std::size_t i;
@@ -2472,7 +2477,7 @@ private:
         return true;
     }
 
-    // A part is packed towards another corner.
+    /// A part is packed towards another corner.
     bool change_corner(Layout& layout) {
         std::size_t s;
         std::size_t i;
@@ -2502,7 +2507,7 @@ private:
         return true;
     }
 
-    // Hand a layout to the caller when it beats everything handed over so far.
+    /// Hand a layout to the caller when it beats everything handed over so far.
     void consider(const Layout& layout) {
         if (offered_ && !(layout.objective < top_objective_ - 1e-12))
             return;
@@ -2517,8 +2522,8 @@ private:
         ++counters_.improved;
     }
 
-    // Check a layout with the exact test and publish it. A memo answer is trusted during the
-    // search; nothing reaches the caller without this check.
+    /// Check a layout with the exact test and publish it. A memo answer is trusted during the
+    /// search; nothing reaches the caller without this check.
     bool offer(const Layout& layout) {
         std::vector<Placement> out;
         std::vector<int> copy(quantities_.size(), 0);

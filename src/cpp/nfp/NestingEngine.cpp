@@ -33,8 +33,8 @@ NFP NestingEngine::clipperToSvg(const Clipper2Lib::Path64& polygon) {
     return ret;
 }
 
-// Exact mode: fewer vertices along curves, never towards the wrong side. Dropping vertices on both
-// sides took up to 0.01 units from the clearance, which is 10 mm in a model drawn in metres.
+/// Exact mode: fewer vertices along curves, never towards the wrong side. Dropping vertices on both
+/// sides took up to 0.01 units from the clearance, which is 10 mm in a model drawn in metres.
 static NFP withoutSmallSteps(const NFP& polygon, bool inside, double tolerance) {
     std::vector<double> xy;
 
@@ -136,11 +136,11 @@ std::vector<NFP> NestingEngine::polygonOffsetDeepNest(const NFP& polygon, double
 }
 
 namespace {
-// Vertex-reduction tolerance of the non-exact path. 4 x curveTolerance is an ABSOLUTE length (2.88
-// at the default), which fills the notches of small parts and of models drawn in metres, so it is
-// capped by the outline's own size (0.5 % of its bounding-box diagonal) and by the job
-// (NestConfig::simplifyCap: a fraction of the smallest part, so a notch that another part can enter
-// stays open). Parts in millimetres with a diagonal above 576 are unchanged.
+/// Vertex-reduction tolerance of the non-exact path. 4 x curveTolerance is an ABSOLUTE length (2.88
+/// at the default), which fills the notches of small parts and of models drawn in metres, so it is
+/// capped by the outline's own size (0.5 % of its bounding-box diagonal) and by the job
+/// (NestConfig::simplifyCap: a fraction of the smallest part, so a notch that another part can
+/// enter stays open). Parts in millimetres with a diagonal above 576 are unchanged.
 double reductionTolerance(const NFP& polygon, const NestConfig& config) {
     const double tolerance = 4 * config.curveTolerance;
 
@@ -160,7 +160,7 @@ double reductionTolerance(const NFP& polygon, const NestConfig& config) {
     return capped;
 }
 
-// Douglas-Peucker on a closed outline; the ends of long edges stay.
+/// Douglas-Peucker on a closed outline; the ends of long edges stay.
 NFP fewerPoints(const NFP& outline, double tolerance) {
     NFP copy;
 
@@ -194,7 +194,7 @@ NFP fewerPoints(const NFP& outline, double tolerance) {
     return simple;
 }
 
-// The outline with the largest area, empty when there is none.
+/// The outline with the largest area, empty when there is none.
 NFP largestOutline(const std::vector<NFP>& outlines) {
     NFP best;
     double bestArea = -1;
@@ -514,17 +514,17 @@ void NestingEngine::ResponseProcessor(SheetPlacement payload) {
     }
 }
 
-// exactFit: every fifth individual is placed with the angles of its genes alone. With all rotations
-// tried, each part takes the angle that looks best at its own step, which can cost sheets a plain
-// search does not need (two long curved frames: a sheet each, or both on one). So the layouts of
-// the plain angles stay among the candidates.
+/// exactFit: every fifth individual is placed with the angles of its genes alone. With all
+/// rotations tried, each part takes the angle that looks best at its own step, which can cost
+/// sheets a plain search does not need (two long curved frames: a sheet each, or both on one). So
+/// the layouts of the plain angles stay among the candidates.
 static void plainAngles(NestConfig& c, int index) {
     if (c.exactFit && c.tryAllRotations && !c.inputOrder && index % 5 == 4)
         c.tryAllRotations = false;
 }
 
-// The order the search starts from. 0: largest area first, 1: longest part first, 2: longest
-// outline first.
+/// The order the search starts from. 0: largest area first, 1: longest part first, 2: longest
+/// outline first.
 static void sortParts(std::vector<std::shared_ptr<NFP>>& parts, int order) {
     const auto size = [order](const NFP& p) {
         if (order == 0)
@@ -562,7 +562,7 @@ static void sortParts(std::vector<std::shared_ptr<NFP>>& parts, int order) {
         parts[i] = sized[i].second;
 }
 
-// FNV-1a over the sources and the angles in steps of 1e-4 degrees.
+/// FNV-1a over the sources and the angles in steps of 1e-4 degrees.
 static uint64_t pairKey(
     int a,
     int b,
@@ -735,7 +735,7 @@ std::vector<DataInfo> NestingEngine::pendingCandidates(const DataInfo& sheets) {
     return datas;
 }
 
-// The parts at `a` and `b` of a candidate, not turned yet: process() turns them.
+/// The parts at `a` and `b` of a candidate, not turned yet: process() turns them.
 static NfpPair pairOf(const DataInfo& d, size_t a, size_t b) {
     NfpPair pair;
     pair.A = d.individual.placements[a].get();

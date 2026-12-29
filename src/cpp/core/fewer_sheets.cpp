@@ -84,7 +84,7 @@ bool NestJob::few_parts() const {
     return false;
 }
 
-// A layout of a batch as sheet_groups wants it: the sheets that hold parts first.
+/// A layout of a batch as sheet_groups wants it: the sheets that hold parts first.
 struct NestJob::BatchLayout {
     std::vector<int> on;        // number in the batch of every sheet
     std::vector<Point3> corner; // of these sheets, moved with the batch
@@ -242,7 +242,7 @@ std::vector<Instance> NestJob::fewer_or_same(
     return best;
 }
 
-// The layout before the search, for the preview; the sheets numbered as in their batch.
+/// The layout before the search, for the preview; the sheets numbered as in their batch.
 class NestJob::ShownMeanwhile {
 public:
     explicit ShownMeanwhile(NestJob& of) : job(of) {

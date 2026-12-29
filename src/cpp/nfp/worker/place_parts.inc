@@ -5,7 +5,7 @@
 // placeParts — the core placement algorithm
 // =============================================================================
 
-// Same outline and holes, wherever the sheet lies.
+/// Same outline and holes, wherever the sheet lies.
 static bool sameShape(const NFP& a, const NFP& b) {
     if (a.length() == 0 || a.children.size() != b.children.size())
         return false;
@@ -34,9 +34,9 @@ static bool sameShape(const NFP& a, const NFP& b) {
     return true;
 }
 
-// Debug print (env NFP_VERIFY_PLACE=1): the reference point of the chosen position must lie ON the
-// union of the no-fit polygons (contact) or outside. Strictly inside means the part overlaps a
-// placed part; then the union is printed too.
+/// Debug print (env NFP_VERIFY_PLACE=1): the reference point of the chosen position must lie ON the
+/// union of the no-fit polygons (contact) or outside. Strictly inside means the part overlaps a
+/// placed part; then the union is printed too.
 static void reportPlacement(
     const NFP& part,
     const PlacementItem& position,
@@ -89,8 +89,8 @@ static void reportPlacement(
     }
 }
 
-// Debug print (env NFP_VERIFY_OVERLAP=1): every pair of placed outlines that overlaps, with its
-// no-fit polygon.
+/// Debug print (env NFP_VERIFY_OVERLAP=1): every pair of placed outlines that overlaps, with its
+/// no-fit polygon.
 static void reportOverlaps(
     NfpWorker& worker, const std::vector<std::shared_ptr<NFP>>& placed,
     const std::vector<PlacementItem>& placements
@@ -159,9 +159,9 @@ static void reportOverlaps(
     }
 }
 
-// `drawn` turned by `degrees`, with what the search knows about the part `like`. A candidate angle
-// (whole = false) carries neither the lock of its gene nor the placement policy: both are read from
-// the part as the individual brought it.
+/// `drawn` turned by `degrees`, with what the search knows about the part `like`. A candidate angle
+/// (whole = false) carries neither the lock of its gene nor the placement policy: both are read
+/// from the part as the individual brought it.
 static std::shared_ptr<NFP> turnedCopy(
     const NFP& drawn,
     float degrees,
@@ -185,7 +185,7 @@ static std::shared_ptr<NFP> turnedCopy(
 
 namespace {
 
-// What stays the same while one individual is placed.
+/// What stays the same while one individual is placed.
 struct Individual {
     NfpWorker& worker;
     const NestConfig& config;
@@ -201,8 +201,8 @@ struct Individual {
 // The inner-fit region of a sheet in Clipper coordinates, by (source, angle) of the part.
 using ClipperSheets = std::unordered_map<uint64_t, std::vector<Clipper2Lib::Path64>>;
 
-// The sweep over the angle grid of a part: `count` angles, `step` apart, starting at the angle of
-// the gene.
+/// The sweep over the angle grid of a part: `count` angles, `step` apart, starting at the angle of
+/// the gene.
 struct GridSweep {
     int count; // 0: the part's own angles were tried instead
     float step;
@@ -224,10 +224,10 @@ struct GridSweep {
     }
 };
 
-// The angles at which one part fits one sheet while it is empty, each with the inner-fit region of
-// the sheet. Three sources in this order: the part's own angles (smart rotations), the grid from
-// the angle of the gene, and, when none of them fits, the angles at which the box of the part fits
-// the box of the sheet.
+/// The angles at which one part fits one sheet while it is empty, each with the inner-fit region of
+/// the sheet. Three sources in this order: the part's own angles (smart rotations), the grid from
+/// the angle of the gene, and, when none of them fits, the angles at which the box of the part fits
+/// the box of the sheet.
 struct CandidateList {
     Individual& all;
     const std::shared_ptr<NFP>& part; // at the angle of its gene
@@ -236,7 +236,7 @@ struct CandidateList {
     ClipperSheets& sheetRegions;
     int symmetry; // the part looks the same after a turn of 360 / symmetry
 
-    // Returns true when cand fits the sheet and was added as a candidate.
+    /// Returns true when cand fits the sheet and was added as a candidate.
     bool add(const std::shared_ptr<NFP>& cand) {
         // The same shape as an angle already taken: nothing new to find. Of such angles the
         // smallest is the one evaluated, whatever the order they come in, so the reported
@@ -292,12 +292,13 @@ struct CandidateList {
         return true;
     }
 
-    // SMART ROTATIONS (opt-in): the grid sweep steps 360/8 from the gene angle, so a long plate
-    // that only fits within a few degrees of 0/180 is left UNPLACED whenever the gene is off-grid
-    // of that window (rotations >= 12), and tilted parts are never tried. Instead the part's OWN
-    // orientations are tried (min-area-rectangle / longest-edge alignment + quarter turns, optional
-    // tilts) ahead of grid angles nearest the gene. Parts with their own limit (rotationCount > 0)
-    // keep the grid: they must stay on it. Returns true when this path took the part.
+    /// SMART ROTATIONS (opt-in): the grid sweep steps 360/8 from the gene angle, so a long plate
+    /// that only fits within a few degrees of 0/180 is left UNPLACED whenever the gene is off-grid
+    /// of that window (rotations >= 12), and tilted parts are never tried. Instead the part's OWN
+    /// orientations are tried (min-area-rectangle / longest-edge alignment + quarter turns,
+    /// optional tilts) ahead of grid angles nearest the gene. Parts with their own limit
+    /// (rotationCount > 0) keep the grid: they must stay on it. Returns true when this path took
+    /// the part.
     bool addOwnAngles() {
         const NestConfig& config = all.config;
 
@@ -333,12 +334,12 @@ struct CandidateList {
         return true;
     }
 
-    // SAFETY CAP (tryAllRotations only): with All Rotations on EVERY orientation of EVERY part is
-    // evaluated at EVERY placement, so cost and cache grow with rotations x parts^2. A large
-    // "Rotations" value (360, 3600) then exhausts the memory. The orientations tried are capped at
-    // 8 and the step follows the capped count, so they stay evenly spread. With tryAllRotations off
-    // nothing changes: the sweep ends at the first angle that fits. A part with its own number of
-    // steps (rotationCount > 0) sweeps those, 0 = the general setting.
+    /// SAFETY CAP (tryAllRotations only): with All Rotations on EVERY orientation of EVERY part is
+    /// evaluated at EVERY placement, so cost and cache grow with rotations x parts^2. A large
+    /// "Rotations" value (360, 3600) then exhausts the memory. The orientations tried are capped at
+    /// 8 and the step follows the capped count, so they stay evenly spread. With tryAllRotations
+    /// off nothing changes: the sweep ends at the first angle that fits. A part with its own number
+    /// of steps (rotationCount > 0) sweeps those, 0 = the general setting.
     GridSweep sweep(bool ownAnglesTried) const {
         int count;
 
@@ -399,13 +400,13 @@ struct CandidateList {
         }
     }
 
-    // FIT-ANGLE RESCUE: the part fits the empty sheet at NONE of its candidate angles (a 1250x100
-    // plate on a 1200x800 sheet only fits in a window of about 14 degrees around 27.5, which a 45
-    // degree grid never hits). The rotation intervals in which the box of its convex hull fits the
-    // box of the sheet are computed and the centres of the widest ones tried, for THIS part only.
-    // The exact region in add() still decides (irregular sheets, sheet holes). Costs nothing for
-    // parts that fit at a grid angle. Parts with their own limit are never turned off their grid;
-    // one of which the cap tried only 8 steps gets its other fitting steps.
+    /// FIT-ANGLE RESCUE: the part fits the empty sheet at NONE of its candidate angles (a 1250x100
+    /// plate on a 1200x800 sheet only fits in a window of about 14 degrees around 27.5, which a 45
+    /// degree grid never hits). The rotation intervals in which the box of its convex hull fits the
+    /// box of the sheet are computed and the centres of the widest ones tried, for THIS part only.
+    /// The exact region in add() still decides (irregular sheets, sheet holes). Costs nothing for
+    /// parts that fit at a grid angle. Parts with their own limit are never turned off their grid;
+    /// one of which the cap tried only 8 steps gets its other fitting steps.
     void addFittingAngles(const GridSweep& grid) {
         const NestConfig& config = all.config;
         auto it = all.unrotatedById.find(part->Id);
@@ -482,8 +483,8 @@ struct CandidateList {
     }
 };
 
-// Phase A of a placement step. The sheet, the list and the cache of the sheet's inner-fit regions
-// are arguments because strictOrder also asks whether a later sheet can take the part.
+/// Phase A of a placement step. The sheet, the list and the cache of the sheet's inner-fit regions
+/// are arguments because strictOrder also asks whether a later sheet can take the part.
 void collectCandidates(
     Individual& all,
     const std::shared_ptr<NFP>& part,
@@ -517,7 +518,7 @@ void collectCandidates(
 
 namespace {
 
-// The sheet that is being filled.
+/// The sheet that is being filled.
 struct OpenSheet {
     std::vector<std::shared_ptr<NFP>> placed; // at their angles
     std::vector<PlacementItem> placements;    // one per placed part
@@ -538,9 +539,9 @@ struct OpenSheet {
     }
 };
 
-// The first part of a sheet goes to the corner of its inner-fit region that lies lowest in x, then
-// in y, over all candidate angles. Returns false when no candidate has a region; `part` becomes the
-// candidate that won.
+/// The first part of a sheet goes to the corner of its inner-fit region that lies lowest in x, then
+/// in y, over all candidate angles. Returns false when no candidate has a region; `part` becomes
+/// the candidate that won.
 bool firstPosition(
     const std::vector<RotationCandidate>& candidates, PlacementItem& position,
     std::shared_ptr<NFP>& part
@@ -578,8 +579,8 @@ bool firstPosition(
 
 namespace {
 
-// The layout on the open sheet as the scoring of one step needs it: its box (box, gravity,
-// bottom-left) or its hull (squeeze), and the point gravity pulls to.
+/// The layout on the open sheet as the scoring of one step needs it: its box (box, gravity,
+/// bottom-left) or its hull (squeeze), and the point gravity pulls to.
 struct LayoutSoFar {
     PolygonBounds bounds;
     bool useHull = false;
@@ -588,7 +589,7 @@ struct LayoutSoFar {
     double gravityY = 0;
 };
 
-// `allpoints` is scratch memory kept from part to part.
+/// `allpoints` is scratch memory kept from part to part.
 LayoutSoFar measureLayout(const OpenSheet& on, const NestConfig& config, NFP& allpoints) {
     allpoints.Points.clear();
 
@@ -635,7 +636,7 @@ LayoutSoFar measureLayout(const OpenSheet& on, const NestConfig& config, NFP& al
     return layout;
 }
 
-// What one candidate angle of a placement step comes to.
+/// What one candidate angle of a placement step comes to.
 struct CandResult {
     bool valid = false;
     bool noRoom = false; // the free region of this orientation is empty
@@ -649,8 +650,8 @@ struct CandResult {
     Clipper2Lib::Paths64 combinedNfp; // the union of the no-fit polygons, for OpenSheet::clipCache
 };
 
-// One placement step: a part is to be added to the open sheet. Shared, read-only, by the threads
-// that evaluate its candidate angles.
+/// One placement step: a part is to be added to the open sheet. Shared, read-only, by the threads
+/// that evaluate its candidate angles.
 struct Step {
     Individual& all;
     const OpenSheet& on;
@@ -659,10 +660,10 @@ struct Step {
     double heightWeight; // of the gravity score, by the policy of the part
 };
 
-// Where the reference point of the part may lie: the inner-fit region of the sheet minus the union
-// of the no-fit polygons with the parts placed (`unionResult`, kept for the cache). False when this
-// angle ends here: known to have no room, a pair that was not computed, or an empty region (then
-// result.noRoom is set).
+/// Where the reference point of the part may lie: the inner-fit region of the sheet minus the union
+/// of the no-fit polygons with the parts placed (`unionResult`, kept for the cache). False when
+/// this angle ends here: known to have no room, a pair that was not computed, or an empty region
+/// (then result.noRoom is set).
 bool freeRegion(
     const Step& step,
     const std::shared_ptr<NFP>& candPart,
@@ -774,9 +775,9 @@ struct CandPos {
     double width;
 };
 
-// Of the positions whose score is within 1 % of the best, the one that touches placed parts and
-// sheet edges along the greatest length; ties by x, then y. Contact is measured for the first 64 of
-// them.
+/// Of the positions whose score is within 1 % of the best, the one that touches placed parts and
+/// sheet edges along the greatest length; ties by x, then y. Contact is measured for the first 64
+/// of them.
 void mostContact(
     const Step& step,
     const std::shared_ptr<NFP>& candPart,
@@ -857,7 +858,7 @@ void mostContact(
     result.valid = true;
 }
 
-// Every corner of the free region is a position; the score of the placement type picks one.
+/// Every corner of the free region is a position; the score of the placement type picks one.
 void bestPosition(
     const Step& step,
     const std::shared_ptr<NFP>& candPart,
@@ -1062,8 +1063,8 @@ void evalCandidate(const Step& step, const RotationCandidate& cand, CandResult& 
     }
 }
 
-// All candidate angles of a step, side by side when there are threads. A locked gene (geneFirst)
-// uses the first candidate, its own angle, and the others only where that one finds no position.
+/// All candidate angles of a step, side by side when there are threads. A locked gene (geneFirst)
+/// uses the first candidate, its own angle, and the others only where that one finds no position.
 void evaluateCandidates(
     const Step& step,
     const std::vector<RotationCandidate>& candidates,
@@ -1110,8 +1111,8 @@ void evaluateCandidates(
     }
 }
 
-// The candidate with the lowest score; ties by x, then y, then the earlier candidate. -1 when none
-// is valid.
+/// The candidate with the lowest score; ties by x, then y, then the earlier candidate. -1 when none
+/// is valid.
 int pickWinner(const std::vector<CandResult>& candResults) {
     std::optional<double> minarea;
     std::optional<double> minx;
@@ -1145,8 +1146,8 @@ int pickWinner(const std::vector<CandResult>& candResults) {
     return winnerCi;
 }
 
-// The state of an individual, and its parts turned to the angles of their genes (`parts` is
-// replaced by them).
+/// The state of an individual, and its parts turned to the angles of their genes (`parts` is
+/// replaced by them).
 Individual startIndividual(
     NfpWorker& worker,
     std::vector<std::shared_ptr<NFP>>& parts,
@@ -1227,8 +1228,8 @@ Individual startIndividual(
     return all;
 }
 
-// strictOrder: is there a later sheet that can take the part while it is empty? `fitsHere`: it fits
-// this one empty.
+/// strictOrder: is there a later sheet that can take the part while it is empty? `fitsHere`: it
+/// fits this one empty.
 bool fitsLaterSheet(
     Individual& all,
     const std::shared_ptr<NFP>& part,
@@ -1269,9 +1270,9 @@ bool fitsLaterSheet(
     return false;
 }
 
-// The width the parts of a sheet take and the score of the sheet, measured on the finished sheet.
-// The search compares individuals by it where the score of the last placement step is not the
-// measure wanted.
+/// The width the parts of a sheet take and the score of the sheet, measured on the finished sheet.
+/// The search compares individuals by it where the score of the last placement step is not the
+/// measure wanted.
 struct SheetMeasure {
     double width;
     double height;

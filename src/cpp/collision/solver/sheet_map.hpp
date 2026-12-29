@@ -3,9 +3,9 @@
 
 namespace nest_physics {
 
-// A map of one sheet for the gap searches, which try a fine grid of places. For each cell: how near
-// it is to the inner circles of the parts and keep-outs. A place where an inner circle reaches
-// deeper than cell and rounding is an overlap; every other place gets the exact test.
+/// A map of one sheet for the gap searches, which try a fine grid of places. For each cell: how
+/// near it is to the inner circles of the parts and keep-outs. A place where an inner circle
+/// reaches deeper than cell and rounding is an overlap; every other place gets the exact test.
 class SheetMap {
     static constexpr int CELLS = 96;      // along the longer side
     static constexpr usize CIRCLES = 12;  // of each outline, the widest first
@@ -67,7 +67,7 @@ public:
         parts.push_back(std::move(p));
     }
 
-    // The widest inner circles of a part, for `clashes`.
+    /// The widest inner circles of a part, for `clashes`.
     static std::vector<Circle> circles_of(const Polygon& p) {
         std::vector<Circle> c;
 
@@ -86,7 +86,7 @@ public:
         return c;
     }
 
-    // Is a part with these circles, moved by (tx, ty), certain to overlap?
+    /// Is a part with these circles, moved by (tx, ty), certain to overlap?
     bool surely_clashes(const std::vector<Circle>& circles, f32 tx, f32 ty) {
         if (reach.empty())
             reach.assign((usize)nx * (usize)ny, F32_MAX);

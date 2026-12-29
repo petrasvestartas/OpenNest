@@ -44,8 +44,8 @@ I quantize(double value, double scale) {
     return static_cast<I>(std::llround(v));
 }
 
-// Which way a, b, c turn: 1 left, -1 right, 0 straight. Exact at every size a coordinate can have
-// here.
+/// Which way a, b, c turn: 1 left, -1 right, 0 straight. Exact at every size a coordinate can have
+/// here.
 int orient(Point64 a, Point64 b, Point64 c) {
     return CrossProductSign(a, b, c);
 }
@@ -258,7 +258,7 @@ Path64 hull(Path64 p) {
     return h;
 }
 
-// The union of two pieces, when it is convex and adds no material.
+/// The union of two pieces, when it is convex and adds no material.
 bool convex_union(const Path64& a, const Path64& b, Path64& joined) {
     Path64 vertices = a;
     vertices.insert(vertices.end(), b.begin(), b.end());
@@ -274,7 +274,7 @@ bool convex_union(const Path64& a, const Path64& b, Path64& joined) {
     return !has_area(Difference(Paths64{joined}, Paths64{a, b}, FillRule::NonZero));
 }
 
-// Joins every piece with at most one neighbour. False when none was joined.
+/// Joins every piece with at most one neighbour. False when none was joined.
 bool merge_neighbours(Paths64& pieces) {
     std::map<std::pair<I, I>, std::vector<size_t>> vertex_owners;
 
@@ -323,14 +323,14 @@ Paths64 merge_convex(Paths64 pieces) {
     return pieces;
 }
 
-// Turn at vertex i of a ring: positive to the left, 0 straight.
+/// Turn at vertex i of a ring: positive to the left, 0 straight.
 int turn_at(const Path64& ring, size_t i) {
     const size_t n = ring.size();
 
     return orient(ring[(i + n - 1) % n], ring[i], ring[(i + 1) % n]);
 }
 
-// Can the triangle at vertex i be cut off: is it convex, with no other vertex in it?
+/// Can the triangle at vertex i be cut off: is it convex, with no other vertex in it?
 bool is_ear(const Path64& ring, size_t i) {
     if (turn_at(ring, i) <= 0)
         return false;
@@ -358,8 +358,8 @@ bool is_ear(const Path64& ring, size_t i) {
     return true;
 }
 
-// Triangles between the vertices of a ring: rounding, as at the seams of trapezoids, never moves
-// one. Empty when the ring cannot be cut up.
+/// Triangles between the vertices of a ring: rounding, as at the seams of trapezoids, never moves
+/// one. Empty when the ring cannot be cut up.
 Paths64 triangulate_simple(Path64 ring) {
     for (size_t i = 0; i < ring.size() && ring.size() > 3;) {
         if (turn_at(ring, i) == 0) {
@@ -392,16 +392,16 @@ Paths64 triangulate_simple(Path64 ring) {
     return triangles;
 }
 
-// An edge of a ring from its left end `a` to its right end `b`; sign +1 when the ring runs from `a`
-// to `b`.
+/// An edge of a ring from its left end `a` to its right end `b`; sign +1 when the ring runs from
+/// `a` to `b`.
 struct SweepEdge {
     Point64 a;
     Point64 b;
     int sign;
 };
 
-// Height of an edge at a whole x, rounded down (side -1) or up (side +1). Exact: the division only
-// gives the first guess.
+/// Height of an edge at a whole x, rounded down (side -1) or up (side +1). Exact: the division only
+/// gives the first guess.
 I edge_height(const SweepEdge& e, I x, int side) {
     if (x == e.a.x)
         return e.a.y;
@@ -422,7 +422,7 @@ I edge_height(const SweepEdge& e, I x, int side) {
     return y;
 }
 
-// The sweep of `trapezoids` over the edges of rings, from cut to cut.
+/// The sweep of `trapezoids` over the edges of rings, from cut to cut.
 class Sweep {
 public:
     explicit Sweep(const Paths64& rings) {
@@ -451,7 +451,7 @@ public:
     }
 
 private:
-    // The material between two edges, from x on.
+    /// The material between two edges, from x on.
     struct Strip {
         size_t low;
         size_t high;
@@ -485,7 +485,7 @@ private:
         add_piece(std::move(corners));
     }
 
-    // The edges between two cuts, from below to above.
+    /// The edges between two cuts, from below to above.
     void order_edges(I x0, I x1) {
         active_.erase(
             std::remove_if(
@@ -515,8 +515,8 @@ private:
         return edges_[order_[i].second];
     }
 
-    // A strip of material ends where as many edges of either sense lie below: nothing lies between
-    // two strips.
+    /// A strip of material ends where as many edges of either sense lie below: nothing lies between
+    /// two strips.
     void find_strips(I x0, I x1) {
         next_.clear();
         int winding = 0;
@@ -561,7 +561,7 @@ private:
         return false;
     }
 
-    // One piece over all these edges.
+    /// One piece over all these edges.
     void cover(
         size_t first,
         size_t last,
@@ -578,7 +578,7 @@ private:
         add_piece(std::move(corners));
     }
 
-    // A strip between the same two edges as before the cut goes on, the others end here.
+    /// A strip between the same two edges as before the cut goes on, the others end here.
     void join_strips(I x) {
         for (const Strip& s : open_) {
             const std::vector<Strip>::iterator same =
@@ -606,10 +606,10 @@ private:
 };
 }
 
-// Cuts the area inside rings (holes run the other way round) into convex pieces with a vertical cut
-// at every vertex. A cut that meets an edge between two grid points is rounded away from the
-// material: the pieces cover all of it and at most one grid unit more. Rings may touch. Where they
-// cross, the strip between two cuts is covered by one larger piece.
+/// Cuts the area inside rings (holes run the other way round) into convex pieces with a vertical
+/// cut at every vertex. A cut that meets an edge between two grid points is rounded away from the
+/// material: the pieces cover all of it and at most one grid unit more. Rings may touch. Where they
+/// cross, the strip between two cuts is covered by one larger piece.
 Paths64 trapezoids(const Paths64& rings) {
     return Sweep(rings).run();
 }
@@ -666,7 +666,7 @@ Path64 convex_difference(const Path64& a, const Path64& original_b) {
     return out;
 }
 
-// The chain of a ring from one kept vertex to the next: a run of equal turns.
+/// The chain of a ring from one kept vertex to the next: a run of equal turns.
 struct Chain {
     const Path64& ring;
     size_t first;
@@ -677,8 +677,8 @@ struct Chain {
     }
 };
 
-// The corner where two edges of a convex chain meet when the edges between them are cut off,
-// at least one.
+/// The corner where two edges of a convex chain meet when the edges between them are cut off, at
+/// least one.
 class CutCorner {
 public:
     CutCorner(const Chain& chain, size_t from, size_t to)
@@ -697,7 +697,7 @@ public:
           l2_(std::sqrt(d2x_ * d2x_ + d2y_ * d2y_)) {
     }
 
-    // Nothing when they do not meet, or further than `tolerance` from what is cut off.
+    /// Nothing when they do not meet, or further than `tolerance` from what is cut off.
     std::optional<Point64> find(double tolerance) {
         if (!meet())
             return std::nullopt;
@@ -713,7 +713,7 @@ public:
 private:
     using L = long double;
 
-    // Where the lines of both edges meet, if it is after the first and before the second.
+    /// Where the lines of both edges meet, if it is after the first and before the second.
     bool meet() {
         const L cross = d1x_ * d2y_ - d1y_ * d2x_;
         const L dot = d1x_ * d2x_ + d1y_ * d2y_;
@@ -738,8 +738,8 @@ private:
         return true;
     }
 
-    // The new corner is the point of the result that lies farthest from the ring. Nothing when an
-    // edge that is cut off does not point between the two kept edges.
+    /// The new corner is the point of the result that lies farthest from the ring. Nothing when an
+    /// edge that is cut off does not point between the two kept edges.
     std::optional<L> distance2_to_ring() const {
         L nearest = std::numeric_limits<L>::infinity();
 
@@ -767,8 +767,8 @@ private:
         return nearest;
     }
 
-    // Rounding must not move the corner into the material. The nearest grid point that is not
-    // inside either kept edge keeps a straight edge exactly where it is.
+    /// Rounding must not move the corner into the material. The nearest grid point that is not
+    /// inside either kept edge keeps a straight edge exactly where it is.
     Point64 rounded() const {
         const I rx = static_cast<I>(std::llround(qx_));
         const I ry = static_cast<I>(std::llround(qy_));
@@ -823,7 +823,7 @@ private:
     L qy_ = 0;
 };
 
-// Every chord between two vertices of a concave run lies outside the material.
+/// Every chord between two vertices of a concave run lies outside the material.
 void add_concave_run(const Chain& chain, double tolerance, Path64& out) {
     Path64 points;
 
@@ -836,7 +836,7 @@ void add_concave_run(const Chain& chain, double tolerance, Path64& out) {
         out.push_back(simple[j]);
 }
 
-// Galloping search for the farthest edge that can be joined to edge `from`. Returns its number.
+/// Galloping search for the farthest edge that can be joined to edge `from`. Returns its number.
 size_t farthest_edge(
     const Chain& chain,
     size_t from,
@@ -880,8 +880,8 @@ size_t farthest_edge(
     }
 }
 
-// An edge is kept and joined to the farthest later edge whose line meets it within the tolerance of
-// the vertices that are cut off.
+/// An edge is kept and joined to the farthest later edge whose line meets it within the tolerance
+/// of the vertices that are cut off.
 void add_convex_run(const Chain& chain, double tolerance, Path64& out) {
     size_t edge = 0;
 
@@ -897,8 +897,8 @@ void add_convex_run(const Chain& chain, double tolerance, Path64& out) {
     }
 }
 
-// The first and the last vertex of every run of equal turns, at least two. `turns`: +1 convex, -1
-// concave.
+/// The first and the last vertex of every run of equal turns, at least two. `turns`: +1 convex, -1
+/// concave.
 std::vector<size_t> ends_of_runs(const std::vector<int>& turns) {
     const size_t n = turns.size();
     std::vector<size_t> out;
@@ -918,12 +918,12 @@ std::vector<size_t> ends_of_runs(const std::vector<int>& turns) {
     return out;
 }
 
-// Outer simplification of a counter-clockwise ring: the result contains the ring and leaves it by
-// at most `tolerance`. Straight edges and every corner between a convex and a concave stretch are
-// kept exactly. A concave run of vertices is shortened with chords, which lie outside the
-// material; a convex run with the intersection points of edges that are kept, which lie outside
-// too. Nothing is inflated, so a notch stays open at any width and straight contacts stay exact.
-// The caller checks containment. Empty when the ring is too small to gain anything.
+/// Outer simplification of a counter-clockwise ring: the result contains the ring and leaves it by
+/// at most `tolerance`. Straight edges and every corner between a convex and a concave stretch are
+/// kept exactly. A concave run of vertices is shortened with chords, which lie outside the
+/// material; a convex run with the intersection points of edges that are kept, which lie outside
+/// too. Nothing is inflated, so a notch stays open at any width and straight contacts stay exact.
+/// The caller checks containment. Empty when the ring is too small to gain anything.
 Path64 simplify_outward(const Path64& ring, double tolerance) {
     const size_t n = ring.size();
 
@@ -960,10 +960,10 @@ Path64 simplify_outward(const Path64& ring, double tolerance) {
     return out;
 }
 
-// A ring of the free area of a sheet (free ground on its left) with fewer points and never more
-// ground: first chords past points that lie on the far side of them, within `tolerance`, then the
-// stretches that bulge into the sheet as simplify_outward does it. The first step also takes out
-// the points that lie a grid unit off an edge where keep-out pieces meet.
+/// A ring of the free area of a sheet (free ground on its left) with fewer points and never more
+/// ground: first chords past points that lie on the far side of them, within `tolerance`, then the
+/// stretches that bulge into the sheet as simplify_outward does it. The first step also takes out
+/// the points that lie a grid unit off an edge where keep-out pieces meet.
 Path64 simplify_inward(const Path64& ring, double tolerance) {
     const size_t n = ring.size();
     const size_t start = static_cast<size_t>(
@@ -1017,8 +1017,8 @@ Path64 simplify_inward(const Path64& ring, double tolerance) {
     return out;
 }
 
-// The points where a curve just goes on: it turns by less than a fifth of a radian and is not at
-// its lowest, highest, leftmost or rightmost point.
+/// The points where a curve just goes on: it turns by less than a fifth of a radian and is not at
+/// its lowest, highest, leftmost or rightmost point.
 void smooth_points(const Path64& ring, std::vector<std::pair<I, I>>& out) {
     for (size_t i = 0, n = ring.size(); i < n; ++i) {
         const Point64 b = ring[i];
@@ -1032,8 +1032,8 @@ void smooth_points(const Path64& ring, std::vector<std::pair<I, I>>& out) {
     }
 }
 
-// An outline with fewer points around `ring`: its simplified form, grown until the ring is inside.
-// Empty when it gains nothing.
+/// An outline with fewer points around `ring`: its simplified form, grown until the ring is inside.
+/// Empty when it gains nothing.
 Paths64 inflated_outline(const Path64& ring, double tolerance) {
     const std::size_t split = ring.size() / 2;
     Path64 simple(ring.begin(), ring.begin() + split + 1);
@@ -1063,7 +1063,7 @@ Paths64 inflated_outline(const Path64& ring, double tolerance) {
     return expanded;
 }
 
-// The one-sided outline, see simplify_outward. Empty when it gains nothing.
+/// The one-sided outline, see simplify_outward. Empty when it gains nothing.
 Paths64 outward_outline(const Path64& ring, double tolerance, size_t most_points) {
     const Path64 outer = simplify_outward(ring, tolerance);
 
@@ -1079,7 +1079,7 @@ Paths64 outward_outline(const Path64& ring, double tolerance, size_t most_points
     return cleaned;
 }
 
-// What the search takes in place of an outline: around it, with fewer points.
+/// What the search takes in place of an outline: around it, with fewer points.
 Paths64 bulk_outline(const Path64& ring, double tolerance, bool outward) {
     Paths64 out{ring};
 
@@ -1138,7 +1138,7 @@ struct IntegerShape {
             }
     }
 
-    // A shape that is an exact quarter-turn copy of another keeps that shape's bulk outline.
+    /// A shape that is an exact quarter-turn copy of another keeps that shape's bulk outline.
     IntegerShape(Paths64 p, Paths64 turned_bulk, int)
         : material(std::move(p)), bulk(std::move(turned_bulk)) {
         for (const Path64& r : material) {
@@ -1158,7 +1158,7 @@ struct IntegerShape {
             }
     }
 
-    // Convex pieces of the bulk outline without these holes (clockwise rings).
+    /// Convex pieces of the bulk outline without these holes (clockwise rings).
     Paths64 cut(Paths64 rings) const {
         // Separate outlines overlap where each was simplified outward on its own.
         Paths64 outline;
@@ -1203,9 +1203,9 @@ struct IntegerShape {
         return convex;
     }
 
-    // An open hole as a clockwise ring. One with many points is cut out as a simpler ring inside it
-    // that keeps its notches and curves, like the outlines: the no-fit polygon costs by the number
-    // of convex pieces.
+    /// An open hole as a clockwise ring. One with many points is cut out as a simpler ring inside
+    /// it that keeps its notches and curves, like the outlines: the no-fit polygon costs by the
+    /// number of convex pieces.
     Path64 open_hole(const Path64& hole) const {
         Path64 out = hole;
 
@@ -1229,9 +1229,9 @@ struct IntegerShape {
         return out;
     }
 
-    // Convex pieces of the bulk outline without the open holes. The no-fit polygon made from them
-    // leaves the places inside these holes free, so they are found like any other free place:
-    // against the hole's edge and against the parts that already lie in the hole.
+    /// Convex pieces of the bulk outline without the open holes. The no-fit polygon made from them
+    /// leaves the places inside these holes free, so they are found like any other free place:
+    /// against the hole's edge and against the parts that already lie in the hole.
     const Paths64& hollow_pieces() const {
         std::call_once(hollow_once, [this] {
             Paths64 holes;
@@ -1245,7 +1245,7 @@ struct IntegerShape {
         return hollow;
     }
 
-    // Whether a shape of this width and height can lie in one of the open holes, by the boxes.
+    /// Whether a shape of this width and height can lie in one of the open holes, by the boxes.
     bool holds(I w, I h) const {
         for (const auto& box : open_boxes)
             if (w <= box[2] - box[0] && h <= box[3] - box[1])
@@ -1284,8 +1284,8 @@ bool stopped(const Stop& stop) {
     return stop && stop();
 }
 
-// For loops whose rounds are short: asks `stop` (a clock) only every 32nd time. A stop is noticed
-// at most 31 rounds late.
+/// For loops whose rounds are short: asks `stop` (a clock) only every 32nd time. A stop is noticed
+/// at most 31 rounds late.
 struct PacedStop {
     const Stop& stop;
     unsigned calls = 0;
@@ -1309,8 +1309,8 @@ Paths64 quarter_turns(const Paths64& paths, int turns) {
     return out;
 }
 
-// Rings with the lexicographically smallest vertex first, in sorted order: equal sets compare
-// equal.
+/// Rings with the lexicographically smallest vertex first, in sorted order: equal sets compare
+/// equal.
 std::vector<std::vector<std::pair<I, I>>> ring_set(const Paths64& paths) {
     std::vector<std::vector<std::pair<I, I>>> rings;
 
@@ -1335,7 +1335,7 @@ std::vector<std::vector<std::pair<I, I>>> ring_set(const Paths64& paths) {
 }
 
 namespace {
-// Size of the box around an outline with one side along the direction (dx, dy).
+/// Size of the box around an outline with one side along the direction (dx, dy).
 struct BoxAlong {
     long double along = 0;
     long double across = 0;
@@ -1369,10 +1369,10 @@ struct BoxAlong {
 };
 }
 
-// Rotation that makes the minimum-area bounding rectangle of a convex hull axis-parallel. Such a
-// rectangle has a side on a hull edge, so every edge direction is tried. Among equal rectangles the
-// smallest turn wins. With one or two rotations the longer side is laid along the longer sheet
-// side.
+/// Rotation that makes the minimum-area bounding rectangle of a convex hull axis-parallel. Such a
+/// rectangle has a side on a hull edge, so every edge direction is tried. Among equal rectangles
+/// the smallest turn wins. With one or two rotations the longer side is laid along the longer sheet
+/// side.
 double aligned_angle(const Path64& outline, int rotations, bool sheet_long_x) {
     constexpr double tau = 6.2831853071795864769;
 
@@ -1451,8 +1451,8 @@ struct Geometry::Impl {
     Paths64 ground;
     std::vector<size_t> islands;
 
-    // Where a shape meets the first `covered` keep-outs of the sheet. `smooth`, sorted: its
-    // smooth_points; a scan row through each would only repeat its neighbours.
+    /// Where a shape meets the first `covered` keep-outs of the sheet. `smooth`, sorted: its
+    /// smooth_points; a scan row through each would only repeat its neighbours.
     struct StockRegion {
         Paths64 region;
         size_t covered = 0;
@@ -1905,8 +1905,8 @@ struct Geometry::Impl {
         find_islands(exact);
     }
 
-    // The outline of the sheet with fewer points. Empty when that costs more than a ten thousandth
-    // of the sheet or reaches beyond it.
+    /// The outline of the sheet with fewer points. Empty when that costs more than a ten thousandth
+    /// of the sheet or reaches beyond it.
     static Paths64 simpler_ground(const Paths64& exact, double tolerance) {
         Paths64 simple;
 
@@ -1926,7 +1926,7 @@ struct Geometry::Impl {
         return simple;
     }
 
-    // The keep-outs that lie apart from the rim of the sheet.
+    /// The keep-outs that lie apart from the rim of the sheet.
     void find_islands(const Paths64& exact) {
         // the outside of the outline ends this near to the box, or on it
         const I rim = std::max(width, height) / 100000;
@@ -1945,7 +1945,7 @@ struct Geometry::Impl {
         }
     }
 
-    // The same for every query and every sheet.
+    /// The same for every query and every sheet.
     std::shared_ptr<const StockRegion> stock_region(int moving, const Stop& stop) {
         {
             std::lock_guard<std::mutex> lock(mutex);
@@ -1989,10 +1989,10 @@ struct Geometry::Impl {
             .first->second;
     }
 
-    // Positions at which a shape without holes leaves the joined outline of the sheet. The
-    // convolution of the outline, walked backwards, with the turned shape winds -1 times round the
-    // positions where the shape lies inside the outline, and round a hole of the sheet once or more
-    // where it meets the hole.
+    /// Positions at which a shape without holes leaves the joined outline of the sheet. The
+    /// convolution of the outline, walked backwards, with the turned shape winds -1 times round the
+    /// positions where the shape lies inside the outline, and round a hole of the sheet once or
+    /// more where it meets the hole.
     Paths64 outside_ground(Path64 reflected) const {
         for (Point64& p : reflected) {
             p.x = -p.x;
@@ -2024,8 +2024,8 @@ struct Geometry::Impl {
         return Union(region, FillRule::NonZero);
     }
 
-    // Positions at which the shape meets one of the first `count` keep-outs, a whole number of
-    // groups. False when stopped.
+    /// Positions at which the shape meets one of the first `count` keep-outs, a whole number of
+    /// groups. False when stopped.
     bool unite_stock(
         int moving,
         size_t count,
@@ -2049,14 +2049,14 @@ struct Geometry::Impl {
         return true;
     }
 
-    // Whether the moving shape fits a hole of the fixed one.
+    /// Whether the moving shape fits a hole of the fixed one.
     bool fits_hole(int fixed, int moving) const {
         const IntegerShape& moved = *shapes.at(moving);
 
         return shapes.at(fixed)->holds(moved.max_x - moved.min_x, moved.max_y - moved.min_y);
     }
 
-    // A pair made from another one counts as a hit.
+    /// A pair made from another one counts as a hit.
     std::shared_ptr<const Paths64> keep_nfp(int fixed, int moving, Paths64 polygon) {
         std::shared_ptr<const Paths64> result = std::make_shared<const Paths64>(std::move(polygon));
         std::lock_guard<std::mutex> lock(mutex);
@@ -2065,7 +2065,7 @@ struct Geometry::Impl {
         return cache.emplace(std::make_pair(fixed, moving), std::move(result)).first->second;
     }
 
-    // The mirror image of the pair the other way round. Null when stopped.
+    /// The mirror image of the pair the other way round. Null when stopped.
     std::shared_ptr<const Paths64> reflected_nfp(int fixed, int moving, const Stop& stop) {
         const std::shared_ptr<const Paths64> base = nfp(moving, fixed, stop);
 
@@ -2083,7 +2083,7 @@ struct Geometry::Impl {
         return keep_nfp(fixed, moving, std::move(reflected));
     }
 
-    // NFP(R^k F, m) = R^k NFP(F, R^-k m): the variant that is R^-k m, below 0 when there is none.
+    /// NFP(R^k F, m) = R^k NFP(F, R^-k m): the variant that is R^-k m, below 0 when there is none.
     int turned_back(int fixed, int moving) const {
         if (static_cast<size_t>(fixed) >= variants.size() || turns[fixed] == 0)
             return -1;
@@ -2091,9 +2091,9 @@ struct Geometry::Impl {
         return turned[canon[moving]][(turns[moving] - turns[fixed] + 4) % 4];
     }
 
-    // The union of the differences of all convex pieces. The bulk outline (holes filled) is
-    // conservative for holed shapes; only the holes the moving shape fits into are cut out. Every
-    // position still passes the unchanged full material validator. Null when stopped.
+    /// The union of the differences of all convex pieces. The bulk outline (holes filled) is
+    /// conservative for holed shapes; only the holes the moving shape fits into are cut out. Every
+    /// position still passes the unchanged full material validator. Null when stopped.
     std::shared_ptr<const Paths64> new_nfp(
         const Paths64& fixed, const Paths64& moving, const Stop& stop
     ) const {
@@ -2122,7 +2122,7 @@ struct Geometry::Impl {
         return std::make_shared<const Paths64>(Union(sums, FillRule::NonZero));
     }
 
-    // Where the moving shape meets the fixed one. Null when stopped.
+    /// Where the moving shape meets the fixed one. Null when stopped.
     std::shared_ptr<const Paths64> nfp(int fixed, int moving, const Stop& stop) {
         // The hole is cut out, so the reflected pair, which knows nothing of it, cannot stand in.
         const bool hollow = fits_hole(fixed, moving);
@@ -2187,9 +2187,9 @@ struct Geometry::Impl {
     // the result depends on the obstacles and their order, not on the queries before.
     static constexpr size_t KEPT_POINTS = 1000000;
 
-    // Whether two shapes at their places overlap. The searches ask the same again and again
-    // (alignments in holes above all), so the last answers are kept, each in the slot its key falls
-    // into.
+    /// Whether two shapes at their places overlap. The searches ask the same again and again
+    /// (alignments in holes above all), so the last answers are kept, each in the slot its key
+    /// falls into.
     struct Overlaps {
         struct Entry {
             std::array<I, 4> at{};
@@ -2234,8 +2234,8 @@ struct Geometry::Impl {
         }
     };
 
-    mutable std::map<std::thread::id, Regions>
-        regions; // guarded by mutex; the entry of a thread is used by that thread only
+    /// Guarded by mutex; the entry of a thread is used by that thread only.
+    mutable std::map<std::thread::id, Regions> regions;
 
     Regions& own_regions() const {
         std::lock_guard<std::mutex> lock(mutex);
@@ -2243,7 +2243,7 @@ struct Geometry::Impl {
         return regions[std::this_thread::get_id()];
     }
 
-    // The keys of the first GROUP, 2 GROUP, ... obstacles.
+    /// The keys of the first GROUP, 2 GROUP, ... obstacles.
     static std::vector<std::uint64_t> group_keys(
         int moving, const std::vector<std::pair<int, Point64>>& obstacles
     ) {
@@ -2315,7 +2315,7 @@ struct Geometry::Impl {
         return true;
     }
 
-    // A shape at a position to test.
+    /// A shape at a position to test.
     struct Candidate {
         int variant;
         const IntegerShape& shape;
@@ -2450,9 +2450,9 @@ struct Geometry::Impl {
 };
 
 namespace {
-// Positions a query proposes inside the box the shape's origin may lie in: unsorted, with
-// duplicates. They are sorted and made unique once, and each one that is chosen passes the exact
-// test.
+/// Positions a query proposes inside the box the shape's origin may lie in: unsorted, with
+/// duplicates. They are sorted and made unique once, and each one that is chosen passes the exact
+/// test.
 struct Proposals {
     I left;
     I right;
@@ -2466,9 +2466,9 @@ struct Proposals {
     }
 };
 
-// Corners of the free region: the vertices of the forbidden region and the points where its
-// boundary crosses the box. Enough for the first position in a packing direction (the query of the
-// layout search).
+/// Corners of the free region: the vertices of the forbidden region and the points where its
+/// boundary crosses the box. Enough for the first position in a packing direction (the query of the
+/// layout search).
 void propose_corners(const Paths64& forbidden, Proposals& out) {
     for (const Clipper2Lib::Path64& ring : forbidden)
         for (size_t i = 0, j = ring.size() - 1; i < ring.size(); j = i++) {
@@ -2496,8 +2496,8 @@ void propose_corners(const Paths64& forbidden, Proposals& out) {
         }
 }
 
-// Heights of the scan rows: all vertices but the `smooth` ones, which are proposed as well, and an
-// even grid of `step`.
+/// Heights of the scan rows: all vertices but the `smooth` ones, which are proposed as well, and an
+/// even grid of `step`.
 std::vector<I> scan_rows(
     const std::array<const Paths64*, 2>& regions,
     I step,
@@ -2535,8 +2535,8 @@ std::vector<I> scan_rows(
     return rows;
 }
 
-// The points where an edge meets the rows. It only meets those between its ends, so it visits those
-// alone.
+/// The points where an edge meets the rows. It only meets those between its ends, so it visits
+/// those alone.
 void propose_crossings(
     Point64 a,
     Point64 b,
@@ -2563,8 +2563,8 @@ void propose_crossings(
     }
 }
 
-// Vertices of the free and of the forbidden region, and the points where scan rows meet their
-// boundaries. False when stopped.
+/// Vertices of the free and of the forbidden region, and the points where scan rows meet their
+/// boundaries. False when stopped.
 bool propose_scan_rows(
     const Paths64& feasible,
     const Paths64& forbidden,
@@ -2603,8 +2603,8 @@ bool propose_scan_rows(
     return true;
 }
 
-// The numbers 0, 1, ... in the order of their keys, equal keys by number: as a stable sort gives
-// it, made only as far as it is read.
+/// The numbers 0, 1, ... in the order of their keys, equal keys by number: as a stable sort gives
+/// it, made only as far as it is read.
 template <class K>
 class OnDemand {
     std::vector<std::pair<K, size_t>> heap;
@@ -2638,10 +2638,10 @@ public:
     }
 };
 
-// The edges of a region sorted into rows by height, for a query that tests many points: a point
-// only meets the edges of its row. Same decisions as PointInPolygon ring by ring with the winding
-// numbers added: on an edge, or the winding number from the crossings to its right, with the same
-// cross product.
+/// The edges of a region sorted into rows by height, for a query that tests many points: a point
+/// only meets the edges of its row. Same decisions as PointInPolygon ring by ring with the winding
+/// numbers added: on an edge, or the winding number from the crossings to its right, with the same
+/// cross product.
 struct EdgeRows {
     I low = 0;
     I high = -1;
@@ -2686,7 +2686,7 @@ struct EdgeRows {
             }
     }
 
-    // 1: on the boundary of the region, 0: outside it, -1: inside
+    /// 1: on the boundary of the region, 0: outside it, -1: inside.
     int locate(I x, I y) const {
         if (y < low || y > high)
             return 0;
@@ -2768,7 +2768,7 @@ GridBox box_of(const Path64& ring) {
     return box;
 }
 
-// What the number `direction` of Geometry::positions asks for.
+/// What the number `direction` of Geometry::positions asks for.
 struct ScanDirection {
     bool holes_only = false;   // value 16: positions inside holes of placed parts only
     bool corners_only = false; // bit 3 with limit 1: the first position, from the corners of the
@@ -2790,7 +2790,7 @@ struct ScanDirection {
         from_top = (bits & 2) != 0;
     }
 
-    // The point as seen from the corner the scan starts at: smaller comes first.
+    /// The point as seen from the corner the scan starts at: smaller comes first.
     GridPoint key(GridPoint p) const {
         if (from_right)
             p.first = -p.first;
@@ -2830,9 +2830,9 @@ struct ScanDirection {
     }
 };
 
-// Open holes of the placed parts that the moving shape fits by its box, the smallest first. A
-// position inside one of them comes before every position on open ground: no larger part can use
-// that room.
+/// Open holes of the placed parts that the moving shape fits by its box, the smallest first. A
+/// position inside one of them comes before every position on open ground: no larger part can use
+/// that room.
 class HoleRooms {
     struct Room {
         const Path64* ring;
@@ -2881,8 +2881,8 @@ public:
         }
     }
 
-    // Holes of practically the same size share a rank: among them the scan direction decides, as
-    // on open ground.
+    /// Holes of practically the same size share a rank: among them the scan direction decides, as
+    /// on open ground.
     void sort_by_size() {
         std::stable_sort(rooms.begin(), rooms.end(), [](const Room& a, const Room& b) {
             return a.area < b.area;
@@ -2897,9 +2897,9 @@ public:
         }
     }
 
-    // Rank of the hole a valid position lies in, the number of rooms on open ground. Exact for
-    // valid positions: the box is inside the hole's box, one vertex is inside the hole and nothing
-    // overlaps the holder.
+    /// Rank of the hole a valid position lies in, the number of rooms on open ground. Exact for
+    /// valid positions: the box is inside the hole's box, one vertex is inside the hole and nothing
+    /// overlaps the holder.
     size_t rank(GridPoint p) const {
         for (size_t i = 0; i < rooms.size(); ++i) {
             const Room& room = rooms[i];
@@ -2919,8 +2919,8 @@ public:
         return ranks[rooms.size()];
     }
 
-    // Positions in holes first, by the rank of the hole; the order inside a rank and on open
-    // ground stays.
+    /// Positions in holes first, by the rank of the hole; the order inside a rank and on open
+    /// ground stays.
     void sort_holes_first(std::vector<GridPoint>& points, bool holes_only) const {
         if (rooms.empty())
             return;
@@ -2940,8 +2940,8 @@ public:
     }
 };
 
-// An outline that goes into a hole: the moving one into a hole of a fixed shape (`inner_moves`), or
-// a fixed one into a hole of the moving shape.
+/// An outline that goes into a hole: the moving one into a hole of a fixed shape (`inner_moves`),
+/// or a fixed one into a hole of the moving shape.
 struct CavityTask {
     const Path64* fixed;
     const Path64* moving;
@@ -2967,7 +2967,7 @@ struct CavityTask {
         return *moving;
     }
 
-    // From the inner outline to the frame of the hole, with the moving shape at (x, y).
+    /// From the inner outline to the frame of the hole, with the moving shape at (x, y).
     Point64 shift(I x, I y) const {
         if (inner_moves)
             return Point64(x - offset.x, y - offset.y);
@@ -2976,7 +2976,7 @@ struct CavityTask {
     }
 };
 
-// Indices of the vertices that lie farthest in the eight main directions.
+/// Indices of the vertices that lie farthest in the eight main directions.
 std::array<size_t, 8> extreme_vertices(const Path64& ring) {
     std::array<size_t, 8> extreme{};
     std::array<I, 8> best{};
@@ -3002,14 +3002,14 @@ std::array<size_t, 8> extreme_vertices(const Path64& ring) {
     return extreme;
 }
 
-// Positions that bring a vertex of one outline onto a vertex of the other, for zero-width cavities
-// that boolean polygon output cannot represent. Every proposal is checked independently.
+/// Positions that bring a vertex of one outline onto a vertex of the other, for zero-width cavities
+/// that boolean polygon output cannot represent. Every proposal is checked independently.
 class CavitySearch {
     const IntegerShape& moving;
     std::vector<CavityTask> tasks;
 
-    // Whether the hole has more room for the shape than rounding and the stand-in of the hole take
-    // away; the stand-in is smaller by up to the tolerance on every side.
+    /// Whether the hole has more room for the shape than rounding and the stand-in of the hole take
+    /// away; the stand-in is smaller by up to the tolerance on every side.
     bool has_play(const IntegerShape& holder, const GridBox& hole) const {
         const I slack = static_cast<I>(4 * holder.hole_tolerance);
         const I play_x = hole.width() - (moving.max_x - moving.min_x);
@@ -3065,7 +3065,7 @@ public:
     explicit CavitySearch(const IntegerShape& shape) : moving(shape) {
     }
 
-    // The moving shape into the holes of a fixed one.
+    /// The moving shape into the holes of a fixed one.
     void add_holes_of(const IntegerShape& holder, Point64 offset) {
         for (size_t i = 0; i < holder.material.size(); ++i) {
             if (holder.ring_sign[i] >= 0)
@@ -3099,7 +3099,7 @@ public:
         }
     }
 
-    // A fixed shape into the holes of the moving one.
+    /// A fixed shape into the holes of the moving one.
     void add_holes_around(const IntegerShape& fixed, Point64 offset) {
         for (size_t i = 0; i < moving.material.size(); ++i) {
             if (moving.ring_sign[i] >= 0)
@@ -3129,7 +3129,7 @@ public:
         }
     }
 
-    // Every cavity gets its share of the samples before one of them gets more. False when stopped.
+    /// Every cavity gets its share of the samples before one of them gets more. False when stopped.
     template <class Add>
     bool propose(const Stop& stop, Add add) const {
         for (size_t i = 0; i < tasks.size(); ++i) {
@@ -3148,7 +3148,7 @@ public:
     }
 };
 
-// Whether points lie inside a region: ring by ring for the first few, then with EdgeRows.
+/// Whether points lie inside a region: ring by ring for the first few, then with EdgeRows.
 class RegionTest {
     const Paths64& region;
     std::vector<int> signs;
@@ -3189,7 +3189,7 @@ public:
         }
     }
 
-    // On the boundary is not inside.
+    /// On the boundary is not inside.
     bool inside(GridPoint p) {
         if (++edge_rows.tested <= LOCATE_BY_ROWS_AFTER)
             return inside_by_rings(p);
@@ -3290,7 +3290,7 @@ bool Geometry::in_hole(
     return false;
 }
 
-// One call of Geometry::positions.
+/// One call of Geometry::positions.
 struct Geometry::Impl::PositionSearch {
     Impl& g;
     const int moving;
@@ -3392,8 +3392,8 @@ private:
         rooms.sort_by_size();
     }
 
-    // The region the reference point must stay out of. Adds the keep-outs of the sheet to the
-    // obstacles. False when stopped.
+    /// The region the reference point must stay out of. Adds the keep-outs of the sheet to the
+    /// obstacles. False when stopped.
     bool find_forbidden() {
         stock = g.stock_region(moving, stop);
 
@@ -3425,7 +3425,7 @@ private:
                !stopped(stop);
     }
 
-    // Fills `candidates`, unsorted. False when stopped.
+    /// Fills `candidates`, unsorted. False when stopped.
     bool propose() {
         Proposals proposals{range.left,
             range.right,
@@ -3510,8 +3510,8 @@ private:
         return answer;
     }
 
-    // A corner that came out of a rounded intersection can overlap by a grid unit; its eight grid
-    // neighbours repair that.
+    /// A corner that came out of a rounded intersection can overlap by a grid unit; its eight grid
+    /// neighbours repair that.
     bool select_neighbour(GridPoint p) {
         for (I dy = -1; dy <= 1; ++dy)
             for (I dx = -1; dx <= 1; ++dx) {
@@ -3541,7 +3541,7 @@ private:
         }
     }
 
-    // The first valid candidate of the scan. False without one.
+    /// The first valid candidate of the scan. False without one.
     bool select_first() {
         for (const GridPoint& p : candidates) {
             if (paced())
@@ -3568,9 +3568,9 @@ private:
     }
 };
 
-// More positions after the first, by four orders in turn: the scan, the scan by columns, the least
-// growth of the used box, and the farthest from the chosen ones. Only the first few of each order
-// are looked at, so it is made on demand.
+/// More positions after the first, by four orders in turn: the scan, the scan by columns, the least
+/// growth of the used box, and the farthest from the chosen ones. Only the first few of each order
+/// are looked at, so it is made on demand.
 struct Geometry::Impl::SpreadOrders {
     enum Order {
         SCAN,
@@ -3606,7 +3606,7 @@ struct Geometry::Impl::SpreadOrders {
         }
     }
 
-    // Brings the distances up to date with the chosen positions and prepares the order.
+    /// Brings the distances up to date with the chosen positions and prepares the order.
     void prepare(Order order) {
         measure();
         const size_t count = candidates.size();
@@ -3627,7 +3627,7 @@ struct Geometry::Impl::SpreadOrders {
             });
     }
 
-    // Index of the i-th candidate in this order.
+    /// Index of the i-th candidate in this order.
     size_t at(Order order, size_t i) {
         switch (order) {
             case COLUMNS:
@@ -3654,7 +3654,7 @@ private:
         }
     }
 
-    // Crosswise to the scan: its columns if the scan goes by rows.
+    /// Crosswise to the scan: its columns if the scan goes by rows.
     std::tuple<size_t, I, I> column_key(GridPoint p) const {
         const GridPoint key = search.scan.key(p);
         size_t rank = 0;

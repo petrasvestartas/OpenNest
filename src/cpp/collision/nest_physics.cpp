@@ -56,8 +56,9 @@ static std::vector<std::vector<Point>> parse_polylines(const std::string& path) 
 }
 
 // ---- parse the REAL part geometry from a CGSHOP parts_510x635.json ----
-// Each part has shape.data = [[x,y],...] at x100 scale; we read every "data" array after
-// "parts" and scale the coordinates (e.g. 0.01 to map the 51000x63500 instance to 510x635).
+
+/// Each part has shape.data = [[x,y],...] at x100 scale; we read every "data" array after "parts"
+/// and scale the coordinates (e.g. 0.01 to map the 51000x63500 instance to 510x635).
 static std::vector<std::vector<Point>> parse_json_parts(const std::string& path, f32 scale) {
     std::ifstream f(path);
     std::stringstream ss;

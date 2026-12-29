@@ -7,7 +7,7 @@
 
 namespace on_core::drawing_lines {
 
-// The closed curves of the drawing.
+/// The closed curves of the drawing.
 struct Loops {
     const std::vector<std::vector<Pt>>& points;
     const std::vector<Box>& boxes;
@@ -28,7 +28,7 @@ struct Loops {
     }
 };
 
-// Every line has two ends: 2 c is the front of line c, 2 c + 1 its back.
+/// Every line has two ends: 2 c is the front of line c, 2 c + 1 its back.
 class NoteFinder {
 public:
     NoteFinder(
@@ -47,7 +47,7 @@ public:
           centred(loops_.points.size(), 0) {
     }
 
-    // Per line: is it a note?
+    /// Per line: is it a note?
     std::vector<char> find() {
         find_round_holes();
         meet_ends();
@@ -85,7 +85,7 @@ private:
         }
     };
 
-    // Lines that hang together.
+    /// Lines that hang together.
     struct Group {
         std::vector<int> lines;
         int feet = 0;        // ends at round holes
@@ -130,7 +130,7 @@ private:
         }
     }
 
-    // What every end meets: other ends, a round hole, material or not.
+    /// What every end meets: other ends, a round hole, material or not.
     void meet_ends() {
         const int all = 2 * count;
         std::vector<Box> boxes;
@@ -212,7 +212,7 @@ private:
         }
     }
 
-    // A cross of two lines through the middle of a hole of any shape.
+    /// A cross of two lines through the middle of a hole of any shape.
     void find_crosses() {
         std::vector<Box> boxes;
         std::vector<int> holes;
@@ -266,8 +266,8 @@ private:
                std::fabs(cross(q - p, m - p)) <= AT_CENTRE * low * dist(p, q);
     }
 
-    // From a hole to a place away from the part, or from inside of the part to outside. A line that
-    // leaves the part at both ends is none: bending lines are drawn like that.
+    /// From a hole to a place away from the part, or from inside of the part to outside. A line
+    /// that leaves the part at both ends is none: bending lines are drawn like that.
     void find_pointers() {
         bool from_hole = false;
 
@@ -280,8 +280,8 @@ private:
             follow_holes();
     }
 
-    // Where a drawing has such pointers, lines that go on from hole to hole belong to them; one
-    // line between two holes or from a hole to the edge of the part does not.
+    /// Where a drawing has such pointers, lines that go on from hole to hole belong to them; one
+    /// line between two holes or from a hole to the edge of the part does not.
     void follow_holes() {
         Union joined(lines.size());
         std::vector<int> first(loops.points.size(), -1); // the first group at a hole
@@ -325,7 +325,7 @@ private:
         }
     }
 
-    // The short lines a centre mark goes on with after a gap.
+    /// The short lines a centre mark goes on with after a gap.
     void add_ends_of_marks(std::vector<char>& notes) const {
         for (int l = 0; l < loops.count(); l++) {
             if (!centred[l] || !(radius[l] > 0))
@@ -351,8 +351,8 @@ private:
     const double gap;
     const int count;
     std::vector<Pt> middle; // of every closed curve
-    std::vector<double>
-        radius; // radius 0 = no round hole; slack: so far a line may stand over the edge
+    /// Radius 0 = no round hole; slack: so far a line may stand over the edge.
+    std::vector<double> radius;
     std::vector<double> slack;
     Union touching;
     std::vector<End> ends;

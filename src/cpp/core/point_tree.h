@@ -64,7 +64,7 @@ struct Box {
     }
 };
 
-// k-d tree. Unlike a grid it stays fast when tiny and huge parts are mixed.
+/// k-d tree. Unlike a grid it stays fast when tiny and huge parts are mixed.
 class PointTree {
 public:
     explicit PointTree(std::vector<Pt> points)
@@ -75,8 +75,8 @@ public:
             build(0, static_cast<int>(pts.size()), -1);
     }
 
-    // Calls found(i) for all points in the box around a-b widened by r on both sides of the
-    // segment, and maybe more.
+    /// Calls found(i) for all points in the box around a-b widened by r on both sides of the
+    /// segment, and maybe more.
     template <class F>
     void near_segment(
         Pt a,
@@ -121,7 +121,7 @@ public:
             nodes[n].count += state ? 1 : -1;
     }
 
-    // Nearest point that is switched on, the lowest index among equals; -1 when all are off.
+    /// Nearest point that is switched on, the lowest index among equals; -1 when all are off.
     int nearest(Pt p) const {
         int best = -1;
         double best_d = std::numeric_limits<double>::infinity();

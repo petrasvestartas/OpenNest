@@ -6,8 +6,8 @@
 
 namespace nest_physics {
 
-// Every sheet is the box around its outline, with the lower left corner as its origin; its holes
-// are keep-outs.
+/// Every sheet is the box around its outline, with the lower left corner as its origin; its holes
+/// are keep-outs.
 inline SheetSet prepare_sheets(const NestInput& in) {
     SheetSet sheets;
     sheets.dims.reserve((usize)in.sheet_count);

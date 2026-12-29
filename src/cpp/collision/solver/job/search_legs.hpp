@@ -9,7 +9,7 @@
 
 namespace nest_physics {
 
-// A layout in the frame of the caller.
+/// A layout in the frame of the caller.
 struct GivenLayout {
     std::vector<int> sheet; // -1 = not placed
     std::vector<double> tx;
@@ -53,7 +53,7 @@ class LegSearch {
         int parts = 0;
     };
 
-    // Shoelace formula on the rings as given.
+    /// Shoelace formula on the rings as given.
     static std::vector<double> outline_areas(const NestInput& in) {
         std::vector<double> areas((usize)in.part_count, 0.0);
         const double* ring = in.part_xy;
@@ -90,9 +90,9 @@ class LegSearch {
         return sum;
     }
 
-    // A part that comes back where it went in, but for the rounding of the solver to single
-    // precision, gets exactly the pose it had: a layout packed to the clearance has no room for
-    // rounding.
+    /// A part that comes back where it went in, but for the rounding of the solver to single
+    /// precision, gets exactly the pose it had: a layout packed to the clearance has no room for
+    /// rounding.
     void undo_rounding(GivenLayout& layout, const GivenLayout& before) const {
         const auto step = [](double v) {
             const f32 f = (f32)std::fabs(v);
@@ -123,8 +123,8 @@ class LegSearch {
         }
     }
 
-    // One solve from `state`. `emit`: no search, the state in which the last one stopped goes
-    // through the output.
+    /// One solve from `state`. `emit`: no search, the state in which the last one stopped goes
+    /// through the output.
     int solve(GivenLayout& layout, int flags, bool emit) {
         const int* from;
 
@@ -157,7 +157,7 @@ class LegSearch {
         return result;
     }
 
-    // The valid part of the start is the layout to beat.
+    /// The valid part of the start is the layout to beat.
     void rate_start() {
         GivenLayout layout(count);
 
@@ -209,7 +209,7 @@ class LegSearch {
         g_ms_resume = Sheets();
     }
 
-    // False: the input is not one for this search.
+    /// False: the input is not one for this search.
     bool run_leg() {
         params.seed = (int)((unsigned)in.params->seed + 7919u * (unsigned)legs_done);
         GivenLayout layout(count);
@@ -264,7 +264,7 @@ class LegSearch {
         return true;
     }
 
-    // Optional: how far each sheet was narrowed at a time (solver/multi_sheet.hpp).
+    /// Optional: how far each sheet was narrowed at a time (solver/multi_sheet.hpp).
     void read_steps(std::FILE* f) const {
         int sheets = 0;
 
@@ -280,7 +280,7 @@ class LegSearch {
         g_ms_step_carry = steps;
     }
 
-    // Goes on from the file when it belongs to a job with as many parts and sheets.
+    /// Goes on from the file when it belongs to a job with as many parts and sheets.
     void read_file() {
         std::FILE* f;
 
@@ -327,7 +327,7 @@ class LegSearch {
         std::fclose(f);
     }
 
-    // Written beside the old file and then put in its place: there is never half a file.
+    /// Written beside the old file and then put in its place: there is never half a file.
     void write_file() const {
         if (!has_file())
             return;
@@ -422,7 +422,7 @@ public:
         state.angle.assign(start.angle, start.angle + count);
     }
 
-    // 0: every part is placed without an overlap. `out_state`: where a further search can go on.
+    /// 0: every part is placed without an overlap. `out_state`: where a further search can go on.
     int run(const NestOutput& out, const NestOutput& out_state) {
         g_ms_step_carry.clear();
         read_file();
@@ -450,7 +450,7 @@ public:
     }
 };
 
-// The size of the sheets. False when they differ: here they are the equal columns of one strip.
+/// The size of the sheets. False when they differ: here they are the equal columns of one strip.
 inline bool common_sheet_size(const NestInput& in, double& width, double& height) {
     const double* at = in.sheet_xy;
 

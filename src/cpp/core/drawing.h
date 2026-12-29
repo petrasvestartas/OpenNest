@@ -63,9 +63,9 @@ struct Drawing {
     double dashes = 0; // the gap that closes the dashed outlines, 0 = there are none
 };
 
-// tolerance: ends this close are together, and lines this close are the same. gap: ends that are
-// not farther apart are joined. keep_notes: paper frames, pointer lines and centre marks are parts
-// and engravings like everything else.
+/// tolerance: ends this close are together, and lines this close are the same. gap: ends that are
+/// not farther apart are joined. keep_notes: paper frames, pointer lines and centre marks are parts
+/// and engravings like everything else.
 Drawing repair_drawing(
     const std::vector<DrawingPiece>& input,
     double tolerance,

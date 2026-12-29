@@ -32,7 +32,7 @@ constexpr double GRAIN =
 // of the kerf: so far may lines be from where they belong, and still be told from twice and none
 constexpr double LINES = 0.25;
 
-// Three digits, never as a power of ten.
+/// Three digits, never as a power of ten.
 std::string number(double v) {
     int digits;
 
@@ -110,8 +110,8 @@ public:
 
 private:
     struct Part {
-        Paths64
-            seen; // from above, filled where there is material on any height; outlines and holes
+        /// From above, filled where there is material on any height; outlines and holes.
+        Paths64 seen;
         PartRings rings; // the same in the units of the drawing
         bool slanted = false;
         int first = -1; // copy that is placed first
@@ -170,7 +170,7 @@ private:
         return xy;
     }
 
-    // Outline first, holes after it, whatever their directions.
+    /// Outline first, holes after it, whatever their directions.
     Paths64 region(const PartRings& rings) const {
         Paths64 solid;
         Paths64 holes;
@@ -243,8 +243,8 @@ private:
         return best;
     }
 
-    // The largest m for which rest(m) has something left, and a place of it. 0 when nothing is left
-    // at `least`.
+    /// The largest m for which rest(m) has something left, and a place of it. 0 when nothing is
+    /// left at `least`.
     struct Deep {
         double by = 0;
         Point2a at{};
@@ -358,7 +358,7 @@ private:
         return slanted;
     }
 
-    // The range of all coordinates gives the grid, and a middle size of the parts what is nothing.
+    /// The range of all coordinates gives the grid, and a middle size of the parts what is nothing.
     void set_scale() {
         Box all;
         const auto see = [&](const std::vector<double>& xy) {
@@ -462,7 +462,7 @@ private:
         }
     }
 
-    // Both faces and the walls between them.
+    /// Both faces and the walls between them.
     void from_above(Part& to, const CheckPart& part) const {
         Paths64 all;
 
@@ -575,7 +575,7 @@ private:
         return out_.findings.back();
     }
 
-    // A place of the drawing, on the sheet when the part lies on one.
+    /// A place of the drawing, on the sheet when the part lies on one.
     Finding& add_drawn(
         int kind,
         int level,
@@ -649,7 +649,7 @@ private:
                 close_.insert({a, b});
     }
 
-    // As wide as the largest circle in what both cover.
+    /// As wide as the largest circle in what both cover.
     bool overlap(int a, int b) {
         const Paths64 both = Intersect(copies_[a].seen, copies_[b].seen, FillRule::NonZero);
 
@@ -770,7 +770,7 @@ private:
         );
     }
 
-    // How far the box of the tool goes beyond that of the part, for any turn of the part.
+    /// How far the box of the tool goes beyond that of the part, for any turn of the part.
     double beyond(const Paths64& tool, const Paths64& part) const {
         const Rect64 a = GetBounds(tool);
         const Rect64 b = GetBounds(part);
@@ -784,8 +784,8 @@ private:
                scale_ * std::sqrt(2.0);
     }
 
-    // The tool on its way round copy a in copy b. Seen from above they may meet without a cut, so
-    // it is looked at height by height.
+    /// The tool on its way round copy a in copy b. Seen from above they may meet without a cut, so
+    /// it is looked at height by height.
     void slant(int a, int b, const std::vector<Paths64>& swept) {
         const int part = in_.placed[a].part;
         const Paths64 tool = moved(in_.placed[a].at, swept[part]);
@@ -851,7 +851,7 @@ private:
         return m.m00 * m.m11 - m.m01 * m.m10 < 0;
     }
 
-    // The copy at a height above the table.
+    /// The copy at a height above the table.
     Paths64 section(int copy, double z) const {
         const CheckPart& part = in_.parts[in_.placed[copy].part];
 
@@ -884,7 +884,7 @@ private:
         return region(rings);
     }
 
-    // What the tool covers at a share of the thickness, on its way round the copy.
+    /// What the tool covers at a share of the thickness, on its way round the copy.
     Paths64 at_height(int copy, double share) {
         const int part = in_.placed[copy].part;
         const on_placement& m = in_.placed[copy].at;
@@ -952,7 +952,7 @@ private:
         return "edge " + counted(edge) + (ring ? " of opening " + std::to_string(ring) : "");
     }
 
-    // What a round tool does not cut, from its way around the part.
+    /// What a round tool does not cut, from its way around the part.
     void reach() {
         if (kerf_ == 0) {
             skipped(ON_CHECK_REACH, "the kerf is 0");
@@ -968,7 +968,7 @@ private:
         }
     }
 
-    // Where the way of the tool is open.
+    /// Where the way of the tool is open.
     void holds(int p) {
         const ToolPath& path = parts_[p].path;
         std::set<int> cut;
@@ -1053,8 +1053,8 @@ private:
                                : " It needs another cut.");
     }
 
-    // What the round tool leaves: notches it does not reach one by one, corners and twisted edges
-    // together.
+    /// What the round tool leaves: notches it does not reach one by one, corners and twisted edges
+    /// together.
     void gaps(int p) {
         std::vector<ToolGap> corners;
         std::vector<ToolGap> twists;
@@ -1104,7 +1104,7 @@ private:
         );
     }
 
-    // One finding at the largest of them; the sentence is start, size, where, edge.
+    /// One finding at the largest of them; the sentence is start, size, where, edge.
     void leftover(
         int p,
         const std::vector<ToolGap>& all,
@@ -1269,7 +1269,7 @@ private:
         return open;
     }
 
-    // The middle of the tool belongs half the kerf beside the part.
+    /// The middle of the tool belongs half the kerf beside the part.
     void lines() {
         if (in_.lines.empty())
             return skipped(ON_CHECK_TWICE, "no lines to cut were given");
@@ -1321,8 +1321,8 @@ private:
                     number(kerf_) + " smaller.");
     }
 
-    // How near a line comes to the outlines, and where, and how far from them it goes. At the
-    // middles of its pieces: corners are further away.
+    /// How near a line comes to the outlines, and where, and how far from them it goes. At the
+    /// middles of its pieces: corners are further away.
     struct Beside {
         double least = std::numeric_limits<double>::max();
         double most = 0;
@@ -1348,7 +1348,7 @@ private:
         return to;
     }
 
-    // Slanted parts are left out: the lines are at one height only.
+    /// Slanted parts are left out: the lines are at one height only.
     double to_outlines(double x, double y) const {
         const Point64 q = grid(x, y);
         const int64_t by = static_cast<int64_t>(2 * kerf_ * scale_) + 1;

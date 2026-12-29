@@ -29,7 +29,7 @@ struct Box {
     double height;
 };
 
-// The box around a ring turned by `degrees`.
+/// The box around a ring turned by `degrees`.
 Box boxAt(const double* ring, int n, double degrees) {
     const double co = std::cos(degrees * kRadPerDegree);
     const double si = std::sin(degrees * kRadPerDegree);
@@ -50,8 +50,8 @@ Box boxAt(const double* ring, int n, double degrees) {
     return {x1 - x0, y1 - y0};
 }
 
-// False when the ring is larger than every box at each of its `steps` angles: then no search can
-// place it.
+/// False when the ring is larger than every box at each of its `steps` angles: then no search can
+/// place it.
 bool fitsABox(
     const double* ring,
     int n,
@@ -71,8 +71,8 @@ bool fitsABox(
     return false;
 }
 
-// Strict order: which empty sheet takes which part, asked with the part as drawn at all its angles.
-// The answer is kept per part and shape of sheet.
+/// Strict order: which empty sheet takes which part, asked with the part as drawn at all its
+/// angles. The answer is kept per part and shape of sheet.
 class EmptySheets {
     const Job& job;
     NfpParams params;
@@ -86,7 +86,7 @@ class EmptySheets {
     std::vector<int> shape;
     std::vector<signed char> known; // per part and shape: -1 not asked yet
 
-    // Each from its own origin: the sheets of a job may stand side by side.
+    /// Each from its own origin: the sheets of a job may stand side by side.
     static bool sameRing(
         const double* a,
         const double* a0,
@@ -245,7 +245,7 @@ public:
         return answer != 0;
     }
 
-    // True when a part of the layout passes, or is left out before, a sheet that can take it.
+    /// True when a part of the layout passes, or is left out before, a sheet that can take it.
     bool passed(const int* sheet_id) {
         int now = -1;
 
@@ -262,7 +262,7 @@ public:
     }
 };
 
-// The area of a ring, whatever its direction.
+/// The area of a ring, whatever its direction.
 double areaOf(const double* ring, int n) {
     double twice = 0;
 
@@ -273,7 +273,7 @@ double areaOf(const double* ring, int n) {
     return std::fabs(0.5 * twice);
 }
 
-// What a layout has to be measured by.
+/// What a layout has to be measured by.
 struct Need {
     int copies = 0;
     int hopeless = 0;      // copies that no sheet can take: whatever is searched, they stay out
@@ -327,8 +327,8 @@ Need needOf(const Job& job, const NfpParams* params) {
     return need;
 }
 
-// The further searches after the usual one. Each layout is taken when it leaves fewer parts out or,
-// with as many placed, uses fewer sheets.
+/// The further searches after the usual one. Each layout is taken when it leaves fewer parts out
+/// or, with as many placed, uses fewer sheets.
 class FurtherSearches {
 public:
     FurtherSearches(
@@ -361,16 +361,16 @@ public:
         return left == 0;
     }
 
-    // Nothing to win: every part that can be placed is placed, on no more sheets than their area
-    // asks for. With sheets to win the further searches run in full even if only parts that cannot
-    // fit are left out: they found a layout with a sheet less on a test job (strict_order_test
-    // "holes 22"), the short look did not.
+    /// Nothing to win: every part that can be placed is placed, on no more sheets than their area
+    /// asks for. With sheets to win the further searches run in full even if only parts that cannot
+    /// fit are left out: they found a layout with a sheet less on a test job (strict_order_test
+    /// "holes 22"), the short look did not.
     bool nothingToWin() const {
         return left - need.hopeless <= 0 && used <= need.sheets;
     }
 
-    // The usual search with the geometry of exactFit. When all is placed it is a short look for
-    // fewer sheets.
+    /// The usual search with the geometry of exactFit. When all is placed it is a short look for
+    /// fewer sheets.
     void withExactGeometry() {
         if (time.timed() && time.rest() < 0.1 * time.limit)
             return;
@@ -379,9 +379,9 @@ public:
             time.timed() ? 0.5 * time.rest() : 0.0);
     }
 
-    // The plain grid: every part as the box around it. Parts that only touch at single points when
-    // they fill a sheet (lenses, discs) are otherwise pushed into each other's bays and the grid is
-    // lost.
+    /// The plain grid: every part as the box around it. Parts that only touch at single points when
+    /// they fill a sheet (lenses, discs) are otherwise pushed into each other's bays and the grid
+    /// is lost.
     void withBoxes() {
         options.blocks = 0;
         std::vector<double> boxes;
@@ -434,7 +434,7 @@ public:
             fewGenerations(), seconds);
     }
 
-    // All parts at the same quarter turn, those that may have it, and no other angle.
+    /// All parts at the same quarter turn, those that may have it, and no other angle.
     void withQuarterTurn(int quarter) {
         if (time.timed() && time.rest() < 0.05 * time.limit)
             return;
@@ -498,8 +498,8 @@ public:
     }
 
 private:
-    // More area of parts than of sheets: some parts stay out in any case and a further search can
-    // only exchange a few.
+    /// More area of parts than of sheets: some parts stay out in any case and a further search can
+    /// only exchange a few.
     int share() const {
         if (need.overfull)
             return kOverfullShare;
@@ -545,7 +545,7 @@ private:
         }
     }
 
-    // `quarter`, `turned`: the parts are handed over turned so far already.
+    /// `quarter`, `turned`: the parts are handed over turned so far already.
     void run(
         const Job& with,
         int generations,

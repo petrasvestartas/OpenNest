@@ -93,7 +93,7 @@ public:
         return retained;
     }
 
-    // Beam search over the patterns that fit the demand together, one sheet more at each depth.
+    /// Beam search over the patterns that fit the demand together, one sheet more at each depth.
     PatternCombinations combine(
         int max_sheets,
         const Stop& stop,
@@ -154,7 +154,7 @@ public:
 private:
     using Distinct = std::map<std::vector<int>, SheetCombination>; // by the parts used
 
-    // The pattern to give up: it has no rare parts and little area. The densest one stays.
+    /// The pattern to give up: it has no rare parts and little area. The densest one stays.
     std::size_t least_useful() const {
         const std::vector<int> frequency = frequencies();
         const auto dense = std::max_element(
@@ -221,8 +221,8 @@ private:
         return next;
     }
 
-    // Every node of the beam with every pattern that still fits. `result` counts the attempts and
-    // is told when they or the time are used up.
+    /// Every node of the beam with every pattern that still fits. `result` counts the attempts and
+    /// is told when they or the time are used up.
     std::vector<SheetCombination> one_sheet_more(
         const std::vector<SheetCombination>& beam,
         const std::vector<int>& frequency,
@@ -268,9 +268,9 @@ private:
         return out;
     }
 
-    // The next beam: the best by count, by area, by difficulty and by rarity, a quarter each. The
-    // very best of each goes to `candidates`: one representative per objective and depth is offered
-    // for tail construction.
+    /// The next beam: the best by count, by area, by difficulty and by rarity, a quarter each. The
+    /// very best of each goes to `candidates`: one representative per objective and depth is
+    /// offered for tail construction.
     static std::vector<SheetCombination> best_of(
         std::vector<SheetCombination> options, std::size_t beam_width,
         std::vector<SheetCombination>& candidates

@@ -74,9 +74,9 @@ struct CollisionEngine {
         return std::move(*h);
     }
 
-    // Replaces the outline of the container and keeps the quadtree and all parts: when the width of
-    // the strip changes, only its right wall moves. The new container must lie inside the root of
-    // the tree; what is outside it counts as forbidden.
+    /// Replaces the outline of the container and keeps the quadtree and all parts: when the width
+    /// of the strip changes, only its right wall moves. The new container must lie inside the root
+    /// of the tree; what is outside it counts as forbidden.
     void swap_exterior(std::shared_ptr<Polygon> new_outer) {
         deregister_hazard_by_key(okey_exterior);
         ObstacleKey okey =
@@ -97,9 +97,9 @@ struct CollisionEngine {
         return snap;
     }
 
-    // Makes the placed parts equal to the snapshot: what is in both stays. Parts are found by their
-    // key. The order of removals and insertions must not change: it decides the slots, and with
-    // them the order of float sums.
+    /// Makes the placed parts equal to the snapshot: what is in both stays. Parts are found by
+    /// their key. The order of removals and insertions must not change: it decides the slots, and
+    /// with them the order of float sums.
     void restore(const CollisionSnapshot& snapshot) {
         std::vector<std::pair<ObstacleKey, ObstacleRef>> hazards_to_remove;
         obstacles_map.for_each([&](ObstacleKey k, const Obstacle& h) {

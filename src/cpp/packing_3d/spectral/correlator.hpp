@@ -66,7 +66,7 @@ public:
         return gpu_;
     }
 
-    // The operands that stay the same for all orientations of an item.
+    /// The operands that stay the same for all orientations of an item.
     void set_tray(const Grid& tray) {
         set(tray,
             last_tray_,
@@ -81,9 +81,9 @@ public:
             false);
     }
 
-    // collision(q) = overlapping voxels and proximity(q) = summed distance field of `item` at
-    // offset q, both of tray size. Only offsets that keep the item inside the tray are filled in.
-    // Returns false when none of them is free of collisions; proximity is not computed then.
+    /// collision(q) = overlapping voxels and proximity(q) = summed distance field of `item` at
+    /// offset q, both of tray size. Only offsets that keep the item inside the tray are filled in.
+    /// Returns false when none of them is free of collisions; proximity is not computed then.
     bool correlate(const Grid& item, Grid& collision, Grid& proximity) {
 #ifdef NSP_CUDA
         if (gpu_) {
@@ -147,7 +147,8 @@ private:
         forward(g, F);
     }
 
-    // Spectrum of g in the low corner of the X_ * Y_ * Z_ box: along z and y only where g has rows.
+    /// Spectrum of g in the low corner of the X_ * Y_ * Z_ box: along z and y only where g has
+    /// rows.
     void forward(const Grid& g, std::vector<cd>& F) {
         F.assign((size_t)X_ * Y_ * ZC_, cd(0, 0));
         rows_.assign((size_t)g.nx * g.ny * Z_, 0.0);
@@ -188,8 +189,8 @@ private:
         );
     }
 
-    // out(q) = correlation of the operand behind F with the item behind itemF_. Returns whether any
-    // value is 0.
+    /// out(q) = correlation of the operand behind F with the item behind itemF_. Returns whether
+    /// any value is 0.
     bool inverse(const std::vector<cd>& F, const Grid& item, Grid& out) {
         work_.resize(F.size());
 

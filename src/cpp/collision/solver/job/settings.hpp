@@ -18,10 +18,10 @@ struct SolveSettings {
     CollisionConfig engine;
 };
 
-// The outlines of a search that starts from a layout stay as given. A simplified outline may stand
-// up to g_simpl_maxdev proud of the given one, and a layout packed to the clearance has no room for
-// that: its parts would start inside each other. (A tiny NP_SIMPL_MAXDEV leads to the same
-// outlines, through a slow loop for every part.) NP_MS_EXACT=0 simplifies them all the same.
+/// The outlines of a search that starts from a layout stay as given. A simplified outline may stand
+/// up to g_simpl_maxdev proud of the given one, and a layout packed to the clearance has no room
+/// for that: its parts would start inside each other. (A tiny NP_SIMPL_MAXDEV leads to the same
+/// outlines, through a slow loop for every part.) NP_MS_EXACT=0 simplifies them all the same.
 inline ShapeModifyConfig outline_settings(const NestInput& in) {
     ShapeModifyConfig outlines = part_modify();
 

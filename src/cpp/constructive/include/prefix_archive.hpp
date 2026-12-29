@@ -2,8 +2,8 @@
 #include "coverage_archive.hpp"
 
 namespace constructive::detail {
-// Fixed-stock whole-sheet prefixes: equal quantity vectors have identical
-// remaining problems regardless of arrangements on their immutable sheets.
+/// Fixed-stock whole-sheet prefixes: equal quantity vectors have identical remaining problems
+/// regardless of arrangements on their immutable sheets.
 template <class Payload>
 class PrefixArchive {
 public:

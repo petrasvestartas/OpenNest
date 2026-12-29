@@ -40,7 +40,7 @@ std::string number(double v, int digits) {
     return text;
 }
 
-// Four digits at least, without zeros at the end: 1234.5 and 0.01235.
+/// Four digits at least, without zeros at the end: 1234.5 and 0.01235.
 std::string length(double v) {
     int digits = 1;
 
@@ -84,7 +84,7 @@ std::string cell(const std::string& text) {
     return out + '"';
 }
 
-// Copies of every group per sheet, -1 first.
+/// Copies of every group per sheet, -1 first.
 std::vector<std::map<int, int>> copies_per_sheet(const ReportText& r) {
     std::vector<std::map<int, int>> out(r.names.size());
 
@@ -98,7 +98,7 @@ std::vector<std::map<int, int>> copies_per_sheet(const ReportText& r) {
 
 namespace {
 
-// The rings around each ring. The middle of an edge decides, because corners may touch.
+/// The rings around each ring. The middle of an edge decides, because corners may touch.
 std::vector<std::vector<int>> rings_around(const PartRings& rings) {
     std::vector<double> area;
     std::vector<Box> box(rings.size());
@@ -185,15 +185,15 @@ void free_rectangle(
 
 namespace {
 
-// A stretch of a ring that stays above a line; where along the line it starts and ends.
+/// A stretch of a ring that stays above a line; where along the line it starts and ends.
 struct Chain {
     std::vector<double> xy;
     double in;
     double out;
 };
 
-// axis, side, cut: above means that the coordinate `axis` times `side` is above `cut`. Empty when
-// the whole ring is.
+/// axis, side, cut: above means that the coordinate `axis` times `side` is above `cut`. Empty when
+/// the whole ring is.
 std::vector<Chain> chains_above(
     const std::vector<double>& ring,
     int axis,
@@ -238,8 +238,8 @@ std::vector<Chain> chains_above(
     return chains;
 }
 
-// The chain that goes on where each one ends, -1 where the ring crosses itself. Along the line the
-// ring is inside between the 1st and 2nd crossing, the 3rd and 4th, and so on.
+/// The chain that goes on where each one ends, -1 where the ring crosses itself. Along the line the
+/// ring is inside between the 1st and 2nd crossing, the 3rd and 4th, and so on.
 std::vector<int> next_chains(const std::vector<Chain>& chains) {
     struct End {
         double along;
@@ -272,7 +272,7 @@ std::vector<int> next_chains(const std::vector<Chain>& chains) {
     return next;
 }
 
-// The largest piece of a simple ring above the line.
+/// The largest piece of a simple ring above the line.
 std::vector<double> largest_piece(
     const std::vector<double>& ring,
     int axis,
@@ -321,7 +321,7 @@ std::vector<double> largest_piece(
     return best;
 }
 
-// Without points on a straight line, counter-clockwise.
+/// Without points on a straight line, counter-clockwise.
 std::vector<double> plain_ring(const std::vector<double>& ring, double size) {
     std::vector<double> out;
     const int n = static_cast<int>(ring.size() / 2);
@@ -380,7 +380,7 @@ double size_of(const std::vector<double>& ring) {
     return std::abs(ring_area(view(ring)));
 }
 
-// Whether a rest is worth keeping. The mean width counts too: a sharp tip is no use.
+/// Whether a rest is worth keeping. The mean width counts too: a sharp tip is no use.
 bool wide_enough(const std::vector<double>& piece, double smallest) {
     Box b;
     b.add(piece);

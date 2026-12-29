@@ -11,10 +11,10 @@ namespace nest_physics {
 // simplification only.
 inline f32 g_simpl_maxdev = 0.0f;
 
-// The largest distance from the outline `mod` to the outline `exact`, with a point every step / 2
-// (at most 4096 per edge), so at most step / 4 too small. A point stops as soon as it cannot raise
-// the maximum, and starts at the edge nearest to the last point; the result is the same bits as
-// without (np_speed_equiv_test compares).
+/// The largest distance from the outline `mod` to the outline `exact`, with a point every step / 2
+/// (at most 4096 per edge), so at most step / 4 too small. A point stops as soon as it cannot raise
+/// the maximum, and starts at the edge nearest to the last point; the result is the same bits as
+/// without (np_speed_equiv_test compares).
 inline f32 outline_deviation(const Polygon& mod, const Polygon& exact, f32 step) {
     const std::vector<Point>& M = mod.vertices;
     const std::vector<Point>& E = exact.vertices;

@@ -46,7 +46,7 @@ void each_edge(const PartRings& rings, F&& f) {
                 r[2 * i + 1]);
 }
 
-// Part of an edge with lo < y < hi, as its range in x. False when there is none.
+/// Part of an edge with lo < y < hi, as its range in x. False when there is none.
 inline bool range_between(
     double ax,
     double ay,
@@ -84,8 +84,8 @@ inline bool range_between(
     return true;
 }
 
-// Lines of the grid in one direction: evenly spaced ones, edges of the boxes, and every vertex
-// where there are few.
+/// Lines of the grid in one direction: evenly spaced ones, edges of the boxes, and every vertex
+/// where there are few.
 inline std::vector<double> grid_lines(
     double lo,
     double hi,
@@ -139,7 +139,7 @@ public:
         box.add(sheet);
     }
 
-    // Without area when there is none.
+    /// Without area when there is none.
     FreeSpan largest() {
         if (box.empty())
             return {};
@@ -233,7 +233,7 @@ private:
         cells.assign(static_cast<size_t>(nx) * ny, 0);
     }
 
-    // The first cell that ends beyond `v`.
+    /// The first cell that ends beyond `v`.
     int first_cell(const std::vector<double>& lines, double v) const {
         return std::max(
             0, static_cast<int>(
@@ -242,7 +242,7 @@ private:
         );
     }
 
-    // Cells that an edge runs through.
+    /// Cells that an edge runs through.
     void block_edges(const PartRings& rings) {
         each_edge(
             rings, [&](double ax,
@@ -273,7 +273,7 @@ private:
         );
     }
 
-    // The other cells lie wholly inside or outside of the rings; their middle tells.
+    /// The other cells lie wholly inside or outside of the rings; their middle tells.
     void block_inside(const PartRings& rings, bool outside) {
         Box b;
         b.add(rings);
@@ -310,8 +310,8 @@ private:
         }
     }
 
-    // The largest rectangle of free cells that ends in each row: under the heights of the columns,
-    // the known method with a stack.
+    /// The largest rectangle of free cells that ends in each row: under the heights of the columns,
+    /// the known method with a stack.
     std::vector<FreeSpan> largest_on_grid() {
         std::vector<FreeSpan> found;
         std::vector<double> height(nx + 1, 0);
@@ -350,7 +350,7 @@ private:
         return found;
     }
 
-    // Moves the two sides across one direction out to the next edges.
+    /// Moves the two sides across one direction out to the next edges.
     void stretch(FreeSpan& f, bool upright) const {
         double& lo = upright ? f.y0 : f.x0;
         double& hi = upright ? f.y1 : f.x1;

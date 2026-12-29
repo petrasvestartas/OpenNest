@@ -14,9 +14,9 @@
 
 namespace nest {
 
-// Canonical SVGnest/DeepNest genetic algorithm over the order of the parts and their angles: one
-// elite, crossover, mutation per gene. The random numbers are drawn in the order of the original C#
-// engine.
+/// Canonical SVGnest/DeepNest genetic algorithm over the order of the parts and their angles: one
+/// elite, crossover, mutation per gene. The random numbers are drawn in the order of the original
+/// C# engine.
 class GeneticAlgorithm {
 public:
     std::vector<PopulationItem> population;
@@ -31,9 +31,9 @@ private:
     NestConfig Config;
     Random r;
 
-    // One rotation gene for `part`. Legacy: floor(rnd*N)*(360/N) on the part's grid (N = its
-    // rotationCount override, else Config.rotations). Smart rotations (unconstrained parts with an
-    // own-angle set): with probability 0.5 one of the part's own angles, else the grid draw.
+    /// One rotation gene for `part`. Legacy: floor(rnd*N)*(360/N) on the part's grid (N = its
+    /// rotationCount override, else Config.rotations). Smart rotations (unconstrained parts with an
+    /// own-angle set): with probability 0.5 one of the part's own angles, else the grid draw.
     float drawAngle(const NFP& part);
 
     // --- non-faithful search extras (NestConfig::dedupIndividuals / insertMutationRate) ---
@@ -51,7 +51,8 @@ private:
     bool geneMatters(const NFP& part) const; // can this part's rotation gene change a layout?
     void insertMove(PopulationItem& p);      // order-altering
     void randomSwap(PopulationItem& p);      // order-altering
-    // Apply the extras to a freshly mutated child and register it. No-op in faithful mode.
+
+    /// Apply the extras to a freshly mutated child and register it. No-op in faithful mode.
     void finishChild(PopulationItem& child);
 };
 

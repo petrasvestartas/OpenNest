@@ -49,20 +49,20 @@ public:
 
     static bool _almostEqual(double a, double b, double tolerance = TOL);
 
-    // Polygon bounds
+    /// Polygon bounds.
     static PolygonBounds getPolygonBounds(const NFP& polygon);
     static PolygonBounds getPolygonBounds(const std::vector<Point>& polygon);
 
-    // Rotate polygon (returns new polygon with bounds)
+    /// Rotate polygon (returns new polygon with bounds).
     static PolygonWithBounds rotatePolygon(const NFP& polygon, float angle);
 
-    // Polygon area (signed, shoelace formula)
+    /// Polygon area (signed, shoelace formula).
     static double polygonArea(const NFP& polygon);
 
-    // Point-in-polygon test. Returns true=inside, false=outside, nullopt=on edge/vertex.
+    /// Point-in-polygon test. Returns true=inside, false=outside, nullopt=on edge/vertex.
     static std::optional<bool> pointInPolygon(const Point& point, const NFP& polygon);
 
-    // Point on segment test (not at endpoints)
+    /// Point on segment test (not at endpoints).
     static bool _onSegment(const Point& A, const Point& B, const Point& p);
 };
 

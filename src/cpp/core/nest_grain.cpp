@@ -19,7 +19,7 @@ struct Direction {
     double y;
 };
 
-// Quarter turns come out exact.
+/// Quarter turns come out exact.
 Direction direction(double degrees) {
     const double quarters = std::nearbyint(degrees / 90);
 
@@ -31,7 +31,7 @@ Direction direction(double degrees) {
     return EXACT[((static_cast<int>(std::fmod(quarters, 4)) % 4) + 4) % 4];
 }
 
-// In half the period to both sides of 0.
+/// In half the period to both sides of 0.
 double reduced(double degrees, double period) {
     return degrees - period * std::nearbyint(degrees / period);
 }
@@ -118,7 +118,7 @@ void NestJob::turn_given(int turns) {
     throw std::invalid_argument("Part " + std::to_string(number) + ": " + why);
 }
 
-// Whether a part without a grain has the same angles on every sheet, turned or not.
+/// Whether a part without a grain has the same angles on every sheet, turned or not.
 static bool keeps_limit(
     const GroupEntry& part,
     const std::vector<SheetEntry>& sheets,
@@ -142,7 +142,7 @@ static bool keeps_limit(
     });
 }
 
-// Turns a part to the grain `along`, where its own limit against the drawing allows it.
+/// Turns a part to the grain `along`, where its own limit against the drawing allows it.
 static void turn_part(
     GroupEntry& part,
     const std::vector<SheetEntry>& sheets,

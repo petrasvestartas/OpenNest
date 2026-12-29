@@ -31,9 +31,9 @@ Pair gauss5(const F& f, double a, double b) {
     return {sum[0] * half, sum[1] * half};
 }
 
-// Halves the interval until the two halves agree with the whole in the first value. The second
-// value is carried along on the same points: it may be rough (an absolute value), and must not
-// drive the halving.
+/// Halves the interval until the two halves agree with the whole in the first value. The second
+/// value is carried along on the same points: it may be rough (an absolute value), and must not
+/// drive the halving.
 template <class F>
 Pair adaptive(
     const F& f,
@@ -92,7 +92,7 @@ Pair integrate(
     return Pair{0, 0};
 }
 
-// Integral over [a, b] in pieces between the knots, where the integrand is smooth.
+/// Integral over [a, b] in pieces between the knots, where the integrand is smooth.
 template <class F>
 Pair integrate_between_knots(
     const F& f,
@@ -122,8 +122,8 @@ Pair integrate_between_knots(
     return sum;
 }
 
-// Gauss collocation with 4 stages on [0, 1] (order 8): nodes, weights, and A[i][j] = integral of
-// the j-th Lagrange polynomial of the nodes from 0 to node i, which gives the state at the stages.
+/// Gauss collocation with 4 stages on [0, 1] (order 8): nodes, weights, and A[i][j] = integral of
+/// the j-th Lagrange polynomial of the nodes from 0 to node i, which gives the state at the stages.
 struct Collocation {
     double node[4];
     double weight[4];
@@ -281,7 +281,7 @@ struct FlatMap::Path {
     double dv;
 };
 
-// Per unit of t: turn of the frame, and the step in space along e1 and e2.
+/// Per unit of t: turn of the frame, and the step in space along e1 and e2.
 struct FlatMap::Rate {
     double turn = 0;
     double along = 0;
@@ -432,8 +432,8 @@ bool FlatMap::refine(
                  );
 }
 
-// A place where the path crosses a knot line; the surface is less smooth there, so the steps end at
-// it.
+/// A place where the path crosses a knot line; the surface is less smooth there, so the steps end
+/// at it.
 struct FlatMap::Crossing {
     double t;
     bool u_line; // a line u = knot (else v = knot)
@@ -468,7 +468,7 @@ std::vector<FlatMap::Crossing> FlatMap::knot_crossings(const Path& path) const {
     return out;
 }
 
-// Angle from e1 = Su / |Su| to the tangent t, about the normal.
+/// Angle from e1 = Su / |Su| to the tangent t, about the normal.
 static double angle_in_frame(const SurfacePoint& q, const V3& t) {
     const V3 e1 = q.su * (1.0 / norm(q.su));
     const V3 normal = cross(q.su, q.sv);
@@ -682,8 +682,8 @@ std::vector<Edge> rising_edges(const std::vector<ParameterLoop>& loops) {
     return edges;
 }
 
-// The v of every loop point and every knot line: between two of them the region is a row of
-// four-sided cells with smooth sides.
+/// The v of every loop point and every knot line: between two of them the region is a row of
+/// four-sided cells with smooth sides.
 std::vector<double> band_limits(const std::vector<Edge>& edges, const std::vector<double>& knots) {
     std::vector<double> vs;
 

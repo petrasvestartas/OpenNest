@@ -22,8 +22,8 @@ struct Engines {
     decltype(&::np_nest_multi) np_nest_multi = nullptr;
 };
 
-// Those that were set, otherwise those of the libraries next to this one. Throws when the engine is
-// not there.
+/// Those that were set, otherwise those of the libraries next to this one. Throws when the engine
+/// is not there.
 Engines collision_engine();
 Engines constructive_engine();
 void set_engines(const on_engines& given);

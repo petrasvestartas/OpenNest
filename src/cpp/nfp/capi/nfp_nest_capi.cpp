@@ -185,9 +185,9 @@ int nfp_capi::solve(
 }
 
 namespace {
-// One call of a caller, with the calls within it. nfp_cancel holds for the whole call: searches
-// within it do not clear it. What a caller may poll is cleared here first, so it never sees the
-// layout of the call before.
+/// One call of a caller, with the calls within it. nfp_cancel holds for the whole call: searches
+/// within it do not clear it. What a caller may poll is cleared here first, so it never sees the
+/// layout of the call before.
 struct Call {
     Call() {
         if (g_depth++ != 0)
@@ -205,8 +205,8 @@ struct Call {
     const NfpStore::Keep keep; // the searches of the call share their no-fit polygons
 };
 
-// With workLimit every limit inside the call is work, and the time of the caller only the end by
-// the clock. The limits of the call around this one come back at its end.
+/// With workLimit every limit inside the call is work, and the time of the caller only the end by
+/// the clock. The limits of the call around this one come back at its end.
 struct WorkLimit {
     ~WorkLimit() {
         g_hardEnd = before;
@@ -377,8 +377,8 @@ PartExtent extentOf(const double* xy, int vertices) {
     return b;
 }
 
-// Boxes in rows: a row ends after `columns` of them or, with a `maxWidth`, before the box that
-// would reach beyond it.
+/// Boxes in rows: a row ends after `columns` of them or, with a `maxWidth`, before the box that
+/// would reach beyond it.
 class Rows {
 public:
     Rows(
@@ -390,7 +390,7 @@ public:
         : columns_(std::max(1, columns)), gapX_(gapX), gapY_(gapY), maxWidth_(maxWidth) {
     }
 
-    // The lower left corner of the next box.
+    /// The lower left corner of the next box.
     void place(
         double w,
         double h,
@@ -552,7 +552,7 @@ NFP_API int nfp_offset_polygon(
 #include "engraving_font.inc"
 
 namespace {
-// Find a glyph index for a Unicode code point, or -1.
+/// Find a glyph index for a Unicode code point, or -1.
 int eng_glyph_index(const EngFont& f, int code) {
     for (int i = 0; i < f.n_glyphs; i++)
         if (f.g_code[i] == code)
@@ -561,8 +561,8 @@ int eng_glyph_index(const EngFont& f, int code) {
     return -1;
 }
 
-// Next code point of a UTF-8 string; p moves past it. A byte that starts no valid sequence counts
-// as itself, so plain Latin-1 text works too.
+/// Next code point of a UTF-8 string; p moves past it. A byte that starts no valid sequence counts
+/// as itself, so plain Latin-1 text works too.
 int eng_next_code(const char*& p) {
     const unsigned char lead = static_cast<unsigned char>(*p++);
     int more;
@@ -600,7 +600,7 @@ int eng_next_code(const char*& p) {
 
 using Stroke = std::vector<std::pair<double, double>>;
 
-// The strokes of a text, its first line on y = 0. `spacing` = gap between glyphs per height.
+/// The strokes of a text, its first line on y = 0. `spacing` = gap between glyphs per height.
 std::vector<Stroke> eng_strokes(
     const EngFont& f,
     const char* text,

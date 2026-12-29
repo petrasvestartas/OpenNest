@@ -32,7 +32,7 @@ using namespace on_core;
 
 namespace {
 
-// Copies `count` items of `stride` values, or reports the size the caller needs.
+/// Copies `count` items of `stride` values, or reports the size the caller needs.
 template <class T>
 int emit(
     const std::vector<T>& v,
@@ -1978,7 +1978,7 @@ SheetReport from_c(const on_sheet_report& s) {
         s.starts};
 }
 
-// The given one, or else the one around the part; -1 = none.
+/// The given one, or else the one around the part; -1 = none.
 int sheet_of(
     int part,
     const int* part_sheets,
@@ -1996,7 +1996,7 @@ void add_cut(const std::vector<double>& line, SheetReport& report) {
     report.starts++;
 }
 
-// The part's own outlines as lines to cut.
+/// The part's own outlines as lines to cut.
 void add_outlines(const PartRings& part, SheetReport& report) {
     for (std::vector<double> ring : part) {
         if (ring.size() < 4)
@@ -2905,7 +2905,7 @@ ON_API int on_drawing_result(
 
 namespace {
 
-// The rings of `count` owners, one after the other.
+/// The rings of `count` owners, one after the other.
 std::vector<PartRings> read_rings(
     int count,
     const int* ring_counts,

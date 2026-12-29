@@ -43,9 +43,9 @@ public:
         found_.combine_sheets(1);
     }
 
-    // Config::part_order. Nothing of the constructions keeps an order, so it has its own search.
-    // Without a time limit an iteration starts from the best layout after the last but one before
-    // it, so that two threads have work: one for the even and one for the odd iterations.
+    /// Config::part_order. Nothing of the constructions keeps an order, so it has its own search.
+    /// Without a time limit an iteration starts from the best layout after the last but one before
+    /// it, so that two threads have work: one for the even and one for the odd iterations.
     void run_in_part_order(int threads) {
         std::array<std::vector<Placement>, 2> best_after;
         const bool in_order = !clock_.limited();
@@ -150,7 +150,7 @@ private:
         findings.end();
     }
 
-    // The last sheet has become emptier by compact(): more parts may fit on it now.
+    /// The last sheet has become emptier by compact(): more parts may fit on it now.
     void refill(
         Construction& construction,
         Findings& findings,

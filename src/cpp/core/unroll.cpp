@@ -22,7 +22,7 @@ using Clipper2Lib::Paths64;
 
 // ---- flat geometry ------------------------------------------------------------------------------
 
-// A rigid move in the plane, with a turn-over first when `mirror` is set.
+/// A rigid move in the plane, with a turn-over first when `mirror` is set.
 struct Move {
     double c = 1;
     double s = 0;
@@ -71,7 +71,7 @@ double closed_length(const Ring& ring) {
     return open_length(ring) + distance(ring.back(), ring.front());
 }
 
-// `count` points at equal steps of length along an open polyline.
+/// `count` points at equal steps of length along an open polyline.
 Ring at_equal_steps(const Ring& line, int count) {
     Ring out;
     const double total = open_length(line);
@@ -104,7 +104,7 @@ Ring at_equal_steps(const Ring& line, int count) {
     return out;
 }
 
-// Largest distance between two polylines, compared at equal shares of their lengths.
+/// Largest distance between two polylines, compared at equal shares of their lengths.
 double apart(const Ring& a, const Ring& b) {
     const int PROBES = 33; // a crease that agrees at 33 places along it agrees
     const Ring pa = at_equal_steps(a, PROBES);
@@ -117,7 +117,7 @@ double apart(const Ring& a, const Ring& b) {
     return worst;
 }
 
-// Douglas-Peucker on an open polyline: both ends stay.
+/// Douglas-Peucker on an open polyline: both ends stay.
 Ring thinned_line(const Ring& line, double eps) {
     if (line.size() < 3)
         return line;
@@ -164,8 +164,8 @@ Ring thinned_line(const Ring& line, double eps) {
     return out;
 }
 
-// Douglas-Peucker on a ring whose first point is `start`: the places in the ring of the points that
-// stay.
+/// Douglas-Peucker on a ring whose first point is `start`: the places in the ring of the points
+/// that stay.
 std::vector<size_t> kept_from(const Ring& ring, size_t start, double eps) {
     std::vector<double> xy;
 
@@ -182,9 +182,9 @@ std::vector<size_t> kept_from(const Ring& ring, size_t start, double eps) {
     return kept;
 }
 
-// As few points as eps allows. Douglas-Peucker always keeps its first point, which may lie in the
-// middle of a straight edge; so it runs again on the whole ring, from a point the first run kept
-// for its distance.
+/// As few points as eps allows. Douglas-Peucker always keeps its first point, which may lie in the
+/// middle of a straight edge; so it runs again on the whole ring, from a point the first run kept
+/// for its distance.
 Ring thinned_ring(const Ring& ring, double eps) {
     std::vector<size_t> kept = kept_from(ring, 0, eps);
 
@@ -199,7 +199,7 @@ Ring thinned_ring(const Ring& ring, double eps) {
     return out;
 }
 
-// Makes a ring run counter-clockwise (or clockwise).
+/// Makes a ring run counter-clockwise (or clockwise).
 void turn_ring(Ring& ring, bool counter_clockwise) {
     if ((signed_area(ring) > 0) != counter_clockwise)
         std::reverse(ring.begin(), ring.end());
@@ -225,7 +225,7 @@ Paths64 on_grid(const std::vector<Ring>& rings, double scale) {
     return out;
 }
 
-// Area two regions share. Rings: outline and holes of one face each.
+/// Area two regions share. Rings: outline and holes of one face each.
 double shared_area(const std::vector<Ring>& a, const std::vector<Ring>& b, double scale) {
     const Paths64 both = Clipper2Lib::Intersect(
         on_grid(a, scale), on_grid(b, scale), Clipper2Lib::FillRule::EvenOdd
@@ -269,7 +269,7 @@ struct Sample {
     Flat flat;
 };
 
-// A loop with points added until straight lines between them are close enough to the flat curve.
+/// A loop with points added until straight lines between them are close enough to the flat curve.
 struct FlatLoop {
     std::vector<Sample> samples;
     std::vector<int> vertex_at; // sample of every point of the input loop
@@ -312,8 +312,8 @@ V3 v3(const Point3a& p) {
     return {p[0], p[1], p[2]};
 }
 
-// A planar face as a plane patch, its loops in the coordinates of the plane. The normal follows the
-// outer loop (Newell), so that the loop stays counter-clockwise when flat.
+/// A planar face as a plane patch, its loops in the coordinates of the plane. The normal follows
+/// the outer loop (Newell), so that the loop stays counter-clockwise when flat.
 bool read_planar(const UnrollFace& face, double flat_within, Work& work) {
     const std::vector<Point3a>& outer = face.loops[0];
     V3 normal;
@@ -429,8 +429,8 @@ bool on_knot(const std::vector<double>& knots, double value) {
     return std::binary_search(knots.begin(), knots.end(), value);
 }
 
-// A point inside the trimmed region: on the widest stretch of a parameter line across it, and on no
-// knot line, where a face may be folded and the frame has two values.
+/// A point inside the trimmed region: on the widest stretch of a parameter line across it, and on
+/// no knot line, where a face may be folded and the frame has two values.
 Point2a point_inside(const NurbsSurface& surface, const std::vector<ParameterLoop>& loops) {
     double low = std::numeric_limits<double>::max();
     double high = -low;
@@ -482,9 +482,9 @@ Point2a point_inside(const NurbsSurface& surface, const std::vector<ParameterLoo
     return best;
 }
 
-// The flat place of a parameter point: straight from the base point. Where that path does not
-// settle (it may leave the trimmed region and meet a singular point of the surface), along the loop
-// from a sample already known.
+/// The flat place of a parameter point: straight from the base point. Where that path does not
+/// settle (it may leave the trimmed region and meet a singular point of the surface), along the
+/// loop from a sample already known.
 bool flat_sample(
     const Work& work,
     const FlatMap& map,
@@ -518,9 +518,9 @@ bool flat_sample(
     );
 }
 
-// The same for a point between two samples of an edge: from the sample before it, a short path that
-// costs little. `near` allows a sixteenth of the error of a path from the base point, because a
-// sample is reached over a chain of at most as many such steps as the edge is halved.
+/// The same for a point between two samples of an edge: from the sample before it, a short path
+/// that costs little. `near` allows a sixteenth of the error of a path from the base point, because
+/// a sample is reached over a chain of at most as many such steps as the edge is halved.
 bool flat_between(
     const Work& work,
     const FlatMap& map,
@@ -570,10 +570,10 @@ double off_chord(const Sample& p, const Sample& a, const Sample& b) {
 
 const int HALVINGS = 14; // of an edge of a loop: 16384 chords at most
 
-// Paths from the base point, and short paths along the loops: from corner to corner (`along`), and
-// between neighbours on an edge (`near`: each of the three probes of a piece and each halving adds
-// one). The short paths are so much finer that a whole chain of them stays below the error of one
-// far path.
+/// Paths from the base point, and short paths along the loops: from corner to corner (`along`), and
+/// between neighbours on an edge (`near`: each of the three probes of a piece and each halving adds
+/// one). The short paths are so much finer that a whole chain of them stays below the error of one
+/// far path.
 struct Maps {
     FlatMap far;
     FlatMap along;
@@ -592,8 +592,8 @@ struct Maps {
         0.01; // half a degree between Su and Sv: below it short paths give way to far ones
 };
 
-// The flat curve of a piece of an edge as a polynomial of degree four through its two ends and
-// three probes. Evaluating it costs nothing next to a path over the surface.
+/// The flat curve of a piece of an edge as a polynomial of degree four through its two ends and
+/// three probes. Evaluating it costs nothing next to a path over the surface.
 struct Arc {
     const Sample* node[5]; // at t = 0, 1/4, 1/2, 3/4, 1
 
@@ -616,9 +616,9 @@ struct Arc {
         return out;
     }
 
-    // How far the polynomial of degree three through the ends and the outer probes misses the
-    // middle probe. The polynomial of degree four is closer to the curve than that, as long as the
-    // curve is smooth.
+    /// How far the polynomial of degree three through the ends and the outer probes misses the
+    /// middle probe. The polynomial of degree four is closer to the curve than that, as long as the
+    /// curve is smooth.
     double doubt() const {
         const auto miss = [&](double Flat::* c) {
             return (node[1]->flat.*c + node[3]->flat.*c) * (2.0 / 3) -
@@ -636,9 +636,10 @@ bool knot_between(const std::vector<double>& knots, double a, double b) {
     return false;
 }
 
-// Adds samples between a and b until the flat curve stays within `within` of the chords. Three
-// probes per chord, so that a curve that crosses its chord in the middle is not taken for straight.
-// `place(from, t, out)` gives the sample at t between a and b, coming from a sample before it.
+/// Adds samples between a and b until the flat curve stays within `within` of the chords. Three
+/// probes per chord, so that a curve that crosses its chord in the middle is not taken for
+/// straight. `place(from, t, out)` gives the sample at t between a and b, coming from a sample
+/// before it.
 template <class Place>
 bool add_chords(
     const Place& place,
@@ -696,8 +697,8 @@ bool add_chords(
     );
 }
 
-// The samples of one edge of a loop. Paths over the surface are followed only until the flat curve
-// between two of them is known as a polynomial; the chords are then cut from that.
+/// The samples of one edge of a loop. Paths over the surface are followed only until the flat curve
+/// between two of them is known as a polynomial; the chords are then cut from that.
 bool refine_edge(
     const Work& work,
     const Maps& maps,
@@ -854,7 +855,8 @@ bool flatten_loop(
     return true;
 }
 
-// How far the flat picture depends on the path: some samples again, along u first and then along v.
+/// How far the flat picture depends on the path: some samples again, along u first and then along
+/// v.
 double closure_error(const Work& work, const FlatMap& map) {
     const int PROBES = 24; // spread over the loops; the worst of them is reported
     size_t total = 0;
@@ -893,7 +895,7 @@ double closure_error(const Work& work, const FlatMap& map) {
     return worst;
 }
 
-// Flat length of every loop against its length in space, relative; the worst loop.
+/// Flat length of every loop against its length in space, relative; the worst loop.
 double length_error(const Work& work, const FlatMap& map) {
     double worst = 0;
 
@@ -929,9 +931,9 @@ bool laid_flat(const UnrollFaceReport& report) {
     return report.state == UNROLLED || report.state == UNROLLED_NEARLY;
 }
 
-// Exact: lengths and area are those of the face, and the total curvature is within its limit or the
-// picture does not depend on the way. Up to NEARLY a face is laid flat too, but marked, because
-// modelled surfaces are often not exact. Beyond, refused.
+/// Exact: lengths and area are those of the face, and the total curvature is within its limit or
+/// the picture does not depend on the way. Up to NEARLY a face is laid flat too, but marked,
+/// because modelled surfaces are often not exact. Beyond, refused.
 int judged(const Work& work, const Limits& limits) {
     const double CLOSURE = 1e-4; // of the size of the face: a tenth of a millimetre per metre
     // 1 % in length or area: what sheet material takes up when it is bent, and far below a sphere
@@ -969,7 +971,7 @@ int judged(const Work& work, const Limits& limits) {
     return UNROLL_SINGULAR;
 }
 
-// Measures the face and lays it flat.
+/// Measures the face and lays it flat.
 void develop(Work& work, const Limits& limits) {
     UnrollFaceReport& report = work.report;
     work.flat.clear();
@@ -1042,7 +1044,7 @@ bool run_exists(const std::vector<Work>& works, const Run& r) {
     return r.first >= 0 && r.first < n && r.count >= 2 && r.count <= n + 1;
 }
 
-// The samples of a run, in the order of the loop.
+/// The samples of a run, in the order of the loop.
 std::vector<Sample> run_samples(const Work& work, const Run& r) {
     const FlatLoop& loop = work.flat[r.loop];
     const int n = static_cast<int>(loop.vertex_at.size());
@@ -1070,7 +1072,7 @@ Ring flat_of(const std::vector<Sample>& samples, const Move& move) {
     return out;
 }
 
-// True when run b goes against run a in space.
+/// True when run b goes against run a in space.
 bool runs_opposed(
     const Work& a,
     const std::vector<Sample>& sa,
@@ -1085,8 +1087,8 @@ bool runs_opposed(
     return norm(a0 - b1) + norm(a1 - b0) < norm(a0 - b0) + norm(a1 - b1);
 }
 
-// The rigid move that lays polyline p on polyline q as well as possible (least squares over points
-// at equal shares of the length), p turned over first when `mirror` is set.
+/// The rigid move that lays polyline p on polyline q as well as possible (least squares over points
+/// at equal shares of the length), p turned over first when `mirror` is set.
 Move fit(const Ring& p, const Ring& q, bool mirror) {
     const int PROBES = 33;
     Ring from = at_equal_steps(p, PROBES);
@@ -1134,9 +1136,9 @@ std::vector<Ring> moved_rings(const Work& work, const Move& move) {
     return rings;
 }
 
-// Lays face b against the placed face a along their joint, if the two flat edges agree and b does
-// not come to lie on a face of the part. Two candidates: b as it is, and b turned over (its normal
-// points the other way).
+/// Lays face b against the placed face a along their joint, if the two flat edges agree and b does
+/// not come to lie on a face of the part. Two candidates: b as it is, and b turned over (its normal
+/// points the other way).
 bool attach(
     std::vector<Work>& works,
     const std::vector<int>& part,
@@ -1197,7 +1199,7 @@ struct Sides {
     Run b;
 };
 
-// The two sides of a joint, the side of `face` first.
+/// The two sides of a joint, the side of `face` first.
 Sides sides_of(const UnrollJoint& q, int face) {
     const Run a{q.face_a,
         q.loop_a,
@@ -1233,7 +1235,7 @@ std::vector<std::vector<int>> joints_of_faces(
     return of_face;
 }
 
-// Groups the faces into parts: from the largest face on, neighbours are laid on across the joints.
+/// Groups the faces into parts: from the largest face on, neighbours are laid on across the joints.
 std::vector<std::vector<int>> group_faces(
     std::vector<Work>& works,
     const std::vector<UnrollJoint>& joints,
@@ -1313,7 +1315,7 @@ void cut_into_pieces(Work& work) {
     }
 }
 
-// The points of a run as they are now, creases already taken over included.
+/// The points of a run as they are now, creases already taken over included.
 Ring run_points(const Work& work, const Run& r) {
     const std::vector<Ring>& edges = work.pieces[r.loop];
     Ring out;
@@ -1326,8 +1328,8 @@ Ring run_points(const Work& work, const Run& r) {
     return out;
 }
 
-// Gives the run of a face the points of its neighbour: the first edge takes them all, the other
-// edges of the run are emptied, and the edges before and behind are tied to the new ends.
+/// Gives the run of a face the points of its neighbour: the first edge takes them all, the other
+/// edges of the run are emptied, and the edges before and behind are tied to the new ends.
 void take_over(Work& work, const Run& r, const Ring& points) {
     std::vector<Ring>& edges = work.pieces[r.loop];
     const int n = static_cast<int>(edges.size());
@@ -1350,8 +1352,8 @@ void take_over(Work& work, const Run& r, const Ring& points) {
         behind.front() = points.back();
 }
 
-// A joint whose two edges lie on each other in the part is a crease: one line, shared by both
-// faces.
+/// A joint whose two edges lie on each other in the part is a crease: one line, shared by both
+/// faces.
 void find_creases(
     std::vector<Work>& works,
     const std::vector<UnrollJoint>& joints,
@@ -1419,8 +1421,8 @@ void add_ring(
         part.lines.push_back({outline ? UNROLL_OUTLINE : UNROLL_HOLE, face, std::move(ring)});
 }
 
-// The outline of several joined faces: their union. The creases were made equal point by point
-// before, so the faces meet without a gap on the grid.
+/// The outline of several joined faces: their union. The creases were made equal point by point
+/// before, so the faces meet without a gap on the grid.
 void add_union(
     const std::vector<Work>& works,
     const std::vector<int>& faces,
@@ -1450,9 +1452,10 @@ void add_union(
     }
 }
 
-// The piece of the line origin + s * (dx, dy) around s = 0 that lies in the face: up to the nearest
-// edge on each side. A corner of a loop the line passes within `touch` ends it too; the rulings of
-// a cone end in its tip, where the flat line would run on into another part of the face.
+/// The piece of the line origin + s * (dx, dy) around s = 0 that lies in the face: up to the
+/// nearest edge on each side. A corner of a loop the line passes within `touch` ends it too; the
+/// rulings of a cone end in its tip, where the flat line would run on into another part of the
+/// face.
 bool cut_to_rings(
     const std::vector<Ring>& rings,
     const Point2a& origin,
@@ -1497,8 +1500,8 @@ bool cut_to_rings(
     return back > -BIG && front < BIG;
 }
 
-// Straight lines of the surface across a curved face, through points on the diagonal of its
-// parameter box.
+/// Straight lines of the surface across a curved face, through points on the diagonal of its
+/// parameter box.
 void add_rulings(
     const Work& work,
     int face,
@@ -1703,7 +1706,7 @@ Box box_of(const UnrollPart& part) {
     return box;
 }
 
-// Parts side by side along x, each with the low corner of its box on y = 0.
+/// Parts side by side along x, each with the low corner of its box on y = 0.
 void lay_in_row(Unrolled& out, std::vector<Work>& works, double gap) {
     std::vector<Box> boxes;
     double largest = 0;

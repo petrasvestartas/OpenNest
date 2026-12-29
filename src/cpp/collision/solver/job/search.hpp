@@ -93,7 +93,7 @@ class Search {
         );
     }
 
-    // np_nest_multi: all sheets at once, their number fixed, from the poses the caller gave.
+    /// np_nest_multi: all sheets at once, their number fixed, from the poses the caller gave.
     Sheets fixed_sheets(uint64_t seed) const {
         const MultiSeed& start = *in.multi;
 
@@ -139,7 +139,7 @@ class Search {
         return found;
     }
 
-    // np_nest_warm_one: the missing parts go between those that lie on the sheet.
+    /// np_nest_warm_one: the missing parts go between those that lie on the sheet.
     Sheets insertion(uint64_t seed) const {
         std::vector<Placement> initial;
 
@@ -183,8 +183,8 @@ class Search {
         return faults.overlaps + faults.off_sheet;
     }
 
-    // Fit 3: a portfolio. One of its members is the search of fit 2, or of fit 0 when the sizes
-    // differ.
+    /// Fit 3: a portfolio. One of its members is the search of fit 2, or of fit 0 when the sizes
+    /// differ.
     Sheets groups(uint64_t seed, bool live) const {
         std::vector<std::pair<f32, f32>> sizes; // of every sheet the job may use
         std::vector<std::vector<Polygon>> keepouts;
@@ -232,7 +232,7 @@ class Search {
         );
     }
 
-    // One search from one seed. `live`: np_poll_layout shows it.
+    /// One search from one seed. `live`: np_poll_layout shows it.
     Sheets run(uint64_t seed, bool live) const {
         switch (driver) {
             case Driver::fixed_sheets:
@@ -271,8 +271,8 @@ class Search {
         return layout.widths.back();
     }
 
-    // Lower is better. Fit 1: fewest parts left out, then the shorter layout. Else: everything
-    // placed, fewest sheets, the shorter last sheet.
+    /// Lower is better. Fit 1: fewest parts left out, then the shorter layout. Else: everything
+    /// placed, fewest sheets, the shorter last sheet.
     double score(const Sheets& layout) const {
         if (settings.fit == 1) {
             const long left_out =
@@ -283,7 +283,7 @@ class Search {
         return (layout.ok ? 0.0 : 1e15) + (double)layout.n_sheets * 1e9 + last_width(layout);
     }
 
-    // With priorities: mandatory parts that are missing, then the placed area, then the width.
+    /// With priorities: mandatory parts that are missing, then the placed area, then the width.
     CutScore priority_score(const Sheets& layout) const {
         CutScore s;
 
@@ -314,7 +314,7 @@ class Search {
         return score(a) < score(b);
     }
 
-    // No further start can gain anything that counts.
+    /// No further start can gain anything that counts.
     bool good_enough(const Sheets& layout) const {
         if (settings.fit == 1)
             return layout.placements.size() >= list.parts.size();
@@ -350,8 +350,8 @@ class Search {
                   << std::setprecision(1) << (double)top.kept_area * percent << "%)\n";
     }
 
-    // One start after the other, each with all workers. Where one start in six reaches a single
-    // sheet, about six are needed, and the first that does ends it.
+    /// One start after the other, each with all workers. Where one start in six reaches a single
+    /// sheet, about six are needed, and the first that does ends it.
     Sheets starts_in_turn() const {
         g_n_workers = (unsigned)env_above_zero("NP_STARTS_WORKERS", settings.preview ? 4 : 0);
         Sheets best;
@@ -385,8 +385,8 @@ class Search {
         return best;
     }
 
-    // NP_PARALLEL_STARTS: starts side by side on three quarters of the cores. Sooner done, but
-    // every start has fewer workers and is weaker for it.
+    /// NP_PARALLEL_STARTS: starts side by side on three quarters of the cores. Sooner done, but
+    /// every start has fewer workers and is weaker for it.
     Sheets starts_side_by_side() const {
         const unsigned all = std::thread::hardware_concurrency(); // 0 = not known
         const unsigned cores = std::max(1u, (all ? all : 4) * 3 / 4);
@@ -431,8 +431,8 @@ class Search {
         return best;
     }
 
-    // NP_WORKERS, 1 to 256: a program that runs several solves at once shares out the cores with
-    // it.
+    /// NP_WORKERS, 1 to 256: a program that runs several solves at once shares out the cores with
+    /// it.
     static void read_worker_limit() {
         const char* e = std::getenv("NP_WORKERS");
 
@@ -446,7 +446,7 @@ class Search {
             g_n_workers = (unsigned)workers;
     }
 
-    // From the numbers of the search list to those of PreparedParts.
+    /// From the numbers of the search list to those of PreparedParts.
     void name_by_prepared(Sheets& layout) const {
         for (SheetPlacement& p : layout.placements)
             if (p.color_id < list.index.size())
@@ -471,7 +471,7 @@ public:
           driver(choose_driver()) {
     }
 
-    // The best layout found. Its parts are named by their place in PreparedParts.
+    /// The best layout found. Its parts are named by their place in PreparedParts.
     Sheets best_layout() const {
         say_fallback();
         Sheets best;

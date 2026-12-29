@@ -25,7 +25,7 @@ void require(bool ok, const char* message) {
         throw std::invalid_argument(message);
 }
 
-// The running solve as nc_poll shows it.
+/// The running solve as nc_poll shows it.
 struct Live {
     std::mutex mutex;
     bool running = false;
@@ -47,8 +47,8 @@ bool is_finite(double x) {
     return std::isfinite(x);
 }
 
-// The values of NcParams.flags (described in nest_constructive.h; 4, 8, 32 and 128 are reserved and
-// rejected).
+/// The values of NcParams.flags (described in nest_constructive.h; 4, 8, 32 and 128 are reserved
+/// and rejected).
 enum Flag : int {
     SMART_ANGLES = 1,
     PROXIES = 2,
@@ -75,8 +75,8 @@ enum Flag : int {
 // whole layouts the rest.
 constexpr double LAYOUT_SEARCH_SHARE = 0.75;
 
-// Experiment switches, read from the environment, are no part of the interface. All of them:
-// src/cpp/constructive/HOW_IT_WORKS.md.
+/// Experiment switches, read from the environment, are no part of the interface. All of them:
+/// src/cpp/constructive/HOW_IT_WORKS.md.
 void read_switch(const char* name, bool& value) {
     if (const char* v = std::getenv(name))
         value = std::atoi(v) != 0;
@@ -214,7 +214,7 @@ constructive::Config config(const NcParams* p) {
     return c;
 }
 
-// The arguments of nc_solve, as they are described in nest_constructive.h.
+/// The arguments of nc_solve, as they are described in nest_constructive.h.
 struct Given {
     const double* xy;
     int point_count;
@@ -253,7 +253,7 @@ struct Given {
         require((angle_starts == nullptr) == (angle_counts == nullptr), "incomplete angle offsets");
     }
 
-    // Everything of the parts but their rings.
+    /// Everything of the parts but their rings.
     constructive::Problem parts() const {
         constructive::Problem p;
         p.width = width;
@@ -400,7 +400,7 @@ void read_start(const NcPlacement* layout, int count, constructive::Problem& p) 
     }
 }
 
-// The place of every copy in the result, without a sheet at first.
+/// The place of every copy in the result, without a sheet at first.
 struct Copies {
     explicit Copies(const std::vector<int>& quantities) {
         for (size_t i = 0; i < quantities.size(); ++i) {
@@ -459,7 +459,7 @@ void show(
 #endif
 }
 
-// Writes the layout after a check that does not trust the search. Returns the number of sheets.
+/// Writes the layout after a check that does not trust the search. Returns the number of sheets.
 int write_checked(
     const std::vector<constructive::Placement>& layout,
     const constructive::Problem& p,

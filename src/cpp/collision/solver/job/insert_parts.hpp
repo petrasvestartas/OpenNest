@@ -4,8 +4,8 @@
 
 namespace nest_physics {
 
-// The caller gets the poses it gave, and the new parts have no sheet. Overlaps are not known (-1):
-// nothing may take the counts of a rejected attempt for those of this layout.
+/// The caller gets the poses it gave, and the new parts have no sheet. Overlaps are not known (-1):
+/// nothing may take the counts of a rejected attempt for those of this layout.
 inline void return_start(const NestInput& in, const NestOutput& out) {
     const WarmSeed& start = *in.warm;
     const bool given = start.present && start.tx && start.ty && start.angle;
@@ -39,7 +39,7 @@ inline void return_start(const NestInput& in, const NestOutput& out) {
     g_q_cancelled.store(g_cancel.load() ? 1 : 0);
 }
 
-// Is the angle one of the steps the part may have?
+/// Is the angle one of the steps the part may have?
 inline bool angle_allowed(const NestInput& in, int i) {
     const int steps = rotations_of(in, i);
     return steps == 0 ||
@@ -86,7 +86,7 @@ inline bool has_budget(const NpParams& params) {
     return params.time_budget_secs > 0;
 }
 
-// 0 only when every part lies on the sheet without an overlap. Else the start comes back.
+/// 0 only when every part lies on the sheet without an overlap. Else the start comes back.
 inline int insert_parts(NestInput in, const NestOutput& out) {
     int result = NEST_BAD_INPUT;
 

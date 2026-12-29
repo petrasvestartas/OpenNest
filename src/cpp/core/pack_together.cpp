@@ -104,8 +104,8 @@ Effort effort_at(double fill) {
     return {SHORT_WORK, fill <= DENSE_FILL ? MOST_TRIES : 1};
 }
 
-// Asks the engine to end, again and again because it forgets a stop when it starts, once the user
-// or the clock says so. Only while this thread has the turn.
+/// Asks the engine to end, again and again because it forgets a stop when it starts, once the user
+/// or the clock says so. Only while this thread has the turn.
 class Watch {
 public:
     Watch(const TogetherSettings& s, std::chrono::steady_clock::time_point end) {
@@ -140,8 +140,8 @@ private:
     std::thread thread_;
 };
 
-// What Collision gets: every copy an outline of its own, and one sheet, seen from the corner of its
-// box. Its tolerances are meant for millimetres, so a job in metres or inches is seen larger.
+/// What Collision gets: every copy an outline of its own, and one sheet, seen from the corner of
+/// its box. Its tolerances are meant for millimetres, so a job in metres or inches is seen larger.
 struct Input {
     Box box;
     double scale = 1;
@@ -158,7 +158,7 @@ struct Input {
         keep_sizes;
 };
 
-// A hair larger, or touching parts end a hair inside each other.
+/// A hair larger, or touching parts end a hair inside each other.
 void add_part(Input& in, const TidyGroup& part, double hair) {
     const auto add = [&in, hair](
                          std::vector<double> ring,
@@ -226,7 +226,7 @@ std::vector<T> repeated(const std::vector<T>& one, int times) {
     return all;
 }
 
-// Of all copies as the engine sees them; on: the place in its list of sheets, -1 = anywhere.
+/// Of all copies as the engine sees them; on: the place in its list of sheets, -1 = anywhere.
 struct Poses {
     explicit Poses(size_t n) : on(n, -1), x(n), y(n), angle(n) {
     }
@@ -301,8 +301,8 @@ NpParams engine_params(
     return p;
 }
 
-// The copies from `sheets[k]` start where they are on sheet k, all others anywhere. Empty when not
-// all found a place.
+/// The copies from `sheets[k]` start where they are on sheet k, all others anywhere. Empty when not
+/// all found a place.
 std::vector<TidyCopy> try_on(
     const std::vector<int>& sheets,
     const Input& in,
@@ -373,7 +373,7 @@ std::vector<TidyCopy> try_on(
     );
 }
 
-// The sheets in use, without the one that holds the least when no copy is left out.
+/// The sheets in use, without the one that holds the least when no copy is left out.
 std::vector<int> goal(const std::vector<TidyGroup>& groups, const std::vector<TidyCopy>& copies) {
     std::map<int, double> load;
     bool left_out = false;
@@ -403,8 +403,8 @@ std::vector<int> goal(const std::vector<TidyGroup>& groups, const std::vector<Ti
     return sheets;
 }
 
-// Exact, for copies that all have a sheet and are not mirrored: no two on a sheet, and none and the
-// outside of its sheet, lie deeper in each other than `tolerance`.
+/// Exact, for copies that all have a sheet and are not mirrored: no two on a sheet, and none and
+/// the outside of its sheet, lie deeper in each other than `tolerance`.
 bool layout_is_valid(
     const std::vector<TidyGroup>& groups,
     const TidySheet& sheet,
@@ -526,7 +526,7 @@ public:
 private:
     using Clock = std::chrono::steady_clock;
 
-    // False when the engine cannot take the job, or a copy fits on no sheet.
+    /// False when the engine cannot take the job, or a copy fits on no sheet.
     bool read(const std::vector<TidyCopy>& copies) {
         if (!settings_.engine.np_nest_multi || !settings_.engine.np_cancel ||
             sheet_.rings.empty() || copies.empty())

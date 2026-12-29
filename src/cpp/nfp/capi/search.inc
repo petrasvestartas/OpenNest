@@ -110,8 +110,8 @@ NestConfig toConfig(const NfpParams* p) {
     return c;
 }
 
-// Build the part/sheet NFPs into the context from the flat C arrays. Returns the
-// instance->part-index map (one entry per emitted instance, expansion order).
+/// Build the part/sheet NFPs into the context from the flat C arrays. Returns the
+/// instance->part-index map (one entry per emitted instance, expansion order).
 std::vector<int> buildInputs(NestingContext& ctx, const Job& job) {
     const int part_count = job.part_count;
     const int sheet_count = job.sheet_count;
@@ -247,13 +247,13 @@ std::vector<int> buildInputs(NestingContext& ctx, const Job& job) {
     return instancePart;
 }
 
-// Read placement from a solved context into caller output arrays.
-// Returns the number of placed instances.
-// Positions are SHEET-RELATIVE as documented: `poly->x - sheet->x` removes the internal layout
-// shift, and the sheet points' own bbox-min is subtracted too — the engine solves in the frame the
-// sheet outline was PASSED in, so a caller providing a non-origin sheet otherwise got positions
-// carrying that offset (they read as "parts out of the sheet" to any harness that interprets the
-// documented contract; our C# wrapper masked this by normalizing sheets to origin before calling).
+/// Read placement from a solved context into caller output arrays. Returns the number of placed
+/// instances. Positions are SHEET-RELATIVE as documented: `poly->x - sheet->x` removes the internal
+/// layout shift, and the sheet points' own bbox-min is subtracted too — the engine solves in the
+/// frame the sheet outline was PASSED in, so a caller providing a non-origin sheet otherwise got
+/// positions carrying that offset (they read as "parts out of the sheet" to any harness that
+/// interprets the documented contract; our C# wrapper masked this by normalizing sheets to origin
+/// before calling).
 int readOutputs(const NestingContext& rc, const std::vector<int>& instancePart, const Layout& out) {
     double* tx = out.tx;
     double* ty = out.ty;
@@ -307,7 +307,7 @@ int readOutputs(const NestingContext& rc, const std::vector<int>& instancePart, 
     return placed;
 }
 
-// Update the live-preview snapshot from the current best layout.
+/// Update the live-preview snapshot from the current best layout.
 void updateSnapshot(const NestingContext& rc, const std::vector<int>& instancePart) {
     if (g_quiet)
         return;
@@ -347,11 +347,12 @@ void updateSnapshot(const NestingContext& rc, const std::vector<int>& instancePa
 }
 
 // Rectangle fast path -------------------------------------------------------
-// When every part is an axis-aligned rectangle with no holes and every sheet is an axis-aligned
-// rectangle whose voids (if any) are ALSO axis-aligned rectangles, the general NFP+GA solve is
-// overkill: place with MaxRects (deterministic, sub-millisecond), treating each rect void as a
-// pre-blocked region. Returns the placed-instance count if it handled the job, or -1 to fall
-// through to the genetic-algorithm path (non-rect part/sheet/void, or part holes).
+
+/// When every part is an axis-aligned rectangle with no holes and every sheet is an axis-aligned
+/// rectangle whose voids (if any) are ALSO axis-aligned rectangles, the general NFP+GA solve is
+/// overkill: place with MaxRects (deterministic, sub-millisecond), treating each rect void as a
+/// pre-blocked region. Returns the placed-instance count if it handled the job, or -1 to fall
+/// through to the genetic-algorithm path (non-rect part/sheet/void, or part holes).
 int rectFastPath(
     NestingContext& ctx,
     const NestConfig& cfg,
@@ -636,7 +637,7 @@ int rectFastPath(
 
 } // namespace
 
-// Shorter bounding-box side of the smallest part of the job (0 when there is none).
+/// Shorter bounding-box side of the smallest part of the job (0 when there is none).
 double smallestPartSide(const Job& job) {
     const int part_count = job.part_count;
     const int* pvc = job.part_vertex_counts;
@@ -672,7 +673,7 @@ double smallestPartSide(const Job& job) {
     return best;
 }
 
-// What a caller may poll (layout, fitness, progress) back to "nothing yet".
+/// What a caller may poll (layout, fitness, progress) back to "nothing yet".
 void clearPolled() {
     g_poll->progress = 0;
     g_poll->fitness = 0.0;
@@ -688,8 +689,8 @@ void clearPolled() {
 
 namespace {
 
-// The engine settings of one search: NfpParams, the options that reach the engine, and what the
-// search before left for this one (g_seedRotations, g_sourceAlias; both are used up here).
+/// The engine settings of one search: NfpParams, the options that reach the engine, and what the
+/// search before left for this one (g_seedRotations, g_sourceAlias; both are used up here).
 NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOptions* options) {
     NestConfig cfg = toConfig(params);
     cfg.inputOrder = (options && options->inputOrder != 0) ||
@@ -738,9 +739,9 @@ NestConfig searchConfig(const Job& job, const NfpParams* params, const NfpOption
     return cfg;
 }
 
-// Limits for the heavy loops of one search (no-fit polygons, placements, compaction): with them a
-// time limit or nfp_cancel() holds inside a generation too. Between generations alone the first
-// one, with many vertices and exact polygons, took more than ten times a limit of 5 s.
+/// Limits for the heavy loops of one search (no-fit polygons, placements, compaction): with them a
+/// time limit or nfp_cancel() holds inside a generation too. Between generations alone the first
+/// one, with many vertices and exact polygons, took more than ten times a limit of 5 s.
 struct SearchLimits {
     explicit SearchLimits(double seconds) {
         NfpWorker::Abort =
@@ -778,9 +779,9 @@ struct SearchLimits {
     SearchLimits& operator=(const SearchLimits&) = delete;
 };
 
-// Generations without a better layout after which a search ends, 0 = never
-// (NfpParams::stagnationGens). With a time limit 30 by default: the time of a solve is then the
-// time until it finds nothing better, and not the whole limit.
+/// Generations without a better layout after which a search ends, 0 = never
+/// (NfpParams::stagnationGens). With a time limit 30 by default: the time of a solve is then the
+/// time until it finds nothing better, and not the whole limit.
 int patienceOf(const NfpParams* params) {
     if (params->stagnationGens == 0)
         return params->timeBudgetSecs > 0 ? 30 : 0;
@@ -788,7 +789,7 @@ int patienceOf(const NfpParams* params) {
     return std::max(0, params->stagnationGens);
 }
 
-// What a caller may poll after a step. Returns the best fitness.
+/// What a caller may poll after a step. Returns the best fitness.
 double publishStep(
     const NestingContext& ctx,
     const std::vector<int>& instancePart,
@@ -810,7 +811,7 @@ double publishStep(
     return fitness;
 }
 
-// NFP_PROFILE: times and counts of a search on stderr, with 2 also a line per generation.
+/// NFP_PROFILE: times and counts of a search on stderr, with 2 also a line per generation.
 struct SearchProfile {
     const char* const value = std::getenv("NFP_PROFILE");
     const std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
@@ -844,8 +845,8 @@ struct SearchProfile {
     }
 };
 
-// Mode 2: independent parallel seeds, the best one is kept. The seed loops obey the time limit and
-// nfp_cancel(), and end when nothing improves.
+/// Mode 2: independent parallel seeds, the best one is kept. The seed loops obey the time limit and
+/// nfp_cancel(), and end when nothing improves.
 int searchSeeds(
     const NestingContext& ctx,
     const std::vector<int>& instancePart,
@@ -885,7 +886,7 @@ int searchSeeds(
     return readOutputs(best, instancePart, out);
 }
 
-// Modes 0 and 1: generation after generation with one cache of no-fit polygons.
+/// Modes 0 and 1: generation after generation with one cache of no-fit polygons.
 void searchGenerations(
     NestingContext& ctx,
     const std::vector<int>& instancePart,

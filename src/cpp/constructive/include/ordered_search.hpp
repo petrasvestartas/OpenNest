@@ -9,18 +9,19 @@
 #include <vector>
 
 namespace constructive::detail {
-// Layouts in the order of the parts (Config::part_order): part after part, copies of one part
-// together.
-// loose:  a copy goes to the first sheet with room for it, so it may fill a gap on an earlier
-//         sheet.
-// strict: a copy goes to the sheet being filled. Without room there the parts of that sheet are
-// placed once more
-//         together with the copy, largest first; when that fails too the copy opens the next sheet,
-//         and no later copy goes back. A part that fits on no empty sheet is left out and closes
-//         none (all sheets are equal).
-// The first two layouts take for every copy the orientation that ends nearest to the origin,
-// counted along x or along y. Every further one keeps the first copies of the best layout, up to a
-// random one, and continues with some orientations chosen at random.
+/// Layouts in the order of the parts (Config::part_order): part after part, copies of one part
+/// together.
+/// loose:  a copy goes to the first sheet with room for it, so it may fill a gap on an earlier
+///         sheet.
+/// strict: a copy goes to the sheet being filled. Without room there the parts of that sheet are
+/// placed once more
+///         together with the copy, largest first; when that fails too the copy opens the next
+///         sheet,
+///         and no later copy goes back. A part that fits on no empty sheet is left out and closes
+///         none (all sheets are equal).
+/// The first two layouts take for every copy the orientation that ends nearest to the origin,
+/// counted along x or along y. Every further one keeps the first copies of the best layout, up to a
+/// random one, and continues with some orientations chosen at random.
 class OrderedSearch {
 public:
     OrderedSearch(
@@ -65,7 +66,7 @@ public:
         rng_.seed(seed);
     }
 
-    // One layout. best: the best one so far, empty at the start.
+    /// One layout. best: the best one so far, empty at the start.
     std::vector<Placement> layout(int iteration, const std::vector<Placement>& best) {
         column_major_ = iteration % 2 == 0;
 
@@ -99,8 +100,8 @@ public:
     }
 
 private:
-    // Places one part: on a sheet in use, else together with what already lies on the last one,
-    // else on the next sheet.
+    /// Places one part: on a sheet in use, else together with what already lies on the last one,
+    /// else on the next sheet.
     void add(int part, int copy, std::vector<Placement>& placed) {
         Placement found;
 
@@ -170,7 +171,7 @@ private:
         return std::uniform_real_distribution<double>(0, 1)(rng_);
     }
 
-    // The orientation that ends nearest to the origin, or now and then one that is only near.
+    /// The orientation that ends nearest to the origin, or now and then one that is only near.
     bool place(
         int part,
         int copy,
@@ -242,8 +243,8 @@ private:
         return lowest < std::numeric_limits<double>::infinity();
     }
 
-    // The copies on `sheet` and one more placed anew, largest first. Changes `placed` only when all
-    // of them fit.
+    /// The copies on `sheet` and one more placed anew, largest first. Changes `placed` only when
+    /// all of them fit.
     bool together(
         int part,
         int copy,

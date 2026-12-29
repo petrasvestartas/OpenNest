@@ -11,7 +11,7 @@ inline double sheet_distance(double spacing, double margin) {
     return (margin >= 0 ? margin : std::max(0.0, spacing)) - 0.5 * std::max(0.0, spacing);
 }
 
-// Bits 1 and 2: the order free places are filled in (TidyFill), bit 3: also on free sheets.
+/// Bits 1 and 2: the order free places are filled in (TidyFill), bit 3: also on free sheets.
 inline int tidy_fill(int input_order, bool free_sheets) {
     if (input_order == 0)
         return (free_sheets ? 14 : 6);
@@ -56,7 +56,7 @@ inline double exact_fit_seconds(double solver_seconds) {
     return std::max(120.0, 0.1 * solver_seconds);
 }
 
-// Values of NcParams.flags, see nest_constructive.h.
+/// Values of NcParams.flags, see nest_constructive.h.
 enum : int {
     NC_AREA_FIRST = 512,
     NC_STRIP_X = 2048,

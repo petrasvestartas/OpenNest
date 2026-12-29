@@ -19,7 +19,7 @@ struct Triangle {
     }
 };
 
-// One call of mesh_faces.
+/// One call of mesh_faces.
 class MeshFaces {
     const double tolerance;
     std::vector<Point3a> at; // corners at the same place are one corner
@@ -69,7 +69,7 @@ public:
         return out;
     }
 
-    // Call it after faces().
+    /// Call it after faces().
     void add_edges(std::vector<std::vector<Point3a>>& edges) const {
         for (const auto& [ends, both] : beside) {
             if (both.size() == 2 && (face_of[both[0]] == face_of[both[1]] ||
@@ -131,7 +131,7 @@ private:
         );
     }
 
-    // A closed mesh can be given inside out.
+    /// A closed mesh can be given inside out.
     void turn_outwards() {
         const bool closed = std::all_of(beside.begin(), beside.end(), [](const auto& e) {
             return e.second.size() == 2;
@@ -148,7 +148,7 @@ private:
         }
     }
 
-    // The triangles of a face, from its largest one on.
+    /// The triangles of a face, from its largest one on.
     std::vector<int> grow(int seed, int face) {
         std::vector<int> own{seed};
         face_of[seed] = face;
@@ -164,7 +164,7 @@ private:
         return own;
     }
 
-    // The direction of a sliver says little: it only has to lie in the plane.
+    /// The direction of a sliver says little: it only has to lie in the plane.
     bool in_plane(const Triangle& t, const Triangle& first) const {
         double least = 0.0;
 
@@ -179,7 +179,7 @@ private:
         });
     }
 
-    // The sides of the triangles that no other one of them has, end to end.
+    /// The sides of the triangles that no other one of them has, end to end.
     std::vector<std::vector<Point3a>> loops_of(const std::vector<int>& own) const {
         std::multimap<int, int> sides;
 

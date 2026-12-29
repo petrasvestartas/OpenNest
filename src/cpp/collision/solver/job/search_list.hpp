@@ -13,7 +13,7 @@ struct SearchList {
     std::vector<HolePair> riders; // they come back on the sheet of their host (seat_riders)
 };
 
-// The pose of a part as the caller gives it, for the centred outline of the solver.
+/// The pose of a part as the caller gives it, for the centred outline of the solver.
 inline RigidTransform centred_pose(
     double angle,
     double tx,
@@ -26,8 +26,8 @@ inline RigidTransform centred_pose(
     return RigidTransform((f32)angle, (f32)x, (f32)y);
 }
 
-// Too high for the highest sheet at any angle. Such a part would spoil the whole search: no strip
-// can take it.
+/// Too high for the highest sheet at any angle. Such a part would spoil the whole search: no strip
+/// can take it.
 inline std::vector<char> too_large(const PreparedParts& prepared, const SheetSet& sheets) {
     f32 highest = sheets.height;
 
@@ -42,7 +42,7 @@ inline std::vector<char> too_large(const PreparedParts& prepared, const SheetSet
     return out;
 }
 
-// A search that starts from a layout keeps the parts in the holes in which they lie there.
+/// A search that starts from a layout keeps the parts in the holes in which they lie there.
 inline std::vector<HolePair> riders_of_start(
     const MultiSeed& start, const PreparedParts& prepared, std::vector<char>& rides
 ) {
