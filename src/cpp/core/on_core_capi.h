@@ -608,24 +608,16 @@ ON_API int on_nest_set_result(
     int sheets_used
 );
 
-/// For the collision and the part-by-part engine, after on_nest_set_result or on_nest_set_mirrored
-/// of the batch: when copies are left without a sheet, or more sheets are used than the area of the
-/// parts asks for, OpenNest1/2 nests the batch with `settings` (rotations as the other engine had
-/// them; its searches for parts that fill a sheet exactly included; one attempt). Its result
-/// replaces the given one only when it is better: more copies placed, then less sheet area (that is
-/// fewer sheets, when all are equal), then a larger rest behind one straight cut. Returns 1 when it
-/// was taken, 0 when the given result stays, below 0 on an error. Costs nothing when nothing is
-/// left out and the sheets are as few as the area allows. settings.tidy with bit 4 (on_nest_solve
-/// sets it after Collision): many equal parts are also tried in regular rows, by a second short
-/// search, even when nothing is left out and no sheet can be saved. seconds > 0: a fixed amount of
-/// work ends the search, about one to four seconds of one processor, so the same seed gives the
-/// same layout; the clock ends it after `seconds` only on a job far larger than that. 0: its
-/// generations end it. on_nest_stop ends it at once, and after on_nest_stop it does not start. The
-/// job holds, and the search keeps: the sheets of the batch with their holes, the rotation number
-/// of every group, and with settings.input_order (1 loose, 2 strict) the order of the groups: give
-/// the order the other engine had. It knows nothing of what only the other engine was told:
-/// priorities (np_nest_prio) and "one sheet only" (fit mode 1). A caller that used one of these
-/// does not call it. Copies the other engine mirrored are placed unmirrored.
+/// After Collision or Constructive: when copies are left out, or more sheets are used than the
+/// parts need by area, OpenNest1/2 nests the batch as well. Its layout is taken only when more
+/// copies are placed, or on less sheet area, or with a larger rest behind one straight cut. Returns
+/// 1 when it was taken, 0 when the given one stays, below 0 on an error.
+///   settings  rotations and order of the parts must be those the other engine had. tidy with bit
+///             4: many equal parts are also tried in regular rows
+///   seconds   > 0: ends by a fixed amount of work, so that a seed gives the same layout, and
+///             after `seconds` at the latest. 0: ends with its generations
+/// Priorities (np_nest_prio) and "one sheet only" (fit mode 1) are not known to it: do not call it
+/// then. Mirrored copies are placed unmirrored. on_nest_stop ends it.
 ON_API int on_nest_exact_fit(
     on_nest* job,
     int batch,
@@ -717,15 +709,13 @@ ON_API int on_nest_constructive_batch(
 ///   while (on_nest_constructive_run(job, batch, &settings, &run) > 0) { nc_solve(run...);
 ///   on_nest_set_run(job, batch, ...); }
 /// Sheets that are all equal are one run, the same as on_nest_constructive_batch. An outline that
-/// is
-/// no upright rectangle becomes its box with keep-outs. run.reserved = runs expected with this one,
-/// to share out the time; when it is more than 1, rank the layouts by area (nc_solve flag 512, not
-/// with an order of parts), so that the sheet is as full as can be.
-/// With settings.input_order = 2 (strict) a part that finds no room closes the sheets of its run
-/// when a later sheet can take it. The core asks for that between the runs, with runs of one copy
-/// on
-/// one sheet and a large `reserved`. on_nest_place_mirrored gives the parts of the earlier runs as
-/// well. Returns the copies of the run, 0 when no parts or no sheets are left.
+/// is no upright rectangle becomes its box with keep-outs. run.reserved = runs expected with this
+/// one, to share out the time; when it is more than 1, rank the layouts by area (nc_solve flag 512,
+/// not with an order of parts), so that the sheet is as full as can be. With settings.input_order =
+/// 2 (strict) a part that finds no room closes the sheets of its run when a later sheet can take
+/// it. The core asks for that between the runs, with runs of one copy on one sheet and a large
+/// `reserved`. on_nest_place_mirrored gives the parts of the earlier runs as well. Returns the
+/// copies of the run, 0 when no parts or no sheets are left.
 ON_API int on_nest_constructive_run(
     on_nest* job,
     int batch,
@@ -1087,33 +1077,22 @@ typedef struct on_cut_report {
     int shared;
 } on_cut_report;
 
-/// Turns placed parts into cutting lines in which every piece of line comes once, also where parts
-/// touch, joined to as few polylines as possible. Edges count as the same where they lie within
-/// `tolerance` of each other; no line moves further than that. A tolerance of 0 or less means
-/// 1/10000 of the middle part size (bounding-box diagonal), at least 0.00003 units, at most 1/500
-/// of
-/// that size.
-///   sizes, xy   points per polyline, and all points one after the other
-///   kinds       0 closed part outline or hole, 1 open line, 2 sheet outline: only used to leave
-///               out
-///               what lies on it,
-///               3 sheet outline: only tells which sheet a part is on, every part is cut all
-///               around.
-///               Null: all 0
-///   sheets      sheet number per polyline, 0 or more; lines of different sheets are never joined.
-///               Null: a polyline belongs to the sheet outline (kind 2 or 3, counted without those
-///               inside another) around its middle
-///   order       1: short moves between the lines. 0: as the parts were given. In both cases sheet
-///               after sheet, and everything inside a closed part before its border
-/// Line k has out_sizes[k] points. out_points holds their positions in the input, so that the
-/// caller
-/// finds the exact coordinates; a closed line ends with the index it starts with. out_sheets[k] is
-/// -1 when there is no sheet. out_sources[k] is the input polyline when it shares nothing with
-/// others and is returned as it is, otherwise -1. With order 1 an open one may run backwards, and a
-/// closed one may start at another of its points but keeps its direction. out_shared receives
-/// report->shared pairs of point positions: the pieces that parts have in common, for drawing.
-/// Returns the number of lines, negated when a buffer is too small: see lines, points and shared in
-/// the report. Two calls, the first one with zeros and null pointers, always work.
+/// Turns placed parts into lines to cut, in which an edge shared by two parts comes once. Edges
+/// within `tolerance` count as the same, and no line moves further; 0 or less = 1/10000 of the
+/// middle part size, at least 0.00003 units.
+///   sizes, xy  points per polyline, and all points one after the other
+///   kinds      0 closed outline or hole, 1 open line, 2 sheet outline: what lies on it is not cut,
+///              3 sheet outline that only sorts the parts by sheet. Null: all 0
+///   sheets     sheet of every polyline. Null: the sheet outline around its middle
+///   order      1: short moves between the lines, 0: as given. Always sheet after sheet, and what
+///              lies inside a part before its border
+/// Line k has out_sizes[k] points. out_points holds their numbers in the input; a closed line ends
+/// with the one it starts with. out_sheets[k] is -1 without a sheet, out_sources[k] the polyline
+/// when the line is a given one unchanged, else -1. out_shared: pairs of point numbers, the shared
+/// pieces.
+///
+/// Returns the number of lines, negated when a buffer is too small: the report holds the sizes
+/// needed. The first call may have zeros and null pointers.
 ON_API int on_cut_lines(
     int count,
     const int* sizes,
@@ -1144,9 +1123,8 @@ typedef struct on_label {
 } on_label;
 
 /// Finds the place for a name or number on every part, before or after nesting: inside the
-/// material,
-/// a quarter of the text height clear of edges and holes, as drawn where that fits (dx = 1) and
-/// otherwise turned. The text is as high as wanted or smaller where the part needs it.
+/// material, a quarter of the text height clear of edges and holes, as drawn where that fits (dx =
+/// 1) and otherwise turned. The text is as high as wanted or smaller where the part needs it.
 ///   line_counts, sizes, xy   polylines per part, points per polyline, all points one after the
 ///                            other
 ///   kinds         0 outline or hole, 1 line to keep clear of where there is room, for example an
@@ -1219,11 +1197,9 @@ ON_API int on_sheets_of_rings(
 ///           parts, one start each
 /// out receives one report per sheet; out_sheets (may be null) the sheet of every copy, -1 = left
 /// out; total (may be null) the sum over the sheets that hold parts, with the largest of their
-/// empty
-/// rectangles and without width and height. The empty rectangle never reaches into a part. It is
-/// the
-/// largest one where all edges are parallel to the axes, and otherwise close to it. Returns the
-/// number of copies placed.
+/// empty rectangles and without width and height. The empty rectangle never reaches into a part. It
+/// is the largest one where all edges are parallel to the axes, and otherwise close to it. Returns
+/// the number of copies placed.
 ON_API int on_nest_report(
     int part_count,
     const int* line_counts,
@@ -1296,8 +1272,7 @@ ON_API int on_report_text(
 typedef struct on_plates on_plates;
 
 /// Lays flat plates down: front and back, thickness, outline with holes, equal plates, groups of
-/// one
-/// thickness.
+/// one thickness.
 ///   solids   faces per solid. face_planar per face 1 = flat, 0 = curved
 ///   loops    per face, points per loop (closed without a last point), all points x,y,z after each
 ///            other. Two faces with a common edge need the same points on it
@@ -1499,23 +1474,25 @@ ON_API void on_drawing_destroy(on_drawing* drawing);
 /// Counts: chains, pieces of all chains, marks.
 ON_API int on_drawing_counts(const on_drawing* drawing, int* out3);
 
-/// Per chain:  out_roles     0 outline, 1 hole, 2 engraving, 3 open and in no outline, 4 crosses
-///             itself,
-///                           5 frame or title block of the paper, 6 pointer line or centre mark
-///             out_outlines  the outline it belongs to, as number of its chain, -1 = none;
-///                           out_sizes: pieces
-/// Per piece:  out_kinds     as kinds, plus 4 when it runs the other way round
-///                           and plus 8 when it was made longer, shorter or was divided: a line or
-///                           an arc
-///             out_sources   the piece it comes from, -1 = a line that closes a gap
-///             out_xy6       start, middle and end in the direction of the chain
-/// Per mark:   out_marks     0 double, 1 overlap merged, 2 gap closed, 3 open end, 4 crossing, 5
-///             more than two lines at a point,
-///                           6 one rectangle holds everything, with parts in holes of it: the
-///                           paper?
-///                           7 corner of a frame that was left out, 8 dashed outline, see
-///                           on_drawing_dashes
-///             out_places    x, y
+/// The outlines of a drawing, their pieces and what was found.
+///
+/// Per chain:
+///   out_roles     0 outline, 1 hole, 2 engraving, 3 open and in no outline, 4 crosses itself,
+///                 5 frame or title block of the paper, 6 pointer line or centre mark
+///   out_outlines  the outline it belongs to, as number of its chain, -1 = none
+///   out_sizes     number of pieces
+///
+/// Per piece:
+///   out_kinds     as kinds, plus 4 when it runs the other way round, plus 8 when a line or an arc
+///                 was made longer, shorter or was divided
+///   out_sources   the piece it comes from, -1 = a line that closes a gap
+///   out_xy6       start, middle and end in the direction of the chain
+///
+/// Per mark:
+///   out_marks     0 double, 1 overlap merged, 2 gap closed, 3 open end, 4 crossing,
+///                 5 more than two lines at a point, 6 one rectangle holds everything: the paper?,
+///                 7 corner of a frame that was left out, 8 dashed outline, see on_drawing_dashes
+///   out_places    x, y
 ON_API int on_drawing_result(
     const on_drawing* drawing,
     int* out_roles,
@@ -1558,16 +1535,13 @@ typedef struct on_tidy_report {
 
 /// Makes a finished layout of any solver tidy: loose copies are taken out and put back where they
 /// share the greatest length with other parts and the sheet edge, alone or two equal ones as a
-/// block
-/// (two right triangles as a rectangle). No copy leaves the box around the parts of its sheet, so
-/// sheets and used length stay. The same input gives the same output. It ends by a count of its
-/// work, not by the clock; with settings->work above the default, after a second at the latest.
-/// Round parts and fine curves stay as they are.
+/// block (two right triangles as a rectangle). No copy leaves the box around the parts of its
+/// sheet, so sheets and used length stay. The same input gives the same output. It ends by a count
+/// of its work, not by the clock; with settings->work above the default, after a second at the
+/// latest. Round parts and fine curves stay as they are.
 ///   groups   parts as drawn: rings per group (outer first, then holes), points per ring, all
-///            points
-///            x,y.
-///            group_rotations: N > 0 = a copy may only turn by steps of 360 / N degrees, 0 = any
-///            angle. Null: all 0
+///            points x,y. group_rotations: N > 0 = a copy may only turn by steps of 360 / N
+///            degrees, 0 = any angle. Null: all 0
 ///   sheets   rings per sheet (outer first, then holes), in the coordinates the copies are placed
 ///            in
 ///   copies   group, sheet (below 0 = not placed, left alone) and mirrored (null: none) of every
@@ -1713,8 +1687,7 @@ typedef struct on_unroll_face {
 } on_unroll_face;
 
 /// Lays faces flat without stretching: planes, cylinders, cones and tangent surfaces exactly, to
-/// the
-/// tolerance. Faces that bend in two directions are refused, with the measured numbers in
+/// the tolerance. Faces that bend in two directions are refused, with the measured numbers in
 /// on_unroll_face.
 ///   faces    degrees and counts: 2 numbers per face, in u and in v. Degree 0 = a planar face
 ///            without a surface (a face of a mesh): its loop points are x, y, z. Otherwise a
@@ -1725,8 +1698,7 @@ typedef struct on_unroll_face {
 ///   loops    per face, points per loop, 3 numbers per point: u, v, 0 in the parameter plane of the
 ///            surface. The outer loop first, then holes, closed without a last point. Between two
 ///            points the edge is a straight line in u, v: an untrimmed face takes 4 points, a
-///            curved
-///            trim as many as its accuracy needs
+///            curved trim as many as its accuracy needs
 ///   joints   8 numbers each: face, loop, first point and number of points of the same edge in two
 ///            faces, the points in the order of the loop and around its end. Joined faces stay
 ///            together where their flat edges agree within the join tolerance (always along a
@@ -1848,10 +1820,8 @@ typedef struct on_kerf_report {
 
 /// The same for any placed parts, for example before on_cut_lines. count, sizes, xy, kinds and
 /// sheets as there. Which ring is a hole follows from what lies inside what. Closed parts become
-/// the
-/// lines to cut, open lines stay, and of the sheets only the place counts (kind 2 becomes 3). A
-/// kerf
-/// of 0 changes nothing.
+/// the lines to cut, open lines stay, and of the sheets only the place counts (kind 2 becomes 3). A
+/// kerf of 0 changes nothing.
 ///   out_states   one per polyline given, may be null. Sum of: 1 = a hole the tool does not fit
 ///                into, not cut; 2 = material stays in a notch or inside corner; 4 = the part is
 ///                closer than the kerf to another one, one is damaged

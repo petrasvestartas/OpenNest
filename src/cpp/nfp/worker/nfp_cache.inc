@@ -31,15 +31,9 @@ struct ScaledPair {
     }
 };
 
-/// The no-fit polygon of a pair from the loops of its Minkowski sum, or null. `areas`: of the
-/// loops,
-/// above 0 for CCW.
-///
-/// Primary outer = the largest CCW loop. A concave NFP is often MULTI-REGION: keep EVERY other loop
-/// too — CCW loops are additional forbidden lobes (forbiddenLobe=true), CW loops are holes/pockets
+/// The no-fit polygon from the loops of the Minkowski sum, null when there are none. The largest
+/// loop is the outline; other ones above 0 in `areas` are forbidden too, those below 0 are pockets
 /// where B fits.
-/// With the largest loop only, parts could be placed inside a lobe that is missing
-/// (exactly on top of an identical part).
 std::shared_ptr<NFP> nfpOfLoops(
     const Clipper2Lib::Paths64& loops,
     const std::vector<double>& areas,
@@ -569,12 +563,8 @@ bool isConvex(const Clipper2Lib::Path64& ring) {
     return !(left && right);
 }
 
-/// The positions of the part at which it overlaps a hole of the sheet: the Minkowski sum H (+)
-/// (-B).
-///
-/// The zone is inflated by spacing to compensate for the reference-point displacement between
-/// offset-adjusted and original polygons: the placement computes positions for expanded parts, but
-/// the original parts are drawn, which shifts them by up to spacing/2*sqrt(2) at polygon corners.
+/// Where the part would overlap a hole of the sheet. Grown by the spacing, because the drawn part
+/// lies up to 0.7 spacings beside the grown one.
 Clipper2Lib::Paths64 zoneOfHole(
     const Clipper2Lib::Path64& hole, const Clipper2Lib::Path64& part, const NestConfig& config
 ) {

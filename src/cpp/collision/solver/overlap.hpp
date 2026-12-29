@@ -14,13 +14,8 @@ using namespace nest_physics;
 
 // ---- overlap_proxy.rs : Algorithm 3 ----
 
-/// Four circles at a time (geometry/simd4.hpp). max(pd, eps^2 / (2 eps - min(pd, eps))) is the
-/// decay
-/// of the paper without a branch; circles of radius 0 fill the last four up.
-///
-/// `enough(partial)` is asked after rows 1, 2, 4, 8, ... All terms are positive, so `partial` is a
-/// lower bound, and a caller that only compares with a limit can stop there. Without a stop the
-/// result is the same bits.
+/// Sum over all pairs of circles of how deep they overlap, four at a time. `enough(sum so far)` may
+/// end it early: all terms are positive.
 template <class Enough>
 inline f32 overlap_area_proxy(
     const Surrogate& sp1,

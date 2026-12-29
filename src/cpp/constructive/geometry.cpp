@@ -927,12 +927,9 @@ std::vector<size_t> ends_of_runs(const std::vector<int>& turns) {
     return out;
 }
 
-/// Outer simplification of a counter-clockwise ring: the result contains the ring and leaves it by
-/// at most `tolerance`. Straight edges and every corner between a convex and a concave stretch are
-/// kept exactly. A concave run of vertices is shortened with chords, which lie outside the
-/// material; a convex run with the intersection points of edges that are kept, which lie outside
-/// too. Nothing is inflated, so a notch stays open at any width and straight contacts stay exact.
-/// The caller checks containment. Empty when the ring is too small to gain anything.
+/// The ring with fewer points: it contains the given one and leaves it by at most `tolerance`.
+/// Nothing is grown, so notches stay open and straight contacts exact. Empty when there is little
+/// to gain; the caller checks that it contains the ring.
 Path64 simplify_outward(const Path64& ring, double tolerance) {
     const size_t n = ring.size();
 

@@ -11,12 +11,8 @@ using namespace nest;
 
 namespace {
 
-/// True when the reduced ring `few` has closed a notch of `ring` that is at least `enter` wide. A
-/// slot no wider than the allowance lies wholly within the allowance, so a reduced outline may
-/// bridge it or cut across it. Corners of the drawn ring that end up under the reduced one (a hole:
-/// outside it) are buried. A run of buried corners that turns by 60 degrees or more towards the
-/// free side is a notch; along a curve such a run turns the other way or hardly at all. The width
-/// of the notch is about twice the area the run encloses by the length around it.
+/// True when the outline with fewer points, `few`, has closed a notch of `ring` that is at least
+/// `enter` wide: a run of its corners lies under the new outline and turns by 60 degrees or more.
 bool closesNotch(
     const double* ring,
     int n,

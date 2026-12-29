@@ -615,21 +615,11 @@ inline bool betterPass(const RectPass& a, const RectPass& b) {
 
 } // namespace detail
 
-/// Packs items into bins. binDims[i] = {originX, originY, W, H}. Items that fit nowhere are left
-/// out.
-///
-/// Items have the gap added, so W and H and the blocked rectangles need one gap more too: k items
-/// take
-/// k * size + (k - 1) * gap.
-///
-/// Passes: {longest side first, largest area first} x {with rotation, without}. The best one places
-/// most items, then uses fewest bins, then has the smallest boxes. So more freedom to turn never
-/// places fewer parts. The passes without rotation are left out when they would be the same.
-///
-/// Time: at most 1.6 times one pass up to 1000 parts, 1 s for 8000 parts on 41 sheets. After a
-/// change run the dataset `manyrects` of the benchmark.
-///
-/// blockedPerBin: rectangles that stay free, such as holes of sheets.
+/// Packs rectangles into bins; those that fit nowhere are left out. The best of several orders
+/// wins: most items, then fewest bins, then the smallest boxes.
+///   binDims        x, y, width, height of every bin
+///   blockedPerBin  rectangles that stay free, such as holes of sheets
+/// Items include the gap, so bins and blocked rectangles need one gap more too.
 inline std::vector<RectPacked> packMaxRects(
     std::vector<RectToPack> items,
     const std::vector<std::array<double, 4>>& binDims,

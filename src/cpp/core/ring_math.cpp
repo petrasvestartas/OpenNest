@@ -570,12 +570,9 @@ std::vector<double> margin_ring(RingView r, double distance, bool hole) {
 
 namespace {
 
-/// One call of sheet_ring with a distance below 0, on the grid. What is forbidden, a hole or the
-/// outside of the outline, is made smaller by e, and the parts' own growth has to bring it back. At
-/// its corners it does not: the corner of the smaller region lies further than e from the real one
-/// (0.41 e further at a right angle), and a part could end that much inside the hole. So the
-/// smaller region gets a spike at every such corner, up to e from it. The straight edges stay where
-/// they are and parts still fit exactly.
+/// A hole, or the outside of the outline, made smaller by a distance that the grown parts bring
+/// back. At sharp corners they do not, so the smaller region gets a spike there; straight edges
+/// stay, and parts still fit exactly.
 class ForbiddenRegion {
     /// A corner of the ring with its direction into the region.
     struct Corner {

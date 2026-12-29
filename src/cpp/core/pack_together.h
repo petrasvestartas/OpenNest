@@ -25,12 +25,9 @@ struct TogetherReport {
     bool engine_busy = false; // and a part of them was spent waiting for another solve of Collision
 };
 
-/// As sheet_groups: `sheets` equal ones, `copies` a valid layout on them; copies left out are
-/// placed first, on the sheets in use. `copies` changes only when all are placed, on fewer sheets
-/// than before or with fewer left out, and an exact check finds no overlap. While another solve in
-/// the process uses Collision it waits, and between two tries the other may go first; the layout
-/// does not depend on that. Nothing happens when copies are mirrored, when the area leaves no room,
-/// or a copy left out fits no empty sheet.
+/// Tries to pack all parts on one sheet fewer with Collision. `copies` is a valid layout on equal
+/// `sheets` and changes only when all are placed on fewer sheets, or fewer are left out, without
+/// any overlap. Nothing happens with mirrored copies.
 TogetherReport pack_together(
     const std::vector<TidyGroup>& groups,
     const TidySheet& sheet,

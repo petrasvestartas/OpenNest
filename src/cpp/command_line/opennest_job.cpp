@@ -624,20 +624,7 @@ Job read_job(const Value& root) {
 
 // ---- the outlines for the solver
 
-///
-/// 1. Every part and sheet is moved to its own corner. The solver works in float32: 50 m from the
-///    origin that is a grid of 4 um. The move goes back into the result: R*(p - m) + t = R*p + (t -
-///    R*m).
-/// 2. The solver knows no distances. Parts grow by spacing / 2 and their holes shrink by it; sheets
-///    shrink by
-///    margin - spacing / 2 and their holes grow by it. Every offset goes a little further to the
-///    safe side, by `tol` for the chords of arcs and `eps` for step 3.
-/// 3. The solver rejects outlines that touch themselves in float32, and drops such a keep-out
-///    without a word. So every outline is simplified (at most `eps` off) and tested as the solver
-///    does it. When it still touches, `eps` is doubled, up to half the offset; then the job is
-///    refused with the name of the outline.
-///
-/// The solver takes a sheet as its box, so any other shape is that box with keep-outs.
+/// Moves a ring.
 void shift_ring(Ring& r, double dx, double dy) {
     for (size_t k = 0; k + 1 < r.size(); k += 2) {
         r[k] += dx;
@@ -1236,8 +1223,10 @@ std::string prepare_sheet(SheetSpec& s, double sheet_d, const std::string& what)
     return "";
 }
 
-/// Returns "" or a human-readable problem. Always runs (step 1 and 3 apply even without
-/// clearances).
+/// Makes the outlines the solver gets; returns "" or what is wrong with the job. Every outline
+/// moves to its own corner, because the solver calculates in float32. Parts grow and sheets shrink
+/// by the distances, which the solver does not know. Then every outline is simplified until the
+/// solver accepts it.
 std::string prepare_geometry(Job& job) {
     const double half = 0.5 * job.spacing;
 

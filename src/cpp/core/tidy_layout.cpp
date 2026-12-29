@@ -1167,12 +1167,8 @@ private:
         return nfps_[key] = std::move(out);
     }
 
-    /// The last check of a move: at px, py the shape lies on no other part and inside the sheet,
-    /// but for a few grid units. The edge distance is below half the gap: the sheet the grown parts
-    /// are tested against is LARGER than the real one. Its holes are smaller and their corners,
-    /// like the inward corners of the outline, have moved back by more than a slanted edge of a
-    /// part has grown, so a part could end inside a hole. Then every position is also tested with
-    /// the part grown by the edge distance against the sheet as drawn.
+    /// True when the edge distance is below half the gap. The parts are then grown by more than the
+    /// sheet shrinks, and could end in a corner of a hole; so the edge is tested by itself as well.
     bool own_edge() const {
         return (set_.edge_gap - 0.5 * set_.gap) * scale_ <= -1.0;
     }

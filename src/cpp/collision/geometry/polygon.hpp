@@ -383,16 +383,8 @@ constexpr usize POI_TREE_DEPTHS[4] = {10,
     18,
     22};
 
-/// The widest circle inside an outline, clear of other circles: squares are divided as long as one
-/// can hold a wider circle than the best so far. The result is that of sparrow's search level by
-/// level (np_speed_equiv_test compares), but faster:
-///   * the most promising square comes first; equal circles are told apart by `path`, which gives
-///   the plain order;
-///   * squares stay from one search to the next, because a new circle can only make widths smaller;
-///   * a square asks only the edges that can be nearest to it.
-/// `slack` is far above all rounding. Where squares get as small as that, and for a single search
-/// in
-/// a rectangle, it goes level by level.
+/// Finds the widest circle inside an outline that is clear of the other circles, the most promising
+/// square first. The result is that of a search level by level (np_speed_equiv_test compares).
 class PoleSearch {
 public:
     /// once: `next` is called a single time, so squares that cannot win any more are not kept.

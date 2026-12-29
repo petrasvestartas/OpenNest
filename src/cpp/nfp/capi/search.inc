@@ -248,13 +248,8 @@ std::vector<int> buildInputs(NestingContext& ctx, const Job& job) {
     return instancePart;
 }
 
-/// Read placement from a solved context into caller output arrays. Returns the number of placed
-/// instances. Positions are SHEET-RELATIVE as documented: `poly->x - sheet->x` removes the internal
-/// layout shift, and the sheet points' own bbox-min is subtracted too — the engine solves in the
-/// frame the sheet outline was PASSED in, so a caller providing a non-origin sheet otherwise got
-/// positions carrying that offset (they read as "parts out of the sheet" to any harness that
-/// interprets the documented contract; our C# wrapper masked this by normalizing sheets to origin
-/// before calling).
+/// Writes the places of the best layout, relative to the sheet as it was given; returns the number
+/// of placed copies.
 int readOutputs(const NestingContext& rc, const std::vector<int>& instancePart, const Layout& out) {
     double* tx = out.tx;
     double* ty = out.ty;

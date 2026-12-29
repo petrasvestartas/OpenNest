@@ -89,12 +89,8 @@ TidyReport tidy_layout(
     const TidySettings& settings
 );
 
-/// Two copies of a part as one block, for a search that places the block as one part.
-/// In the block's own coordinates the first copy is R(angle) * x and the second one R(angle + turn)
-/// * x + (dx, dy). A block placed at angle a and (tx, ty) puts the first copy at angle a + angle
-/// and
-/// (tx, ty), the second one at angle a + angle + turn and (tx, ty) + R(a) * (dx, dy). The copies
-/// keep `gap` from each other.
+/// Two copies of a part as one block, `gap` apart. In the block the first copy is R(angle) * x and
+/// the second one R(angle + turn) * x + (dx, dy).
 struct PairBlock {
     bool ok = false;
     double angle = 0; // radians

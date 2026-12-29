@@ -12,8 +12,7 @@ struct Hull3 {
 /// Convex hull of n points (interleaved x,y,z). Returns false when the points span no volume.
 ///
 /// The order of the faces decides which box oriented_box picks for symmetric solids, so this
-/// follows
-/// MIConvexHull step by step instead of using a simpler hull.
+/// follows MIConvexHull step by step instead of using a simpler hull.
 bool quick_hull3(
     int n,
     const double* xyz,

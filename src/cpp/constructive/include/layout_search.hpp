@@ -21,32 +21,17 @@
 #include <vector>
 
 namespace constructive::detail {
-/// Local search over whole layouts.
+/// Improves whole layouts by small moves.
 ///
 /// A layout is a sequence of parts per sheet and a pool of parts without a place. A move changes
-/// one
-/// or two sequences: a part enters from the pool, changes sheet, changes place with another, moves
-/// within its sequence, or gets another angle or corner. The sheet keeps what comes before the
-/// change and places the rest again: every part at the first position in the packing direction, in
-/// the angle that ends nearest. What no longer fits goes to the pool, and the pool is offered to
-/// every sheet, largest first. Two memos save geometry: the position of a part on a sheet with
-/// exactly these parts, and that it has none on a sheet with at least these.
+/// one or two sequences; the sheet keeps what comes before the change and places the rest again,
+/// each part at the first position in the packing direction. What no longer fits goes to the pool,
+/// which is offered to every sheet.
 ///
-/// Smaller is better, in sheets. With parts left out: their number, or their area with area_first.
-/// Else the sheets before the emptiest one, plus the mean of its fill and its extent; for a single
-/// sheet, its extent. The search also likes sheets that are very full beside empty ones (sum of
-/// squared fills), but only the first measure decides which layout is returned.
+/// Smaller is better: the parts left out, then the sheets and how full the emptiest one is.
 ///
-/// Large parts first (Config::large_share): when few large parts decide whether a job fits, their
-/// angle matters. They get more angles (geometry.cpp) and large_first() places them alone, where
-/// trying many is cheap. If that places more of them than the usual start, the search begins there
-/// and never gives a large part up. If not, the phase changes nothing.
-///
-/// Published basis: decoding a sequence with a leftmost-lowest rule and searching the sequence with
-/// reinsertions and swaps is the method of Burke, Hellier, Kendall and Whitwell (Operations
-/// Research
-/// 54, 2006, and 58, 2010). The squared-fill term is the bin-packing fitness of Falkenauer (1996).
-/// The sheets, the pool, the partial re-decode and the memos are additions.
+/// After Burke, Hellier, Kendall and Whitwell (Operations Research 54, 2006, and 58, 2010); the sum
+/// of squared fills is from Falkenauer (1996).
 class LayoutSearch {
 public:
     using Publish = std::function<void(const std::vector<Placement>&)>;
@@ -1812,20 +1797,9 @@ private:
         return true;
     }
 
-    /// Which large parts share a sheet (second step of large_first()).
-    ///
-    /// Moves find a better split only by chance, because it usually changes three sheets at once.
-    /// But whether one set of parts fits on a sheet is a small question, and the answer can be
-    /// kept.
-    /// A plan is the best split into sets that fit and sets not yet given up; a set counts less the
-    /// fuller it is and the more tests it has failed. The most doubtful set is tested, smaller sets
-    /// inside it first, and the plan is made again. It ends when the plan has only sets that fit,
-    /// when no plan can beat the layout, or when the time is up. A set has three tests: all angles
-    /// in turn, then with moves, then with eight times as many. After that it is given up, with
-    /// every set that contains it.
-    ///
-    /// False when the job is not of this kind: one sheet, more than 14 large parts, or more than
-    /// 6000 sets.
+    /// Chooses which large parts share a sheet. The best split into groups that fit, or may fit, is
+    /// made; its most doubtful group is tested, and the split is made again until all its groups
+    /// fit. False with one sheet, more than 14 large parts or more than 6000 groups.
     bool partition(
         const std::vector<int>& parts, Layout& best, const std::function<bool()>& within
     ) {

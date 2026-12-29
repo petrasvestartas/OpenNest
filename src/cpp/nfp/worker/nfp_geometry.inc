@@ -47,12 +47,8 @@ bool interiorPointOf(const Clipper2Lib::Path64& loop, Clipper2Lib::Point64& out)
     return false;
 }
 
-/// Clipper2's MinkowskiSum is a boundary sweep (union of edge quads): its result is an
-/// annulus whose interior CW loop can be an ARTIFACT (B in deep overlap inside A —
-/// forbidden, not a hole). A CW loop is a genuine NFP hole (pocket where B fits) only
-/// if B placed inside it does NOT overlap A. Ac = scaled rotated A; negBc = scaled
-/// NEGATED rotated B (exactly as fed to MinkowskiSum); refPt = interior point of the
-/// loop in the same (pre-B[0]-shift) frame.
+/// True when an inner loop of the Minkowski sum is a pocket where B fits, not a place deep inside
+/// A. Tested with B at refPt, a point in the loop. negBc: B mirrored through its origin.
 bool isGenuineNfpHole(
     const Clipper2Lib::Path64& Ac, const Clipper2Lib::Path64& negBc,
     const Clipper2Lib::Point64& refPt
@@ -78,16 +74,9 @@ bool isGenuineNfpHole(
     return interArea <= 1e-4 * std::min(aArea, bArea);
 }
 
-/// Exact Minkowski sum A (+) (-B) of two FILLED outlines as clean loops (positive = region,
-/// negative = pocket where B fits).
-/// Clipper2's MinkowskiSum is a boundary sweep: it covers every translation at which the two
-/// OUTLINES cross, but not the ones where B lies wholly inside A (or A inside B) without the
-/// outlines touching. Those deep overlaps come back as a hole of the result, and when such a
-/// hole touches the outer loop the union emits one self-touching loop, so no per-loop filter
-/// can remove it (measured: a 400 x 100 bar placed INSIDE an L-shaped part). If B + t lies in
-/// A then every vertex of B + t does, so t is in A - b0; likewise t is in a0 - B when A lies in
-/// B + t. Both sets are subsets of the true sum, so adding them fills exactly the missing
-/// region and nothing else: what is left of the holes are genuine pockets.
+/// The Minkowski sum of A and -B, both filled; loops with negative area are pockets where B fits.
+/// Clipper2 sums the outlines only, so the places where one part lies wholly inside the other are
+/// added.
 Clipper2Lib::Paths64 minkowskiNfpLoops(
     const Clipper2Lib::Path64& Ac, const Clipper2Lib::Path64& negBc
 ) {
@@ -130,14 +119,9 @@ Clipper2Lib::Paths64 minkowskiNfpLoops(
     return out;
 }
 
-/// Inner fit of B in a CONVEX outline C, both scaled: a position is valid when it lies inside every
-/// edge of C moved inwards by the reach of B, so the result is an intersection of half-planes.
-/// `negB` is B[0] - B. Returns false when C is not convex; otherwise `fit` holds one
-/// counter-clockwise loop or nothing.
-/// With `slack` > 0 (NestConfig::exactFit) a part that fits is given the region widened by `slack`
-/// on every side, so a region of zero width (the part is exactly as wide as the sheet) and
-/// positions on its very edge keep an area through the integer steps that follow; snapOntoSheet
-/// then brings the chosen position back onto the sheet.
+/// Where B can lie in a convex outline C; false when C is not convex. `negB` is B[0] - B. `slack` >
+/// 0 widens the region, so that a part as wide as the sheet keeps an area; snapOntoSheet then puts
+/// it back.
 bool convexInnerFit(
     Clipper2Lib::Path64 C,
     const Clipper2Lib::Path64& negB,
@@ -463,12 +447,8 @@ Way wayBack(
     return way;
 }
 
-/// NestConfig::exactFit: the position (px, py) of `part`, taken from a sheet region widened by
-/// `slack`, is moved
-/// back so that the part lies on `sheet`: its corners inside the edges of the sheet and outside its
-/// holes, the inner corners of the
-/// sheet and the corners of its holes outside the part. The move is at most a few times `slack`; a
-/// position that would need more is left alone.
+/// Moves a part back so that it lies exactly on the sheet, after convexInnerFit with `slack`. A
+/// place that needs more than a few times `slack` is left alone.
 void snapOntoSheet(
     const NFP& sheet,
     const NFP& part,

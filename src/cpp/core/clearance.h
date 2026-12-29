@@ -8,13 +8,9 @@ namespace on_core {
 // How far a clearance outline may lie outside the exact offset, as a share of the offset.
 constexpr double CLEARANCE_SHARE = 0.02;
 
-/// The outline the solvers use for a part that keeps `distance` around it: outward, or inward
-/// (shrink) for a hole. No point of it is closer to the ring than `distance`, and none further than
-/// `distance` + `excess` (0 or less: CLEARANCE_SHARE of the distance). "No closer" holds up to a
-/// millionth of the distance, without which parts that fill a sheet exactly would not fit. Rounded
-/// corners become a few edges that touch the arc from outside, and runs of short edges become fewer
-/// ones; straight edges stay at `distance`. Returns the largest loop in the winding of the input,
-/// or nothing when the ring is consumed.
+/// The outline that keeps `distance` around a part, outward, or inward for a hole. It is nowhere
+/// closer than `distance` and nowhere further than `distance` + `excess` (0 or less:
+/// CLEARANCE_SHARE of the distance). Empty when nothing of the ring is left.
 std::vector<double> clearance_ring(
     RingView ring,
     double distance,

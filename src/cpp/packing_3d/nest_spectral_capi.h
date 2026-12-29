@@ -41,8 +41,7 @@ typedef struct NsParams {
 ///   part_quantities[part_count]             copies per part, NULL = 1 each
 ///
 /// Outputs, one per copy: all of part 0, then all of part 1, ... A point p of the mesh goes to R *
-/// p
-/// + (tx, ty, tz).
+/// p + (tx, ty, tz).
 ///   out_tx, out_ty, out_tz    move
 ///   out_rot[9*instance_count] R, row by row, a rotation by quarter turns
 ///   out_container_id          0 in the box, -1 no room

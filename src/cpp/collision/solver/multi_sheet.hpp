@@ -239,13 +239,11 @@ inline ColumnGeom ms_column_geom(
     return cg;
 }
 
-/// Stratified placement search for the placed part `pk` (weighted-overlap evaluator).
-///   mode 0  separation: current pose + n_focus around it + n_own in its column + n_other in every
-///           other
-///   mode 1  forced move: mult * n_other in every column, current pose not offered
-///   mode 2  evacuation: mult * n_other in every OTHER column
-/// then the usual two coordinate-descent refinements. Returns nullopt when no sample could be
-/// drawn.
+/// The best place for a part, from random places that are then improved. None when no place could
+/// be tried.
+///   mode 0  its present place, places around it, in its column and in every other one
+///   mode 1  places in every column, not the present one
+///   mode 2  places in every other column
 inline std::optional<std::pair<RigidTransform, SampleEval>> ms_search(
     const Layout& l,
     const OverlapTracker& ct,
@@ -760,14 +758,9 @@ inline void ms_drop_overlapping(std::vector<MsOnSheet>& parts) {
     }
 }
 
-/// Largest valid subset of an (infeasible) layout, greedily: drop colliders smallest area first.
-/// Ranked by kept AREA, then count: by count alone a layout that leaves one big plate out would
-/// beat one that leaves two small parts out. Replaces `best` when better; returns whether it did.
-/// Every part is judged in the coordinates of its OWN sheet (ms_local_dt), like the final engine
-/// check: in the wide strip a coordinate of 30 m has a float32 step of 0.004 mm, enough to make the
-/// touching parts of a valid incumbent count as overlapping. Overlaps not deeper than a few float
-/// steps are contact. `sheet_keepouts`: the sheets have keep-out zones of their own (then a
-/// keep-out loss is trusted as it is).
+/// Takes the smallest overlapping parts out until none overlap, and replaces `best` when more area
+/// stays. Every part is judged on its own sheet: far out in the strip rounding would make touching
+/// parts overlap.
 inline bool ms_valid_subset(
     const StripProblem& prob,
     OverlapTracker& ct,
@@ -1013,13 +1006,8 @@ struct MsChain {
         return min_loss;
     }
 
-    /// Area-aware separation (NP_MS_AREAW > 0). The plain guided local search ends with the
-    /// remaining overlap in one or two pairs of the largest plates, and the valid subset then loses
-    /// a plate. Two changes: (1) a colliding pair's weight grows faster the larger its SMALLER part
-    /// is, so overlap is pushed towards pairs with a part that is cheap to leave out; (2) every
-    /// round the area that the greedy subset rule would drop is estimated from the tracker, and a
-    /// state that beats the best estimate so far is offered to the exact subset rule (otherwise
-    /// only the least-loss states are).
+    /// Raises the weight of a pair the more, the larger its smaller part is (NP_MS_AREAW > 0): what
+    /// stays in overlap is then cheap to leave out.
     void area_bias() {
         std::vector<PartKey> pks;
         layout().placed_parts.for_each([&](PartKey pk, const PlacedPart&) {
@@ -1571,14 +1559,9 @@ struct MsChain {
         }
     }
 
-    /// Squeeze schedule 1: coarse-to-fine cuts with kicks, after the squeeze of Dunnock (Fornlund,
-    /// "Dunnock, an open-source nesting engine for sheet metal", arXiv:2612.29492, 2026), written
-    /// from the paper's description and applied to our per-column walls: the first cut of an
-    /// over-wide column is cut0 of the sheet width; a failed cut halves it down to cut_min; every
-    /// kick_every-th failure is a kick: that column gets `kick` more width, kick_swaps pairs of
-    /// look-alike parts trade places across sheets, and the search goes on from that state when it
-    /// separates. The best layout seen is kept apart from the working one. (The constants are the
-    /// paper's as reported to us second-hand; all are NP_MS_* knobs.).
+    /// Makes the columns narrower in steps that get smaller. Now and then one gets wider again and
+    /// similar parts change sheets. After the squeeze of Dunnock (Fornlund, arXiv:2612.29492,
+    /// 2026), written from the description in the paper.
     void run_schedule_kick() {
         std::vector<f32> steps((usize)k, mp.cut0 * cg.W);
 
@@ -1688,13 +1671,9 @@ struct MsChain {
         return true;
     }
 
-    /// Load move between sheets (after the "load step" idea of Dunnock, arXiv:2612.29492, adapted
-    /// to k fixed sheets): the squeeze shrinks every column where its parts are and never decides
-    /// to send a part to an emptier sheet. From the overlap-free state `cur_sol`: the most
-    /// over-wide column gives a part (one that sticks out beyond the sheet width, or any part that
-    /// is not a big plate) to another column, drawn with probability ~ its free area; half of the
-    /// time a smaller part comes back. The giving column is then tightened to what its parts still
-    /// need, and the state is kept when it separates with less summed overhang than before.
+    /// Moves a part from the widest column to another one, which may give a smaller part back; kept
+    /// when the parts then reach less over their sheets. After the "load step" of Dunnock
+    /// (arXiv:2612.29492).
     bool load_move(StripSolution& cur_sol, std::vector<f32>& cur_walls) {
         start_from(cur_sol, cur_walls);
         const int src = widest_column(cur_walls);
@@ -1905,13 +1884,8 @@ struct MsChain {
     usize n_load_try = 0;
     usize n_load_ok = 0;
 
-    /// Empty two sheets and pack them again while the others stay as they are: the most over-wide
-    /// column and a second one (drawn ~ free area) give up all their parts; these go back largest
-    /// first (with a random disturbance of the order), each into whichever of the two columns has
-    /// more room left for its area, at its least-overlap pose there; then the two columns are
-    /// separated at the old widths and tightened. Kept when overlap-free with less summed overhang.
-    /// A discrete re-pack: a different search from the small shifts of the squeeze, for layouts
-    /// that are rigid against the sheet edge.
+    /// Empties the widest column and a second one and packs both again, the largest part first;
+    /// kept when the parts then reach less over their sheets.
     bool repack_move(StripSolution& cur_sol, std::vector<f32>& cur_walls) {
         start_from(cur_sol, cur_walls);
         const int src = widest_column(cur_walls);
@@ -2284,12 +2258,9 @@ private:
                   << " vertices\n";
     }
 
-    /// Seeded runs search on outlines drawn in by a few float steps. An incumbent packed to the
-    /// clearance has parts in exact contact with each other and with the sheet edge; in float32
-    /// strip coordinates the collision engine reports such contacts as collisions of the largest
-    /// plates (measured: start loss 1.8e5 from one plate "outside" the sheet and "inside" its
-    /// neighbour), and the search then spends its rounds moving plates that are placed correctly.
-    /// Layouts are judged and emitted with the true outlines.
+    /// Makes the outlines smaller by a few rounding steps when the search starts from a given
+    /// layout: its parts touch exactly, which would count as overlap. Results are judged with the
+    /// true outlines.
     void draw_in(std::vector<std::pair<Part, usize>>& items) {
         const f32 length = (f32)((double)k * cg.P);
         const f32 next = std::nextafter(length, std::numeric_limits<f32>::infinity());
@@ -2732,14 +2703,12 @@ private:
     }
 };
 
-/// `seeds`: incumbent poses (sheet-local, any subset of the parts, overlaps allowed). `k` sheets of
-/// W x H. Returns the complete overlap-free layout, or else the best VALID SUBSET seen (never less
-/// than the valid part of the incumbent). `resume_out` (optional) receives the COMPLETE working
-/// layout to continue from in a later call (overlapping, or in columns wider than the sheet;
-/// Sheets::ok false): the least-loss one (squeeze: the narrowest overlap-free one), or with `flags`
-/// bit 0 the one holding the largest valid subset. `flags` bit 2: no search at all, the result is
-/// the valid part of the seeds (how good is the incumbent?). `flags` bit 3: `budget` is work, not
-/// rounds (WorkTerminator).
+/// Searches a layout on k sheets of W x H without overlap, else the largest valid part of one.
+///   seeds       places to start from, of any of the parts; they may overlap
+///   resume_out  may be null: the layout to go on from in a later call, which may still overlap
+///   flags       bit 0: resume_out has the largest valid part instead of the least overlap;
+///               bit 2: no search, only the valid part of the seeds
+///               bit 3: budget is work, not rounds
 inline Sheets multi_sheet_search(
     const std::vector<std::pair<Part, usize>>& parts,
     const CollisionConfig& engine,

@@ -296,13 +296,8 @@ struct CandidateList {
         return true;
     }
 
-    /// SMART ROTATIONS (opt-in): the grid sweep steps 360/8 from the gene angle, so a long plate
-    /// that only fits within a few degrees of 0/180 is left UNPLACED whenever the gene is off-grid
-    /// of that window (rotations >= 12), and tilted parts are never tried. Instead the part's OWN
-    /// orientations are tried (min-area-rectangle / longest-edge alignment + quarter turns,
-    /// optional tilts) ahead of grid angles nearest the gene. Parts with their own limit
-    /// (rotationCount > 0) keep the grid: they must stay on it. Returns true when this path took
-    /// the part.
+    /// Tries the angles of the part itself, then those of the grid nearest to its gene. True when
+    /// that was done; parts with their own limit keep the grid.
     bool addOwnAngles() {
         const NestConfig& config = all.config;
 
@@ -338,12 +333,8 @@ struct CandidateList {
         return true;
     }
 
-    /// SAFETY CAP (tryAllRotations only): with All Rotations on EVERY orientation of EVERY part is
-    /// evaluated at EVERY placement, so cost and cache grow with rotations x parts^2. A large
-    /// "Rotations" value (360, 3600) then exhausts the memory. The orientations tried are capped at
-    /// 8 and the step follows the capped count, so they stay evenly spread. With tryAllRotations
-    /// off nothing changes: the sweep ends at the first angle that fits. A part with its own number
-    /// of steps (rotationCount > 0) sweeps those, 0 = the general setting.
+    /// The angles of the grid for this part. With all rotations tried at most 8, evenly spread,
+    /// because time and memory grow with each of them.
     GridSweep sweep(bool ownAnglesTried) const {
         int count;
 
@@ -405,13 +396,8 @@ struct CandidateList {
         }
     }
 
-    /// FIT-ANGLE RESCUE: the part fits the empty sheet at NONE of its candidate angles (a 1250x100
-    /// plate on a 1200x800 sheet only fits in a window of about 14 degrees around 27.5, which a 45
-    /// degree grid never hits). The rotation intervals in which the box of its convex hull fits the
-    /// box of the sheet are computed and the centres of the widest ones tried, for THIS part only.
-    /// The exact region in add() still decides (irregular sheets, sheet holes). Costs nothing for
-    /// parts that fit at a grid angle. Parts with their own limit are never turned off their grid;
-    /// one of which the cap tried only 8 steps gets its other fitting steps.
+    /// Tries angles between those of the grid when the part fits the empty sheet at none of them,
+    /// as a plate that is longer than the sheet. Parts with their own limit stay on their steps.
     void addFittingAngles(const GridSweep& grid) {
         const NestConfig& config = all.config;
         auto it = all.unrotatedById.find(part->Id);

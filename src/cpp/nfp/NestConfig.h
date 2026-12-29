@@ -135,14 +135,8 @@ struct NestConfig {
     /// (source,rotation) map; GA trajectory depends only on fitness + RNG, not eval order).
     bool parallelPopulation = false;
 
-    /// Smart (part-aware) orientation candidates. Off: the grid of rotations only. On: every source
-    /// part carries its OWN sensible angles (min-area bounding rectangle and longest-edge
-    /// alignment, each with quarter turns — NFP::ownAngles, computed once at context init on the
-    /// offset outline). Placement then tries [gene, own angles, (tilts), grid angles nearest the
-    /// gene] instead of a fixed 45-degree sweep from the gene, and the GA draws genes from the own
-    /// set half of the time. Without it long plates that only fit near 0/180 are left out whenever
-    /// the grid misses that narrow window. Parts with a rotationCount override (grain) are
-    /// unaffected: they stay on their own N-step grid.
+    /// Tries the angles of the part itself first (smallest rectangle and longest edge, with quarter
+    /// turns), then the grid of rotations. Parts with their own limit stay on their grid.
     bool smartRotations = false;
 
     /// Upper bound on candidate orientations per placement in smart mode. The working count is

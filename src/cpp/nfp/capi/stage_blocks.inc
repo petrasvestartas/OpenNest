@@ -185,12 +185,8 @@ public:
             search(list, false);
     }
 
-    /// Regular rows. On a job of one part a block fills whole sheets. With other parts beside it,
-    /// or for the slanted ends of the rows, a smaller block leaves more to the search: a full
-    /// sheet, 8 and 6 tenths of it, along both directions of the sheet. They pay where a part
-    /// covers much of a sheet, or of what is used of a single one: swim, 10 kinds of 6 copies or
-    /// less, needed four times the time for nothing. Where the first two tries are both behind, the
-    /// others are too.
+    /// Tries blocks of regular rows, a full sheet of them and smaller ones, along both directions.
+    /// Only where a part covers much of a sheet; it ends when the first two tries are behind.
     void tryRows() {
         usual = best;
         sheets = sheetsFromTheirCorners();

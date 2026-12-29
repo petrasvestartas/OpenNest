@@ -28,25 +28,8 @@ struct CheckedPart {
     }
 };
 
-/// Does `inner` lie in `hole`? The check sees outlines as solid, so a part in the hole of another
-/// one is an overlap until this excuses it. It is found anew from the final poses and not taken
-/// from
-/// the pass that put the part there: a part that sticks out through the wall of the hole is a fault
-/// and stays one.
-///
-/// The shrunk outline is tested, also for the quick test of the boxes: a part flush with the wall
-/// is
-/// off by the rounding of single precision. The shrunk one has to lie inside the given one. When it
-/// was scaled towards the centroid instead, the inner walls of a U moved outward, and a U in a
-/// U-shaped hole 460 wide counted as an overlap at every clearance up to 1.0.
-///
-/// A part has to move by about 2.6 to 3.1 times its clearance through the wall before it is
-/// reported
-/// (np_bench --frames=2
-/// --parts=8 --fshape=u --cl=C --poke=F; quiet up to / reported from: cl 0.1: 0.27 / 0.29, cl 1:
-/// 2.77 / 2.79, cl 5:
-/// 13.00 / 13.05 units). That is slightly before material meets, because then the solid outline of
-/// the host counts.
+/// True when `inner`, made smaller by the contact skin, lies in the hole. Outlines count as solid,
+/// so a part in a hole is an overlap until this excuses it; it is tested from the final places.
 inline bool lies_in_hole(const CheckedPart& inner, const Polygon& hole) {
     const Polygon& p = inner.shrunk ? *inner.shrunk : inner.outline;
 

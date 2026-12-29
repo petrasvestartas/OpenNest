@@ -758,12 +758,8 @@ static DbCacheKey cacheKey(const NfpPair& pair) {
     return key;
 }
 
-/// The union of the outer part-pair NFPs of candidates `from` to `to`, computed in ONE batch on all
-/// cores. The outer-NFP cache key is order-sensitive (NFP(A,B) != NFP(B,A)); GA permutes part
-/// order, so each candidate would otherwise recompute its own permuted-order pairs serially.
-/// Computing the union once (in parallel) means every candidate's placeParts then reads a warm
-/// cache. process() is the same function the serial path uses, so the cache — and the final result
-/// — are identical to serial.
+/// Computes the no-fit polygons that the layouts `from` to `to` need, all at once on all cores. The
+/// result is the same as without.
 void NestingEngine::prewarm(const std::vector<DataInfo>& datas, int from, int to) {
     const bool symmetric = NfpWorker::SymmetricNfp && !config.faithful;
     std::vector<NfpWorker::PairRequest> symRequests;

@@ -9,19 +9,12 @@
 #include <vector>
 
 namespace constructive::detail {
-/// Layouts in the order of the parts (Config::part_order): part after part, copies of one part
-/// together.
-/// loose:  a copy goes to the first sheet with room for it, so it may fill a gap on an earlier
-///         sheet.
-/// strict: a copy goes to the sheet being filled. Without room there the parts of that sheet are
-/// placed once more
-///         together with the copy, largest first; when that fails too the copy opens the next
-///         sheet,
-///         and no later copy goes back. A part that fits on no empty sheet is left out and closes
-///         none (all sheets are equal).
-/// The first two layouts take for every copy the orientation that ends nearest to the origin,
-/// counted along x or along y. Every further one keeps the first copies of the best layout, up to a
-/// random one, and continues with some orientations chosen at random.
+/// Layouts that keep the order of the parts (Config::part_order).
+///   loose   a copy goes to the first sheet with room, also to an earlier one
+///   strict  a copy goes to the sheet being filled. Without room its parts are placed again with
+///           the copy, the largest first; when that fails the copy opens the next sheet
+/// The first two layouts turn every copy so that it ends nearest to the origin, along x and along
+/// y. Further ones keep the beginning of the best layout and go on at random.
 class OrderedSearch {
 public:
     OrderedSearch(

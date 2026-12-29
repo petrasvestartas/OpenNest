@@ -103,25 +103,15 @@ NFP_API int nfp_nest(
 typedef struct NfpOptions {
     int structSize; // sizeof(NfpOptions) as the caller compiled it (REQUIRED)
 
-    /// Order of the parts. 0, off (default): the solver chooses it. 1, loose: parts are placed one
-    /// after another in the order they are supplied, copies of one part together; only rotation and
-    /// position are optimised. A later part may still fill a gap on an earlier sheet. A part that
-    /// fits nowhere is left out and the sequence goes on. 2, strict: as 1, but the sheet number
-    /// never falls along the order. A part without room on the sheet being filled goes to the next
-    /// sheet that can take it, and no later part goes back. Sheets that are too small for the part
-    /// stay empty. A part that no remaining sheet can take is left out and closes no sheet. Both
-    /// usually need more material, strict the most. Any other value but 0 is taken as 1. Left-out
-    /// parts have out_sheet_id -1.
+    /// Order of the parts. 0: the solver chooses it. 1, loose: in the order given, a later part may
+    /// fill a gap on an earlier sheet. 2, strict: a part without room goes to the next sheet that
+    /// can take it, and no later part goes back. A part that fits nowhere is left out. Both usually
+    /// need more material.
     int inputOrder;
 
-    /// bool. Search on simplified outlines, then place exactly (default: false = search on the
-    /// outlines as given). True: every part outline is first replaced by a simpler one that
-    /// ENCLOSES it, stays within 0.5 % of the part's bounding-box diagonal (and within 5 % of the
-    /// smallest part's short side) and keeps every notch deeper than that at its full width; curves
-    /// drawn with many points lose most of them. The search runs on these outlines, then the best
-    /// order and rotations are placed once more with the outlines as given, and the better of the
-    /// two layouts is returned. Both are free of overlap on the given outlines. Much faster for
-    /// parts with many vertices; no effect on parts that are already simple.
+    /// 1: search on simpler outlines that contain the parts and keep their notches, then place the
+    /// best order once more with the given outlines; the better layout is returned. Much faster for
+    /// parts with many points. Default 0.
     int simplifiedSearch;
 
     /// bool. Wider search (default: false = the classic search). True: every part also carries its
@@ -141,40 +131,21 @@ typedef struct NfpOptions {
     /// mode 0.
     int tidy;
 
-    /// Pairs and rows before the search. 0: off (default), 1: both, 2: pairs only, for a further
-    /// search of the same job, since the rows hardly depend on its start. Pairs: two copies of a
-    /// part that fill a box together much better than one alone (two right triangles as a
-    /// rectangle, two L as a block) are also offered to the search as one part, and two such pairs
-    /// as a row of four where that fills still better. With a spacing the parts of a block lie at
-    /// exactly that distance. The usual search runs with all its generations; the job with these
-    /// blocks runs after it with a third of them (measured: about 10 % more time). The layout with
-    /// fewer parts left out is returned, then the one with less sheet area, then the one with the
-    /// larger rest behind a straight cut across a sheet. A time budget is shared: five sixths and
-    /// one sixth. The output is one position per copy as always. Rotation limits hold. Parts with
-    /// holes are not paired. Not with inputOrder and not in mode 0. Rows: six or more copies of a
-    /// part that is no rectangle (at most 400 points) and that cover a quarter of the first sheet,
-    /// or of what the job needs of it, are also tried in regular rows: up to eight more searches
-    /// with a third of the generations each. On sheets that are no rectangles, or have holes, the
-    /// rows are laid over the sheet and stay there (two searches), and with other parts in the job
-    /// the eight follow. When the first two are both more than 1 % behind the usual layout, no more
-    /// are tried. The same comparison decides. Parts in the holes of parts that lie in rows come
-    /// from the stage that fills holes first.
+    /// 0: off (default). 1: also try pairs of a part that fill a box better than one alone, and
+    /// regular rows of many equal parts. 2: pairs only. The usual search still runs, and the best
+    /// layout is returned: fewest parts left out, then least sheet area, then the largest rest. A
+    /// time budget is shared. Not with inputOrder and not in mode 0; parts with holes are not
+    /// paired.
     int blocks;
 
-    /// bool. Fewer points for the search (default: false). True: outlines with many points
-    /// (circles, free curves) are nested in a form with fewer points that is never smaller than the
-    /// part; holes never larger. Parts can therefore not overlap; curved parts may lie apart by up
-    /// to the allowance, which is 0.1 % of the part's diagonal and never more than curveTolerance
-    /// where that is set. Straight edges and corners stay where they are. Positions are returned
-    /// for the outlines as given.
+    /// 1: curves with many points are nested with fewer, never smaller than the part. They may lie
+    /// apart by up to 0.1 % of the part's diagonal, at most curveTolerance. Straight edges and
+    /// corners stay. Default 0.
     int thinOutlines;
 
-    /// 1: when the usual search leaves parts out, or uses more sheets than the area of the parts
-    /// asks for, further searches follow in which parts that fill a sheet exactly are placed (a
-    /// part as wide as the sheet, or as the room left beside its neighbours, has no room to spare)
-    /// and the layout of the plain angles is tried. Their result is taken only with fewer parts
-    /// left out or fewer sheets; otherwise the layout is the one without the option. No part lies
-    /// off the sheet for it: positions are moved back onto the sheet in full precision.
+    /// 1: when parts are left out, or more sheets are used than their area asks for, search again
+    /// for parts that fill a sheet exactly. The result counts only with fewer parts left out or
+    /// fewer sheets.
     int exactFit;
 
     /// Thousands of steps of work (default: 0 = off). > 0: the limits that timeBudgetSecs sets are
@@ -220,16 +191,10 @@ NFP_API int nfp_nest_ex(
     double* out_fitness
 );
 
-/// Row-major grid layout (NO nesting; the compas_nest `pack()` semantics). Parts are
-/// expanded by quantity and placed left-to-right; each cell advances by the part's own
-/// bbox width + gap_x, a row's height is its tallest part + gap_y. Two wrapping modes:
-///   array    (max_width <= 0): start a new row every `columns` items.
-///   distance (max_width  > 0): wrap when the next part would exceed max_width
-///                              (`columns` is ignored; an oversized part gets its own row).
-/// Outputs use the same contract as nfp_nest (rotate-about-origin + translate; here the
-/// angle is always 0 and sheet id always 0). Output arrays are caller-allocated, length
-/// sum(part_quantities), expansion order. Returns the number of placed instances (>=0)
-/// or a negative error code.
+/// Lays the parts in rows, without nesting. max_width <= 0: a new row every `columns` parts; above
+/// 0: a new row when the next part would be further than max_width. gap_x, gap_y lie between the
+/// boxes. Outputs as nfp_nest, one per copy, with angle 0 and sheet 0. Returns the number of
+/// copies, below 0 an error.
 NFP_API int nfp_pack(
     int part_count,
     const int* part_vertex_counts, // [part_count]
@@ -259,20 +224,14 @@ NFP_API int nfp_offset_polygon(
     double* out_xy
 ); // [max_out_vertices*2]
 
-/// Render `text` to single-stroke ENGRAVING polylines using the bundled OpenNest VDA font
-/// (the same single-line font compas_nest ships). Glyph arcs are pre-sampled to segments.
-/// Layout: line 0's baseline-left at the origin, glyphs scaled to cap-height `height`, laid
-/// out left-to-right; '\n' starts a new line 1.4*height lower. `font`: 0 = regular, 1 = bold.
-/// `spacing` = extra gap between glyphs in em (compas_nest default 0.1; pass <0 for the default).
+/// Writes `text` (UTF-8) as single lines for engraving. The first line begins at the origin,
+/// `height` is that of a capital letter, the next line lies 1.4 heights lower. font: 0 = regular, 1
+/// = bold. spacing: between letters as share of their size, below 0 = 0.1. Unknown letters become a
+/// box.
 ///
-/// `text` is UTF-8; characters the font lacks are drawn as a box.
-///
-/// Output is a list of strokes (polylines): out_stroke_vertex_counts[k] = points in stroke k,
-/// and out_xy holds every point x,y concatenated stroke-by-stroke. Returns the TOTAL stroke
-/// count (>=0). *out_total_points (if non-NULL) receives the total point count across all
-/// strokes — call once with max_strokes=0 / max_points=0 to size the buffers, then again to
-/// fill them. If the return value > max_strokes OR *out_total_points > max_points, enlarge and
-/// call again (nothing partial is relied upon).
+/// out_stroke_vertex_counts holds the points of every stroke, out_xy all x, y. Returns the number
+/// of strokes, *out_total_points (may be NULL) all points. When one is larger than the buffers,
+/// call again with larger ones; the first call may have zeros.
 NFP_API int nfp_text_to_polylines(
     const char* text,
     double height,

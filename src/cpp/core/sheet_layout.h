@@ -56,13 +56,10 @@ struct SheetSource {
     std::vector<int> rows;
 };
 
-/// Places for the copies of sheets, so that no sheet lies on another one. rings: outlines of the
-/// sheets that stay (kept of them), then those of every source. A copy goes to its place in the
-/// rows of its source. When something of another source is there, or the sheets are as drawn, it
-/// goes to the right of the box of all given sheets, one gap from what is there. With several
-/// sources, the likely copies of each come first and stand together. A given sheet or offcut that
-/// lies on one of another source goes there too. Two numbers per offcut and wanted sheet, source
-/// after source: the move from the given sheet.
+/// Places for the copies of sheets, so that no sheet lies on another one: in the rows of their
+/// source, or to the right of everything when that place is taken. rings: outlines of the sheets
+/// that stay (kept of them), then those of every source. Returns the move of every offcut and
+/// wanted sheet, two numbers each.
 std::vector<double> sheet_places(
     const std::vector<std::vector<double>>& rings, int kept, const std::vector<SheetSource>& sources
 );
