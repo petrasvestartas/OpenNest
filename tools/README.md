@@ -4,6 +4,8 @@
 |---|---|
 | `run_tests.py` | builds the solvers and runs all tests; `--full` before a release |
 | `check_docs.py` | links, pictures, downloads and texts of the website and the readmes |
+| `check_files.py` | texts for developers name files that exist, no source file is too long |
+| `format_code.py` | formats C++, C# and Python; `--check` only looks |
 | `release.py`, `check_chain.py` | state of all packages, and whether each follows the last release |
 | `api_test/` | C++, C# and Python: the same functions, the same options, the same layouts |
 | `plugin_test/`, `gh2_test/` | plug-ins without Rhino: older files keep working, Grasshopper 2 has the inputs of Grasshopper 1 |

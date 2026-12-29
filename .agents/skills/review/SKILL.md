@@ -52,7 +52,7 @@ Read first: [the style of the code](../../../DEVELOPING.md#style-of-the-code) an
 
 - A repaired fault has a test that fails without the repair.
 - `python tools/run_tests.py`: no failure, no warning, and `NOT RUN` is explained.
-- `python tools/format_code.py --check` and `python tools/check_docs.py`.
+- `python tools/format_code.py --check`, `python tools/check_docs.py` and `python tools/check_files.py`.
 - `CHANGELOG.md` has a line when users notice the change.
 
 ## Report

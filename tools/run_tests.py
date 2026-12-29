@@ -67,6 +67,7 @@ def tests(full, base):
     quick = [] if full else ["--quick"]
     order = [*PY, "src/cpp/nfp/tools/input_order_test.py", nfp, *quick]
     sweep = [*PY, "src/cpp/nfp/tools/exact_mode_sweep.py", nfp]
+    yield "files and texts", [[*PY, "tools/check_files.py"]], [], []
     yield "core", [[*PY, "src/cpp/core/tests/core_test.py", nfp]], ["nfp"], []
     yield (
         "cut lines",

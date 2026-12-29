@@ -1,0 +1,35 @@
+name: Checks
+
+# Format, texts and file sizes. Quick, needs no build and no secret. The tests of the solvers are tools/run_tests.py.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Tools, in the versions of tools/format_code.py
+        run: |
+          pip install clang-format==23.1.8 ruff==0.16.9
+          dotnet tool install -g csharpier --version 1.0.3
+      - name: Format
+        run: python tools/format_code.py --check
+      - name: Files named in the texts, length of the files
+        if: always()
+        run: python tools/check_files.py
+      - name: Links, pictures and downloads of the website
+        if: always()
+        run: python tools/check_docs.py

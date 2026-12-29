@@ -434,11 +434,7 @@ def read(name):
     """Timber plates in the model: number -> (rings below, rings above) in the model."""
     out, lines = (
         {},
-        iter(
-            (Path(__file__).parent / (name + ".txt"))
-            .read_text(encoding="utf-8")
-            .splitlines()
-        ),
+        iter((Path(__file__).parent / (name + ".txt")).read_text(encoding="utf-8").splitlines()),
     )
 
     for line in lines:

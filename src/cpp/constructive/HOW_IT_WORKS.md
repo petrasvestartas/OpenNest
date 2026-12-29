@@ -24,7 +24,7 @@ The outputs are `build/Release/nest_constructive.dll` and `build/Release/constru
 
 **Data flow.** `nc_solve` (`capi.cpp`) checks the arrays, turns `NcParams` into a `Config` and the rings into a `Problem`,
 calls `solve` (`engine.cpp`) and writes one `NcPlacement` per copy. `nc_poll` reads the best layout so far from another thread.
-The interfaces do not call it directly: `src/cpp/core/job/nest_job.cpp` prepares the arrays from sheets and parts in world
+The interfaces do not call it directly: `src/cpp/core/job/nest_constructive.cpp` prepares the arrays from sheets and parts in world
 coordinates (`on_nest_constructive_run`, one call for every run of equal sheets) and turns the answer into world transforms.
 
 | File | Purpose |
@@ -32,14 +32,14 @@ coordinates (`on_nest_constructive_run`, one call for every run of equal sheets)
 | `include/nest_constructive.h` | the C interface: append only, no value or meaning changes |
 | `capi.cpp` | checks, flags (`enum Flag`, the one place with their values), experiment switches from the environment, live layout |
 | `include/constructive.hpp` | `Problem`, `Config`, `Geometry`, `Result`, `solve` |
-| `geometry.cpp` | integer outlines, proxies, convex pieces, no-fit polygons with their cache, the position query, the exact test |
+| `geometry.cpp`, `geometry/` | integer outlines, proxies, convex pieces, no-fit polygons with their cache, the position query, the exact test |
 | `engine.cpp` | the stages of a solve (below), in their order |
 | `include/solve_job.hpp`, `search_state.hpp`, `solve_clock.hpp` | the job with the score of a layout, a partial layout, the ends of the stages and the threads |
 | `include/restarts.hpp`, `construction.hpp` | one restart after the other; one construction, sheet by sheet |
 | `include/best_layouts.hpp`, `turns.hpp` | what all restarts have found, and the order in which they publish it |
 | `include/layout_phase.hpp`, `layout_options.hpp` | the layout search on several threads, and its options |
 | `include/hole_pass.hpp` | the last pass: parts move into holes |
-| `include/layout_search.hpp` | local search over whole layouts |
+| `include/layout_search.hpp`, `include/layout_search/` | local search over whole layouts: its loop, and its moves, start and memory |
 | `include/set_plan.hpp` | which large parts share a sheet, by what is known of every set of them |
 | `include/row_starts.hpp` | regular rows of many equal parts on an empty sheet, from `src/cpp/core/improve/regular_rows.h` |
 | `include/ordered_search.hpp` | the search for a given order of parts (loose, strict) |

@@ -116,7 +116,18 @@ internal static class UnrollRuns
 
     private static readonly double[] CircleKnots =
     {
-        0, 0, 0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1, 1, 1,
+        0,
+        0,
+        0,
+        0.25,
+        0.25,
+        0.5,
+        0.5,
+        0.75,
+        0.75,
+        1,
+        1,
+        1,
     };
 
     // Control points of a profile turned about z: 9 around, each with the profile's distances from

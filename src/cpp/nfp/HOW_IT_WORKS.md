@@ -14,7 +14,7 @@ Grasshopper, the Rhino command, compas_nest, the .NET API and the MCP server all
 
     nfp_nest_ex (flat arrays, NfpParams, NfpOptions)
       -> solve()          capi/nfp_nest_capi.cpp   the stages in order, each calls solve() again
-      -> search()         capi/search.inc          NestConfig, NestingContext; rectangles go to RectPack.h
+      -> search()         capi/search.cpp          NestConfig, NestingContext; rectangles go to RectPack.h
       -> NestingContext   one genetic search: GeneticAlgorithm proposes order + angle per part,
          NestingEngine    evaluates a generation (launchWorkersParallel),
          NfpWorker        places one individual (placeParts) and returns its fitness
@@ -22,24 +22,23 @@ Grasshopper, the Rhino command, compas_nest, the .NET API and the MCP server all
 
 `Job` and `Layout` (`capi/solve.h`) are views of the caller's input and output arrays. A stage is one function
 `int xSolve(job, params, options, out)`: it builds its own arrays, makes a `Job` of them, calls `solve()` and maps
-the positions back. `capi/solve.h` names every stage and holds the state of a call; each part includes it and
-compiles alone (target `nfp_capi_parts`), so the include order does not matter.
+the positions back. `capi/solve.h` names every stage and holds the state of a call.
 
 ### Stages of a call
 
 | stage | file | what it does | runs when |
 |---|---|---|---|
-| holes of parts | `capi/stage_holes.inc` | nests small parts into every hole first, offers a part with its filled holes as one block, keeps the better of this and the usual search | a part has holes, no order to keep |
-| tidy | `capi/stage_tidy.inc` | the search, then `on_core::tidy_layout` | `tidy` |
-| exact fit | `capi/stage_exact_fit.inc` | the search; if parts that can fit are left out or sheets wasted: searches with exact positions, boxes, plain quarter turns (a quarter as long when the sheets cannot hold all parts) | `exactFit` 1 |
-| thin outlines | `capi/stage_thin_outlines.inc` | outlines with fewer points, never smaller, notches kept | `thinOutlines` |
-| blocks | `capi/stage_blocks.inc` | the search, then the job with pairs and rows of four as one part | `blocks`, no order |
-| simplified search | `capi/stage_simplified_search.inc` | search on enclosing outlines, one placement on the given ones | `simplifiedSearch` |
-| search | `capi/search.inc` | rectangle packer or genetic search | always |
+| holes of parts | `capi/stage_holes.cpp` | nests small parts into every hole first, offers a part with its filled holes as one block, keeps the better of this and the usual search | a part has holes, no order to keep |
+| tidy | `capi/stage_tidy.cpp` | the search, then `on_core::tidy_layout` | `tidy` |
+| exact fit | `capi/stage_exact_fit.cpp` | the search; if parts that can fit are left out or sheets wasted: searches with exact positions, boxes, plain quarter turns (a quarter as long when the sheets cannot hold all parts) | `exactFit` 1 |
+| thin outlines | `capi/stage_thin_outlines.cpp` | outlines with fewer points, never smaller, notches kept | `thinOutlines` |
+| blocks | `capi/stage_blocks.cpp` | the search, then the job with pairs and rows of four as one part | `blocks`, no order |
+| simplified search | `capi/stage_simplified_search.cpp` | search on enclosing outlines, one placement on the given ones | `simplifiedSearch` |
+| search | `capi/search.cpp` | rectangle packer or genetic search | always |
 
-The interfaces set `exactFit` and `thinOutlines`, and `extendedSearch` with the gravity placement when OpenNest2 is the solver asked for (`src/cpp/core/job/nest_job.cpp`; the engine leaves it out with a strict order); Tidy adds `tidy` and `blocks`.
+The interfaces set `exactFit` and `thinOutlines`, and `extendedSearch` with the gravity placement when OpenNest2 is the solver asked for (`src/cpp/core/job/nest_nfp.cpp`; the engine leaves it out with a strict order); Tidy adds `tidy` and `blocks`.
 
-### Placing one individual (`NfpWorker::placeParts`, `worker/place_parts.inc`)
+### Placing one individual (`NfpWorker::placeParts`, `worker/place_parts.cpp`)
 
 `placeParts` is the loop over sheets and parts; each step of a placement is a named function of the same file:
 
@@ -61,11 +60,8 @@ integer grid of `1 / clipperScale`.
 
 Fitness = sheets (by area) + width used on the last sheet + a large penalty per part left out.
 
-What is left in `placeParts` (about 250 lines) is the order of things: opening and closing sheets, the fitness
-sum, and the rules of strict order (`placeTogether`, which places a sheet anew through `placeParts` itself, and
-the breaks that close a sheet). These share six or more variables of the two loops and leave them with `break`
-and `continue`; as functions they would take all of them as arguments and return which loop to leave. That
-would move the complexity, not remove it, so the split stops there.
+`PartPlacing` (`worker/place_parts.cpp`) holds what the loops over sheets and parts share: opening and closing sheets,
+the fitness sum, and the rules of strict order (`placeTogether`, which places a sheet anew through `placeParts` itself).
 
 ### Invariants
 
@@ -80,17 +76,14 @@ would move the complexity, not remove it, so the split stops there.
 - **No part smaller than drawn**: every stage that changes outlines only grows them (holes only shrink).
 - **Stop** (`nfp_cancel`) holds for the whole call and returns the best layout so far; progress never steps back.
 - One call at a time per process: the engine keeps state in globals (`capi/solve.h`, `NfpWorker` statics).
-- One translation unit each for the C API and for `NfpWorker`: `opennest_job`, `tools/web/wasm.sh` and compas_nest
-  (another repository) list the engine's sources by name, so the parts are `.inc` files included by
-  `capi/nfp_nest_capi.cpp` and `NfpWorker.cpp`. A new `.cpp` needs a line in all three lists at the same time.
-  The parts of `NfpWorker.cpp` (`worker/*.inc`) are member functions of one class and share its file-local
-  helpers; they are a split by task, not modules.
+- The sources are listed once, in `sources.cmake`; whoever compiles them includes that file. The files of `worker/` are
+  member functions of `NfpWorker`, split by task, with their shared helpers in `worker/worker_tools.h`.
 
 ### Where to add things
 
 - A new option: append to `NfpOptions` (header, static_assert, C# `NfpNestWrapper.cs`, ctypes mirrors in
-  `tools/`), then either a field of `NestConfig` set in `searchConfig()` or a new `stage_*.inc`: its function
-  declared in `capi/solve.h`, one line in `solve()`, one in `NFP_CAPI_PARTS` of CMakeLists.txt.
+  `tools/`), then either a field of `NestConfig` set in `searchConfig()` or a new `stage_*.cpp`: its function
+  declared in `capi/solve.h`, one line in `solve()`, one in `sources.cmake`.
 - A new placement rule: `PlacementTypeEnum` and the scoring loop of `placeParts`.
 - Shared geometry (areas, offsets, reduced rings, tidy): `src/cpp/core`, not here.
 - Constants live beside their use with the measurement that chose them (`kThinAllowanceShare`, `kGain`, ...).

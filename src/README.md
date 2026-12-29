@@ -4,9 +4,10 @@
 cpp/                  calculates
   core/               shared geometry and the whole solve; C functions in on_core_capi.h
     job/              one nest from sheets and parts to the result: NestJob, the steps of a solve, the report
-    improve/          after the engine: fewer sheets, regular rows, the tidy finish
+    improve/          after the engine: fewer sheets, groups of parts, regular rows, the tidy finish
     geometry/         outlines, offsets, hulls, circles, boxes
     prepare/          parts out of plates, solids, drawings, curved faces and files
+    capi/             the C functions of on_core_capi.h, by subject
     cutting/          kerf, cut lines, tool path, labels, check before cutting
   nfp/                OpenNest1 and OpenNest2: no-fit polygons and a genetic algorithm (nfp_nest)
   collision/          OpenNestCollision: lets parts overlap, then moves them apart (nest_physics)

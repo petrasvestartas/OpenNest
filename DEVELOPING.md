@@ -43,7 +43,7 @@ NestJob        solve() -> solve_once(), the same steps for every solver
    |                 nest_constructive  one part after another, many tries
    |  3. improve   exact fit, a search for fewer sheets (fewer_sheets.cpp, sheet_groups.cpp, full_sheets.cpp,
    |               pack_together.cpp),
-   |               a tidy finish (tidy_layout.cpp)
+   |               a tidy finish (tidy/)
    |
 result         one transform per copy, and the sheet it lies on (on_nest_result_drawn)
 ```
@@ -56,15 +56,16 @@ All of this except the engines is in `src/cpp/core/`. It calls `nfp_nest` direct
 | You want to know | Read, in this order |
 | --- | --- |
 | what a solve does | `src/cpp/core/on_core_capi.h` (nesting job), then `NestJob::solve_once` in `src/cpp/core/job/nest_solve.cpp` |
-| how `nfp_nest` works | [how it works](src/cpp/nfp/HOW_IT_WORKS.md), then `placeParts` in `src/cpp/nfp/worker/place_parts.inc` |
-| how `nest_physics` works | [how it works](src/cpp/collision/HOW_IT_WORKS.md), then `solve_steps` in `src/cpp/collision/solver/job/solve_job.hpp` and `run_strip` in `src/cpp/collision/solver/driver.hpp` |
+| how `nfp_nest` works | [how it works](src/cpp/nfp/HOW_IT_WORKS.md), then `placeParts` in `src/cpp/nfp/worker/place_parts.cpp` |
+| how `nest_physics` works | [how it works](src/cpp/collision/HOW_IT_WORKS.md), then `solve_steps` in `src/cpp/collision/solver/job/solve_job.hpp` and `run_strip` in `src/cpp/collision/solver/sheets/strip_run.hpp` |
 | how `nest_constructive` works | [how it works](src/cpp/constructive/HOW_IT_WORKS.md), then `solve` in `src/cpp/constructive/engine.cpp` and `construct` in `src/cpp/constructive/include/construction.hpp` |
 | how `nest_spectral` works | [how it works](src/cpp/packing_3d/HOW_IT_WORKS.md), then `src/cpp/packing_3d/spectral/packer.hpp` |
 | how two layouts are compared | `src/cpp/core/job/layout_value.h` |
 
-The `.inc` files of `nfp_nest` are parts of one source file each: `NfpWorker.cpp` and `nfp_nest_capi.cpp` include them.
-The sources of the core are listed once, in `src/cpp/core/sources.cmake`. Other projects list the sources of the engines by name,
-so a new `.cpp` file there breaks their build until their list follows.
+The sources are listed once, in `src/cpp/core/sources.cmake` and `src/cpp/nfp/sources.cmake`. A program that compiles them
+includes these files instead of naming the sources, then a new or moved one does not break its build.
+
+A file with a folder of the same name beside it, as `multi_sheet.hpp` and `multi_sheet/`, is the entry of that folder: read it first.
 
 ### Folders
 
@@ -151,6 +152,9 @@ Long tests are split: `whole solve, 2 of 4` does the second of every four pieces
 
 Documentation: `python tools/check_docs.py`, then `mkdocs build --strict`.
 
+`.github/workflows/checks.yml` runs on every pull request and on every push to `main`: the format, the texts (`check_docs.py`), and
+`python tools/check_files.py`, which finds texts for developers that name files that are gone, and source files over 1500 lines.
+
 No automatic test runs the Grasshopper components or the Rhino command. Try them in Rhino before you open a pull request.
 
 ## 7. How publishing works
@@ -207,10 +211,10 @@ already there, not a new one beside it.
 
 | Solver | Decides where a part lies | Decides what is tried next |
 | --- | --- | --- |
-| `nfp_nest` | `placeParts` in `nfp/worker/place_parts.inc` | `NestingEngine.cpp`, `nfp/capi/stage_*.inc` |
+| `nfp_nest` | `placeParts` in `nfp/worker/place_parts.cpp` | `NestingEngine.cpp`, `nfp/capi/stage_*.cpp` |
 | `nest_physics` | `collision/solver/sampler.hpp`, `overlap.hpp` | `optimizer.hpp`, `multi_sheet.hpp`, `group_fill.hpp` |
-| `nest_constructive` | `constructive/geometry.cpp`, `include/construction.hpp` | `include/layout_search.hpp`, `restarts.hpp` |
-| all, after the engine | `core/improve/tidy_layout.cpp` | `core/job/nest_solve.cpp`, `core/improve/sheet_groups.cpp`, `core/improve/pack_together.cpp` |
+| `nest_constructive` | `constructive/geometry.cpp` with `geometry/`, `include/construction.hpp` | `include/layout_search.hpp` with its folder, `restarts.hpp` |
+| all, after the engine | `core/improve/tidy/` | `core/job/nest_solve.cpp`, `core/improve/sheet_groups.cpp` with `groups/`, `core/improve/pack_together.cpp` |
 
 1. **Show the fault.** Make a small job that goes wrong, or measure the jobs in `tools/bench3dm`.
 2. **Read the function that decides it**, and the `HOW_IT_WORKS.md` of the solver: what always holds there must still hold.
@@ -245,7 +249,7 @@ formats everything: C++ with `.clang-format`, C# with CSharpier, Python with Ruf
 - **No chains.** An intermediate result gets a name when the line would be too long.
 - **Simple first.** The simplest code that does all that is needed. No options, layers or hooks for later, no dead code.
 - **Functions** have one task and fit on a screen. A block that needs a heading becomes a function with that name. Return early.
-- **Files** have one subject, named in their first lines.
+- **Files** have one subject, named in their first lines, and at most 1500 lines. Older ones over it may only get shorter.
 - **Names** say what a thing is: `free_area`, not `fa`. The same thing has the same name everywhere. C++: types `CamelCase`,
   the rest `snake_case` (`camelCase` in `src/cpp/nfp`), private members end with `_`.
 - **Documentation comments**: one sentence with `///` above types and functions, after a blank line, saying what the thing is or
