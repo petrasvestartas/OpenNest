@@ -21,13 +21,24 @@ set(ON_CORE_TIDY
 )
 set(ON_CORE_SOURCES
     ${ON_CORE_TIDY}
-    on_core_capi.cpp
+    capi/check_cuts_capi.cpp
+    capi/cutting_capi.cpp
+    capi/drawings_capi.cpp
+    capi/nesting_job_capi.cpp
+    capi/plates_and_bodies_capi.cpp
+    capi/polygon_files_capi.cpp
+    capi/report_capi.cpp
+    capi/sheets_capi.cpp
+    capi/tidy_and_groups_capi.cpp
+    capi/tool_path_capi.cpp
+    capi/unrolling_capi.cpp
+    capi/version_and_rings_capi.cpp
+    capi/whole_solve_capi.cpp
     cutting/check_cuts.cpp
     cutting/cut_lines.cpp
     cutting/kerf.cpp
     cutting/part_labels.cpp
     cutting/tool_path.cpp
-    cutting/tool_path_capi.cpp
     cutting/tool_room.cpp
     geometry/box_packing.cpp
     geometry/inscribed_circle.cpp
