@@ -71,6 +71,7 @@ inline uint64_t hashCombine(uint64_t seed, uint64_t v) {
     return seed ^ (v + 0x9e3779b97f4a7c15ULL + (seed << 12) + (seed >> 4));
 }
 
+/// Key for two parts at two angles.
 inline uint64_t makeProcessKey(
     int asrc,
     int bsrc,

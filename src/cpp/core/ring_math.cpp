@@ -94,6 +94,7 @@ Clipper2Lib::Path64 blunt_needles(const Clipper2Lib::Path64& path, bool shrink) 
 /// together than the ring edges near them.
 class EscapeScan {
 public:
+    /// A point of the curve and how far it lies outside the ring.
     struct Probe {
         double x;
         double y;
@@ -128,6 +129,7 @@ public:
             floor_len_ = 1e-12;
     }
 
+    /// Measures one point of the curve.
     Probe eval(double t) {
         Probe p{};
         at_(t, p.x, p.y);
@@ -145,6 +147,7 @@ public:
         return p;
     }
 
+    /// The largest escape between a and b, halving where it can still grow.
     double scan(
         double a,
         double b,
@@ -397,6 +400,7 @@ const Clipper2Lib::Path64& largest_loop(const Clipper2Lib::Paths64& loops) {
     return loops[best];
 }
 
+/// The ring grown or shrunk by Clipper2.
 Clipper2Lib::Paths64 inflated(
     const Clipper2Lib::Path64& path,
     double distance,
@@ -573,6 +577,7 @@ namespace {
 /// smaller region gets a spike at every such corner, up to e from it. The straight edges stay where
 /// they are and parts still fit exactly.
 class ForbiddenRegion {
+    /// A corner of the ring with its direction into the region.
     struct Corner {
         double x;
         double y;
@@ -617,6 +622,7 @@ public:
     }
 
 private:
+    /// Computes the direction and the angle of a corner.
     Corner corner(
         const Clipper2Lib::Point64& p, const Clipper2Lib::Point64& v, const Clipper2Lib::Point64& q
     ) const {
@@ -672,6 +678,7 @@ private:
         return d.edge < 2.0 * by && c.far > 0.0 && d.far > 0.0 && std::max(c.far, d.far) < 1.02;
     }
 
+    /// The tips of sharp corners, which the plain offset cuts off.
     Clipper2Lib::Paths64 spikes_of(double by) const {
         Clipper2Lib::Paths64 spikes;
         const size_t n = corners.size();
@@ -833,6 +840,7 @@ std::vector<double> sheet_ring(RingView r, double distance, bool hole) {
 
 namespace {
 
+/// The point furthest from the first one.
 int furthest_from_first(RingView r) {
     int far = 0;
     double far_d = -1.0;

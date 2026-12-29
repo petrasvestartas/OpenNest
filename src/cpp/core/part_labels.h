@@ -4,12 +4,14 @@
 // Places a name or number on parts: inside the material, clear of edges, holes and markings.
 namespace on_core {
 
+/// Where a label is.
 enum class LabelState {
     NoRoom = 0,
     Inside = 1,
     Beside = 2
 };
 
+/// A label with its place, direction and size.
 struct Label {
     double x = 0; // middle of the text box
     double y = 0;

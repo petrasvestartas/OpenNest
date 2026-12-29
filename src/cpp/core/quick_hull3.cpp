@@ -40,6 +40,7 @@ constexpr double INF = std::numeric_limits<double>::infinity();
 
 using Buffer = std::vector<int>;
 
+/// A triangle of the hull with its neighbours and the points above it.
 struct Face {
     int index = 0;
     std::array<int, DIM> adjacent{};
@@ -59,6 +60,7 @@ class FaceList {
 public:
     Face* first = nullptr;
 
+    /// Adds a face; the one with the most points above it comes first.
     void add(Face* f) {
         if (f->in_list) {
             if (first->beyond->size() < f->beyond->size()) {
@@ -102,6 +104,7 @@ private:
     }
 };
 
+/// Convex hull in space.
 class QuickHull {
 public:
     QuickHull(int n, const double* xyz, double tolerance)
@@ -114,6 +117,7 @@ public:
         beyond_ = new_buffer();
     }
 
+    /// Adds points until all lie inside, then writes the hull.
     void run(Hull3& out) {
         find_extremes();
         shift_positions();
@@ -143,6 +147,7 @@ public:
     }
 
 private:
+    /// A new face between the new point and an edge of the horizon.
     struct ConeFace {
         Face* face;
         int pivot_index;
@@ -151,6 +156,7 @@ private:
         Face* old_face;
     };
 
+    /// An open edge of a new face, waiting for its neighbour.
     struct Connector {
         Face* face;
         int edge;
@@ -206,6 +212,7 @@ private:
         free_buffers_.push_back(b);
     }
 
+    /// A face from the list of free ones, or a new one.
     Face* new_face() {
         if (!free_faces_.empty()) {
             const int i = free_faces_.back();
@@ -283,6 +290,7 @@ private:
         }
     }
 
+    /// Drops the points that lie below lo in direction d.
     void drop(std::vector<int>& list, int d, double lo) const {
         list.erase(
             std::remove_if(
@@ -368,6 +376,7 @@ private:
         }
     }
 
+    /// Four points that span as much space as possible.
     std::vector<int> initial_points() {
         const double big = (max_[0] + max_[1] + max_[2]) * DIM * n_;
         std::vector<int>& narrow = extremes_[narrow_dim_];
@@ -417,6 +426,7 @@ private:
         return points;
     }
 
+    /// Builds the first tetrahedron and gives every point to a face it lies above.
     void create_simplex() {
         const std::vector<int> points = initial_points();
         std::array<Face*, DIM + 1> simplex{};
@@ -532,6 +542,7 @@ private:
         return d;
     }
 
+    /// Notes a point that lies above a face, and the furthest of them.
     void test_beyond(const Face& f, Buffer& beyond, int v) {
         const double d = distance(v, f);
 
@@ -592,6 +603,7 @@ private:
         beyond_ = old;
     }
 
+    /// Finds the faces the point can see.
     void tag_affected(int start) {
         affected_.assign(1, start);
         stack_.assign(1, start);
@@ -666,6 +678,7 @@ private:
         return true;
     }
 
+    /// Links the new faces to the hull.
     void commit_cone() {
         for (const ConeFace& c : cone_) {
             Face* f = c.face;
@@ -761,6 +774,7 @@ private:
             center_[d] = f * (center_[d] + at(v, d));
     }
 
+    /// Takes a point out of the middle of the hull.
     void remove_from_center(int v) {
         for (double& c : center_)
             c *= center_count_;
@@ -776,6 +790,7 @@ private:
             center_[d] = f * (center_[d] - at(v, d));
     }
 
+    /// Writes the triangles and points of the hull.
     void collect(Hull3& out) {
         std::vector<char> on_hull(n_, 0);
 

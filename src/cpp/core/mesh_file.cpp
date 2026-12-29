@@ -36,6 +36,7 @@ public:
     explicit ObjReader(const std::string& text) : text_(text) {
     }
 
+    /// Reads the whole file, one object per o or g line.
     MeshFile read() {
         const char* new_object;
 
@@ -162,17 +163,20 @@ struct PlyProperty {
     std::string count_type;
 };
 
+/// An element of the PLY header, such as vertex or face.
 struct PlyElement {
     std::string name;
     long long count = 0;
     std::vector<PlyProperty> properties;
 };
 
+/// Reads a PLY file, ascii or binary.
 class PlyReader {
 public:
     explicit PlyReader(const std::string& text) : text_(text) {
     }
 
+    /// Reads the header, then every element.
     MeshFile read() {
         read_header();
 
@@ -206,6 +210,7 @@ private:
         throw std::runtime_error("The PLY file is damaged or ends too early.");
     }
 
+    /// The next line of the header.
     std::string header_line() {
         const size_t end = text_.find('\n', at_);
 
@@ -221,6 +226,7 @@ private:
         return line;
     }
 
+    /// Reads format, elements and properties.
     void read_header() {
         if (header_line() != "ply")
             throw std::runtime_error("This is no PLY file.");
@@ -264,6 +270,7 @@ private:
             damaged();
     }
 
+    /// Reads one binary number in the byte order of the file.
     template <class T>
     double binary() {
         char bytes[sizeof(T)];
@@ -285,6 +292,7 @@ private:
         return static_cast<double>(value);
     }
 
+    /// Reads one number of the named type.
     double number(const std::string& type) {
         if (format_ == "ascii") {
             double value = 0;
@@ -329,6 +337,7 @@ private:
         return -1;
     }
 
+    /// Reads one vertex, face or edge.
     void read_item(const PlyElement& element, MeshObject& object) {
         Point3a point{};
         std::vector<int> edge{-1, -1};

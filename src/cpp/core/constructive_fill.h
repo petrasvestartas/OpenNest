@@ -9,6 +9,7 @@
 // `runs` hears when a solve of this filler begins and ends: only in between nc_cancel is about it.
 namespace on_core {
 
+/// Fills one sheet with as many of the given copies as the constructive engine can place.
 SheetFill constructive_fill(
     const std::vector<TidyGroup>& groups,
     const TidySheet& sheet,

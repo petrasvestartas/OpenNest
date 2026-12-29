@@ -38,6 +38,7 @@ inline double solver_seconds(double limit) {
     return SOLVER_SHARE * limit;
 }
 
+/// Settings of the search over the groups of parts per sheet.
 struct GroupSearchSettings {
     /// The end of the search: geometry work, about the number of edge pairs looked at; 0 = by
     /// GROUP_WORK.
@@ -88,6 +89,7 @@ struct GroupSearchReport {
     bool clock_ended = false; // `seconds` ended the search before its work did; not after a stop
 };
 
+/// Looks for a layout on fewer sheets by choosing which parts share a sheet.
 GroupSearchReport sheet_groups(
     const std::vector<TidyGroup>& groups,
     const TidySheet& sheet,

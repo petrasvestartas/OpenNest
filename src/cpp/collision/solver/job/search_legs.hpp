@@ -27,6 +27,7 @@ struct GivenLayout {
     }
 };
 
+/// Settings of a search in several steps.
 struct LegSettings {
     int flags; // bit 0: go on from the layout with the largest valid subset, not from the least-loss one;
                // bit 3: a step of another solve, limited by work: it prints nothing
@@ -34,6 +35,7 @@ struct LegSettings {
     const char* file; // may be null
 };
 
+/// Repeats the search, each time from the layout reached so far.
 class LegSearch {
     const NestInput& in;
     const LegSettings& settings;
@@ -78,6 +80,7 @@ class LegSearch {
         return (settings.flags & 8) != 0;
     }
 
+    /// Number and area of the placed parts.
     Placed placed(const GivenLayout& layout) const {
         Placed sum;
 
@@ -179,6 +182,7 @@ class LegSearch {
         g_ms_resume = Sheets();
     }
 
+    /// Keeps a valid layout with more parts or area.
     void keep_if_better(const GivenLayout& layout, bool valid) {
         const Placed now = placed(layout);
         const Placed before = placed(best);
@@ -195,6 +199,7 @@ class LegSearch {
         }
     }
 
+    /// Runs one search and keeps the state it ends in, to go on from there.
     void take_state_of_search() {
         GivenLayout layout(count);
 
@@ -246,6 +251,7 @@ class LegSearch {
         return settings.file && *settings.file;
     }
 
+    /// Reads a layout from a file.
     bool read_layout(std::FILE* f, GivenLayout& layout) const {
         for (usize i = 0; i < count; ++i)
             if (std::fscanf(
@@ -372,6 +378,7 @@ class LegSearch {
             std::rename(beside.c_str(), settings.file);
     }
 
+    /// Writes a layout to the output.
     static void write(const GivenLayout& layout, const NestOutput& out) {
         for (usize i = 0; i < layout.sheet.size(); ++i) {
             if (out.sheet)
@@ -479,6 +486,7 @@ inline bool common_sheet_size(const NestInput& in, double& width, double& height
     return true;
 }
 
+/// True when the input allows a search in steps.
 inline bool can_search_legs(const NestInput& in, const NestOutput& out) {
     const MultiSeed& start = *in.multi;
 
@@ -515,6 +523,7 @@ inline bool can_search_legs(const NestInput& in, const NestOutput& out) {
     return true;
 }
 
+/// Checks the input and runs the search in steps.
 inline int search_in_legs(
     const NestInput& in,
     const LegSettings& settings,

@@ -17,6 +17,7 @@
 
 namespace nsp {
 
+/// Settings of the 3D packer.
 struct SpectralParams {
     int num_orientations = 1;    // 1, 4, 6, or 24 (cube-symmetry rotations sampled per item)
     double height_penalty = 1e8; // P: weight on (z/L)^3, biases items toward the floor
@@ -37,6 +38,7 @@ struct SpectralParams {
     std::array<double, 3> reach = {1e300, 1e300, 1e300};
 };
 
+/// Where an item lies.
 struct ItemPlacement {
     int item_index = -1; // index into the original input list
     bool placed = false;
@@ -190,6 +192,7 @@ inline std::vector<int> packing_order(
     return order;
 }
 
+/// Packs the items one after another into the tray.
 class Packer {
 public:
     Packer(const std::vector<Grid>& parts, const SpectralParams& params, Grid& tray)
@@ -248,12 +251,14 @@ public:
     }
 
 private:
+    /// The best place found so far.
     struct Best {
         double score = std::numeric_limits<double>::infinity();
         const Turned* turn = nullptr;
         int pos[3] = {0, 0, 0}; // of the footprint
     };
 
+    /// Prepares the turns of a part once.
     void turn(int part) {
         if (turned_ == part)
             return;
@@ -297,6 +302,7 @@ private:
         return (int)std::floor(std::min((double)cells, std::max(-1.0, t.last[d])));
     }
 
+    /// Tries all places for one turn.
     void search_turn(const Turned& t, Best& best) const {
         const Grid& item = t.footprint;
         const int maxI = limit(t, tray_.nx - item.nx, 0);

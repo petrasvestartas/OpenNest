@@ -24,6 +24,8 @@ public:
     GeneticAlgorithm(const std::vector<std::shared_ptr<NFP>>& adam, const NestConfig& config);
 
     PopulationItem mutate(const PopulationItem& p);
+
+    /// Two children of two layouts.
     std::vector<PopulationItem> mate(const PopulationItem& male, const PopulationItem& female);
     void generation();
 
@@ -48,10 +50,13 @@ public:
     long statNew = 0;
 
 private:
+    /// Hash of a layout, to compute equal ones once.
     uint64_t keyOf(const PopulationItem& p) const;
-    bool geneMatters(const NFP& part) const; // can this part's rotation gene change a layout?
-    void insertMove(PopulationItem& p);      // order-altering
-    void randomSwap(PopulationItem& p);      // order-altering
+
+    /// True when the turn of this part can change a layout.
+    bool geneMatters(const NFP& part) const;
+    void insertMove(PopulationItem& p); // order-altering
+    void randomSwap(PopulationItem& p); // order-altering
 
     /// Apply the extras to a freshly mutated child and register it. No-op in faithful mode.
     void finishChild(PopulationItem& child);

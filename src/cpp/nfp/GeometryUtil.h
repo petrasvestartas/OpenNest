@@ -51,6 +51,8 @@ public:
 
     /// Polygon bounds.
     static PolygonBounds getPolygonBounds(const NFP& polygon);
+
+    /// The box around a polygon.
     static PolygonBounds getPolygonBounds(const std::vector<Point>& polygon);
 
     /// Rotate polygon (returns new polygon with bounds).

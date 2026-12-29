@@ -367,6 +367,7 @@ bool allPlaced(const NestingContext& context) {
     return true;
 }
 
+/// The context for copies of parts and sheets.
 std::unique_ptr<NestingContext> contextOf(
     const std::vector<std::shared_ptr<NFP>>& polygons,
     const std::vector<std::shared_ptr<NFP>>& sheets,

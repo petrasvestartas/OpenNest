@@ -8,6 +8,7 @@
 
 namespace nest_physics {
 
+/// Settings of the collision detection.
 struct CollisionConfig {
     uint8_t quadtree_depth = 0;
     uint8_t cd_threshold = 0;
@@ -18,6 +19,7 @@ struct CollisionSnapshot {
     std::vector<Obstacle> dynamic_hazards;
 };
 
+/// Tells whether a shape touches an obstacle; a quadtree keeps the obstacles near a place.
 struct CollisionEngine {
     QuadtreeNode quadtree;
     SlotMap<Obstacle> obstacles_map;
@@ -54,6 +56,7 @@ struct CollisionEngine {
         quadtree.register_obstacle(std::move(qt_hazard), obstacles_map);
     }
 
+    /// Removes the obstacle that stands for the given thing and returns it.
     Obstacle deregister_obstacle_by_entity(const ObstacleRef& hazard_entity) {
         ObstacleKey okey = NULL_KEY;
         obstacles_map.for_each([&](ObstacleKey k, const Obstacle& h) {
@@ -199,6 +202,7 @@ struct CollisionEngine {
         return false;
     }
 
+    /// Quick test with the circles and lines inside the shape, before its edges.
     template <class Filter>
     bool detect_surrogate_collision(
         const Surrogate& base_surrogate, const AffineTransform& transform, const Filter& filter
@@ -222,6 +226,7 @@ struct CollisionEngine {
         return false;
     }
 
+    /// True when one shape lies inside the other, so that their edges do not meet.
     bool detect_containment_collision(
         const Polygon& shape, const Polygon& haz_shape, const ObstacleRef& haz_entity
     ) const {
@@ -251,6 +256,7 @@ struct CollisionEngine {
         return false;
     }
 
+    /// Collects every obstacle that a shape touches.
     template <class Collector>
     void collect_poly_collisions(const Polygon& shape, Collector& collector) const {
         if (bbox().relation_to(shape.bbox) != GeoRelation::Surrounding)
@@ -275,6 +281,7 @@ struct CollisionEngine {
         }
     }
 
+    /// The smallest node of the quadtree that holds the whole box.
     const QuadtreeNode* get_virtual_root(Rect b) const {
         const QuadtreeNode* v_root = &quadtree;
 

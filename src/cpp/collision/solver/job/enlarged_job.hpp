@@ -50,6 +50,7 @@ class EnlargedJob {
     WarmSeed warm{};
     MultiSeed multi{};
 
+    /// The values enlarged by the factor of the job.
     std::vector<double> larger(const double* values, long long count) const {
         std::vector<double> out;
 
@@ -78,6 +79,7 @@ class EnlargedJob {
         return larger(xy, 2 * total(sizes, rings));
     }
 
+    /// Enlarges the layout to start from.
     template <class Seed>
     void enlarge_start(
         const Seed* given,

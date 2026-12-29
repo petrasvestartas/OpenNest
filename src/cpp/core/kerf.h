@@ -23,6 +23,7 @@ int kerf_room(
     std::string& text
 );
 
+/// The path of the tool around one ring.
 struct KerfLoop {
     /// Closed implicitly, with the part on its left: outside ones counter-clockwise, in holes
     /// clockwise.
@@ -56,6 +57,7 @@ struct KerfGap {
     } // one of the parts gets damaged
 };
 
+/// Places where parts come closer than the kerf.
 std::vector<KerfGap> kerf_gaps(const std::vector<KerfPart>& parts, double kerf);
 
 /// The piece that falls out of a hole is nowhere as wide as the kerf: the hole is two to three
@@ -74,6 +76,7 @@ struct KerfPolyline {
     CutKind kind;
 };
 
+/// What the kerf does to a layout.
 struct KerfReport {
     double tolerance = 0;      // for cut_lines: small enough for the kerf
     std::vector<KerfGap> gaps; // a, b: outlines, as input polylines
@@ -84,6 +87,7 @@ struct KerfReport {
     std::vector<int> states;
 };
 
+/// The lines the tool follows: outlines half a kerf outside, holes half a kerf inside.
 std::vector<KerfPolyline> kerf_polylines(
     int count,
     const int* sizes,

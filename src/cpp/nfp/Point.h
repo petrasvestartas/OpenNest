@@ -5,6 +5,7 @@
 
 namespace nest {
 
+/// A point of an outline.
 class Point {
 public:
     double x = 0;

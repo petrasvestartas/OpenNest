@@ -54,6 +54,7 @@ public:
         }
     }
 
+    /// Cuts off ears until nothing is left.
     std::vector<Piece> triangles() {
         std::vector<Piece> found;
         found.reserve(poly_.size());
@@ -114,6 +115,7 @@ private:
         return (a.x - b.x) * (c.x - b.x) + (a.y - b.y) * (c.y - b.y) > 0;
     }
 
+    /// True when corner k can be cut off.
     bool isEar(int k) const {
         const Point& a = at(prev_[k]);
         const Point& b = at(k);

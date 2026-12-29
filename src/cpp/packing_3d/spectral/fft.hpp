@@ -76,6 +76,7 @@ inline void rows_to_spectrum(
     );
 }
 
+/// Turns a spectrum back to real numbers.
 inline void spectrum_to_rows(
     const cd* spectrum,
     double* rows,

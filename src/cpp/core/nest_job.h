@@ -27,6 +27,7 @@ struct NcPlacement;
 
 namespace on_core {
 
+/// A point in space.
 struct Point3 {
     double x;
     double y;
@@ -47,6 +48,7 @@ struct SheetEntry : Rings {
     Point3 about{0, 0, 0};
 };
 
+/// A part as the job keeps it, with its number of copies.
 struct GroupEntry : Rings {
     int batch;
     int copies;
@@ -59,12 +61,14 @@ struct GroupEntry : Rings {
     bool no_mirror = false;
 };
 
+/// Where one copy of a group lies.
 struct Instance {
     int group;
     int sheet;
     on_placement at;
 };
 
+/// Settings of the search for fewer sheets.
 struct FewPartsSettings {
     GroupSearchSettings search;     // `other` and `stopped` are set by the job
     int rotations = 0;              // of the groups without their own number, 0 = any angle
@@ -74,12 +78,14 @@ struct FewPartsSettings {
     bool together = false;          // then the step of pack_together.h, when Collision is there
 };
 
+/// In which order the sheets are filled; as_best: as in the best attempt so far.
 enum class SheetOrder {
     given,
     largest_first,
     as_best
-}; // as_best: as in the best attempt so far
+};
 
+/// One try of the solve: seed, order of the sheets and of the parts.
 struct Attempt {
     int seed = 0;
     SheetOrder sheets = SheetOrder::given;
@@ -96,7 +102,8 @@ struct SheetRef {
 
 struct Engines; // engines.h
 
-struct FlatBatch {           // input of the collision engine
+/// One batch as the flat arrays the Collision engine reads.
+struct FlatBatch {
     std::vector<int> groups; // group of every part
     std::vector<int> part_sizes;
     std::vector<int> part_rotations;
@@ -113,6 +120,7 @@ struct FlatBatch {           // input of the collision engine
     std::vector<Instance> before; // and what earlier runs have placed
 };
 
+/// One batch as the flat arrays the Constructive engine reads.
 struct ConstructiveArrays {
     std::vector<double> xy;
     std::vector<double> angles;
@@ -130,6 +138,8 @@ struct ConstructiveArrays {
 
     /// The angles that were added since the last call belong to this part.
     void end_angles();
+
+    /// The arrays as the input struct of the engine; they have to outlive it.
     on_constructive_input input(int sheets, double width, double height) const;
 };
 
@@ -168,6 +178,8 @@ struct SearchInput {
     } engine_own;
 
     std::vector<int> sheets_of_batch(int batch) const;
+
+    /// How far a batch lies from the sheets as drawn.
     Point3 batch_move(int batch) const;
 
     /// The sheets of the parts are numbered as in the batch, the places are those of the result.
@@ -175,12 +187,13 @@ struct SearchInput {
 
     /// nest_grain.cpp.
     static void turn_rings(Rings& shape, double degrees, const Point3& about);
-    on_placement as_drawn(
-        const Instance& i, int number
-    ) const; // the turns put back; number: of the sheet within the batch, or -1
+
+    /// A place for the part as drawn; number: of the sheet within the batch, or -1.
+    on_placement as_drawn(const Instance& i, int number) const;
     std::vector<Point3> outline_as_drawn(int sheet) const; // of sheets[sheet], turned back
 };
 
+/// One nest from the drawn parts to the finished layout, for all three solvers.
 class NestJob : private SearchInput {
 public:
     using SearchInput::rows;
@@ -199,6 +212,8 @@ public:
     } // also beside a solve
 
     void add_sheet(SheetEntry sheet);
+
+    /// Adds a part that is already grown by the spacing.
     void add_group(GroupEntry group);
 
     /// Every step of a nest, with any of the solvers, for all batches (nest_solve.cpp). Can be
@@ -215,11 +230,15 @@ public:
     /// Sheets and parts as drawn; solve() grows and shrinks them for the spacing and the margin.
     /// Return the number of the first sheet, of the part. copies of a sheet: 0 = as many as needed.
     int add_drawn_sheet(SheetEntry sheet, int copies);
+
+    /// Adds a part as drawn and returns its number.
     int add_drawn_part(GroupEntry part);
 
     /// Degrees in the drawing. A part without a grain (NaN, as at the start) turns as it may;
     /// one_way: the grain has a direction.
     void set_part_grain(int part, double degrees, bool one_way);
+
+    /// Sets the direction of the grain of a sheet.
     void set_sheet_grain(int sheet, double degrees);
 
     bool drawn() const {
@@ -231,6 +250,7 @@ public:
         std::vector<SheetEntry> sheets;
     }; // sheet of a part: its place in `sheets`
 
+    /// The layout for the parts and sheets as drawn.
     DrawnResult drawn_result() const;
 
     /// The best layout so far while solve() runs, from another thread: the copies that have a
@@ -238,6 +258,7 @@ public:
     std::vector<Instance> live_drawn();
     std::vector<int> problems; // of the sheets as given, see sheet_problem
 
+    /// A message to the user, with its code for other languages.
     struct Message {
         int code;
         int number;
@@ -273,16 +294,24 @@ public:
     int solve_nfp(
         const on_nfp_settings& settings, bool any_sheet_order = false, double seconds = 0.0
     );
+
+    /// Stops the solve from another thread.
     void stop();
+
+    /// How far the running solve is; false when none runs.
     bool progress(
         int& batch,
         int& attempt,
         long long& generation,
         double& fitness
     );
+
+    /// The layout so far, for the preview.
     int live(int max_out, int* groups, on_placement* at);
 
     void flatten(int batch, on_flat& out);
+
+    /// The output of an engine as instances.
     std::vector<Instance> place(
         int batch,
         const double* tx,
@@ -291,6 +320,8 @@ public:
         const int* sheet,
         const int* mirrored = nullptr
     ) const;
+
+    /// Takes the layout of one batch.
     void set_result(
         int batch,
         const double* tx,
@@ -312,11 +343,15 @@ public:
         double seconds,
         bool typed = false
     );
+
+    /// Joins the batches to one result.
     void assemble();
 
     /// One nest shows the sheets up to the last used one, batches show all of theirs, but only the
     /// copies and the spare sheets in use.
     std::vector<char> shown_sheets(int batch, const std::vector<int>& own, bool copied) const;
+
+    /// Appends a batch; position: place of every sheet in the result.
     void add_result(int batch, const std::vector<int>& position);
 
     /// The finish of tidy_layout.h on the result. rotations: steps of the groups without their own
@@ -335,6 +370,7 @@ public:
     int fewer_sheets(FewPartsSettings settings);
     bool few_parts() const; // whether a batch is of that kind
 
+    /// The first batch as input for the Constructive engine.
     void constructive(
         int angle_count,
         const double* degrees,
@@ -342,6 +378,8 @@ public:
         int max_sheets,
         on_constructive_input& out
     );
+
+    /// The input of one batch for the Constructive engine, all sheets at once.
     void constructive_batch(
         int batch, const on_constructive_settings& settings, on_constructive_batch& out
     );
@@ -354,9 +392,13 @@ public:
         double area,
         int& expected
     ) const;
+
+    /// The next run of a batch, on the sheets and copies that are left.
     int constructive_run(
         int batch, const on_constructive_settings& settings, on_constructive_batch& out
     );
+
+    /// Takes the output of a run; with the strict order it may ask for one more part first.
     int set_run(
         int batch,
         const double* tx,
@@ -365,6 +407,8 @@ public:
         const int* sheet,
         const int* mirrored
     );
+
+    /// The output of the Constructive engine as a place for the drawn part.
     on_placement place_constructive(
         int group,
         int sheet,
@@ -410,6 +454,7 @@ private:
     /// and keep the best.
     void solve_once(const on_nest_options& options);
 
+    /// How the time and the work of a solve are shared out.
     struct SolvePlan {
         on_nest_options options;
         FewPartsSettings few; // of the search for fewer sheets
@@ -420,6 +465,7 @@ private:
     void solve_with_nfp(SolvePlan& plan);
     bool solve_batch(int batch, SolvePlan& plan);
 
+    /// What the solve of one batch needs to know and leaves behind.
     struct BatchRun {
         int batch;
         on_nest_options options; // with the share of the time that the engine has
@@ -447,28 +493,45 @@ private:
         const std::vector<double>& angles,
         bool by_rank
     );
-    void turn_given(
-        int turns
-    ); // the same for sheets and groups that are not as drawn. They stay turned until
+
+    /// Turns sheets and groups that are not as drawn, until the next solve.
+    void turn_given(int turns);
     void restore_given(); // the next solve() or change, for the result
     bool has_grain() const;
     Instance shown(Instance i) const; // an entry of `instances` with its turns put back
-    void check_grain();               // writes a message for parts that do not follow it
-    void tell();                      // writes the messages
-    std::vector<Instance>
-    nfp_layout() const; // the best one of the NFP solve that runs, live_mutex locked
-    std::vector<Instance> layout_now();     // of all batches so far, live_mutex locked
+
+    /// Writes a message for parts that do not follow the grain.
+    void check_grain();
+
+    /// Writes the messages of the solve.
+    void tell();
+
+    /// The best layout of the running NFP solve; live_mutex is locked.
+    std::vector<Instance> nfp_layout() const;
+
+    /// The layout of all batches so far; live_mutex is locked.
+    std::vector<Instance> layout_now();
     void show(std::vector<Instance> parts); // for live_drawn: the layout of this batch now
-    Instance exact(Instance placed) const;  // with the angle that is meant, see exact_result
+
+    /// The place with the angle that is meant, see exact_result.
+    Instance exact(Instance placed) const;
 
     /// The search of fewer_or_same for these options; false when they leave no room for it.
     bool few_parts_settings(const on_nest_options& options, FewPartsSettings& settings) const;
-    void finish(const on_nest_options& options, int rotations); // the tidy finish
-    on_nest_options with_kerf(
-        const on_nest_options& options
-    );                // nest_kerf.cpp: spacing and margin with room for the tool,
-    void make_cuts(); // then the lines to cut. Both write kerf_messages
+
+    /// The tidy finish.
+    void finish(const on_nest_options& options, int rotations);
+
+    /// The options with room for the tool in spacing and margin (nest_kerf.cpp).
+    on_nest_options with_kerf(const on_nest_options& options);
+
+    /// Computes the lines to cut (nest_kerf.cpp).
+    void make_cuts();
+
+    /// Solves one batch with the Collision engine.
     void run_collision(int batch, const on_nest_options& options);
+
+    /// The layout the Collision engine shows while it runs.
     std::vector<Instance> poll_collision(
         const Engines& engine,
         int batch,
@@ -486,11 +549,14 @@ private:
         const NcParams& p,
         std::vector<NcPlacement>& at
     );
+
+    /// Solves one batch with the Constructive engine; go_on: places of an earlier solve.
     void run_constructive(
         int batch, const on_nest_options& options, std::vector<NcPlacement>* go_on = nullptr
     );
 
-    struct NfpRun {                 // one batch as nfp_nest sees it
+    /// One batch as the NFP engine sees it.
+    struct NfpRun {
         std::vector<int> order;     // group of every engine part
         std::vector<int> sheets;    // number of every engine sheet within the batch
         std::vector<Point3> corner; // lowest corner of every engine sheet
@@ -503,10 +569,14 @@ private:
     const char* unequal_sheets(const std::vector<int>& which) const;
     bool same_sheet(int a, int b) const;
     std::vector<TidyGroup> tidy_groups(int rotations) const;
+
+    /// A sheet for the tidy finish, moved to its corner.
     TidySheet tidy_sheet(int sheet, Point3 corner) const;
     TidyCopy tidy_copy(const Instance& i, Point3 corner) const;
     on_placement placement(const TidyCopy& c, Point3 corner) const;
     Point3 sheet_corner(int sheet) const;
+
+    /// True when so few parts share a sheet that the search over groups is worth it.
     bool few_parts(int batch, bool solved_already) const;
 
     /// Equal sheets: by the area of its parts a layout of the batch could have fewer sheets, or a
@@ -517,6 +587,8 @@ private:
     );
     struct BatchLayout;
     class ShownMeanwhile;
+
+    /// The layout of a batch for the comparison of attempts.
     BatchLayout batch_layout(int batch, const std::vector<Instance>& parts) const;
     void one_sheet_less(
         const std::vector<TidyGroup>& shapes,
@@ -530,6 +602,8 @@ private:
     );
     int left_out() const; // copies without a place
     void use_free_sheets();
+
+    /// The placed copies for the tidy finish, relative to the corners of their sheets.
     std::vector<TidyCopy> tidy_copies(const std::vector<Point3>& corner) const;
     void move_to(
         Instance& i,
@@ -539,6 +613,8 @@ private:
     ) const;
     void drop_empty_sheets(const std::vector<TidyCopy>& before, bool free_sheets);
     void add_keep_outs(ConstructiveArrays& a, int sheet) const;
+
+    /// The order in which the parts go to the engine: by size, or by rank.
     std::vector<int> constructive_order(const std::vector<int>& copies, bool by_rank) const;
     std::vector<double> constructive_angles(
         const GroupEntry& group,
@@ -547,6 +623,8 @@ private:
         double width,
         double height
     ) const;
+
+    /// Builds the engine input from some sheets and the copies that are left.
     void build_constructive(
         int batch,
         const std::vector<int>& on,
@@ -574,17 +652,22 @@ private:
     NestJob(const NestJob& of, const Attempt& own) : SearchInput(of), attempt(own), copy(true) {
     }
 
+    /// The present layout of a batch, with its value.
     Kept kept_of(int batch) const;
+
+    /// Solves all batches with the NFP engine, one after another.
     void nfp_all_batches(const on_nfp_settings& settings, double seconds);
+
+    /// Solves one batch with the NFP engine.
     void solve_nfp_batch(
         int batch,
         const on_nfp_settings& settings,
         int sheet_offset,
         double seconds
     );
-    std::vector<int> sheet_order(
-        int batch
-    ) const; // numbers within the batch, in the order of the attempt
+
+    /// The sheets of a batch in the order of the attempt, as numbers within the batch.
+    std::vector<int> sheet_order(int batch) const;
     bool rows_may_help(int batch, const std::vector<Instance>& parts) const;
     void add_nfp_parts(
         int batch,
@@ -598,7 +681,11 @@ private:
         NfpRun& run,
         NfpInput& in
     ) const;
+
+    /// Options of the NFP engine; wide: the wider search.
     NfpOptions nfp_options(const on_nfp_settings& settings, bool wide, int work) const;
+
+    /// Parameters of the NFP engine for this batch.
     NfpParams nfp_params_of(const on_nfp_settings& settings, bool wide, const NfpRun& run) const;
     void show_live(int batch, bool wide, const NfpRun& run);
 
@@ -677,6 +764,7 @@ private:
         NestJob& job;
     };
 
+    /// The layout an engine returned.
     struct EngineResult {
         std::vector<Instance> parts;
         int sheets_used;
@@ -707,7 +795,8 @@ private:
         int at = 0; // the refused copy, and the sheet asked for
         int on = -1;
 
-        bool next_refused(); // false when no copy is left to ask for
+        /// Moves on to the next refused part; false when none is left to ask for.
+        bool next_refused();
     };
 
     /// left: copies per group; next: first sheet of the next run.
@@ -720,6 +809,7 @@ private:
         Question ask;
     };
 
+    /// The output of a run, with the parts it refused still to be asked for.
     static Question question_of(
         const FlatBatch& flat,
         const double* tx,
@@ -731,6 +821,8 @@ private:
 
     /// Whether the engine has to be asked, with a sheet from number `from` on.
     static bool find_question(Question& ask, int from, int sheet_count);
+
+    /// Keeps the output of a run and counts the copies that are left.
     int keep_run(
         int batch,
         const double* tx,

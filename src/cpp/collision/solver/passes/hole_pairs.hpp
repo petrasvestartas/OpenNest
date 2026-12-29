@@ -5,6 +5,7 @@
 
 namespace nest_physics {
 
+/// A small part that travels in the hole of a larger one.
 struct HolePair {
     int small;
     int host;

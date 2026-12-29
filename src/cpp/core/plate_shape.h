@@ -28,6 +28,7 @@ using Rings = std::vector<Ring>;
 
 inline constexpr double BIG = std::numeric_limits<double>::max(), PI = 3.14159265358979323846;
 
+/// Gives a vector the length 1; false when it has none.
 inline bool unitize(Point3a& a) {
     const double l = std::sqrt(dot(a, a));
 
@@ -121,6 +122,7 @@ struct Shape {
     double slant = 0; // largest angle of a slanted edge from upright, in degrees
 };
 
+/// The rings on the grid of Clipper2.
 inline Paths64 scaled(const Rings& rings, double scale) {
     Paths64 out;
 
@@ -191,6 +193,7 @@ struct Grid {
         return scaled(rings, scale);
     }
 
+    /// The paths back from the grid.
     Rings rings(const Paths64& paths) const {
         Rings out;
 
@@ -220,6 +223,7 @@ struct Grid {
         return tidy(Clipper2Lib::Union(paths, Clipper2Lib::FillRule::NonZero));
     }
 
+    /// The paths without spikes and slivers.
     Paths64 tidy(Paths64 paths) const {
         drop_spikes_of(paths);
         paths.erase(
@@ -267,6 +271,7 @@ inline double edge_distance(const Rings& rings, const Pt& p, bool& inside) {
     return std::sqrt(best);
 }
 
+/// Convex hull of the points.
 inline std::vector<Pt> hull(std::vector<Pt> p) {
     std::sort(p.begin(), p.end());
     p.erase(std::unique(p.begin(), p.end()), p.end());
@@ -349,6 +354,7 @@ inline double least_width(const Ring& outline, Pt& along) {
     return width;
 }
 
+/// True when two rings are equal within the tolerance.
 inline bool same_ring(const Ring& a, const Ring& b, double tol) {
     Pt lo[2] = {{BIG, BIG}, {BIG, BIG}};
     Pt hi[2] = {{-BIG, -BIG}, {-BIG, -BIG}};
@@ -368,6 +374,7 @@ inline bool same_ring(const Ring& a, const Ring& b, double tol) {
            0.5 * tol * length(a);
 }
 
+/// Flat faces of a solid that lie in one plane.
 struct Side {
     Point3a origin;
     Point3a normal;
@@ -375,6 +382,7 @@ struct Side {
     std::vector<int> faces;
 };
 
+/// Finds the flat sides of a solid, the area of every face as well.
 inline std::vector<Side> flat_sides(
     const PlateSolid& solid, double tol, std::vector<double>& areas
 ) {

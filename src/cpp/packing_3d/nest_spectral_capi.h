@@ -15,6 +15,7 @@
 extern "C" {
 #endif
 
+/// Parameters of the 3D packer.
 typedef struct NsParams {
     int voxel_resolution; // voxels along the container's LONGEST axis; sets the global voxel pitch
     //   (pitch = max(cx,cy,cz)/voxel_resolution). Higher = finer + slower. 0 -> 64.

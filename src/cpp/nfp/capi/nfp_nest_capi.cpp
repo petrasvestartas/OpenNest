@@ -348,6 +348,7 @@ NFP_API int nfp_nest(
 }
 
 namespace {
+/// Axis-parallel box of a part.
 struct PartExtent {
     double minx = 0;
     double miny = 0;
@@ -355,6 +356,7 @@ struct PartExtent {
     double maxy = 0;
 };
 
+/// The box around an outline.
 PartExtent extentOf(const double* xy, int vertices) {
     PartExtent b;
 

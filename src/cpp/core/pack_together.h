@@ -12,6 +12,7 @@
 // it nearly could.
 namespace on_core {
 
+/// Settings of the step that packs all parts together.
 struct TogetherSettings {
     Engines engine; // Collision; without np_nest_multi nothing happens
     int seed = 1;

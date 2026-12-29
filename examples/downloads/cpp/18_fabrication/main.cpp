@@ -26,7 +26,12 @@ int main() {
     std::vector<tool_path> paths;
 
     for (size_t i = 0; i < below.size(); ++i) {
-        paths.emplace_back(below[i], above[i], thickness, diameter);
+        paths.emplace_back(
+            below[i],
+            above[i],
+            thickness,
+            diameter
+        );
         polygon room = paths[i].room();
         nest.add_part(room.outline, room.holes);
     }
@@ -56,7 +61,12 @@ int main() {
     check_cuts check = result.check();
 
     for (size_t i = 0; i < below.size(); ++i)
-        check.faces((int)i, below[i], above[i], thickness);
+        check.faces(
+            (int)i,
+            below[i],
+            above[i],
+            thickness
+        );
 
     for (finding& fault : check.run())
         std::cout << fault.text << "\n";

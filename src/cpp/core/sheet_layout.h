@@ -78,6 +78,7 @@ struct SheetCopy {
     double dy;
 };
 
+/// How many copies of the open sheets the parts need, and where they lie.
 std::vector<SheetCopy> sheets_as_needed(
     const std::vector<std::vector<std::vector<double>>>& sheets,
     const std::vector<char>& open,
@@ -113,6 +114,8 @@ enum class SlitCut {
     Backward = -1,
     Through = 2
 };
+
+/// Which of two overlapping ranges is cut by a slit, and which way; false when they lie apart.
 bool slit_cuts(
     double p0,
     double p1,

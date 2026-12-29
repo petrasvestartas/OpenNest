@@ -31,7 +31,9 @@ static void make_box_mesh(
         0,
         0,
         b,
-        0, 0, 0,
+        0,
+        0,
+        0,
         c,
         a,
         0,
@@ -42,8 +44,42 @@ static void make_box_mesh(
         0,
         b,
         c};
-    T = {0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1, 3, 2, 6, 3, 6, 7, 0, 3, 7, 0,
-        7, 4, 1, 5, 6, 1, 6, 2};
+    T = {0,
+        1,
+        2,
+        0,
+        2,
+        3,
+        4,
+        6,
+        5,
+        4,
+        7,
+        6,
+        0,
+        4,
+        5,
+        0,
+        5,
+        1,
+        3,
+        2,
+        6,
+        3,
+        6,
+        7,
+        0,
+        3,
+        7,
+        0,
+        7,
+        4,
+        1,
+        5,
+        6,
+        1,
+        6,
+        2};
 }
 
 /// Every grid once.
@@ -54,6 +90,7 @@ static std::vector<int> one_of_each(const std::vector<Grid>& grids) {
     return item_part;
 }
 
+/// Checks the packing of meshes with simple boxes.
 static int mesh_test() {
     std::vector<double> V;
     std::vector<int> T;
@@ -149,6 +186,7 @@ static Grid make_L(int a, int b, int c) {
     return g;
 }
 
+/// Runs the tests or a generated job.
 int main(int argc, char** argv) {
     int tray = 32;
     int orient = 1;

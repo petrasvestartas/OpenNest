@@ -6,6 +6,7 @@
 
 namespace nest_physics {
 
+/// A hole of a placed part, with what lies in it.
 struct Cavity {
     int host;            // its place in the layout
     const Polygon* hole; // as drawn

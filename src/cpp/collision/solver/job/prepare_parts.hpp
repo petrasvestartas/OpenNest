@@ -35,6 +35,7 @@ public:
     explicit PartBuilder(const ShapeModifyConfig& outlines_) : outlines(outlines_) {
     }
 
+    /// Prepares a part, or takes the one with the same outline.
     std::optional<Part> build(
         usize id,
         std::vector<Point> outline,
@@ -85,6 +86,7 @@ inline std::vector<std::vector<Point>> read_part_holes(
     return rings;
 }
 
+/// The holes of a part relative to its centre.
 inline std::vector<Polygon> centred_holes(std::vector<std::vector<Point>> rings, Point centre) {
     std::vector<Polygon> holes;
 

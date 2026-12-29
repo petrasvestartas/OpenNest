@@ -8,6 +8,7 @@ namespace on_core {
 using PartRings =
     std::vector<std::vector<double>>; // outlines and holes, x,y after each other, closed implicitly
 
+/// What lies on one sheet.
 struct SheetReport {
     double width = 0; // bounding box of the sheet
     double height = 0;
@@ -61,10 +62,13 @@ struct ReportText {
     int first_sheet = 0;            // number of the first sheet
 };
 
-SheetReport report_total(const std::vector<SheetReport>& sheets); // of the sheets that hold parts
-std::string report_lines(const ReportText& report, bool parts);   // to read, one fact per line
-std::string report_csv(
-    const ReportText& report
-); // a table of sheets, an empty line, a table of parts
+/// Sums up the sheets that hold parts.
+SheetReport report_total(const std::vector<SheetReport>& sheets);
+
+/// The report to read, one fact per line.
+std::string report_lines(const ReportText& report, bool parts);
+
+/// The report as a table of sheets, an empty line and a table of parts.
+std::string report_csv(const ReportText& report);
 
 } // namespace on_core

@@ -57,7 +57,12 @@ static Ring circle(
 static Problem small_rectangle() {
     Problem p;
     p.width = p.height = 10;
-    p.parts = {Shape{rect(-2, 3, 4, 2),
+    p.parts = {Shape{rect(
+                         -2,
+                         3,
+                         4,
+                         2
+                     ),
         {}}};
 
     return p;
@@ -66,9 +71,24 @@ static Problem small_rectangle() {
 static Problem frame_and_square() {
     Problem h;
     h.width = h.height = 10;
-    h.parts = {Shape{rect(0, 0, 10, 10),
-                   {rect(3, 3, 4, 4)}},
-        Shape{rect(0, 0, 4, 4),
+    h.parts = {Shape{rect(
+                         0,
+                         0,
+                         10,
+                         10
+                     ),
+                   {rect(
+                       3,
+                       3,
+                       4,
+                       4
+                   )}},
+        Shape{rect(
+                  0,
+                  0,
+                  4,
+                  4
+              ),
             {}}};
 
     return h;
@@ -108,7 +128,12 @@ static void contact_is_allowed_overlap_is_not() {
         ),
         "stock excursion accepted"
     );
-    Placement a{0, 0, 0, 0, 2, -3};
+    Placement a{0,
+        0,
+        0,
+        0,
+        2,
+        -3};
     require(
         g.valid(
             0, {6, -3}, {a},
@@ -151,11 +176,26 @@ static void corner_query_equals_the_scan() {
     Problem q;
     q.width = 30;
     q.height = 20;
-    q.parts = {Shape{rect(0, 0, 7, 5),
+    q.parts = {Shape{rect(
+                         0,
+                         0,
+                         7,
+                         5
+                     ),
                    {}},
-        Shape{rect(0, 0, 4, 6),
+        Shape{rect(
+                  0,
+                  0,
+                  4,
+                  6
+              ),
             {}},
-        Shape{rect(0, 0, 9, 3),
+        Shape{rect(
+                  0,
+                  0,
+                  9,
+                  3
+              ),
             {}}};
     Geometry gq(q, c);
     std::vector<Placement> placed;
@@ -223,7 +263,12 @@ static void large_parts_get_more_orientations() {
     q.height = 10;
     const Shape trapezoid{{{0, 0}, {10, 0}, {10, 3}, {0, 4}}, {}};
     q.parts = {trapezoid,
-        Shape{rect(0, 0, 2, 2),
+        Shape{rect(
+                  0,
+                  0,
+                  2,
+                  2
+              ),
             {}},
         trapezoid};
     q.angles = {{}, {}, {0}};
@@ -317,14 +362,24 @@ static void proxies_keep_or_close_a_notch() {
     Problem q;
     q.width = 200;
     q.height = 100;
-    q.parts = {Shape{rounded(40, 20, 4, 24),
+    q.parts = {Shape{rounded(
+                         40,
+                         20,
+                         4,
+                         24
+                     ),
         {}}};
     q.quantities = {2};
     Config loose = c;
     loose.conservative_proxies = true;
     Config tight = c;
     tight.tight_proxies = true;
-    const Placement first{0, 0, 0, 0, 0, 0};
+    const Placement first{0,
+        0,
+        0,
+        0,
+        0,
+        0};
     Geometry inflated(q, loose);
     Geometry outer(q, tight);
     const std::vector<Point> apart = inflated.positions(
@@ -378,7 +433,12 @@ static void proxies_keep_or_close_a_notch() {
                                      {}}};
     Geometry closed(n, loose);
     Geometry open(n, tight);
-    const Placement whole{0, 0, 0, 0, 0, 0};
+    const Placement whole{0,
+        0,
+        0,
+        0,
+        0,
+        0};
     require(
         closed
             .positions(
@@ -415,7 +475,12 @@ static void proxies_keep_or_close_a_notch() {
 
 static void holes_take_parts_in_both_orders() {
     Geometry holes(frame_and_square(), plain_config());
-    Placement frame{0, 0, 0, 0, 0, 0};
+    Placement frame{0,
+        0,
+        0,
+        0,
+        0,
+        0};
     require(
         holes.valid(
             1, {3, 3}, {frame},
@@ -438,7 +503,12 @@ static void holes_take_parts_in_both_orders() {
         never
     );
     require(!inside.empty() && near(inside.front(), 3, 3), "exact-fit hole contact not generated");
-    Placement inner{1, 0, 0, 1, 3, 3};
+    Placement inner{1,
+        0,
+        0,
+        1,
+        3,
+        3};
     require(
         holes.valid(
             0, {0, 0}, {inner},
@@ -460,9 +530,19 @@ static void keep_out_of_the_sheet() {
     const Config c = plain_config();
     Problem d;
     d.width = d.height = 10;
-    d.parts = {Shape{rect(0, 0, 2, 2),
+    d.parts = {Shape{rect(
+                         0,
+                         0,
+                         2,
+                         2
+                     ),
         {}}};
-    d.defects = {Shape{rect(0, 0, 5, 5),
+    d.defects = {Shape{rect(
+                           0,
+                           0,
+                           5,
+                           5
+                       ),
         {}}};
     Geometry defects(d, c);
     require(
@@ -486,10 +566,20 @@ static void notch_is_not_a_hull() {
     const Config c = plain_config();
     Problem n;
     n.width = n.height = 6;
-    n.parts = {Shape{{{0, 0}, {6, 0}, {6, 2}, {2, 2}, {2, 6}, {0, 6}}, {}}, Shape{rect(0, 0, 4, 4),
+    n.parts = {Shape{{{0, 0}, {6, 0}, {6, 2}, {2, 2}, {2, 6}, {0, 6}}, {}}, Shape{rect(
+                                                                                      0,
+                                                                                      0,
+                                                                                      4,
+                                                                                      4
+                                                                                  ),
                                                                                 {}}};
     Geometry concave(n, c);
-    Placement el{0, 0, 0, 0, 0, 0};
+    Placement el{0,
+        0,
+        0,
+        0,
+        0,
+        0};
     std::vector<Point> cp = concave.positions(
         1, {el},
         0,
@@ -503,7 +593,12 @@ static void notch_is_not_a_hull() {
 static Problem turned_and_mirrored() {
     Problem r;
     r.width = r.height = 20;
-    r.parts = {Shape{rect(2, 3, 4, 1),
+    r.parts = {Shape{rect(
+                         2,
+                         3,
+                         4,
+                         1
+                     ),
         {}}};
     r.angles = {{0, 1.57079632679489661923}};
     r.mirror = {true};
@@ -526,8 +621,18 @@ static void turns_and_mirrors_keep_the_origin() {
 
 static void no_fit_polygons_are_shared() {
     Geometry holes(frame_and_square(), plain_config());
-    const Placement frame{0, 0, 0, 0, 0, 0};
-    const Placement inner{1, 0, 0, 1, 3, 3};
+    const Placement frame{0,
+        0,
+        0,
+        0,
+        0,
+        0};
+    const Placement inner{1,
+        0,
+        0,
+        1,
+        3,
+        3};
     holes.positions(
         1, {frame},
         0,
@@ -574,12 +679,37 @@ static void unusable_input_is_refused() {
     require(refused(p), "overflow input not rejected");
     p.parts = {Shape{{{0, 0}, {4, 4}, {0, 5}, {5, 0}}, {}}};
     require(refused(p), "self-crossing ring accepted");
-    p.parts = {Shape{rect(0, 0, 5, 5),
-        {rect(4, 4, 2, 2)}}};
+    p.parts = {Shape{rect(
+                         0,
+                         0,
+                         5,
+                         5
+                     ),
+        {rect(
+            4,
+            4,
+            2,
+            2
+        )}}};
     require(refused(p), "outside hole accepted");
-    p.parts = {Shape{rect(0, 0, 10, 10),
-        {rect(1, 1, 4, 4),
-            rect(2, 2, 4, 4)}}};
+    p.parts = {Shape{rect(
+                         0,
+                         0,
+                         10,
+                         10
+                     ),
+        {rect(
+             1,
+             1,
+             4,
+             4
+         ),
+            rect(
+                2,
+                2,
+                4,
+                4
+            )}}};
     require(refused(p), "overlapping holes accepted");
 }
 
@@ -587,15 +717,35 @@ static void collapsed_hole_is_material() {
     const Config c = plain_config();
     Problem tiny;
     tiny.width = tiny.height = 10;
-    tiny.parts = {Shape{rect(0, 0, 5, 5),
-                      {rect(1, 1, 1, 0.0000001)}},
-        Shape{rect(0, 0, 0.1, 0.1),
+    tiny.parts = {Shape{rect(
+                            0,
+                            0,
+                            5,
+                            5
+                        ),
+                      {rect(
+                          1,
+                          1,
+                          1,
+                          0.0000001
+                      )}},
+        Shape{rect(
+                  0,
+                  0,
+                  0.1,
+                  0.1
+              ),
             {}}};
     Geometry filled(tiny, c);
     require(
         !filled.valid(
             1, {1, 1},
-            {Placement{0, 0, 0, 0, 0, 0}},
+            {Placement{0,
+                0,
+                0,
+                0,
+                0,
+                0}},
             0
         ),
         "collapsed hole did not conservatively fill"
@@ -607,7 +757,12 @@ static void rounding_does_not_shrink_a_part() {
     Problem too_wide;
     too_wide.width = 4;
     too_wide.height = 2;
-    too_wide.parts = {Shape{rect(0, 0, 4.000004, 2),
+    too_wide.parts = {Shape{rect(
+                                0,
+                                0,
+                                4.000004,
+                                2
+                            ),
         {}}};
     Geometry original_bounds(too_wide, c);
     require(
@@ -635,7 +790,12 @@ static void proxy_keeps_holes() {
         !holes
             .positions(
                 1,
-                {Placement{0, 0, 0, 0, 0, 0}},
+                {Placement{0,
+                    0,
+                    0,
+                    0,
+                    0,
+                    0}},
                 0,
                 0,
                 1,
@@ -657,7 +817,12 @@ static void positions_are_spread() {
     const Config c = plain_config();
     Problem diverse;
     diverse.width = diverse.height = 10;
-    diverse.parts = {Shape{rect(0, 0, 2, 2),
+    diverse.parts = {Shape{rect(
+                               0,
+                               0,
+                               2,
+                               2
+                           ),
         {}}};
     Geometry alternatives(diverse, c);
     std::vector<Point> one = alternatives.positions(
@@ -693,7 +858,12 @@ static void positions_in_a_narrow_gap() {
     const Config c = plain_config();
     Problem narrow;
     narrow.width = narrow.height = 102;
-    narrow.parts = {Shape{rect(0, 0, 100, 100),
+    narrow.parts = {Shape{rect(
+                              0,
+                              0,
+                              100,
+                              100
+                          ),
         {}}};
     Geometry close_contacts(narrow, c);
     std::vector<Point> close = close_contacts.positions(
@@ -720,13 +890,38 @@ static void every_hole_is_tried() {
     const Config c = plain_config();
     Problem cavities;
     cavities.width = cavities.height = 100;
-    cavities.parts = {Shape{rect(0, 0, 100, 100),
-                          {circle(20, 20, 10, 1000),
-                              circle(80, 80, 10, 1000)}},
-        Shape{circle(0, 0, 5, 80),
+    cavities.parts = {Shape{rect(
+                                0,
+                                0,
+                                100,
+                                100
+                            ),
+                          {circle(
+                               20,
+                               20,
+                               10,
+                               1000
+                           ),
+                              circle(
+                                  80,
+                                  80,
+                                  10,
+                                  1000
+                              )}},
+        Shape{circle(
+                  0,
+                  0,
+                  5,
+                  80
+              ),
             {}}};
     Geometry fair_cavities(cavities, c);
-    Placement solid_frame{0, 0, 0, 0, 0, 0};
+    Placement solid_frame{0,
+        0,
+        0,
+        0,
+        0,
+        0};
     std::vector<Point> low = fair_cavities.positions(
         1, {solid_frame},
         0,
@@ -782,7 +977,12 @@ static void round_sheet_joins_its_keep_outs() {
         }
 
         q.defects.push_back(
-            {circle(50, 50, 15, 64),
+            {circle(
+                 50,
+                 50,
+                 15,
+                 64
+             ),
                 {}}
         );
         q.parts = {Shape{{{0, 0}, {12, 0}, {12, 5}, {5, 5}, {5, 14}, {0, 14}}, {}}, Shape{circle(

@@ -22,6 +22,7 @@ using Array = std::vector<Value>;
 using Object = std::vector<std::pair<std::string, Value>>; // keeps key order for echoing
 
 struct Value {
+    /// What a JSON value holds.
     enum class Kind {
         Null,
         Bool,
@@ -91,6 +92,7 @@ struct Value {
     }
 };
 
+/// Reads JSON text into values.
 class Parser {
 public:
     explicit Parser(const std::string& text) : s_(text) {
@@ -112,6 +114,7 @@ private:
     size_t i_ = 0;
     static constexpr int kMaxDepth = 64;
 
+    /// Stops with a message that names line and column.
     [[noreturn]] void fail(const std::string& msg) const {
         size_t line = 1;
         size_t col = 1;
@@ -148,6 +151,7 @@ private:
         return false;
     }
 
+    /// Reads any value.
     Value parse_value(int depth) {
         if (depth > kMaxDepth)
             fail("nesting too deep");
@@ -198,6 +202,7 @@ private:
         fail(std::string("unexpected character '") + c + "'");
     }
 
+    /// Reads an object after its opening brace.
     Value parse_object(int depth) {
         Value v;
         v.kind = Value::Kind::Object;
@@ -241,6 +246,7 @@ private:
         }
     }
 
+    /// Reads a list after its opening bracket.
     Value parse_array(int depth) {
         Value v;
         v.kind = Value::Kind::Array;
@@ -272,6 +278,7 @@ private:
         }
     }
 
+    /// Reads a number and checks how it is written.
     double parse_number() {
         size_t start = i_;
 
@@ -317,6 +324,7 @@ private:
         return d;
     }
 
+    /// Appends a character as UTF-8.
     static void append_utf8(std::string& out, uint32_t cp) {
         if (cp < 0x80)
             out += char(cp);
@@ -335,6 +343,7 @@ private:
         }
     }
 
+    /// Reads the four digits of a \u sign.
     uint32_t parse_hex4() {
         if (i_ + 4 > s_.size())
             fail("truncated \\u escape");
@@ -358,6 +367,7 @@ private:
         return v;
     }
 
+    /// Reads a text with its escape signs.
     std::string parse_string() {
         ++i_; // opening quote
         std::string out;
@@ -497,6 +507,7 @@ inline std::string number(double d) {
     return buf;
 }
 
+/// Writes a value as JSON text.
 inline std::string dump(const Value& v) {
     switch (v.kind) {
         case Value::Kind::Null:

@@ -120,6 +120,7 @@ public:
         }
     }
 
+    /// Removes points until none can go within the allowed excess.
     std::vector<Vec> run() {
         for (double limit = excess_ / 256.0;; limit = std::min(excess_, 4.0 * limit)) {
             int at = first_;
@@ -155,6 +156,7 @@ private:
         return std::max(0.0, part_.distance(q.x, q.y, edge) - distance_);
     }
 
+    /// Fills a shallow inward corner by dropping its point.
     bool fill(int i, double limit) {
         const int a = prev_[i];
         const int c = next_[i];
@@ -183,6 +185,7 @@ private:
         return true;
     }
 
+    /// Replaces the edge b-c by the point where its neighbours meet.
     bool collapse(int b, double limit) {
         const int a = prev_[b];
         const int c = next_[b];

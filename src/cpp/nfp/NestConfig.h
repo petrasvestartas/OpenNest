@@ -4,6 +4,7 @@
 
 namespace nest {
 
+/// What makes a place a good one.
 enum class PlacementTypeEnum {
     box = 0,
     gravity = 1,

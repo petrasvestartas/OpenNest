@@ -364,6 +364,7 @@ struct CandidateList {
             part->rotationCount > 8 && count == 8};
     }
 
+    /// Adds the part at every angle of the grid.
     void addGridAngles(const GridSweep& grid) {
         const NestConfig& config = all.config;
         auto trialPart = part;
@@ -774,6 +775,7 @@ bool freeRegion(
     return true;
 }
 
+/// A place with its value.
 struct CandPos {
     double sx;
     double sy;
@@ -1035,6 +1037,7 @@ void bestPosition(
         );
 }
 
+/// Finds the best place for one angle of a part.
 void evalCandidate(const Step& step, const RotationCandidate& cand, CandResult& result) {
     const auto& candPart = cand.rotatedPart;
     Clipper2Lib::Paths64 unionResult;
@@ -1285,6 +1288,7 @@ struct SheetMeasure {
     double score;
 };
 
+/// The numbers of a filled sheet that go into the fitness.
 SheetMeasure measureSheet(const OpenSheet& on, const NestConfig& config, bool ownFitnessWeight) {
     NFP allPtsFinal;
 

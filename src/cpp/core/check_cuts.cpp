@@ -25,7 +25,10 @@ constexpr double PI = 3.14159265358979323846;
 constexpr double CORNER = 0.25;
 constexpr double SLOT =
     1; // more than a whole kerf: the tool does not get into the slot or notch at all, or not far
-constexpr double HEIGHTS[] = {0, 0.25, 0.5, 0.75,
+constexpr double HEIGHTS[] = {0,
+    0.25,
+    0.5,
+    0.75,
     1}; // walls and tool are straight between the faces: the ends are what counts
 constexpr double GRAIN =
     0.1; // degrees: 1.7 on a length of 1000. The solvers keep the grain to rounding
@@ -80,11 +83,13 @@ constexpr Kind KINDS[] = {{ON_CHECK_NEAR, "parts that overlap or are too near to
     {ON_CHECK_TWICE, "a kerf set twice or not at all"}, {ON_CHECK_LEFT_OUT, "parts on no sheet"},
     {ON_CHECK_CORNER, "material that stays in sharp inside corners"}};
 
+/// Runs all checks of a cut plan and collects their findings.
 class Checker {
 public:
     explicit Checker(const CheckInput& in) : in_(in), kerf_(in.kerf) {
     }
 
+    /// All checks, one after another.
     CheckResult run() {
         read_parts();
         set_scale();
@@ -109,6 +114,7 @@ public:
     }
 
 private:
+    /// A part as the checks see it.
     struct Part {
         /// From above, filled where there is material on any height; outlines and holes.
         Paths64 seen;
@@ -118,6 +124,7 @@ private:
         ToolPath path;
     };
 
+    /// A placed copy, moved to its place on the sheet.
     struct Copy {
         int number = 0;
         int sheet = -1;
@@ -224,6 +231,7 @@ private:
         return paths;
     }
 
+    /// Distance from a point to the outline of a ring.
     static double to_ring(const std::vector<double>& ring, double x, double y) {
         double best = std::numeric_limits<double>::max();
         const size_t n = ring.size() / 2;
@@ -250,6 +258,7 @@ private:
         Point2a at{};
     };
 
+    /// How far the outline can shrink before nothing is left, found by halving.
     template <class F>
     Deep deepest(double least, double most, F&& rest) const {
         Paths64 left = rest(least);
@@ -301,6 +310,7 @@ private:
         return std::hypot(static_cast<double>(b.Width()), static_cast<double>(b.Height())) / scale_;
     }
 
+    /// Reads the parts and refuses unusable numbers.
     void read_parts() {
         if (!(kerf_ >= 0) || std::isinf(kerf_) || !(in_.tolerance >= 0) ||
             std::isinf(in_.tolerance))
@@ -334,6 +344,7 @@ private:
                 throw std::invalid_argument("A copy has a part or a sheet that is not there.");
     }
 
+    /// True when the two faces of the part are not the same outline.
     bool is_slanted(int p) const {
         const CheckPart& part = in_.parts[p];
 
@@ -423,6 +434,7 @@ private:
         scale_ = 1e10 / std::max({all.x1 - all.x0, all.y1 - all.y0, 1e-300});
     }
 
+    /// Moves every copy to its place and joins the slanted parts to what is seen from above.
     void place_copies() {
         for (size_t p = 0; p < parts_.size(); p++) {
             if (parts_[p].slanted)
@@ -529,6 +541,7 @@ private:
         return "Part " + (in_.parts[part].name.empty() ? counted(part) : in_.parts[part].name);
     }
 
+    /// Name of a copy in a sentence, with its number when the part has several.
     std::string called(int copy, bool first = true) const {
         const int part = in_.placed[copy].part;
         std::string text = name(part);
@@ -547,6 +560,7 @@ private:
         return text;
     }
 
+    /// Adds a finding; the caller fills in what else is known.
     Finding& add(
         int kind,
         int level,
@@ -610,6 +624,7 @@ private:
         f.other_copy = copies_[copy].number;
     }
 
+    /// Calls each(a, b) for all copies on one sheet whose boxes come closer than reach.
     template <class F>
     void neighbours(double reach, F&& each) const {
         const int64_t by = static_cast<int64_t>(reach * scale_) + 1;
@@ -637,6 +652,7 @@ private:
             }
     }
 
+    /// Reports copies that are closer to each other than the kerf.
     void near() {
         std::vector<std::pair<int, int>> pairs;
         neighbours(2 * kerf_, [&](int a, int b) {
@@ -679,6 +695,7 @@ private:
         return true;
     }
 
+    /// Reports the narrowest place between two copies; false when there is none.
     bool too_near(int a, int b) {
         const std::vector<KerfGap> gaps =
             kerf_gaps({{copies_[a].rings, 0}, {copies_[b].rings, 0}}, kerf_);
@@ -716,6 +733,7 @@ private:
         return true;
     }
 
+    /// Reports places where a leaning tool would cut into a neighbour.
     void slants() {
         const bool any = std::any_of(parts_.begin(), parts_.end(), [](const Part& p) {
             return p.slanted;
@@ -918,6 +936,7 @@ private:
         return out;
     }
 
+    /// Computes the tool path of a part once.
     void make_path(size_t p) {
         Part& to = parts_[p];
 
@@ -1006,6 +1025,7 @@ private:
         }
     }
 
+    /// Sentence about an opening the tool cannot cut to size.
     std::string opening_text(int p, int ring) const {
         double fits = kerf_;
         bool smaller = true; // helps at every edge of it
@@ -1024,6 +1044,7 @@ private:
                                         : " It needs another cut.");
     }
 
+    /// Sentence about a stretch of an edge the tool cannot cut.
     std::string hold_text(int p, const ToolHold& h) const {
         const std::string edge = edge_of(h.ring, h.edge);
         const std::string start = name(p) + ": " + number(h.size) + " of " + edge;
@@ -1131,6 +1152,7 @@ private:
         f.count = static_cast<int>(all.size());
     }
 
+    /// Reports copies that reach over their sheet or its margin.
     void sheets() {
         if (in_.sheets.empty())
             return skipped(ON_CHECK_SHEET, "no sheet was given");
@@ -1174,6 +1196,7 @@ private:
         }
     }
 
+    /// Reports copies turned away from the grain of their sheet.
     void grain() {
         if (std::all_of(in_.parts.begin(), in_.parts.end(), [](const CheckPart& p) {
                 return std::isnan(p.grain);
@@ -1216,6 +1239,7 @@ private:
         }
     }
 
+    /// Reports marks that lie outside their part or on its edge.
     void marks() {
         if (std::all_of(in_.parts.begin(), in_.parts.end(), [](const CheckPart& p) {
                 return p.marks.empty();
@@ -1253,6 +1277,7 @@ private:
         }
     }
 
+    /// The pieces of a line that lie outside a region.
     static Paths64 outside(const Path64& line, const Paths64& region) {
         Clipper64 clipper;
         clipper.AddOpenSubject({line});
@@ -1329,6 +1354,7 @@ private:
         Point2a at{};
     };
 
+    /// How far a line runs beside the outlines of the parts, and which copy is nearest.
     Beside beside_parts(const std::vector<double>& line) const {
         Beside to;
 
@@ -1370,6 +1396,7 @@ private:
         return d;
     }
 
+    /// Reports parts of which not every copy is on a sheet.
     void left_out() {
         for (size_t p = 0; p < parts_.size(); p++) {
             int given = 0;
@@ -1403,6 +1430,7 @@ private:
         }
     }
 
+    /// Writes which checks found nothing and which were left out.
     void summary() {
         std::set<int> found;
 

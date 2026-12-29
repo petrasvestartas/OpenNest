@@ -124,6 +124,7 @@ static std::vector<std::vector<Point>> parse_json_parts(const std::string& path,
     return out;
 }
 
+/// Writes a layout as an SVG picture.
 static void export_svg(
     const std::string& out_path,
     const std::vector<SheetPlacement>& placements,
@@ -181,6 +182,7 @@ static void export_svg(
     svg.close();
 }
 
+/// Nests the shapes of an SVG file, for tries from the command line.
 int main(int argc, char** argv) {
     if (argc < 3) {
         std::cerr

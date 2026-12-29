@@ -56,6 +56,7 @@ enum class CollisionHalf {
     SecondHalf
 };
 
+/// In which half of the first edge two edges cross, none when they do not.
 inline std::optional<CollisionHalf> edge_intersection_half(const Edge& e1, const Edge& e2) {
     f32 x1 = e1.start.x;
     f32 y1 = e1.start.y;
@@ -88,10 +89,12 @@ inline std::optional<CollisionHalf> edge_intersection_half(const Edge& e1, const
     return std::nullopt;
 }
 
+/// Which quadrants an edge touches, tested one by one.
 inline std::array<bool, 4> collides_with_quadrants_general(
     const Edge& e, const Rect& r, const std::array<Rect, 4>& qs
 );
 
+/// Which quadrants an edge touches, with short edges decided by their box.
 inline std::array<bool, 4> collides_with_quadrants(
     const Edge& e, const Rect& r, const std::array<Rect, 4>& qs
 ) {
@@ -249,6 +252,7 @@ struct QuadtreePartial {
     std::vector<Edge> edges;
     Rect ff_bbox;
 
+    /// All edges of a shape, for the root of the quadtree.
     static QuadtreePartial from_entire_shape(const Polygon& shape) {
         QuadtreePartial p;
         p.edges.reserve(shape.n_vertices());
@@ -261,6 +265,7 @@ struct QuadtreePartial {
         return p;
     }
 
+    /// The edges that are left in a quadrant, with the part of the box they need.
     static QuadtreePartial from_parent(
         const QuadtreePartial& parent, std::vector<Edge> restricted_edges
     ) {
@@ -303,6 +308,7 @@ struct QuadtreePartial {
         return edges.size();
     }
 
+    /// True when the thing touches one of the edges.
     template <class T>
     bool collides_with(const T& entity) const {
         NP_COUNT(leaf_tests);
@@ -321,12 +327,14 @@ struct QuadtreePartial {
     }
 };
 
+/// How much of a quadtree node an obstacle fills.
 enum class QuadtreePresence {
     None,
     Partial,
     Entire
 };
 
+/// An obstacle as one node of the quadtree sees it.
 struct QuadtreeObstacle {
     Rect qt_bbox;
     ObstacleKey okey = NULL_KEY;
@@ -352,6 +360,7 @@ struct QuadtreeObstacle {
         return h;
     }
 
+    /// The obstacle as each of the four quadrants sees it.
     std::array<QuadtreeObstacle, 4> constrict(
         const std::array<Rect, 4>& quadrants, const SlotMap<Obstacle>& haz_map
     ) const {
@@ -472,10 +481,12 @@ inline int presence_sortkey(const QuadtreeObstacle& h) {
     return 0;
 }
 
+/// The obstacles of a node, those that fill it first.
 struct QuadtreeObstacleVec {
     std::vector<QuadtreeObstacle> obstacles;
     usize n_active_edges_ = 0;
 
+    /// Adds an obstacle at its place in the order.
     void add(QuadtreeObstacle obs) {
         auto pos = std::lower_bound(
             obstacles.begin(),
@@ -581,6 +592,7 @@ struct QuadtreeNode {
     QuadtreeNode(QuadtreeNode&&) = default;
     QuadtreeNode& operator=(QuadtreeNode&&) = default;
 
+    /// Adds an obstacle to this node and those below it.
     void register_obstacle(QuadtreeObstacle new_qt_haz, const SlotMap<Obstacle>& haz_map) {
         auto constrict_and_register = [&](const QuadtreeObstacle& qt_hazard,
                                           std::array<QuadtreeNode, 4>& kids) {
@@ -613,6 +625,7 @@ struct QuadtreeNode {
         obstacles.add(std::move(new_qt_haz));
     }
 
+    /// Removes an obstacle from this node and those below it.
     void deregister_obstacle(ObstacleKey okey) {
         bool modified = obstacles.remove(okey);
 
@@ -634,6 +647,7 @@ struct QuadtreeNode {
         NP_COUNT(qt_nodes_pole);
     }
 
+    /// The first obstacle found that the thing touches, null when there is none.
     template <class T, class Filter>
     const ObstacleRef* detect_collision(const T& entity, const Filter& filter) const {
         const QuadtreeObstacle* strongest = obstacles.strongest(filter);
@@ -677,6 +691,7 @@ struct QuadtreeNode {
         return nullptr;
     }
 
+    /// Collects every obstacle that the thing touches.
     template <class T, class Collector>
     void collect_collisions(const T& entity, Collector& collector) const {
         count_node_visit(entity);

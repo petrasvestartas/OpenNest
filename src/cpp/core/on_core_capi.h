@@ -126,6 +126,7 @@ typedef struct on_sampling {
     int escape_seed_intervals;
 } on_sampling;
 
+/// Default settings for sampling curves; coarse: about half as many points.
 ON_API void on_sampling_settings(int coarse, on_sampling* out);
 
 /// Chord deviation budget for a segment of size seg_diag on a ring of size ring_diag, never below
@@ -419,7 +420,10 @@ typedef struct on_placement {
     double m00, m01, m10, m11, tx, ty, tz;
 } on_placement;
 
+/// Creates an empty nest; end it with on_nest_destroy.
 ON_API on_nest* on_nest_create(void);
+
+/// Frees a nest.
 ON_API void on_nest_destroy(on_nest* job);
 
 /// Text of the last ON_ERR_* a call on this job returned. Valid until the next call.
@@ -556,6 +560,8 @@ ON_API int on_nest_batch_rows(on_nest* job, int rows);
 
 /// on_nest_batch_shift in x and y.
 ON_API int on_nest_batch_move(on_nest* job, int batch, double* out_xy);
+
+/// Fitness of the last NFP solve, smaller is better.
 ON_API double on_nest_fitness(on_nest* job);
 
 /// Input arrays of np_nest for one batch. They belong to the job and stay valid while it exists.
@@ -574,6 +580,7 @@ typedef struct on_flat {
     const double* part_hole_xy;
 } on_flat;
 
+/// One batch as flat arrays; they stay valid until the next call.
 ON_API int on_nest_flatten(on_nest* job, int batch, on_flat* out);
 
 /// Placed parts among np_nest's (or np_poll_layout's) output for that batch. Same return value as
@@ -589,6 +596,8 @@ ON_API int on_nest_place(
     int* out_group,
     on_placement* out_at
 );
+
+/// Takes a layout made elsewhere for one batch.
 ON_API int on_nest_set_result(
     on_nest* job,
     int batch,
@@ -656,6 +665,8 @@ ON_API int on_nest_constructive(
     int max_sheets,
     on_constructive_input* out
 );
+
+/// The output of nc_solve for one copy as a place for the drawn part.
 ON_API int on_nest_place_constructive(
     on_nest* job,
     int group,
@@ -683,6 +694,7 @@ typedef struct on_constructive_settings {
     int input_order;
 } on_constructive_settings;
 
+/// One run of the Constructive engine.
 typedef struct on_constructive_batch {
     /// Group numbers count within the batch; sheet_limit = sheets of the batch.
     on_constructive_input input;
@@ -746,6 +758,8 @@ ON_API int on_nest_place_mirrored(
     int* out_group,
     on_placement* out_at
 );
+
+/// As on_nest_set_result, with parts that are turned over.
 ON_API int on_nest_set_mirrored(
     on_nest* job,
     int batch,
@@ -797,7 +811,7 @@ typedef struct on_nest_options {
     int rounds;               // 4000. Collision; below 500 = a quick look
     int starts;               // 1. Collision: runs with other seeds
     int poles;                // 0. Collision: inscribed circles per part, 0 = 48
-    int compact; // 1. Collision: 0 off, 1 down and left, 2 in several directions
+    int compact;              // 1. Collision: 0 off, 1 down and left, 2 in several directions
     int fit;     // 0. Collision: 0 fewest sheets, 1 one sheet, 2 all at once, 3 group and fill
     int threads; // 2. Constructive
     int mirror;  // 0, bool. Constructive: parts may be turned over
@@ -875,6 +889,8 @@ ON_API int on_nest_solve(on_nest* job, const on_nest_options* options);
 #define ON_STAGE_EXACT_FIT 2
 #define ON_STAGE_TIDY 3
 #define ON_STAGE_FEWER_SHEETS 4
+
+/// The running step, one of ON_STAGE_..., or 0.
 ON_API int on_nest_stage(on_nest* job, int* tidied);
 
 /// After on_nest_solve with Collision, which alone can leave some. overlaps: pairs of parts that
@@ -925,6 +941,8 @@ ON_API int on_nest_part_grain(
     double degrees,
     int one_way
 );
+
+/// Direction of the grain of a sheet, in degrees.
 ON_API int on_nest_sheet_grain(on_nest* job, int sheet, double degrees);
 
 /// Result, one entry per copy, part after part. out_copy: number within the part. out_sheet: as in
@@ -973,6 +991,7 @@ ON_API int on_nest_sheets_grain(on_nest* job, int max_out, double* out_degrees);
 #define ON_MESSAGE_GRAIN \
     9 // number: part; count: copies that do not follow the grain of their sheet. Should never come
 
+/// A message after a solve.
 typedef struct on_message {
     int struct_size;         // sizeof(on_message), required
     int code, number, count; // ON_MESSAGE_...
@@ -1002,6 +1021,7 @@ typedef struct on_engines {
     void* np_nest_multi;
 } on_engines;
 
+/// Uses the given engine functions in place of the libraries.
 ON_API int on_set_engines(const on_engines* engines);
 
 // ---- rules of a solve ---------------------------------------------------------------------------
@@ -1035,6 +1055,8 @@ ON_API double on_exact_fit_seconds(double solver_seconds);
 // seconds: for all of them, at least 1. restarts above 0: so many constructions per worker and no
 // time limit; 0: the time is the only budget.
 typedef struct NcParams NcParams;
+
+/// Fills in the parameters of nc_solve from the settings.
 ON_API int on_constructive_params(
     const on_constructive_settings* settings,
     double seconds,
@@ -1308,6 +1330,8 @@ ON_API on_plates* on_plates_create(
     double y,
     double gap
 );
+
+/// Frees the result of on_plates_find.
 ON_API void on_plates_destroy(on_plates* plates);
 
 /// Counts: parts, thickness groups, rings of all parts, points of all rings.
@@ -1353,6 +1377,8 @@ typedef struct on_bodies on_bodies;
 /// States besides those of on_plates_solids: 7 = read from above, 8 = a curved face reaches beyond
 /// its edges, add the body again with this face as facets.
 ON_API on_bodies* on_bodies_new(void);
+
+/// Frees the result of on_bodies_read.
 ON_API void on_bodies_destroy(on_bodies* bodies);
 
 /// Adds a body and returns its number. Faces as for on_plates_create; face_kinds: 1 = flat, 0 =
@@ -1466,6 +1492,8 @@ ON_API on_drawing* on_drawing_create(
     double gap,
     int keep_notes
 );
+
+/// Frees a repaired drawing.
 ON_API void on_drawing_destroy(on_drawing* drawing);
 
 /// Counts: chains, pieces of all chains, marks.
@@ -1521,6 +1549,7 @@ typedef struct on_tidy_settings {
     double work;
 } on_tidy_settings;
 
+/// What the tidy finish changed.
 typedef struct on_tidy_report {
     double contact_before,
         contact_after; // length the parts share with each other and with the sheet edge
@@ -1644,6 +1673,7 @@ ON_API int on_pair_block(
 
 typedef struct on_unroll on_unroll;
 
+/// Settings of on_unroll_create.
 typedef struct on_unroll_settings {
     int struct_size; // sizeof(on_unroll_settings), required
     int separate;    // bool: every face alone, joints are not used
@@ -1663,6 +1693,7 @@ typedef struct on_unroll_settings {
     double gap;
 } on_unroll_settings;
 
+/// What became of one face.
 typedef struct on_unroll_face {
     /// 0 unrolled, 4 unrolled but up to 1 % off (the numbers below say how far). Not unrolled:
     /// 1 bends in two directions, 2 kink inside the face or a parametrisation that breaks down,
@@ -1720,6 +1751,8 @@ ON_API on_unroll* on_unroll_create(
     const double* carried_xyz,
     const on_unroll_settings* settings
 );
+
+/// Frees an unrolled model.
 ON_API void on_unroll_destroy(on_unroll* unrolled);
 
 /// Counts: parts, lines of all parts, points of all lines, faces, points of all carried items.
@@ -1794,6 +1827,7 @@ ON_API int on_kerf_room(
     char* out
 );
 
+/// What the kerf does to a layout.
 typedef struct on_kerf_report {
     int struct_size; // sizeof(on_kerf_report), required
     int reserved;    // 0
@@ -1870,6 +1904,7 @@ typedef struct on_check on_check;
 #define ON_CHECK_NO_SHEET (-1) // for on_check_place: left out
 #define ON_CHECK_FIND (-2)     // the sheet around the middle of the copy, none = left out
 
+/// One finding of a check.
 typedef struct on_finding {
     int struct_size;            // sizeof(on_finding), required
     int kind, level;            // ON_CHECK_...; 1 = has to be changed, 2 = to be looked at
@@ -1879,7 +1914,7 @@ typedef struct on_finding {
     int ring,
         // of the part, 0 = the outline; an edge runs from its point to the next one. -1 = none
         edge;
-    int count;  // ON_CHECK_CORNER: number of places, the largest one is given. Otherwise 1
+    int count; // ON_CHECK_CORNER: number of places, the largest one is given. Otherwise 1
 
     /// 1 = x, y lie on the sheet, for every copy on that of the first one. 0 = in the drawing of
     /// the part.
@@ -1895,8 +1930,12 @@ typedef struct on_finding {
 /// faults are not told. 0 = automatic, for exact points. first_number: of parts, copies, sheets and
 /// edges in the sentences, 0 or 1. All numbers in the functions count from 0.
 ON_API on_check* on_check_create(double kerf, double tolerance, int first_number);
+
+/// Frees a check.
 ON_API void on_check_destroy(on_check* check);
-ON_API const char* on_check_error(on_check* check); // why the last call returned ON_ERR_...
+
+/// Why the last call returned ON_ERR_...
+ON_API const char* on_check_error(on_check* check);
 
 /// Rings are x, y, the outline first, then the holes. Both return the number of the sheet or part,
 /// from 0.
@@ -1916,15 +1955,19 @@ ON_API int on_check_add_part(
     const double* xy,
     int copies
 );
-ON_API int on_check_part_name(
-    on_check* check, int part, const char* name
-); // for the sentences, UTF-8; without it the number
+
+/// Name of a part for the sentences, UTF-8; without it the number is used.
+ON_API int on_check_part_name(on_check* check, int part, const char* name);
+
+/// Direction of the grain in a part; one_way: half a turn is not the same.
 ON_API int on_check_part_grain(
     on_check* check,
     int part,
     double degrees,
     int one_way
 );
+
+/// Lines drawn on a part, which have to lie inside it.
 ON_API int on_check_part_marks(
     on_check* check,
     int part,
@@ -1972,13 +2015,14 @@ ON_API int on_check_lines(
     const double* xy
 );
 
-ON_API int on_check_run(on_check* check); // number of findings
-ON_API int on_check_finding(
-    on_check* check, int i, on_finding* out
-); // number of findings; out receives finding i, may be null
-ON_API const char* on_check_summary(
-    on_check* check
-); // where nothing was found, and what was not looked at and why. UTF-8
+/// Runs the checks; returns the number of findings.
+ON_API int on_check_run(on_check* check);
+
+/// Returns the number of findings; out receives finding i and may be null.
+ON_API int on_check_finding(on_check* check, int i, on_finding* out);
+
+/// Where nothing was found, and what was not looked at and why. UTF-8.
+ON_API const char* on_check_summary(on_check* check);
 
 // ---- the path of a leaning tool -----------------------------------------------------------------
 // The way of a round tool around a flat plate with slanted edges, for a machine with five axes
@@ -1988,6 +2032,8 @@ ON_API const char* on_check_summary(
 // Never null; look at on_tool_path_error first. Geometry only: no feeds, entries, tabs or limits of
 // a machine. Not in Grasshopper, the Rhino command and MCP: they have no input for both faces.
 typedef struct on_tool_path on_tool_path;
+
+/// Computes the path of a tool that may lean; end it with on_tool_path_destroy.
 ON_API on_tool_path* on_tool_path_create(
     int ring_count,
     const int* ring_sizes,
@@ -1998,8 +2044,12 @@ ON_API on_tool_path* on_tool_path_create(
     double through,
     double tolerance
 );
+
+/// Frees a tool path.
 ON_API void on_tool_path_destroy(on_tool_path* path);
-ON_API const char* on_tool_path_error(const on_tool_path* path); // UTF-8, empty = fine
+
+/// UTF-8, empty = fine.
+ON_API const char* on_tool_path_error(const on_tool_path* path);
 
 /// Counts: moves, poses of all moves, rings of the room, points of these rings.
 ON_API int on_tool_path_counts(const on_tool_path* path, int* out4);
@@ -2033,11 +2083,15 @@ ON_API int on_tool_path_room(const on_tool_path* path, int* out_ring_sizes, doub
 // tolerance: a length, 0 = 1/100000 of the size of the file. Never null; look at on_polygons_error
 // first.
 typedef struct on_polygons on_polygons;
+
+/// Reads outlines with holes from an OBJ, PLY or JSON file.
 ON_API on_polygons* on_polygons_read(const char* path, double tolerance);
+
+/// Frees the outlines of a file.
 ON_API void on_polygons_destroy(on_polygons* polygons);
-ON_API const char* on_polygons_error(
-    const on_polygons* polygons
-); // UTF-8, empty = the file was read
+
+/// UTF-8, empty = the file was read.
+ON_API const char* on_polygons_error(const on_polygons* polygons);
 
 /// Counts: polygons, rings of all polygons, points of all rings.
 ON_API int on_polygons_counts(const on_polygons* polygons, int* out3);
@@ -2050,6 +2104,6 @@ ON_API int on_polygons_get(
     int* out_ring_sizes,
     double* out_xy
 );
-ON_API const char* on_polygons_name(
-    const on_polygons* polygons, int i
-); // UTF-8, empty = without a name
+
+/// UTF-8, empty = without a name.
+ON_API const char* on_polygons_name(const on_polygons* polygons, int i);

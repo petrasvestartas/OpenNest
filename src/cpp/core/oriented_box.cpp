@@ -17,6 +17,7 @@ struct Vec2 {
     double y;
 };
 
+/// A rectangle by its centre, direction and half sizes.
 struct Rect {
     double cx = 0;
     double cy = 0;
@@ -46,6 +47,7 @@ Vec3 cross(const Vec3& a, const Vec3& b) {
     return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
 }
 
+/// Gives a vector the length 1; false when it has none.
 bool unitize(Vec3& a) {
     const double l = std::sqrt(dot(a, a));
 
@@ -101,6 +103,7 @@ std::vector<Vec2> hull2(std::vector<Vec2> p) {
     return h;
 }
 
+/// The rectangle without width around a segment.
 Rect rectangle_of_line(const Vec2& p, const Vec2& q) {
     Rect r;
     const double dx = q.x - p.x;
@@ -187,6 +190,7 @@ Rect min_area_rectangle(const std::vector<Vec2>& points) {
     return r;
 }
 
+/// A box by its centre, directions and half sizes.
 struct Box {
     Vec3 center;
     Vec3 u;
@@ -207,6 +211,7 @@ std::array<Vec3, 8> corners(const Box& b) {
     return out;
 }
 
+/// The box of least volume that has a side on a face of the hull.
 bool least_volume_box(int n, const double* xyz, Box& best) {
     Hull3 hull;
 
@@ -288,7 +293,9 @@ std::array<Vec3, 8> oriented_box(
     if (n == 1)
         return corners(
             {at(0), {1, 0, 0}, {0, 1, 0}, {0, 0, 1},
-                0, 0, 0}
+                0,
+                0,
+                0}
         );
 
     Vec3 lo = at(0);

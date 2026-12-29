@@ -27,6 +27,7 @@ public:
         known.clear();
     }
 
+    /// The prepared shape of a hole, kept for equal ones.
     std::shared_ptr<Polygon> get(const SourceShape& s, const SurrogateConfig& circles) {
         auto prepare = [&] {
             std::shared_ptr<Polygon> shape = std::make_shared<Polygon>(s.convert_to_internal());
@@ -77,6 +78,7 @@ public:
 
 inline PreparedKeepouts g_keepouts;
 
+/// A sheet of fixed height and changing width.
 struct Strip {
     f32 fixed_height = 0.0f;
     CollisionConfig collision_config;
@@ -112,6 +114,7 @@ struct Strip {
         holes_qz.reset();
     }
 
+    /// The strip as a sheet at its present width.
     Container to_container() const {
         usize id;
         uint32_t bits;
@@ -193,6 +196,7 @@ struct Strip {
     }
 };
 
+/// The parts and the strip of one problem.
 struct StripInstance : Instance {
     std::vector<std::pair<Part, usize>> parts; // (part, demand)
     Strip base_strip;
@@ -230,6 +234,7 @@ struct Placement {
     RigidTransform d_transf;
 };
 
+/// A layout on a strip.
 struct StripSolution {
     Strip strip;
     LayoutSnapshot layout_snapshot;
@@ -244,6 +249,7 @@ struct StripSolution {
     }
 };
 
+/// A strip with a layout that is being changed.
 struct StripProblem {
     StripInstance instance;
     Strip strip;
@@ -296,6 +302,7 @@ struct StripProblem {
         return sol;
     }
 
+    /// Goes back to an earlier layout.
     void restore(const StripSolution& solution) {
         if (strip == solution.strip) {
             layout.restore(solution.layout_snapshot);

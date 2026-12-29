@@ -7,6 +7,7 @@
 
 namespace nest_physics {
 
+/// The parts the search gets.
 struct SearchList {
     std::vector<std::pair<Part, usize>> parts;
     std::vector<int> index;       // of each of them in PreparedParts
@@ -93,6 +94,7 @@ inline std::vector<HolePair> riders_of_start(
     return riders;
 }
 
+/// Leaves out parts that are too large or that ride in a hole.
 inline SearchList list_for_search(
     const NestInput& in, const PreparedParts& prepared, const SheetSet& sheets
 ) {

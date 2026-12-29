@@ -24,6 +24,7 @@ using namespace nest;
 
 namespace {
 
+/// The parameters of the C interface as a configuration.
 NestConfig toConfig(const NfpParams* p) {
     NestConfig c;
 
@@ -823,6 +824,7 @@ struct SearchProfile {
                       << std::setprecision(6) << fitness << "\n";
     }
 
+    /// Prints where the time went.
     void print(const NestingContext& ctx, bool whole_generations) const {
         if (!value)
             return;

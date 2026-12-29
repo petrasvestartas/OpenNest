@@ -35,6 +35,7 @@ constexpr int MOST_TRIES = 5;
 constexpr double TOUCH =
     1e-6; // of the sheet size: parts are nested so much larger, and may lie so deep in each other
 
+/// Axis-parallel box, empty at the start.
 struct Box {
     double x0 = INFINITY;
     double y0 = INFINITY;
@@ -74,6 +75,7 @@ double area_of(const std::vector<std::vector<double>>& rings) {
     return sum;
 }
 
+/// True when the part fits on the empty sheet at one of its angles.
 bool fits_empty(const TidyGroup& part, const Box& sheet) {
     int steps;
 
@@ -192,6 +194,7 @@ void add_part(Input& in, const TidyGroup& part, double hair) {
     in.turns.push_back(part.rotations);
 }
 
+/// Writes the sheet, its margin and its holes into the input.
 void set_sheet(Input& in, const TidySheet& sheet) {
     const auto local = [&in](std::vector<double> ring) {
         for (size_t k = 0; k < ring.size(); k++)
@@ -235,6 +238,7 @@ struct Poses {
     std::vector<double> angle;
 };
 
+/// The places of the copies in the form of the engine.
 Poses poses_of(
     const std::vector<TidyCopy>& copies, const std::vector<int>& sheets, const Input& in
 ) {
@@ -256,6 +260,7 @@ Poses poses_of(
     return out;
 }
 
+/// The copies at the places the engine has found.
 std::vector<TidyCopy> copies_at(
     const Poses& poses,
     const std::vector<int>& sheets,
@@ -279,6 +284,7 @@ std::vector<TidyCopy> copies_at(
     return copies;
 }
 
+/// Parameters for one try of the engine.
 NpParams engine_params(
     double work,
     int seed,
@@ -458,6 +464,7 @@ bool layout_is_valid(
     return true;
 }
 
+/// Packs all parts together on one sheet fewer, again and again.
 class Together {
 public:
     Together(
@@ -474,6 +481,7 @@ public:
           ) {
     }
 
+    /// Takes a sheet away as long as the parts still fit; tells what was reached.
     TogetherReport run(std::vector<TidyCopy>& copies) {
         TogetherReport report;
 
@@ -560,6 +568,7 @@ private:
         return true;
     }
 
+    /// One run of the engine on the given sheets; empty when it does not succeed.
     std::vector<TidyCopy> one_try(
         const std::vector<int>& sheets,
         const std::vector<TidyCopy>& copies,

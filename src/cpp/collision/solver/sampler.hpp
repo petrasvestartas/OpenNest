@@ -9,6 +9,7 @@
 namespace nest_physics {
 using namespace nest_physics;
 
+/// How many places are tried for a part.
 struct SampleConfig {
     usize n_container_samples;
     usize n_focussed_samples;
@@ -26,6 +27,7 @@ inline bool g_exact_fit = true;
 inline constexpr f32 EXACT_FIT_TOL =
     1e-6f; // x container span; well inside the exit check's bounds_tol
 
+/// A range of numbers.
 struct FRange {
     f32 start;
     f32 end;
@@ -90,6 +92,7 @@ inline f32 nearest_smart_angle(const std::vector<std::pair<f32, Rect>>& set, f32
     return r - best;
 }
 
+/// An angle and the places at which the part fits with it.
 struct RotEntry {
     f32 r;
     FRange x_range;
@@ -185,6 +188,7 @@ inline f32 least_box_turn(const std::vector<Point>& hull) {
     return turn;
 }
 
+/// The turn that lays the longest edge flat.
 inline f32 longest_edge_turn(const std::vector<Point>& ring) {
     f32 best_len = -1.0f;
     f32 turn = 0.0f;
@@ -286,10 +290,12 @@ inline bool fits_strip_height(const Part& part, f32 height, f32 slack = 0.0f) {
     return false;
 }
 
+/// Random places at which the part lies on the sheet.
 struct UniformBBoxSampler {
     std::vector<RotEntry> rot_entries;
     std::vector<RotEntry> smart_entries; // empty unless the part carries a smart set (NP_SMART_ROT)
 
+    /// Prepares the angles; none when the part fits with no angle.
     static std::optional<UniformBBoxSampler> make(
         Rect sample_bbox, const Part& part, Rect container_bbox
     ) {
@@ -359,6 +365,7 @@ struct UniformBBoxSampler {
             intersect_range(y, FRange{sample.y_min, sample.y_max})};
     }
 
+    /// Number of angles to prepare.
     static usize orientations(const RotationRange& allowed) {
         switch (allowed.kind) {
             case RotationKind::None:
@@ -384,6 +391,7 @@ struct UniformBBoxSampler {
     }
 };
 
+/// The place with the nearest allowed angle.
 inline RigidTransform convert_sample_to_closest_feasible(RigidTransform dt, const Part& part) {
     f32 fr = 0.0f;
 
@@ -436,6 +444,7 @@ inline bool dtransfs_are_similar(
     return false;
 }
 
+/// The best places so far, all different from each other.
 struct BestSamples {
     usize size;
     std::vector<std::pair<RigidTransform, SampleEval>> samples;
@@ -451,6 +460,7 @@ struct BestSamples {
         return SampleEval::invalid();
     }
 
+    /// Takes a place if it is good enough; true when it was taken.
     bool report(RigidTransform dt, SampleEval eval) {
         bool accept;
 
@@ -545,6 +555,7 @@ struct CDConfig {
     f32 clamp_tilt = 0.0f;
 };
 
+/// Direction in which a place is improved.
 enum class CDAxis {
     Horizontal,
     Vertical,
@@ -553,6 +564,7 @@ enum class CDAxis {
     Wiggle
 };
 
+/// A random direction.
 inline CDAxis cdaxis_random(Rng& rng, bool rotate) {
     int v = rng.random_range_int(0, rotate ? 6 : 4);
 
@@ -570,6 +582,7 @@ inline CDAxis cdaxis_random(Rng& rng, bool rotate) {
     }
 }
 
+/// Improves a place by steps that get smaller.
 struct CoordinateDescent {
     RigidTransform pos;
     SampleEval eval;
@@ -581,6 +594,7 @@ struct CoordinateDescent {
     f32 r_step_limit;
     bool wiggle;
 
+    /// The two places to judge next, none when the steps are small enough.
     std::optional<std::array<RigidTransform, 2>> ask() const {
         f32 sx = t_step_x;
         f32 sy = t_step_y;
@@ -616,6 +630,7 @@ struct CoordinateDescent {
             RigidTransform(tr[1][2], tr[1][0], tr[1][1])};
     }
 
+    /// Takes the better place and adapts the step.
     void tell(RigidTransform new_pos, SampleEval new_eval, Rng& rng) {
         int c = sample_cmp(new_eval, eval);
         bool better = c < 0;
@@ -655,6 +670,7 @@ struct CoordinateDescent {
     }
 };
 
+/// Improves a place until its steps are small enough.
 inline std::pair<RigidTransform, SampleEval> refine_coord_desc(
     std::pair<RigidTransform, SampleEval> start,
     SampleEvaluator& evaluator,
@@ -705,6 +721,7 @@ inline void apply_smart_clamp(CDConfig& c, const Part& part) {
     }
 }
 
+/// Coarse steps, for many places.
 inline CDConfig prerefine_cd_config(const Part& part) {
     f32 md = min_f(part.collision_shape->bbox.width(), part.collision_shape->bbox.height());
     bool wiggle = part.allowed_rotation.kind == RotationKind::Continuous;
@@ -718,6 +735,7 @@ inline CDConfig prerefine_cd_config(const Part& part) {
     return c;
 }
 
+/// Fine steps, for the best places.
 inline CDConfig final_refine_cd_config(const Part& part) {
     f32 md = min_f(part.collision_shape->bbox.width(), part.collision_shape->bbox.height());
     bool wiggle = part.allowed_rotation.kind == RotationKind::Continuous;
@@ -731,6 +749,7 @@ inline CDConfig final_refine_cd_config(const Part& part) {
     return c;
 }
 
+/// Tries random places, improves the best ones and returns the best of all.
 inline std::pair<std::optional<std::pair<RigidTransform, SampleEval>>, usize> search_placement(
     const Layout& l,
     const Part& part,

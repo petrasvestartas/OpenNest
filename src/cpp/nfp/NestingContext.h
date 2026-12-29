@@ -21,6 +21,7 @@ namespace nest {
 
 using NfpList = std::vector<std::shared_ptr<NFP>>;
 
+/// One nest: parts, sheets and the best layout so far.
 class NestingContext {
 public:
     std::vector<std::shared_ptr<NFP>> Polygons;
@@ -39,16 +40,24 @@ public:
         return hasCurrent;
     }
 
+    /// Prepares the parts and starts the search.
     void StartNest();
+
+    /// Empties the nest.
     void init();
+
+    /// Runs one generation of the search.
     void NestIterate(int max_iterations);
     static void widenSheet(NFP& sheet, double gap);
 
     /// Advance a WHOLE GA generation, evaluating its candidates concurrently (shared NFP cache).
     /// Call once per generation (vs NestIterate which evaluates one candidate per call).
     void NestIterateGeneration();
+
+    /// Takes a layout as the result.
     void AssignPlacement(const SheetPlacement& plcpr);
 
+    /// Puts the sheets in a row.
     void ReorderSheets();
 
     /// Multi-seed parallel runner: runs N independent contexts, returns best.
@@ -84,6 +93,7 @@ public:
     Stagnation(const NestingContext& context, int patience) : context(context), patience(patience) {
     }
 
+    /// True when the search has not improved for long enough.
     bool over(double fitness);
 
     /// The best fitness so far: what a generation without a layout counts as.

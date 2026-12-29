@@ -26,7 +26,8 @@
 namespace on_core {
 namespace {
 
-struct Joined { // union-find
+/// Union-find over the numbers 0 to n - 1.
+struct Joined {
     std::vector<int> up;
 
     explicit Joined(size_t n) : up(n) {
@@ -47,6 +48,7 @@ struct Joined { // union-find
     }
 };
 
+/// A line of the input, as numbers of its points.
 struct Poly {
     /// Input points without repeats; a ring does not repeat its first point at the end.
     std::vector<int> at;
@@ -58,12 +60,14 @@ struct Poly {
     }
 };
 
+/// A piece between nodes a < b, and the first polyline that has it.
 struct Edge {
     int a;
     int b;
     int poly;
-}; // unique piece between nodes a < b, and the first polyline that has it
+};
 
+/// A line made of pieces that is cut in one go.
 struct Trail {
     std::vector<int> nodes; // positions in the input
     bool closed;
@@ -72,6 +76,7 @@ struct Trail {
     std::vector<int> all; // of an open line made of pieces: every node on it
 };
 
+/// Finds the lines to cut on one sheet, shared edges once, and their order.
 class SheetCut {
 public:
     SheetCut(
@@ -83,6 +88,7 @@ public:
         : pts(points), polys(polys), tol(tolerance), share(share), touched(polys.size(), 0) {
     }
 
+    /// The lines of the sheet in cutting order.
     std::vector<CutLine> run(CutOrder order, CutReport& report) {
         make_nodes();
         make_edges(report);
@@ -126,6 +132,7 @@ private:
         return pts[node_at[n]];
     }
 
+    /// Joins points that are closer than the tolerance to one node.
     void make_nodes() {
         std::vector<Pt> all;
         std::vector<int> source;
@@ -192,6 +199,7 @@ private:
             touched[poly] = touched[owner[n]] = 1;
     }
 
+    /// Cuts all edges at the nodes on them and keeps equal pieces once.
     void make_edges(CutReport& report) {
         const std::vector<Edge> pieces = sorted_pieces();
 
@@ -271,6 +279,7 @@ private:
         return pieces;
     }
 
+    /// Splits edge k of polyline p at every node that lies on it.
     void split_edge(
         int p,
         int k,
@@ -432,6 +441,7 @@ private:
         }
     };
 
+    /// Groups of pieces that are linked to one line, and which of them stay open.
     Trails linked_trails() const {
         Trails trails{Joined(edges.size()), std::vector<char>(edges.size(), 1)};
         const int half = static_cast<int>(mate.size());
@@ -537,6 +547,7 @@ private:
         }
     }
 
+    /// Links the pieces at every node so that lines go straight on where they can.
     void pair_edges() {
         sort_half_edges();
         const int nodes = static_cast<int>(node_at.size());
@@ -555,6 +566,7 @@ private:
             join_loops(n, trails);
     }
 
+    /// Follows the links and returns the lines they form.
     std::vector<Trail> walk() {
         Joined group(node_at.size());
 
@@ -613,6 +625,7 @@ private:
         return std::min(tol - moved[v], noise);
     }
 
+    /// Drops points in the middle of straight stretches.
     void drop_straight(std::vector<int>& p, bool closed) const {
         const auto straight = [&](int u, int v, int w) {
             const Pt c = node(w) - node(u);
@@ -671,14 +684,16 @@ private:
         p = std::move(kept);
     }
 
-    struct Groups { // connected lines
+    /// Connected lines with their box, to find which lie inside others.
+    struct Groups {
         std::vector<Box> box;
         std::vector<Pt> inside; // a point of the group
         std::vector<int> rank;  // its first polyline
         std::vector<int> parent;
     };
 
-    struct Path { // the lines in the order they are cut, and the way of the tool
+    /// The lines in the order they are cut, and the way of the tool.
+    struct Path {
         const std::vector<Pt>& pts;
         Pt pen;
         double travel;
@@ -819,6 +834,7 @@ private:
         }
     }
 
+    /// Orders the lines so that the empty moves are short and inner lines come first.
     void cut_shortest(
         std::vector<Trail>& trails, const std::vector<int>& parent, Path& path
     ) const {
@@ -953,6 +969,7 @@ private:
         return parent;
     }
 
+    /// True when the point lies inside the ring.
     bool contains(const Poly& ring, Pt p) const {
         bool in = false;
 

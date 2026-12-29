@@ -11,6 +11,7 @@
 
 namespace nsp {
 
+/// A box of voxels.
 struct Grid {
     std::vector<int> data;
     int nx = 0;
@@ -53,7 +54,15 @@ struct Grid {
 
 // 3x3 integer rotation matrix (row-major), a signed permutation with det = +1.
 using Mat3 = std::array<int, 9>;
-constexpr Mat3 MAT_IDENTITY = {1, 0, 0, 0, 1, 0, 0, 0, 1};
+constexpr Mat3 MAT_IDENTITY = {1,
+    0,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0,
+    1};
 
 inline Mat3 mat_mul(const Mat3& a, const Mat3& b) {
     Mat3 r{};
@@ -70,9 +79,33 @@ inline Mat3 mat_mul(const Mat3& a, const Mat3& b) {
 /// orientation index maps to a consistent 3x3 matrix for the output pose).
 inline const std::vector<Mat3>& cube_rotations() {
     static const std::vector<Mat3> mats = [] {
-        const Mat3 RX = {1, 0, 0, 0, 0, -1, 0, 1, 0};
-        const Mat3 RY = {0, 0, 1, 0, 1, 0, -1, 0, 0};
-        const Mat3 RZ = {0, -1, 0, 1, 0, 0, 0, 0, 1};
+        const Mat3 RX = {1,
+            0,
+            0,
+            0,
+            0,
+            -1,
+            0,
+            1,
+            0};
+        const Mat3 RY = {0,
+            0,
+            1,
+            0,
+            1,
+            0,
+            -1,
+            0,
+            0};
+        const Mat3 RZ = {0,
+            -1,
+            0,
+            1,
+            0,
+            0,
+            0,
+            0,
+            1};
         const Mat3 RX2 = mat_mul(RX, RX);
         const Mat3 RX3 = mat_mul(RX2, RX);
         const Mat3 RY3 = mat_mul(mat_mul(RY, RY), RY);
@@ -106,10 +139,18 @@ inline std::vector<int> orientation_indices(int count) {
             return {0};
         // identity + 3 Z-rotations (face 0)
         case 4:
-            return {0, 1, 2, 3};
+            return {0,
+                1,
+                2,
+                3};
         // one per cube face (z-rot 0 of each)
         case 6:
-            return {0, 4, 8, 12, 16, 20};
+            return {0,
+                4,
+                8,
+                12,
+                16,
+                20};
         default: {
             std::vector<int> all(24);
 

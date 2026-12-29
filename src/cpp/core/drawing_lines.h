@@ -22,6 +22,7 @@ inline Pt operator*(double f, Pt a) {
     return {f * a.x, f * a.y};
 }
 
+/// Distance from a point to a line of several points.
 inline double away(Pt p, const std::vector<Pt>& line) {
     double best = std::numeric_limits<double>::infinity();
 
@@ -116,6 +117,7 @@ inline void pairs(const std::vector<Box>& boxes, const std::function<void(int, i
     }
 }
 
+/// An arc: centre, radius, start and swept angle.
 struct Circle {
     Pt middle;
     double radius = 0;
@@ -123,6 +125,7 @@ struct Circle {
     double sweep = 0;
 };
 
+/// The circle through three points of a line.
 inline Circle circle_of(const std::vector<Pt>& p) {
     const bool full = dist(p.front(), p.back()) < 1e-9 * length(p);
     const Pt a = p.front();
@@ -169,6 +172,7 @@ inline Circle circle_of(const std::vector<Pt>& p) {
     return k;
 }
 
+/// Points along an arc, close enough for the tolerance.
 inline std::vector<Pt> points_of(const Circle& k, double tolerance) {
     const int n = std::max(
         4, 2 * static_cast<int>(std::ceil(
@@ -189,6 +193,7 @@ inline std::vector<Pt> points_of(const Circle& k, double tolerance) {
     return out;
 }
 
+/// Union-find over the numbers 0 to n - 1.
 struct Union {
     std::vector<int> up;
 

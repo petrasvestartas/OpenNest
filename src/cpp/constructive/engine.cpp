@@ -119,6 +119,7 @@ int threads_for(const Config& config) {
     return std::max(1, std::min({config.workers, 32, cores}));
 }
 
+/// The layout and the numbers of the search.
 Result result_of(
     const State& best,
     const Job& job,

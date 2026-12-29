@@ -217,12 +217,14 @@ public:
     }
 
 private:
+    /// What is known about a group of parts.
     enum State : signed char {
         GIVEN_UP = -1,
         OPEN = 0,
         FITS = 1
     };
 
+    /// A group to be tested, with its gain.
     struct Candidate {
         Set mask;
         Set canon;
@@ -230,7 +232,8 @@ private:
         double doubt;
     };
 
-    struct Cell { // the best way to have decided on some items with some groups
+    /// The best way to have decided on some items with some groups.
+    struct Cell {
         double gain = 0;
         double doubt = 0;
         Set from = 0;
@@ -254,6 +257,7 @@ private:
         return i;
     }
 
+    /// The group with equal copies counted from the first one.
     Set canonical_of(Set m) const {
         Set c = 0;
 

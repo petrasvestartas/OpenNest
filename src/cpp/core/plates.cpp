@@ -159,6 +159,7 @@ struct Feature {
     double angle;
 };
 
+/// What is compared to find equal plates.
 struct Outline {
     Rings rings[3];
     double area[3] = {0, 0, 0};
@@ -405,6 +406,7 @@ std::vector<Feature> long_axis(const Rings& rings) {
             axis + PI}};
 }
 
+/// The outline of a plate, prepared for the comparison.
 Outline outline_of(const Rings (&rings)[3], double equal, const Shape* shape = nullptr) {
     Outline o;
     o.shape = shape;
@@ -661,6 +663,7 @@ bool same_outline(
     return false;
 }
 
+/// Settings of the search for plates.
 struct PlateSettings {
     double tolerance;
     double equal;
@@ -675,6 +678,7 @@ class PlateFinder {
         int first = 0;
     };
 
+    /// A part turned for its row, with its size.
     struct Laid {
         Turn turn;
         double width;
@@ -711,10 +715,26 @@ public:
         out.state.resize(n);
         out.thickness.assign(n, 0);
         out.move.assign(
-            n, {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}
+            n, {1,
+                   0,
+                   0,
+                   0,
+                   0,
+                   1,
+                   0,
+                   0,
+                   0,
+                   0,
+                   1,
+                   0,
+                   0,
+                   0,
+                   0,
+                   1}
         );
     }
 
+    /// All steps; x, y: the corner from which the parts are laid out.
     Plates run(double x, double y) {
         read_solids();
         const std::vector<std::vector<int>> groups = groups_by_thickness();
@@ -741,6 +761,7 @@ public:
     }
 
 private:
+    /// Reads every solid, several at a time.
     void read_solids() {
         if (options)
             in_parallel(n, [&](int i) {
@@ -799,6 +820,7 @@ private:
         return groups;
     }
 
+    /// Sorts the plates of one thickness to equal parts.
     void find_parts(const std::vector<int>& group, int number) {
         const size_t begin = found.size();
 
@@ -996,6 +1018,7 @@ private:
         }
     }
 
+    /// Writes the outline of a part at its place.
     static void write_outline(PlatePart& part, const Shape& s, const Turn& place) {
         for (size_t r = 0; r < s.rings[0].size(); r++) {
             PlateRing ring;

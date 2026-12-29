@@ -13,12 +13,14 @@ namespace {
 
 using namespace drawing_lines;
 
+/// Turns loose lines of a drawing into closed outlines, holes and engravings.
 class Repair {
 public:
     Repair(double tolerance, double gap, bool keep_notes)
         : tol_(tolerance), gap_(std::max(gap, tolerance)), keep_(keep_notes) {
     }
 
+    /// All steps, from the loose pieces to the sorted chains.
     Drawing run(const std::vector<DrawingPiece>& input) {
         std::map<int, std::vector<int>> whole;
         std::vector<int> loose;
@@ -63,6 +65,7 @@ private:
         out_.marks.push_back({kind, p});
     }
 
+    /// The points of several pieces as one line.
     std::vector<Pt> line_of(const std::vector<int>& pieces) const {
         std::vector<Pt> line;
 
@@ -261,6 +264,7 @@ private:
         drop(gone, loose);
     }
 
+    /// A stretch of a piece that another piece covers.
     struct Cover {
         int by;
         double from;
@@ -408,6 +412,7 @@ private:
         return united_arcs(circle_of(a.points), circle_of(b.points));
     }
 
+    /// Two lines on each other as one, empty when they do not overlap.
     std::vector<Pt> united_lines(const std::vector<Pt>& a, const std::vector<Pt>& b) const {
         const Pt o = a[0];
         const Pt d = (1 / dist(a[0], a[1])) * (a[1] - o);
@@ -423,6 +428,7 @@ private:
         return {o + std::min({0.0, u, v}) * d, o + std::max({end, u, v}) * d};
     }
 
+    /// Two arcs of one circle as one, empty when they do not overlap.
     std::vector<Pt> united_arcs(Circle c, const Circle& e) const {
         if (!(c.radius > 0) || dist(c.middle, e.middle) > 4 * tol_ ||
             std::fabs(c.radius - e.radius) > 4 * tol_)
@@ -648,6 +654,7 @@ private:
             node_.push_back(same.root(static_cast<int>(e)));
     }
 
+    /// A distance and the two ends it lies between.
     struct Near {
         double d;
         int a;
@@ -739,6 +746,7 @@ private:
             mark(MARK_BRANCH, p);
     }
 
+    /// Marks the places where closed outlines cross.
     void find_crossings() {
         struct Step {
             int loop;
@@ -986,6 +994,7 @@ private:
             mark(MARK_PAPER, r[0]);
     }
 
+    /// Sorts the closed lines into outlines and holes by what lies in what.
     void sort() {
         static_assert(sizeof(Pt) == 2 * sizeof(double), "points are read as x, y");
         const size_t n = loops_.size();
@@ -1011,7 +1020,8 @@ private:
         sort_open(nested);
     }
 
-    struct Nested {             // the loops
+    /// The closed lines, the largest first, with their depth in each other.
+    struct Nested {
         std::vector<int> order; // the largest first
         std::vector<int> depth;
         std::vector<int> place; // their chain in the result
@@ -1157,6 +1167,7 @@ private:
         bool round = false; // leads back to its beginning
     };
 
+    /// Follows the dashes from chain c to one row.
     static DashRow row_from(
         int c,
         const std::vector<Pt>& ends,
@@ -1246,7 +1257,16 @@ private:
     static double round_up(double v) {
         const double ten = std::pow(10, std::floor(std::log10(v)));
 
-        for (double step : {1.0, 1.2, 1.5, 2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0})
+        for (double step : {1.0,
+                 1.2,
+                 1.5,
+                 2.0,
+                 2.5,
+                 3.0,
+                 4.0,
+                 5.0,
+                 6.0,
+                 8.0})
             if (step * ten >= 1.001 * v)
                 return step * ten;
 
@@ -1390,6 +1410,7 @@ private:
         return out;
     }
 
+    /// True when a second frame runs along the border.
     bool second_line() {
         int full = 0;
         int enough = 0;
@@ -1425,6 +1446,7 @@ private:
         return true;
     }
 
+    /// True when piece i is a short mark across side s of the frame.
     bool tick(int i, int s) const {
         if (!line(i))
             return false;
@@ -1438,6 +1460,7 @@ private:
                long_ <= 0.06 * least_ && near <= inner_[s] + tol_;
     }
 
+    /// True when several sides of the frame carry marks.
     bool ticks() const {
         int sides = 0;
         int all = 0;
@@ -1453,6 +1476,7 @@ private:
         return sides >= 3 && all >= 4;
     }
 
+    /// True when lines in a corner of the frame form a title block.
     bool title() {
         double best = 0;
 
@@ -1598,7 +1622,10 @@ private:
     const std::vector<DrawingPiece>& input_;
     double tol_;
     double least_;
-    double inner_[4] = {0, 0, 0, 0};
+    double inner_[4] = {0,
+        0,
+        0,
+        0};
     std::vector<int> own_;
     bool found_ = false;
 };

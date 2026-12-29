@@ -13,6 +13,7 @@
 
 namespace constructive::detail {
 
+/// Builds one layout from an empty sheet, part by part, with a beam search.
 class Construction {
 public:
     using Publish = std::function<void(const State&)>;
@@ -166,6 +167,7 @@ public:
     }
 
 private:
+    /// The partial layouts of one step.
     struct Beam {
         std::vector<State> states; // the partial layouts that are expanded next
         State best;
@@ -248,6 +250,7 @@ private:
         );
     }
 
+    /// Parts of which copies are left, in the order they are tried.
     std::vector<int> parts_left(const State& state) const {
         std::vector<int> parts;
 
@@ -477,6 +480,7 @@ private:
         return found;
     }
 
+    /// Keeps a finished layout if it is better.
     void keep_if_best(const State& state, bool by_area, Beam& beam) const {
         const Score score = job_.score(state);
         bool wins;

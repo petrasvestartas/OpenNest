@@ -25,6 +25,7 @@ struct ThreadErrors {
     std::exception_ptr first;
     std::atomic<bool> any{false}; // cheap test for the other threads: stop taking new work
 
+    /// Runs work and keeps the first exception for the main thread.
     template <class F>
     void guard(F&& work) noexcept {
         try {
@@ -48,8 +49,14 @@ struct ThreadErrors {
 // ---- terminator.rs ----
 struct Terminator {
     virtual ~Terminator() = default;
+
+    /// True when the search has to stop.
     virtual bool kill() const = 0;
+
+    /// Starts a new limit, from now on.
     virtual void new_timeout(double timeout_secs) = 0;
+
+    /// The end by the clock, when there is one.
     virtual std::optional<double> timeout_at() const = 0;
 };
 
@@ -60,9 +67,11 @@ struct Terminator {
 // not change.
 inline std::atomic<double> g_time_limit_at{0.0};
 
+/// Ends by the clock.
 struct BasicTerminator : Terminator {
     std::optional<double> timeout;
 
+    /// True after a cancel or when the time is over.
     bool kill() const override {
         if (g_cancel.load(std::memory_order_relaxed))
             return true;
@@ -189,6 +198,7 @@ inline bool g_holes_first = false;
 // path perturbs => bit-identical.
 inline bool g_expl_bisect = false;
 
+/// Ends after a number of rounds.
 struct IterationTerminator : Terminator {
     unsigned long long kill_at = 0;
 
@@ -209,6 +219,7 @@ struct IterationTerminator : Terminator {
 // the points of its outline.
 inline thread_local double g_sample_work = 0;
 
+/// Ends after an amount of work, which is the same on every computer.
 struct WorkTerminator : Terminator {
     double end = 0;
 
@@ -234,8 +245,11 @@ enum class ReportType {
     Final
 };
 
+/// Is told about every new layout.
 struct SolutionListener {
     virtual ~SolutionListener() = default;
+
+    /// Called with every new layout.
     virtual void report(
         ReportType report, const StripSolution& solution, const StripInstance& instance
     ) = 0;

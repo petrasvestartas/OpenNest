@@ -50,6 +50,7 @@ inline void say_weight_overflows() {
               << " (NP_LOSS_GUARD=" << (g_loss_guard ? 1 : 0) << ")\n";
 }
 
+/// The whole solve: prepare, search, finish, write.
 inline int solve_steps(const NestInput& in, const NestOutput& out) {
     clear_result(in, out);
 

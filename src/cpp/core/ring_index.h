@@ -51,6 +51,7 @@ public:
         }
     }
 
+    /// Distance to the ring; edge_len: length of the nearest edge.
     double distance(double px, double py, double& edge_len) {
         int at = nearest_;
         double best = segment_distance(at, px, py);
@@ -89,6 +90,7 @@ public:
         return best;
     }
 
+    /// True when the point lies inside the ring.
     bool inside(double px, double py) const {
         bool in = false;
 
@@ -112,6 +114,7 @@ public:
 private:
     static constexpr double kMax = std::numeric_limits<double>::max();
 
+    /// Neighbouring segments with the box around them.
     struct Run {
         int first;
         int end;
@@ -128,6 +131,7 @@ private:
         return i - 1;
     }
 
+    /// Distance from a point to the segment that ends at point i.
     double segment_distance(int i, double px, double py) const {
         const int j = before(i);
         return dist_to_segment(

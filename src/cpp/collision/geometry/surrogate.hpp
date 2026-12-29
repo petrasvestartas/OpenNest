@@ -9,12 +9,14 @@ namespace nest_physics {
 
 constexpr int N_POLE_LIMITS = 3;
 
+/// How many circles and lines stand for a shape in quick tests.
 struct SurrogateConfig {
     /// (max_poles, coverage_threshold) limits at increasing coverage levels.
     std::array<std::pair<usize, f32>, N_POLE_LIMITS> n_pole_limits{};
     usize n_ff_poles = 0; // number of poles tested during fail-fast
     usize n_ff_piers = 0; // number of piers tested during fail-fast
 
+    /// No circles and lines at all.
     static SurrogateConfig none() {
         SurrogateConfig c;
 
@@ -39,6 +41,7 @@ struct SurrogateConfig {
 
 struct Polygon; // fwd
 
+/// Circles and lines inside a shape, for quick tests.
 struct Surrogate {
     std::vector<Circle> poles; // poles[0] is the POI; sorted by generation
     std::vector<Edge> piers;

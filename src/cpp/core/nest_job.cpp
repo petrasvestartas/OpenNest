@@ -52,6 +52,7 @@ Point3 minus(const Point3& a, const Point3& b) {
     return {a.x - b.x, a.y - b.y, a.z - b.z};
 }
 
+/// Box in space, empty at the start.
 struct Box {
     Point3 lo{INFINITY, INFINITY, INFINITY};
     Point3 hi{-INFINITY, -INFINITY, -INFINITY};
@@ -117,7 +118,13 @@ on_placement turn_about_first(
     return p;
 }
 
-const on_placement IDENTITY{1, 0, 0, 1, 0, 0, 0};
+const on_placement IDENTITY{1,
+    0,
+    0,
+    1,
+    0,
+    0,
+    0};
 
 // The engines take a pointer even when there is nothing to point at.
 const int NO_INT = 0;
@@ -179,6 +186,7 @@ int append_all(const std::vector<Point3>& ring, std::vector<double>& xy) {
     return static_cast<int>(ring.size());
 }
 
+/// The settings in the form the NFP engine takes.
 NfpParams nfp_params(const on_nfp_settings& s, int seed, double enlarged) {
     NfpParams p{};
     p.placementType = std::clamp(s.placement, 0, 3);
@@ -1722,7 +1730,14 @@ static std::vector<Point3> prepared_ring(const std::vector<Point3>& ring, const 
 
 /// In radians; every eighth of a turn when none are given.
 static std::vector<double> requested_angles(int count, const double* degrees) {
-    std::vector<double> requested{0, 45, 90, 135, 180, 225, 270, 315};
+    std::vector<double> requested{0,
+        45,
+        90,
+        135,
+        180,
+        225,
+        270,
+        315};
 
     if (degrees && count > 0)
         requested.assign(degrees, degrees + count);
@@ -1794,6 +1809,7 @@ void NestJob::constructive(
 
 namespace {
 
+/// Width and height, with the test against a sheet.
 struct Size {
     double width;
     double height;
@@ -1804,6 +1820,7 @@ struct Size {
     }
 };
 
+/// Convex hull of a ring.
 std::vector<Point3> hull_of(const std::vector<Point3>& ring) {
     std::vector<double> xyz;
 
@@ -1831,6 +1848,7 @@ Size turned_size(const std::vector<Point3>& hull, double c, double s) {
     return {b.hi.x - b.lo.x, b.hi.y - b.lo.y};
 }
 
+/// The rectangle of least area around a hull.
 Size smallest_rectangle(const std::vector<Point3>& hull) {
     Size smallest{INFINITY, INFINITY};
 

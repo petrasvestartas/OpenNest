@@ -14,6 +14,7 @@
 extern "C" {
 #endif
 
+/// Parameters of np_nest. Set all bytes to 0 first.
 typedef struct NpParams {
     int num_rotations; // number of start angles; parts end at any angle. 1 = parts are not turned
 
@@ -89,8 +90,7 @@ NP_EXPORT int np_nest(
     const double* hole_xy,
     const int* part_hole_counts, // [part_count] holes per part (NULL => no part holes)
     // [sum(part_hole_counts)] vertex count per part-hole, part-major (NULL ok)
-    const int*
-        part_hole_vertex_counts,
+    const int* part_hole_vertex_counts,
     const double* part_hole_xy, // interleaved x,y for all part holes, part-major (NULL ok)
     const NpParams* params,
     double* out_tx,
@@ -126,8 +126,7 @@ NP_EXPORT int np_nest_warm_one(
     const double* hole_xy,
     const int* part_hole_counts, // [part_count] holes per part (NULL => no part holes)
     // [sum(part_hole_counts)] vertex count per part-hole, part-major (NULL ok)
-    const int*
-        part_hole_vertex_counts,
+    const int* part_hole_vertex_counts,
     const double* part_hole_xy, // interleaved x,y for all part holes, part-major (NULL ok)
     const NpParams* params,
     double* out_tx,
@@ -222,6 +221,7 @@ NP_EXPORT int np_nest_multi(
     int* state_sheet
 );
 
+/// As np_nest, with parts that go first when not all of them fit.
 NP_EXPORT int np_nest_prio(
     int part_count,
     const int* part_vertex_counts,
@@ -318,7 +318,11 @@ NP_EXPORT int np_last_quality(
 /// nest). np_cancel_reset(): clear the flag (np_nest also clears it on entry). np_progress():
 /// relaxation rounds completed so far (monotonic during a solve) — for a live readout.
 NP_EXPORT void np_cancel(void);
+
+/// Allows solves again after np_cancel.
 NP_EXPORT void np_cancel_reset(void);
+
+/// Rounds of the running solve so far, from any thread.
 NP_EXPORT long long np_progress(void);
 
 /// Snapshot the current best layout mid-solve (for an animated host preview). Same

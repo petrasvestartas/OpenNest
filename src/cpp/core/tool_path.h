@@ -10,6 +10,7 @@ namespace on_core {
 
 using Point2a = std::array<double, 2>;
 
+/// A part with slanted edges and the tool.
 struct ToolPathInput {
     /// The two faces, seen from above, lower face on z = 0: outline first, then the openings,
     /// without a repeated last point. Both faces have the same rings with the same points: point i
@@ -30,6 +31,7 @@ struct ToolPose {
     std::array<double, 3> axis; // unit vector towards the holder
 };
 
+/// Kind of a move.
 enum ToolMoveKind {
     TOOL_EDGE = 0,   // along an edge, the axis turning from one corner line to the next
     TOOL_CORNER = 1, // round the line of an outer corner
@@ -38,6 +40,7 @@ enum ToolMoveKind {
     TOOL_LINK = 2,
 };
 
+/// One move of the tool.
 struct ToolMove {
     int kind = TOOL_EDGE;
 
@@ -50,6 +53,7 @@ struct ToolMove {
     std::vector<ToolPose> poses;
 };
 
+/// What the tool cannot cut.
 enum ToolGapKind {
     TOOL_GAP_ROUND =
         0, // an inner corner stays round. size: how far the material reaches out of the tool
@@ -60,6 +64,7 @@ enum ToolGapKind {
         3, // a twisted edge: the tool touches it along a line, elsewhere up to `size` stays
 };
 
+/// A place the tool cannot cut as drawn.
 struct ToolGap {
     int kind = 0;
     int ring = 0; // as in ToolMove
@@ -93,6 +98,7 @@ struct ToolHold {
     double fits = 0;
 };
 
+/// The path of the tool, with what it cannot cut.
 struct ToolPath {
     std::string error;           // empty = fine
     std::vector<ToolMove> moves; // openings first, the part on the left of the tool
@@ -104,6 +110,7 @@ struct ToolPath {
     std::vector<ToolHold> holds; // empty = the way goes all round, on every height
 };
 
+/// Finds the path of the tool around a part.
 ToolPath tool_path(const ToolPathInput& input);
 
 /// What a tool of this radius covers between the faces on these moves, seen from above; rings as in

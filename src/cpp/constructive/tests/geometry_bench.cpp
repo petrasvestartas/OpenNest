@@ -194,7 +194,10 @@ int main(int argc, char** argv) {
     std::chrono::steady_clock::time_point t = Clock::now();
     auto out = g.positions(
         1,
-        {{0, 0, 0, 0,
+        {{0,
+            0,
+            0,
+            0,
             first[0].x,
             first[0].y}},
         0,

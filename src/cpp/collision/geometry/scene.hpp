@@ -17,6 +17,7 @@ enum class RotationKind {
     Discrete
 };
 
+/// The angles a part may be turned by.
 struct RotationRange {
     RotationKind kind = RotationKind::None;
     std::vector<f32> discrete; // valid iff kind == Discrete (radians)
@@ -34,6 +35,7 @@ struct RotationRange {
     }
 };
 
+/// A part to be placed, with its shape for the collision test.
 struct Part {
     usize id = 0;
     std::shared_ptr<SourceShape> source_shape;
@@ -62,6 +64,7 @@ struct Part {
     /// plain run's trajectory.
     int priority = 0;
 
+    /// Prepares the shape and its inner circles.
     static Part make(
         usize id,
         SourceShape original_shape,
@@ -89,11 +92,13 @@ struct Part {
     }
 };
 
+/// Regions of a sheet with one quality; quality 0 is a hole.
 struct QualityZone {
     usize quality = 0;
     std::vector<std::shared_ptr<SourceShape>> source_shapes;
     std::vector<std::shared_ptr<Polygon>> collision_shapes;
 
+    /// Prepares the shapes of the regions.
     static QualityZone make(usize quality, std::vector<SourceShape> original_shapes) {
         QualityZone z;
         z.quality = quality;
@@ -106,6 +111,7 @@ struct QualityZone {
         return z;
     }
 
+    /// The regions as obstacles.
     std::vector<Obstacle> to_obstacles() const {
         std::vector<Obstacle> out;
 
@@ -133,6 +139,7 @@ struct QualityZone {
     }
 };
 
+/// A sheet with its outline, holes and the collision engine for it.
 struct Container {
     usize id = 0;
     std::shared_ptr<SourceShape> source_outer;
@@ -140,6 +147,7 @@ struct Container {
     std::array<std::optional<QualityZone>, N_QUALITIES> quality_zones;
     std::shared_ptr<CollisionEngine> base_engine;
 
+    /// Prepares the sheet and registers its outline and holes.
     static Container make(
         usize id,
         SourceShape original_outer,
@@ -183,6 +191,7 @@ struct Container {
     }
 };
 
+/// A copy of a part at its place.
 struct PlacedPart {
     usize part_id = 0;
     RigidTransform d_transf;
@@ -204,12 +213,17 @@ struct PlacedPart {
 /// Abstract Instance.
 struct Instance {
     virtual ~Instance() = default;
+
+    /// The part with this number.
     virtual const Part& part(usize id) const = 0;
+
+    /// Number of kinds of parts.
     virtual usize n_parts() const = 0;
 };
 
 struct LayoutSnapshot;
 
+/// A sheet with the parts on it.
 struct Layout {
     Container container;
     SlotMap<PlacedPart> placed_parts;

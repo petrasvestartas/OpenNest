@@ -22,6 +22,7 @@ inline int tidy_fill(int input_order, bool free_sheets) {
     return 2;
 }
 
+/// Settings of the short search for parts that fit a sheet exactly.
 inline on_nfp_settings exact_fit_settings(
     int rotations,
     int seed,
@@ -69,6 +70,7 @@ enum : int {
     NC_GO_ON = 524288
 };
 
+/// The parameters of nc_solve for the given settings.
 inline NcParams constructive_params(
     const on_constructive_settings& settings,
     double seconds,
@@ -105,6 +107,7 @@ inline NcParams constructive_params(
     return p;
 }
 
+/// Adapts the parameters to one run of several.
 inline void constructive_run_params(const on_constructive_batch& run, double left, NcParams& p) {
     if (p.time_limit > 0)
         p.time_limit = std::max(std::min(1.0, left), left / std::max(1, run.reserved));

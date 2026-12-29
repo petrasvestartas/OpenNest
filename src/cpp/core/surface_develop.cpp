@@ -11,11 +11,18 @@ using Pair = std::array<double, 2>;
 // ---- Gauss rules --------------------------------------------------------------------------------
 
 // Gauss-Legendre with 5 points on [-1, 1], exact for polynomials up to degree 9.
-constexpr double G5_NODE[5] = {-0.9061798459386640, -0.5384693101056831, 0.0, 0.5384693101056831,
+constexpr double G5_NODE[5] = {-0.9061798459386640,
+    -0.5384693101056831,
+    0.0,
+    0.5384693101056831,
     0.9061798459386640};
-constexpr double G5_WEIGHT[5] = {0.2369268850561891, 0.4786286704993665,
-    0.5688888888888889, 0.4786286704993665, 0.2369268850561891};
+constexpr double G5_WEIGHT[5] = {0.2369268850561891,
+    0.4786286704993665,
+    0.5688888888888889,
+    0.4786286704993665,
+    0.2369268850561891};
 
+/// Integral from a to b with five points.
 template <class F>
 Pair gauss5(const F& f, double a, double b) {
     const double half = 0.5 * (b - a);
@@ -72,6 +79,7 @@ Pair adaptive(
     return {l[0] + r[0], l[1] + r[1]};
 }
 
+/// Integral from a to b, halved until two results agree.
 template <class F>
 Pair integrate(
     const F& f,
@@ -130,10 +138,14 @@ struct Collocation {
     double a[4][4];
 
     Collocation() {
-        const double x[4] = {-0.8611363115940526, -0.3399810435848563,
-            0.3399810435848563, 0.8611363115940526};
-        const double w[4] = {0.3478548451374538, 0.6521451548625461,
-            0.6521451548625461, 0.3478548451374538};
+        const double x[4] = {-0.8611363115940526,
+            -0.3399810435848563,
+            0.3399810435848563,
+            0.8611363115940526};
+        const double w[4] = {0.3478548451374538,
+            0.6521451548625461,
+            0.6521451548625461,
+            0.3478548451374538};
 
         for (int i = 0; i < 4; i++) {
             node[i] = 0.5 * (x[i] + 1.0);
@@ -178,6 +190,7 @@ struct Fundamental {
     bool regular;
 };
 
+/// The first and second fundamental form at a point of the surface.
 Fundamental fundamental(const SurfacePoint& q) {
     Fundamental f{};
     const V3 normal = cross(q.su, q.sv);
@@ -643,6 +656,7 @@ double FlatMap::length(
 
 namespace {
 
+/// An edge of a loop in the parameter plane.
 struct Edge {
     double u0; // v0 < v1
     double v0;
@@ -654,6 +668,7 @@ struct Edge {
     }
 };
 
+/// The edges of all loops, directed upwards.
 std::vector<Edge> rising_edges(const std::vector<ParameterLoop>& loops) {
     std::vector<Edge> edges;
 

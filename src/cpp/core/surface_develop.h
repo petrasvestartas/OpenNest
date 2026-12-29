@@ -32,6 +32,7 @@ struct Bending {
     double area = 0; // |Su x Sv|
 };
 
+/// How the surface bends at a point.
 Bending bending_at(const SurfacePoint& q);
 
 /// Direction (du, dv) of the ruling at a point: the direction in which the normal does not turn,
@@ -44,12 +45,14 @@ bool ruling_at(
     double& dv
 );
 
+/// A place in the flat pattern, with the turn of the frame.
 struct Flat {
     double theta = 0; // turn of the frame and place in the flat pattern
     double x = 0;
     double y = 0;
 };
 
+/// Finds the place of surface points in the flat pattern by following a path.
 class FlatMap {
 public:
     /// tolerance: error allowed per path. min_sine: a path ends as failed where the sine of the
@@ -89,6 +92,8 @@ public:
 private:
     struct Rate;
     struct Path;
+
+    /// How fast the frame turns and moves at t of the path.
     Rate rate(const Path& path, double t) const;
     Flat step(
         const Path& path,
@@ -107,6 +112,8 @@ private:
         Flat& out
     ) const;
     struct Crossing;
+
+    /// Where the path crosses the knots of the surface.
     std::vector<Crossing> knot_crossings(const Path& path) const;
     double turn_at_knot(const Path& path, const Crossing& crossing) const;
 
@@ -126,6 +133,8 @@ struct RegionMeasure {
 };
 
 using ParameterLoop = std::vector<std::array<double, 2>>;
+
+/// Area and curvature of the region inside the loops.
 RegionMeasure measure_region(const NurbsSurface& surface, const std::vector<ParameterLoop>& loops);
 
 } // namespace on_core

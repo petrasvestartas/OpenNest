@@ -19,17 +19,21 @@
 
 namespace nest_physics {
 
+/// Judges places of a part by its near neighbours only, with the same result as the quadtree.
 struct Neighbours {
     static constexpr usize N_CIRCLES =
         8; // largest inner circles of a part used for the lower bound
     static constexpr f32 SUM_ROUNDING =
         1.00002f; // covers the rounding of a loss sum taken in another order
 
+    /// What the boxes and circles say about two parts.
     enum class Contact {
         None,
         Certain,
         Unsure
     };
+
+    /// Result of the quick test, or what has to be asked instead.
     enum class Answer {
         TooBad,
         Loss,
@@ -37,12 +41,14 @@ struct Neighbours {
         AskQuadtree
     };
 
+    /// Inner circles as arrays.
     struct Circles {
         f32 x[N_CIRCLES];
         f32 y[N_CIRCLES];
         f32 r[N_CIRCLES];
     };
 
+    /// An obstacle near the part.
     struct Obst {
         Rect box; // widened by box_margin
         const Obstacle* obstacle;
@@ -82,7 +88,7 @@ struct Neighbours {
         f32 term0[N_CIRCLES * N_CIRCLES]; // see lower_bound
         f32 term2[N_CIRCLES * N_CIRCLES];
         /// Two circles certainly overlap below this squared distance.
-        f32 sure_d2 [N_CIRCLES * N_CIRCLES];
+        f32 sure_d2[N_CIRCLES * N_CIRCLES];
         f32 epsilon = 0.0f; // weighted loss = sqrt(sum over circles * pi + epsilon^2) * scale
         f32 scale = 0.0f;
         f32 far_circles = 0.0f; // sum of the smaller radius over all other circle pairs
@@ -98,6 +104,7 @@ struct Neighbours {
         std::vector<f32> y1;
     };
 
+    /// A neighbour that may be touched.
     struct Near {
         usize i;
         Contact contact;
@@ -124,6 +131,7 @@ struct Neighbours {
     /// The obstacle that decided the last pose given up: asked first.
     ObstacleKey last_cut = NULL_KEY;
 
+    /// Collects the obstacles for a part that is to be moved.
     void begin(
         const Layout& l,
         const OverlapTracker& ct_,
@@ -181,6 +189,7 @@ struct Neighbours {
             x_max_so_far.push_back(x_max = max_f(x_max, o.box.x_max));
     }
 
+    /// Takes the largest inner circles; false when there are too few.
     static bool take_circles(const Polygon& p, Circles& c) {
         const std::vector<Circle>& poles = p.surrogate_ref().poles;
 
@@ -220,6 +229,7 @@ struct Neighbours {
         return (lane[0] + lane[1]) + (lane[2] + lane[3]);
     }
 
+    /// The edges of an obstacle, prepared once.
     const Outline& outline_of(const Obst& ob) {
         Outline& o = outlines[ob.okey.idx];
 
@@ -275,6 +285,7 @@ struct Neighbours {
         return o;
     }
 
+    /// What an obstacle and the part have in common, prepared once per search.
     const Detail& detail_of(Obst& ob, const Polygon& part) {
         if (ob.detail >= 0)
             return details[(usize)ob.detail];
@@ -370,6 +381,7 @@ struct Neighbours {
                o.scale;
     }
 
+    /// Takes the edges of the part in the given order.
     void take_edges(const Polygon& part, const std::vector<usize>& edge_order) {
         const usize n = (edge_order.size() + 3) / 4 * 4; // filled up with the last edge
 
@@ -503,6 +515,7 @@ struct Neighbours {
         return Contact::Unsure;
     }
 
+    /// Finds the obstacles whose box touches the box of the part.
     void find_near(const Rect& part) {
         near.clear();
         usize i = (usize)(std::lower_bound(x_max_so_far.begin(), x_max_so_far.end(), part.x_min) -

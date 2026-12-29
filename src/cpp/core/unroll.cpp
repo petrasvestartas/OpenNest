@@ -233,6 +233,7 @@ double shared_area(const std::vector<Ring>& a, const std::vector<Ring>& b, doubl
     return std::fabs(Clipper2Lib::Area(both)) / (scale * scale);
 }
 
+/// Axis-parallel box, empty at the start.
 struct Box {
     double x0 = std::numeric_limits<double>::max();
     double y0 = x0;
@@ -286,6 +287,7 @@ struct FlatLoop {
     }
 };
 
+/// The tolerances of one call.
 struct Limits {
     double tolerance; // scale: model units to the grid of Clipper2
     double join;
@@ -293,6 +295,7 @@ struct Limits {
     double scale;
 };
 
+/// A face with everything computed from it.
 struct Work {
     bool usable = false; // the input could be read
     NurbsSurface surface;
@@ -372,6 +375,7 @@ bool read_planar(const UnrollFace& face, double flat_within, Work& work) {
     return work.surface.valid();
 }
 
+/// Reads a curved face; false when it is unusable.
 bool read_curved(const UnrollFace& face, Work& work) {
     if (!face.surface.valid())
         return false;
@@ -393,6 +397,7 @@ bool read_curved(const UnrollFace& face, Work& work) {
     return true;
 }
 
+/// Reads a face and refuses numbers that cannot be right.
 Work read_face(const UnrollFace& face, double flat_within) {
     Work work;
     bool numbers = !face.loops.empty();
@@ -413,6 +418,7 @@ Work read_face(const UnrollFace& face, double flat_within) {
     return work;
 }
 
+/// True when a point of the parameter plane lies in the face.
 bool inside_loops(const std::vector<ParameterLoop>& loops, double u, double v) {
     bool inside = false;
 
@@ -441,7 +447,10 @@ Point2a point_inside(const NurbsSurface& surface, const std::vector<ParameterLoo
         high = std::max(high, p[1]);
     }
 
-    const double SHARES[5] = {0.5, 0.382, 0.618, 0.25,
+    const double SHARES[5] = {0.5,
+        0.382,
+        0.618,
+        0.25,
         0.75}; // several places: the first may lie on an edge or a knot
     Point2a best = loops[0][0];
     double widest = -1;
@@ -598,6 +607,7 @@ struct Maps {
 struct Arc {
     const Sample* node[5]; // at t = 0, 1/4, 1/2, 3/4, 1
 
+    /// The point at t between the five known ones.
     Sample at(double t) const {
         Sample out{node[0]->u + t * (node[4]->u - node[0]->u),
             node[0]->v + t * (node[4]->v - node[0]->v), Flat{}};
@@ -790,6 +800,7 @@ bool refine_edge(
     );
 }
 
+/// Lays one loop flat, with as many points as the tolerance needs.
 bool flatten_loop(
     const Work& work,
     const Maps& maps,
@@ -1031,6 +1042,7 @@ struct Run {
     int count;
 };
 
+/// True when the edges of a joint exist in the flat pattern.
 bool run_exists(const std::vector<Work>& works, const Run& r) {
     if (r.face < 0 || r.face >= static_cast<int>(works.size()))
         return false;
@@ -1217,6 +1229,7 @@ Sides sides_of(const UnrollJoint& q, int face) {
     return {b, a};
 }
 
+/// The usable joints of every face.
 std::vector<std::vector<int>> joints_of_faces(
     const std::vector<Work>& works, const std::vector<UnrollJoint>& joints
 ) {
@@ -1392,6 +1405,7 @@ void find_creases(
     }
 }
 
+/// The rings of a face, put together from its pieces.
 std::vector<Ring> rings_of_pieces(const Work& work) {
     std::vector<Ring> rings;
 
@@ -1577,6 +1591,7 @@ void add_rulings(
     }
 }
 
+/// The outlines, holes, creases and rulings of one part.
 UnrollPart lines_of_part(
     std::vector<Work>& works,
     const std::vector<int>& faces,
@@ -1749,6 +1764,7 @@ void lay_in_row(Unrolled& out, std::vector<Work>& works, double gap) {
     }
 }
 
+/// Diagonal of the box around the model.
 double model_size(const std::vector<UnrollFace>& faces) {
     double low[3];
     double high[3];
@@ -1778,6 +1794,7 @@ double model_size(const std::vector<UnrollFace>& faces) {
     return 0.0;
 }
 
+/// The limits for a model of this size, defaults for what is 0.
 Limits limits_of(const UnrollSettings& settings, const std::vector<Work>& works, double size) {
     Limits limits{};
     const double DEFAULT_TOLERANCE =

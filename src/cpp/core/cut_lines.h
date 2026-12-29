@@ -6,6 +6,7 @@
 // possible.
 namespace on_core {
 
+/// What a line of the input is.
 enum class CutKind {
     Ring = 0,
     Open = 1,
@@ -17,6 +18,7 @@ enum class CutOrder {
     Travel = 1
 };
 
+/// A line to cut, on its sheet.
 struct CutLine {
     /// Indices of input points; a closed line ends with the index it starts with.
     std::vector<int> points;
@@ -24,6 +26,7 @@ struct CutLine {
     int source = -1; // the input polyline this is, when it shares nothing; it may start elsewhere
 };
 
+/// Lengths before and after the shared edges were joined.
 struct CutReport {
     double length_before = 0;
     double length_after = 0;

@@ -13,6 +13,7 @@
 /// can wait for each other.
 class EngineTurn {
 public:
+    /// The engines that run one solve at a time.
     enum Engine {
         nfp,
         collision,
@@ -65,6 +66,7 @@ public:
     }
 
 private:
+    /// The solves that wait for an engine.
     struct Queue {
         std::mutex mutex;
         std::condition_variable changed;

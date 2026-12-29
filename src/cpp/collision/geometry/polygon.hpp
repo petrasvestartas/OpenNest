@@ -38,6 +38,7 @@ struct Polygon {
         return 0.5f * sigma;
     }
 
+    /// The box around the points.
     static Rect generate_bounding_box(const std::vector<Point>& points) {
         f32 x_min = F32_MAX;
         f32 y_min = F32_MAX;
@@ -98,6 +99,7 @@ struct Polygon {
         return result;
     }
 
+    /// Checks the points and computes box, area and largest inner circle.
     static Polygon create_new(std::vector<Point> points) {
         if (points.size() < 3)
             throw std::runtime_error("Simple polygon must have at least 3 points");
@@ -167,6 +169,7 @@ struct Polygon {
         return *surrogate;
     }
 
+    /// Centre of mass of the polygon.
     Point centroid() const {
         f32 cx = 0.0f;
         f32 cy = 0.0f;
@@ -219,6 +222,7 @@ struct Polygon {
         return Point(cx, cy);
     }
 
+    /// True when two edges cross that are not neighbours; e1, e2: which ones.
     static bool find_self_intersection(
         const std::vector<Point>& points, usize* e1 = nullptr, usize* e2 = nullptr
     ) {
@@ -245,6 +249,7 @@ struct Polygon {
         return false;
     }
 
+    /// Moves the polygon with its inner circles.
     void transform(const AffineTransform& t) {
         for (Point& p : vertices)
             p.transform(t);
@@ -257,6 +262,7 @@ struct Polygon {
         bbox = generate_bounding_box(vertices);
     }
 
+    /// Becomes the moved copy of another polygon, without new memory.
     void transform_from(const Polygon& ref, const AffineTransform& t) {
         for (usize i = 0; i < vertices.size(); ++i)
             vertices[i].transform_from(ref.vertices[i], t);
@@ -320,6 +326,7 @@ inline bool collides(const Polygon& poly, const Point& point) {
     return (n_intersections % 2) == 1;
 }
 
+/// Squared distance from a point to a polygon, 0 inside.
 inline f32 sq_distance_to(const Polygon& poly, const Point& point) {
     if (collides(poly, point))
         return 0.0f;
@@ -371,7 +378,10 @@ inline std::vector<usize> convex_hull_indices(const Polygon& shape) {
 // Depths of the search for the pole of inaccessibility (jagua-rs 2.0.0, #138): a thin shape can lie
 // between all nodes of a shallow tree, so the search goes deeper until it finds one. Beyond 24
 // levels f32 cannot represent the middle of a node.
-constexpr usize POI_TREE_DEPTHS[4] = {10, 14, 18, 22};
+constexpr usize POI_TREE_DEPTHS[4] = {10,
+    14,
+    18,
+    22};
 
 /// The widest circle inside an outline, clear of other circles: squares are divided as long as one
 /// can hold a wider circle than the best so far. The result is that of sparrow's search level by
@@ -449,6 +459,7 @@ public:
 private:
     static constexpr uint32_t NONE = 0xffffffffu;
 
+    /// A square of the search for inner circles.
     struct Node {
         Rect box;
         f32 radius; // half the diagonal; from the centre to the outline and the circles seen so far
@@ -476,6 +487,7 @@ private:
         }
     };
 
+    /// A square with its value, in the order they are looked at.
     struct Entry {
         f32 value;
         uint64_t path;
@@ -532,6 +544,7 @@ private:
         }
     }
 
+    /// The square that can hold the largest circle.
     uint32_t widest_so_far(const std::vector<Circle>& poles) {
         while (!widths.empty()) {
             const Entry top = widths.front();
@@ -549,6 +562,7 @@ private:
         return NONE;
     }
 
+    /// Looks at the squares level by level, while one of them can beat the best circle.
     std::optional<Circle> level_by_level(const std::vector<Circle>& poles) {
         std::optional<Circle> best;
         // The centre of a square may be the new best; can one of its quadrants be better?
@@ -597,7 +611,8 @@ private:
         return best;
     }
 
-    void split(const Node& n, const std::vector<Circle>& poles) { // n: not in `nodes`, which grows
+    /// Adds the four quadrants of a square; n is not in `nodes`, which grows.
+    void split(const Node& n, const std::vector<Circle>& poles) {
         const std::array<Rect, 4> quadrants = n.box.quadrants();
 
         for (uint32_t q = 0; q < 4; ++q)
@@ -696,6 +711,7 @@ inline Circle compute_pole(const Polygon& shape, const std::vector<Circle>& pole
     throw std::runtime_error("no pole found");
 }
 
+/// Fills the shape with inner circles, the largest first.
 inline std::vector<Circle> generate_surrogate_poles(
     const Polygon& shape, const std::array<std::pair<usize, f32>, N_POLE_LIMITS>& n_pole_limits
 ) {
@@ -745,6 +761,7 @@ constexpr usize N_POINTS_PER_DIMENSION = 100;
 constexpr f32 CLIPPING_TRIM = 0.999f;
 constexpr f32 ACTION_RADIUS_RATIO = 0.10f;
 
+/// n numbers from a to b in equal steps.
 inline std::vector<f32> linspace(f32 a, f32 b, usize n) {
     std::vector<f32> v;
     v.reserve(n);
@@ -762,6 +779,7 @@ inline std::vector<f32> linspace(f32 a, f32 b, usize n) {
     return v;
 }
 
+/// Places of the rays that are tried across a shape, for all angles.
 inline std::vector<AffineTransform> generate_ray_transformations(
     const Rect& bbox, usize rays_per_angle, usize n_angles
 ) {
@@ -785,6 +803,7 @@ inline std::vector<AffineTransform> generate_ray_transformations(
     return out;
 }
 
+/// The pieces of a ray that lie inside the shape.
 inline std::vector<Edge> clip(const Polygon& shape, const Edge& ray) {
     assert(!collides(shape, ray.start) && !collides(shape, ray.end));
     std::vector<Point> intersections;
@@ -811,6 +830,7 @@ inline std::vector<Edge> clip(const Polygon& shape, const Edge& ray) {
     return out;
 }
 
+/// Points of a grid inside the shape that no inner circle covers.
 inline std::vector<Point> generate_unrepresented_point_grid(
     const Rect& bbox,
     const Polygon& shape,
@@ -843,6 +863,7 @@ inline std::vector<Point> generate_unrepresented_point_grid(
     return out;
 }
 
+/// How badly the grid points are covered when the new ray is added.
 inline f32 loss_function(
     const Edge& new_ray,
     const std::vector<Point>& grid,
@@ -868,6 +889,7 @@ inline f32 loss_function(
     return sum;
 }
 
+/// Distance from every point to the nearest ray.
 inline std::vector<f32> min_distances_to_rays(
     const std::vector<Point>& points, const std::vector<Edge>& rays, f32 forfeit
 ) {
@@ -886,6 +908,7 @@ inline std::vector<f32> min_distances_to_rays(
     return out;
 }
 
+/// Distance from every point to the nearest circle.
 inline std::vector<f32> min_distances_to_poles(
     const std::vector<Point>& points, const std::vector<Circle>& poles, f32 forfeit
 ) {
@@ -905,6 +928,7 @@ inline std::vector<f32> min_distances_to_poles(
 }
 } // namespace piers_detail
 
+/// Chooses n lines inside the shape that cover what the circles miss.
 inline std::vector<Edge> generate_piers(
     const Polygon& shape, usize n, const std::vector<Circle>& poles
 ) {

@@ -17,6 +17,7 @@ constexpr double FULL_TURN = 2 * 3.14159265358979323846;
 
 namespace {
 
+/// Axis-parallel box around a ring.
 struct Box {
     double x0 = 1e300;
     double y0 = 1e300;
@@ -90,6 +91,7 @@ struct EngineInput {
         xy.insert(xy.end(), r.begin(), r.end());
     }
 
+    /// Adds a part with its allowed turns to the engine input.
     void add_part(
         int number,
         const TidyGroup& part,
@@ -220,6 +222,7 @@ private:
         }
     }
 
+    /// The engine input for the copies in the pool, on the free part of the sheet.
     EngineInput input_of(const std::vector<int>& pool) const {
         std::map<int, int> copies;
 
@@ -255,7 +258,12 @@ private:
         // one-sided simplified outlines, and the even steps also from where the part's rectangle
         // lies straight
         const NcParams p{sizeof(NcParams),
-            1, 8, 4, 32, 1, 1,
+            1,
+            8,
+            4,
+            32,
+            1,
+            1,
             seed,
             8,
             32768 | 16384,

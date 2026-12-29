@@ -18,6 +18,7 @@ enum class ObstacleKind {
     QualityZone
 };
 
+/// What an obstacle stands for: a placed part, the outside or a hole of the sheet.
 struct ObstacleRef {
     ObstacleKind kind = ObstacleKind::Exterior;
 

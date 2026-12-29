@@ -31,7 +31,9 @@ bool finds(const std::string& fault, const std::function<void(Layout&)>& change)
 
     const Rules rules{"Part",
         "mm",
-        4, 4, 0.01};
+        4,
+        4,
+        0.01};
     Check check;
     check_move(
         square(0, 0, 20),

@@ -71,6 +71,7 @@ public:
             changed_.wait_for(lock, std::chrono::milliseconds(20));
     }
 
+    /// Marks a restart as done and lets the next one publish.
     void finish(int i) {
         std::lock_guard<std::mutex> lock(mutex_);
 
@@ -136,6 +137,7 @@ public:
 private:
     static constexpr std::size_t kMostBytes = std::size_t{1} << 27; // that wait: 128 MB
 
+    /// Publishes a layout, or keeps it until it is its turn.
     void add(const State& state, const Publish& publish) {
         if (waiting_.empty() && turns_.in_turn(iteration_)) {
             publish(state);

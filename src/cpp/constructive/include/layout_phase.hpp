@@ -12,6 +12,7 @@
 
 namespace constructive::detail {
 
+/// Runs the layout search on all threads.
 class LayoutPhase {
 public:
     /// Sums over all searches, for Result.
@@ -60,6 +61,7 @@ private:
     // are: the layout must not depend on that.
     static constexpr int kSearches = 2;
 
+    /// Moves one thread makes, unlimited when only the time counts.
     long long moves_of_one_search() const {
         long long all = config_.layout_moves;
 
@@ -77,6 +79,7 @@ private:
                0x632be59bd9b4e019ULL * static_cast<std::uint64_t>(index + (go_on_ ? 101 : 1));
     }
 
+    /// The work of one thread.
     void search(int index, Turns& turns) {
         const auto publish = [this](const State& state) {
             found_.publish(state);
@@ -132,6 +135,7 @@ private:
             say_large_parts(search, index);
     }
 
+    /// Makes moves until the share or the time is over.
     void make_moves(LayoutSearch& search, int index) {
         double last_said = clock_.elapsed();
 
@@ -180,6 +184,7 @@ private:
                   << search.best_objective() << "\n";
     }
 
+    /// Prints the numbers of a search.
     void say_end(const LayoutSearch& search, int index) const {
         const auto& c = search.counters();
         std::cerr << "[nc-ls] worker=" << index << " final moves=" << c.moves

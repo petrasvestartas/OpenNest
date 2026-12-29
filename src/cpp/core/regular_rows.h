@@ -28,6 +28,7 @@ struct RowSeat {
     double y;
 };
 
+/// Rows of parts on a sheet.
 struct RowLayout {
     /// From left to right; the box of all of them stands at 0, 0 or above.
     std::vector<RowSeat> seats;
@@ -53,6 +54,7 @@ inline bool rowsMayHelp(
            area * copies >= kCover * sheet_area * std::min(1.0, used);
 }
 
+/// Finds the densest regular rows of one part.
 class RegularRows {
 public:
     /// ring: x,y without holes. rotations: the part turns by steps of 360 / rotations; any_angle:
@@ -200,14 +202,16 @@ private:
         double y;
     };
 
-    struct Line { // material on the left
+    /// A segment with material on its left.
+    struct Line {
         double x0;
         double y0;
         double x1;
         double y1;
     };
 
-    struct Cell { // one part, or a part and a turned one at q
+    /// One part, or a part and a turned one at q.
+    struct Cell {
         Vec q;
         bool pair;
         std::vector<Line> lines; // the borders around which another cell may not lie
@@ -220,6 +224,7 @@ private:
         }
     };
 
+    /// A regular repeat: two steps, and the turned part at q for pairs.
     struct Repeat {
         Vec v;
         Vec w;
@@ -228,6 +233,7 @@ private:
         double cell; // area per part
     };
 
+    /// A repeat with its places along the borders.
     struct Found {
         Repeat repeat;
         double q; // places along the borders
@@ -239,7 +245,8 @@ private:
         double reach = 0;
     };
 
-    struct Laid { // a repeat on a sheet, one copy at `at`
+    /// A repeat on a sheet, one copy at `at`.
+    struct Laid {
         const Repeat* r;
         double turn;
         Vec v;
@@ -248,6 +255,7 @@ private:
         Score score;
     };
 
+    /// A rectangle to be filled.
     struct Rectangle {
         double length;
         double height;
@@ -362,6 +370,7 @@ private:
         return few;
     }
 
+    /// The border of the places at which two parts overlap; false when it cannot be computed.
     static bool sum(
         const Clipper2Lib::Path64& a,
         const Clipper2Lib::Path64& b,
@@ -467,6 +476,7 @@ private:
         }
 
     private:
+        /// Where one part may lie on the sheet at one angle.
         struct Places {
             std::vector<Line> lines; // borders of the places
             double along = 0;        // reach of the part from its place
@@ -607,6 +617,7 @@ private:
             return ring;
         }
 
+        /// The places for an angle; each angle is computed once.
         const Places& places(double angle) {
             using namespace Clipper2Lib;
             const long long key = std::llround(std::remainder(angle, 2 * kPi) * 1e9);
@@ -726,6 +737,7 @@ private:
         return turns;
     }
 
+    /// Lays the repeat with one copy at a place and keeps it if it is better.
     void try_at(
         Laid& l,
         const Vec& at,
@@ -856,6 +868,7 @@ private:
                                                          inside(other_, c.q.x - t.x, c.q.y - t.y)));
     }
 
+    /// True when no two copies of the repeat overlap.
     bool valid(const Cell& c, Vec v, Vec w) const {
         // the shortest steps of the same repeat, then every multiple within reach
         shorten(v, w);
@@ -913,7 +926,8 @@ private:
         return c;
     }
 
-    struct Shifts { // n places along a row
+    /// n places along a row.
+    struct Shifts {
         double from;
         double width;
         int n;
@@ -1007,6 +1021,7 @@ private:
         return hits;
     }
 
+    /// The free heights above the floor, from the crossings of a line with the borders.
     static std::vector<double> free_heights(std::vector<Crossing>& h, double floor, double limit) {
         std::sort(h.begin(), h.end(), [](const Crossing& a, const Crossing& b) {
             return a.height > b.height;
@@ -1029,6 +1044,7 @@ private:
         return out;
     }
 
+    /// The point at length t of the lines, counted in lines.
     static Vec along(const std::vector<Line>& lines, double t) {
         const double n = static_cast<double>(lines.size());
         t = std::fmod(t, n);
@@ -1123,6 +1139,7 @@ private:
             search_kind(true);
     }
 
+    /// Searches the densest repeats of single parts or of pairs.
     void search_kind(bool pair) {
         std::vector<Repeat> straight;
         std::vector<Found> found = all_repeats(pair, straight);
@@ -1245,6 +1262,7 @@ private:
         return f.repeat;
     }
 
+    /// Tries a repeat beside the one found.
     void try_moved(Found& f, double dq, double dv) const {
         const Cell c = cell_at(f.repeat.pair, f.q + dq);
         Repeat better;
@@ -1290,6 +1308,7 @@ private:
         double y1 = -1e300;
     };
 
+    /// The copies of a repeat that can lie on the rectangle.
     struct Grid {
         Vec v;
         Vec w;
@@ -1540,6 +1559,7 @@ inline double gridOf(const std::vector<double>& ring, const std::vector<RowSeat>
     return 1e9 / (reach + extent(ring) + std::hypot(ring[0], ring[1]));
 }
 
+/// The parts of a row on the grid of Clipper2.
 inline Clipper2Lib::Paths64 copiesAt(
     const std::vector<double>& ring, const std::vector<RowSeat>& seats, double scale
 ) {

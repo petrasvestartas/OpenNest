@@ -181,7 +181,13 @@ std::vector<Instance> NestJob::regroup(
     for (size_t k = 0; k < parts.size(); k++) {
         const TidyCopy& c = layout.copies[k];
         parts[k].sheet = -1;
-        parts[k].at = on_placement{1, 0, 0, 1, 0, 0, 0};
+        parts[k].at = on_placement{1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0};
 
         if (c.sheet >= 0) {
             parts[k].sheet = layout.on[c.sheet];

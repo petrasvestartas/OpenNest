@@ -12,6 +12,7 @@ namespace on_core {
 using Point3a = std::array<double, 3>;
 using Point2a = std::array<double, 2>;
 
+/// A face to be laid flat.
 struct UnrollFace {
     bool planar = false; // true: no surface, the loops are points in space on one plane
     NurbsSurface surface;
@@ -40,6 +41,7 @@ struct UnrollCarried {
     std::vector<Point3a> points; // in space, on or near the face
 };
 
+/// Settings of Unroll.
 struct UnrollSettings {
     /// Length the flat outlines may be off. 0 = a hundred-thousandth of the size of the model.
     double tolerance = 0;
@@ -56,6 +58,7 @@ struct UnrollSettings {
     int rulings = 0;       // straight lines of the surface drawn on every curved face
 };
 
+/// Whether a face could be laid flat.
 enum UnrollState {
     UNROLLED = 0,
     UNROLL_DOUBLE_CURVED = 1, // bends in two directions: it cannot lie flat without stretching
@@ -64,6 +67,7 @@ enum UnrollState {
     UNROLLED_NEARLY = 4,      // laid flat, up to 1 % off in length or area
 };
 
+/// What a line of the result is.
 enum UnrollLine {
     UNROLL_OUTLINE = 0, // closed, counter-clockwise
     UNROLL_HOLE = 1,    // closed, clockwise
@@ -71,6 +75,7 @@ enum UnrollLine {
     UNROLL_RULING = 3,  // two points
 };
 
+/// A line of the flat pattern.
 struct UnrollPolyline {
     int kind = UNROLL_OUTLINE;
     int face = -1; // the face it comes from; -1 for the outline of several joined faces
@@ -81,6 +86,7 @@ struct UnrollPart {
     std::vector<UnrollPolyline> lines; // outlines first, then holes, then the rest
 };
 
+/// How well a face lies flat.
 struct UnrollFaceReport {
     int state = UNROLL_BAD_FACE;
     int part = -1;              // -1 = not unrolled
@@ -93,6 +99,7 @@ struct UnrollFaceReport {
     double area_error = 0;   // flat against space, relative
 };
 
+/// The flat parts, with what became of every face and carried line.
 struct Unrolled {
     std::vector<UnrollPart> parts;
     std::vector<UnrollFaceReport> faces;
@@ -101,6 +108,7 @@ struct Unrolled {
     std::vector<std::vector<Point2a>> carried;
 };
 
+/// Lays the faces flat and joins them along their joints.
 Unrolled unroll(
     const std::vector<UnrollFace>& faces,
     const std::vector<UnrollJoint>& joints,

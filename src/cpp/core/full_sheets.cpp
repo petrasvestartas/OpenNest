@@ -60,6 +60,7 @@ double turn_between(Vec a, Vec b) {
 using Ring = std::vector<Vec>;
 using Rings = std::vector<Ring>;
 
+/// Axis-parallel box, empty at the start.
 struct Box {
     double x0 = 1e300;
     double y0 = 1e300;
@@ -86,6 +87,7 @@ double signed_area(const Ring& r) {
     return 0.5 * sum;
 }
 
+/// True when a point lies in the material of the rings.
 bool inside(const Rings& rings, Vec p) {
     bool in = false;
 
@@ -98,6 +100,7 @@ bool inside(const Rings& rings, Vec p) {
     return in;
 }
 
+/// Distance from a point to the nearest ring.
 double distance(const Rings& rings, Vec p) {
     double least = 1e300;
 
@@ -183,6 +186,7 @@ Ring grown(const Ring& r, double by) {
     return out;
 }
 
+/// A part with its corner angles and edge lengths.
 struct Shape {
     Ring ring;                 // material on the left
     std::vector<double> angle; // inside at a corner; length from it to the next one
@@ -191,6 +195,7 @@ struct Shape {
     int rotations = 0;
 };
 
+/// A placed copy.
 struct Pose {
     int group = 0;
     double angle = 0;
@@ -218,6 +223,7 @@ struct Corner {
     std::vector<Choice> choices;
 };
 
+/// Fills sheets without waste where the parts fit together edge to edge.
 class FullSheets {
 public:
     FullSheets(const TidySheet& sheet, const FullSheetsSettings& settings)
@@ -241,7 +247,10 @@ public:
     ) {
         // Which short edges are a rounded corner and which are drawn? With the right answer the
         // areas agree.
-        for (double rounded : {0.02, 0.005, 0.002, 0.0}) {
+        for (double rounded : {0.02,
+                 0.005,
+                 0.002,
+                 0.0}) {
             sheet_.clear();
 
             for (size_t k = 0; k < sheet.rings.size(); k++)
@@ -292,6 +301,7 @@ public:
         return false;
     }
 
+    /// Searches again and again until every sheet is filled or the work is used up.
     bool run(std::vector<TidyCopy>& copies, int sheets) {
         std::vector<int> waiting(shapes_.size(), 0);
 
@@ -324,6 +334,7 @@ public:
     }
 
 private:
+    /// A ring with straight stretches joined and the wanted direction.
     Ring sharp_ring(
         const std::vector<double>& xy,
         bool outer,
@@ -344,6 +355,7 @@ private:
         return r;
     }
 
+    /// The angles and lengths of a ring.
     static Shape shape(Ring ring, int rotations) {
         Shape s;
         s.ring = std::move(ring);
@@ -447,6 +459,7 @@ private:
         return false;
     }
 
+    /// True when a free region can still take the smallest waiting part.
     bool room_for_smallest(const Rings& room) const {
         double smallest = 1e300;
 
@@ -460,6 +473,7 @@ private:
         });
     }
 
+    /// The corners of the free room, the narrowest first.
     static std::vector<Corner> corners_of(const Rings& room) {
         std::vector<Corner> corners;
 
@@ -530,6 +544,7 @@ private:
         }
     }
 
+    /// Collects the parts and turns that fit into a corner.
     void new_choices(const Rings& room, Corner& c) {
         double shortest = 1e300; // edge that waits: what is left of an edge has to have room for it
 

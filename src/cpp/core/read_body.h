@@ -12,6 +12,7 @@
 
 namespace on_core::plate_reading {
 
+/// The rings as seen from the other side.
 inline Rings turned_over(const Rings& rings) {
     Rings out = rings;
 
@@ -209,6 +210,7 @@ public:
         }
     }
 
+    /// True when a point lies in the material and farther than d from every ring.
     bool deep(const Pt& p, double d) {
         bool inside = false;
         double edge;
@@ -229,6 +231,7 @@ public:
     }
 
 private:
+    /// A shape with its box.
     struct One {
         RingIndex ring;
         Pt lo;
@@ -277,6 +280,7 @@ public:
         : solid(solid_), in(in_), tol(tol_), face_outline(face_outline_ && !in_.drawing) {
     }
 
+    /// Reads the body: a plate where it is one, else its shape from above.
     Shape read() {
         std::vector<double> areas;
         sides = flat_sides(solid, tol, areas);
@@ -517,6 +521,7 @@ private:
         }
     }
 
+    /// Measures how far a face leans from upright.
     void measure_lean(const PlateFace& face, Laid& to) const {
         for (Point3a n : face.normals) {
             if (!unitize(n))
@@ -533,6 +538,7 @@ private:
         }
     }
 
+    /// The region a face covers seen from above.
     Paths64 region(size_t f) const {
         Paths64 loops = grid().paths(laid[f].loops);
 
@@ -583,6 +589,7 @@ private:
         return PLATE;
     }
 
+    /// Reads the lines drawn on the body, with their heights.
     void read_lines() {
         for (size_t e = 0; e < in.edges.size(); e++) {
             Shape::Line l{static_cast<int>(e), {}, {}};
@@ -748,6 +755,7 @@ private:
         return met > 1;
     }
 
+    /// Finds the largest slant of an edge.
     void measure_slant() {
         for (size_t f = 0; f < solid.size(); f++) {
             const Laid& c = laid[f];
@@ -956,6 +964,7 @@ private:
         return grid().join(all);
     }
 
+    /// Writes the outline, the marks and the notes.
     void finish() {
         Paths64 flat[2]; // the flat sides above and below
         const Side* const both[2] = {main, lower_side()};

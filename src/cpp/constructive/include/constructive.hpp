@@ -18,6 +18,7 @@ struct Shape {
     std::vector<Ring> holes;
 };
 
+/// Axis-parallel box.
 struct Bounds {
     double min_x = 0;
     double min_y = 0;
@@ -25,6 +26,7 @@ struct Bounds {
     double max_y = 0;
 };
 
+/// A part at one of its angles.
 struct Variant {
     int part = 0;
     double angle = 0;
@@ -37,6 +39,7 @@ struct Variant {
     int extra = 0;
 };
 
+/// A placed copy.
 struct Placement {
     int part = 0;
     int copy = 0;
@@ -46,6 +49,7 @@ struct Placement {
     double y = 0;
 };
 
+/// A copy of the layout to start from.
 struct Start {
     int part = 0;
     int copy = 0;
@@ -56,6 +60,7 @@ struct Start {
     double angle = 0;
 };
 
+/// What has to be placed on what.
 struct Problem {
     std::vector<Shape> parts;
     std::vector<int> quantities;
@@ -70,6 +75,7 @@ struct Problem {
     std::vector<Start> start;
 };
 
+/// All settings of the search.
 struct Config {
     int max_sheets = 100;
     int beam_width = 3;
@@ -188,6 +194,8 @@ public:
         int limit,
         const Stop& stop
     );
+
+    /// True when the part can lie at p on the sheet.
     bool valid(
         int moving,
         Point p,
@@ -213,6 +221,7 @@ private:
     std::unique_ptr<Impl> impl_;
 };
 
+/// The layout with the numbers of the search.
 struct Result {
     std::vector<Placement> placements;
     int requested = 0;

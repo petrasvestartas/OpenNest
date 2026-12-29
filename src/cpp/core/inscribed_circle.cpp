@@ -11,6 +11,7 @@ namespace {
 
 using Rings = std::vector<std::vector<double>>;
 
+/// Box in space, empty at the start.
 struct Box {
     double x0 = std::numeric_limits<double>::max();
     double y0 = x0;
@@ -37,6 +38,7 @@ struct Box {
     }
 };
 
+/// Squared distance from a point to a segment.
 double segment_dist_sq(
     double px,
     double py,
@@ -95,6 +97,7 @@ double signed_dist(double x, double y, const Rings& rings) {
     return (inside ? 1 : -1) * std::sqrt(best);
 }
 
+/// A square of the search, with the largest circle it can hold.
 struct Cell {
     double x;
     double y;
@@ -112,6 +115,7 @@ struct Cell {
     }
 };
 
+/// The square at the centroid of the shape, as the first guess.
 Cell centroid_cell(const Rings& rings) {
     const std::vector<double>& p = rings[0];
     const size_t n = p.size() / 2;

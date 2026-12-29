@@ -3,6 +3,7 @@
 
 namespace on_core {
 
+/// A circle in the plane.
 struct Circle2 {
     double x;
     double y;

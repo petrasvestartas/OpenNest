@@ -288,9 +288,15 @@ NFP_API int nfp_text_to_polylines(
 /// Cooperative cancel + live-preview support for running nfp_nest on a background thread (same role
 /// as np_cancel/np_progress/np_poll_layout).
 NFP_API void nfp_cancel(void);
+
+/// Allows solves again after nfp_cancel.
 NFP_API void nfp_cancel_reset(void);
-NFP_API long long nfp_progress(void); // GA generation reached so far
-NFP_API double nfp_fitness(void);     // best fitness so far
+
+/// Generation the genetic search has reached.
+NFP_API long long nfp_progress(void);
+
+/// Best fitness so far.
+NFP_API double nfp_fitness(void);
 
 /// 1: timeBudgetSecs ended the last nfp_nest_ex before its workLimit did, so that the same seed may
 /// give another layout.

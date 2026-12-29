@@ -105,6 +105,7 @@ class EmptySheets {
         return true;
     }
 
+    /// True when two sheets have the same shape.
     bool sameSheet(int a, int b) const {
         int holes;
 
@@ -186,6 +187,7 @@ public:
         }
     }
 
+    /// True when the part fits on the empty sheet; every answer is kept.
     bool takes(int part, int sheet) {
         signed char& answer = known[static_cast<size_t>(part) * job.sheet_count + shape[sheet]];
 
@@ -288,6 +290,7 @@ int stepsOf(const Job& job, const NfpParams* params, int i) {
     return std::max(1, params->rotations);
 }
 
+/// How many sheets the parts need by their area, and how many copies fit on none.
 Need needOf(const Job& job, const NfpParams* params) {
     std::vector<double> areas; // of the sheets, the largest first
     std::vector<Box> boxes;

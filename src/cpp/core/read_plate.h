@@ -5,12 +5,14 @@
 
 namespace on_core::plate_reading {
 
+/// Reads a solid that is a flat plate, or says why it is none.
 class PlateReader {
 public:
     PlateReader(const PlateSolid& solid_, double tol_)
         : solid(solid_), tol(tol_), role(solid_.size(), Role::upright) {
     }
 
+    /// Finds the two large faces and checks all others against them.
     Shape read() {
         const std::vector<Side> sides = flat_sides(solid, tol, areas);
 
@@ -59,6 +61,7 @@ public:
     }
 
 private:
+    /// What a face is to the plate.
     enum class Role {
         front,
         back,
@@ -165,6 +168,7 @@ private:
         return PLATE;
     }
 
+    /// The loops of a face in the plane of the plate.
     Rings loops_of(const PlateFace& face) const {
         Rings out;
 
@@ -325,6 +329,7 @@ private:
         return touching >= 0.2 * around;
     }
 
+    /// A ring with its box, and the loop of the solid it is equal to.
     struct Known {
         double area;
         Pt lo;

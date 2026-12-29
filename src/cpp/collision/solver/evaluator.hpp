@@ -21,6 +21,7 @@ enum class SampleKind {
     Invalid
 };
 
+/// What a place is worth: free, overlapping with a loss, or impossible.
 struct SampleEval {
     SampleKind kind = SampleKind::Invalid;
     f32 loss = 0.0f;
@@ -77,11 +78,16 @@ inline bool operator!=(const SampleEval& a, const SampleEval& b) {
     return sample_cmp(a, b) != 0;
 }
 
+/// Judges the places a search proposes.
 struct SampleEvaluator {
     virtual ~SampleEvaluator() = default;
+
+    /// Value of a place; it may stop early when worse than the bound.
     virtual SampleEval evaluate_sample(
         RigidTransform dt, std::optional<SampleEval> upper_bound
     ) = 0;
+
+    /// Number of places judged so far.
     virtual usize n_evals() const = 0;
 };
 
@@ -97,6 +103,7 @@ inline uint64_t reverse_bits64(uint64_t x) {
     return x;
 }
 
+/// The numbers 0 to n - 1, spread so that the first ones cover the whole range.
 inline std::vector<usize> bit_reversal_order(usize n) {
     std::vector<usize> out;
 
@@ -133,6 +140,7 @@ inline std::vector<usize> bit_reversal_order(usize n) {
 /// thousands of times a second: stamp[slot] == epoch means "found for this pose", and a new pose
 /// only raises `epoch`.
 struct SpecializedHazardCollector {
+    /// An obstacle that was touched.
     struct Detected {
         ObstacleKey okey;
         ObstacleKind kind;
@@ -158,6 +166,7 @@ struct SpecializedHazardCollector {
         current_obstacle_key = l.engine_ref().obstacle_key_from_part_key(current_pk_);
     }
 
+    /// Prepares for a new place, with the loss that ends the test.
     void reload(f32 lb) {
         detected.clear();
 
@@ -366,6 +375,7 @@ struct InitialEvaluator : SampleEvaluator {
         : layout(&l), part(&it), shape_buff(*it.collision_shape) {
     }
 
+    /// Free places are better the further left and down they are.
     SampleEval evaluate_sample(RigidTransform dt, std::optional<SampleEval>) override {
         ++n_evals_;
         NP_COUNT(lbf_evals);
@@ -424,6 +434,7 @@ struct RelaxEvaluator : SampleEvaluator {
         );
     }
 
+    /// The weighted overlap at a place, ended as soon as it is above the bound.
     SampleEval evaluate_sample(RigidTransform dt, std::optional<SampleEval> upper_bound) override {
         ++n_evals_;
         const CollisionEngine& engine = layout->engine_ref();

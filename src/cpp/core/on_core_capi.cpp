@@ -229,10 +229,22 @@ ON_API void on_sampling_settings(int coarse, on_sampling* out) {
     // 12 escape probes per chord under-read a chord's peak by at most 5%, hence the 1.05.
     if (coarse)
         *out = on_sampling{24.0 * kPi / 180.0,
-            0.012, 3.5e-6, 1.05, 128, 3, 12, 64};
+            0.012,
+            3.5e-6,
+            1.05,
+            128,
+            3,
+            12,
+            64};
     else
         *out = on_sampling{12.0 * kPi / 180.0,
-            0.004, 3.5e-6, 1.05, 256, 3, 12, 64};
+            0.004,
+            3.5e-6,
+            1.05,
+            256,
+            3,
+            12,
+            64};
 }
 
 ON_API double on_sagitta_budget(
@@ -826,6 +838,7 @@ struct on_nest : NestJob {
 
 namespace {
 
+/// Runs a call and turns its exceptions into error codes.
 template <class F>
 int guarded(on_nest* job, F&& call) {
     if (!job)
@@ -842,6 +855,7 @@ int guarded(on_nest* job, F&& call) {
     }
 }
 
+/// Reads the rings of a sheet or part.
 Rings read_rings(int ring_count, const int* sizes, const double* xyz) {
     if (ring_count < 1 || !sizes || !xyz)
         throw std::invalid_argument("A sheet or part without outline.");
@@ -865,6 +879,7 @@ void not_drawn(on_nest* job) {
         throw std::invalid_argument("The job has sheets or parts as drawn.");
 }
 
+/// Writes the places; returns their number, negative when there is too little room.
 int emit_instances(
     const std::vector<Instance>& v,
     int max_out,
@@ -1742,6 +1757,7 @@ ON_API int on_cut_lines(
 
 namespace {
 
+/// Reads parts as outlines with marks.
 std::vector<LabelPart> label_parts(
     int count,
     const int* line_counts,
@@ -1921,6 +1937,7 @@ ON_API int on_labels_beside(
 
 namespace {
 
+/// Reads parts of which only the rings count.
 std::vector<PartRings> rings_of(
     int count,
     const int* line_counts,
@@ -1950,6 +1967,7 @@ double line_length(const std::vector<double>& p) {
     return sum;
 }
 
+/// The report for the C interface.
 on_sheet_report to_c(const SheetReport& s) {
     return {s.width,
         s.height,
@@ -1964,6 +1982,7 @@ on_sheet_report to_c(const SheetReport& s) {
         s.starts};
 }
 
+/// The report from the C interface.
 SheetReport from_c(const on_sheet_report& s) {
     return {s.width,
         s.height,
@@ -2007,6 +2026,7 @@ void add_outlines(const PartRings& part, SheetReport& report) {
     }
 }
 
+/// Writes the box and the free rectangle of a sheet into its report.
 void measure_sheet(
     const PartRings& sheet, const std::vector<const PartRings*>& parts, SheetReport& report
 ) {
@@ -2312,6 +2332,7 @@ struct on_plates {
     Plates plates;
 };
 
+/// Reads points and moves the pointer past them.
 static std::vector<Point3a> plate_points(int count, const double*& from) {
     if (count < 0)
         throw std::invalid_argument("count");
@@ -2329,6 +2350,7 @@ static std::vector<Point3a> plate_points(int count, const double*& from) {
     return out;
 }
 
+/// Reads one face of a solid and moves the pointers past it.
 static PlateFace read_face(
     bool planar,
     int loops,
@@ -2928,6 +2950,7 @@ std::vector<PartRings> read_rings(
     return out;
 }
 
+/// The settings of the tidy finish from the C interface.
 TidySettings from_c(const on_tidy_settings& settings) {
     TidySettings s;
     s.gap = settings.gap;
@@ -3148,6 +3171,7 @@ struct on_unroll {
 
 namespace {
 
+/// Reads points and moves the pointer past them.
 std::vector<Point3a> read_points(int count, const double*& from) {
     if (count < 0)
         throw std::invalid_argument("count");
@@ -3161,6 +3185,7 @@ std::vector<Point3a> read_points(int count, const double*& from) {
     return out;
 }
 
+/// Reads one face to unroll and moves the pointers past it.
 UnrollFace read_unroll_face(
     const int* degrees,
     const int* counts,
@@ -3211,6 +3236,7 @@ bool usable(const on_unroll_settings& s) {
            std::isfinite(s.tolerance + s.join_tolerance + s.curvature_limit + s.gap);
 }
 
+/// The settings of Unroll from the C interface.
 UnrollSettings from_c(const on_unroll_settings& settings) {
     UnrollSettings s;
     s.tolerance = settings.tolerance;
@@ -3383,6 +3409,7 @@ ON_API int on_unroll_parts(
     return 0;
 }
 
+/// Writes the carried points; returns their number.
 static int carried_out(
     const std::vector<std::vector<Point2a>>& carried, int* out_sizes, double* out_xy
 ) {
@@ -3497,6 +3524,7 @@ ON_API int on_kerf_room(
 
 namespace {
 
+/// Writes the report on the kerf.
 void put_report(
     on_kerf_report& out,
     const KerfReport& r,
@@ -3510,7 +3538,11 @@ void put_report(
         lines,
         points,
         2 * kerf,
-        0, 0, -1, -1, 0,
+        0,
+        0,
+        -1,
+        -1,
+        0,
         r.cores};
 
     for (const KerfGap& gap : r.gaps) {
@@ -3609,6 +3641,7 @@ struct on_check {
         return in.parts[i];
     }
 
+    /// Reads rings and refuses lines without points.
     static PartRings rings(int count, const int* sizes, const double* xy) {
         if (count < 0 || (count > 0 && (!sizes || !xy)))
             throw std::invalid_argument("Lines without points.");
@@ -3627,6 +3660,7 @@ struct on_check {
     }
 };
 
+/// Runs a call and turns its exceptions into error codes.
 template <class F>
 static int checked(on_check* check, F&& call) {
     if (!check)
@@ -3807,7 +3841,13 @@ ON_API int on_check_place(
         check->in.placed.push_back(
             {part, sheet,
                 at ? *at
-                   : on_placement{1, 0, 0, 1, 0, 0, 0}}
+                   : on_placement{1,
+                         0,
+                         0,
+                         1,
+                         0,
+                         0,
+                         0}}
         );
         return 0;
     });

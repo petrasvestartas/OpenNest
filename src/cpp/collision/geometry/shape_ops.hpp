@@ -15,6 +15,7 @@ enum class ShapeModifyMode {
     Deflate
 };
 
+/// How an outline is changed before the solve.
 struct ShapeModifyConfig {
     std::optional<f32> simplify_tolerance;
     std::optional<f32> offset;
@@ -70,12 +71,15 @@ struct Corner {
         std::swap(a, c);
     }
 };
+
+/// How an outline turns at a corner.
 enum class CornerType {
     Concave,
     Convex,
     Collinear
 };
 
+/// Which way the outline turns at p2.
 inline CornerType corner_type(const Point& p1, const Point& p2, const Point& p3) {
     f32 p1p2x = p2.x - p1.x;
     f32 p1p2y = p2.y - p1.y;
@@ -101,12 +105,14 @@ inline int rem_euclid(int a, int n) {
     return r;
 }
 
+/// Kind of a possible simplification.
 enum class CandKind {
     Concave,
     ConvexConvex,
     Collinear
 };
 
+/// A corner or edge that can go.
 struct Candidate {
     CandKind kind;
     Corner c1; // Concave/Collinear: the corner; ConvexConvex: prev corner
@@ -160,6 +166,7 @@ inline f32 tri_area(Point a, Point b, Point c) {
     return std::fabs(a.x * b.y + b.x * c.y + c.x * a.y - a.x * c.y - b.x * a.y - c.x * b.y) / 2.0f;
 }
 
+/// Area the outline gains when the candidate goes.
 inline f32 area_delta(const std::vector<Point>& shape, const Candidate& cand) {
     if (cand.kind == CandKind::Collinear)
         return 0.0f;
@@ -189,6 +196,7 @@ inline bool contains_point(const Point arr[], int n, const Point& p) {
     return false;
 }
 
+/// True when the outline does not cross itself without the candidate.
 inline bool candidate_is_valid(const std::vector<Point>& shape, const Candidate& cand) {
     int n = (int)shape.size();
 
@@ -239,6 +247,7 @@ inline bool candidate_is_valid(const std::vector<Point>& shape, const Candidate&
     return true;
 }
 
+/// The outline without the candidate.
 inline std::vector<Point> execute_candidate(
     const std::vector<Point>& shape, const Candidate& cand
 ) {
@@ -424,6 +433,7 @@ inline std::vector<Point> without_between(std::vector<Point> points, int i, int 
 
 } // namespace shapemod_detail
 
+/// Removes points while the area changes by less than the given share.
 inline Polygon simplify_shape(
     const Polygon& shape, ShapeModifyMode mode, f32 max_area_change_ratio
 ) {
@@ -462,6 +472,7 @@ inline Polygon simplify_shape(
     return Polygon::create(std::move(points));
 }
 
+/// Closes notches that are too narrow for any part.
 inline Polygon close_narrow_concavities(
     const Polygon& orig_shape, ShapeModifyMode mode, std::pair<f32, f32> cutoff
 ) {

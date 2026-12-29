@@ -76,6 +76,7 @@ inline void read_outline_switches(const NestInput& in, bool legacy) {
     );
 }
 
+/// Switches of the search.
 inline void read_search_switches(bool legacy) {
     g_exact_fit = env_flag("NP_EXACT_FIT", !legacy);
     g_near_fit = env_flag("NP_NEAR_FIT", !legacy);
@@ -109,6 +110,7 @@ inline void read_search_switches(bool legacy) {
     g_expl_trace = env_flag("NP_EXPL_VERBOSE", false); // prints only
 }
 
+/// Switches of the steps after the search.
 inline void read_pass_switches(const NpParams& params, bool legacy) {
     g_post_fixes = env_flag("NP_POST_FIXES", !legacy);
     g_final_compact = env_flag("NP_COMPACT", params.final_compact != 0);
@@ -165,6 +167,7 @@ inline void reset_counters() {
     g_time_limit_at.store(0.0);
 }
 
+/// Reads all switches, from the parameters and the environment.
 inline void read_switches(const NestInput& in) {
     const NpParams& params = *in.params;
     const bool legacy = env_flag("NP_LEGACY", false);

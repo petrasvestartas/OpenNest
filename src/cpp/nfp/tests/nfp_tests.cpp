@@ -213,8 +213,14 @@ static void test_nfp_deep_overlap_fused_with_outer() {
             ) == 0
         );
 
-        for (float ra : {0.f, 90.f, 180.f, 270.f}) {
-            for (float rb : {0.f, 90.f, 180.f, 270.f}) {
+        for (float ra : {0.f,
+                 90.f,
+                 180.f,
+                 270.f}) {
+            for (float rb : {0.f,
+                     90.f,
+                     180.f,
+                     270.f}) {
                 NFP A2 = rotated(*L, ra);
                 NFP B2 = rotated(*bar, rb);
                 CHECK(
@@ -301,7 +307,10 @@ static void test_ring_and_disc_nfp_does_not_crash() {
         NfpWorker w;
         w.registerSources({ring, disc});
 
-        for (float ra : {0.f, 90.f, 180.f, 270.f}) {
+        for (float ra : {0.f,
+                 90.f,
+                 180.f,
+                 270.f}) {
             for (float rb : {0.f, 90.f, 270.f}) {
                 NFP A = rotated(*ring, ra);
                 NFP B = rotated(*disc, rb);
@@ -508,42 +517,105 @@ static void test_outline_sums_are_those_of_clipper2() {
     }
 
     const Path64 slot = MakePath(
-        {0, 0, 700, 0, 700, 600, 300, 600, 300, 100, 100, 100, 100, 600, 0, 600}
+        {0,
+            0,
+            700,
+            0,
+            700,
+            600,
+            300,
+            600,
+            300,
+            100,
+            100,
+            100,
+            100,
+            600,
+            0,
+            600}
     );
     check(
         slot,
         MakePath(
-            {0, 0, 200, 0, 200, 100, 0, 100}
+            {0,
+                0,
+                200,
+                0,
+                200,
+                100,
+                0,
+                100}
         ),
         true
     ); // exactly as wide as the slot
     check(
         slot,
         MakePath(
-            {0, 0, 199, 0, 199, 100, 0, 100}
+            {0,
+                0,
+                199,
+                0,
+                199,
+                100,
+                0,
+                100}
         ),
         true
     );
     Paths64 none;
     const Path64 square = MakePath(
-        {0, 0, 9, 0, 9, 9, 0, 9}
+        {0,
+            0,
+            9,
+            0,
+            9,
+            9,
+            0,
+            9}
     );
     CHECK(!clipfast::minkowskiFilled(
         MakePath(
-            {0, 0, 9, 9, 9, 0, 0, 9}
+            {0,
+                0,
+                9,
+                9,
+                9,
+                0,
+                0,
+                9}
         ),
         square, none
     )); // crosses itself
     CHECK(!clipfast::minkowskiFilled(
         MakePath(
-            {0, 0, 9, 0, 9, 9, 5, 0, 0, 9}
+            {0,
+                0,
+                9,
+                0,
+                9,
+                9,
+                5,
+                0,
+                0,
+                9}
         ),
         square, none
     )); // touches itself
     // a line sticks out
     CHECK(!clipfast::minkowskiFilled(
         MakePath(
-            {0, 0, 9, 0, 9, 9, 9, 20, 9, 9, 0, 9}
+            {0,
+                0,
+                9,
+                0,
+                9,
+                9,
+                9,
+                20,
+                9,
+                9,
+                0,
+                9}
         ),
         square, none
     ));
@@ -656,7 +728,12 @@ static void test_symmetric_and_convex_nfp_match_direct_sweep() {
         ));
     }
 
-    const float angles[] = {0.f, 90.f, 180.f, 270.f, 45.f, 37.5f,
+    const float angles[] = {0.f,
+        90.f,
+        180.f,
+        270.f,
+        45.f,
+        37.5f,
         123.4560546875f /* 126419/1024 */,
         301.7578125f};
 
@@ -1019,7 +1096,11 @@ static double areaOutside(
 }
 
 static void test_simplified_outlines_keep_the_shape() {
-    for (double s : {0.01, 0.1, 1.0, 25.0, 1000.0}) {
+    for (double s : {0.01,
+             0.1,
+             1.0,
+             25.0,
+             1000.0}) {
         std::shared_ptr<NFP> part = poly(notchedPlate(s), 0);
         const double area = std::fabs(GeometryUtil::polygonArea(*part));
         const double cs = 1e6 / s; // integer grid fine enough at every size
@@ -1149,10 +1230,32 @@ static void test_bottom_left_fills_columns_from_the_origin() {
     const int rots[] = {1, 1};
     const int holes[] = {0, 0};
     // + one non-rectangle (no fast path)
-    const double xy[] = {0, 0, 30, 0, 30, 20, 0, 20, 0, 0, 31, 0, 29, 19, 0, 19};
+    const double xy[] = {0,
+        0,
+        30,
+        0,
+        30,
+        20,
+        0,
+        20,
+        0,
+        0,
+        31,
+        0,
+        29,
+        19,
+        0,
+        19};
     const int sheetCounts[] = {4};
     const int sheetHoles[] = {0};
-    const double sheetXy[] = {0, 0, 100, 0, 100, 101, 0, 101};
+    const double sheetXy[] = {0,
+        0,
+        100,
+        0,
+        100,
+        101,
+        0,
+        101};
     NfpParams p;
     std::memset(&p, 0, sizeof p);
 

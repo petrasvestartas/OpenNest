@@ -19,6 +19,7 @@ std::string number(double value) {
     return text.str();
 }
 
+/// The rings without their heights.
 std::vector<std::vector<double>> flat_rings(const std::vector<std::vector<Point3>>& rings) {
     std::vector<std::vector<double>> out;
 
@@ -37,12 +38,14 @@ std::vector<std::vector<double>> flat_rings(const std::vector<std::vector<Point3
 using CutRing = NestJob::CutRing;
 using Message = NestJob::Message;
 
-struct PlacedParts { // as drawn, moved to their places
+/// The parts as drawn, moved to their places.
+struct PlacedParts {
     std::vector<KerfPart> parts;
     std::vector<CutRing> of; // part, copy and sheet of every one of them
     std::vector<double> heights;
 };
 
+/// Moves the drawn parts to their places and counts the copies.
 PlacedParts placed_parts(
     const std::vector<Instance>& placed, const std::vector<GroupEntry>& drawn
 ) {
@@ -153,6 +156,7 @@ std::string label(const CutRing& ring) {
     return std::to_string(ring.part) + ", copy " + std::to_string(ring.copy);
 }
 
+/// Writes a message for every pair of parts closer than the kerf.
 void tell_near(const PlacedParts& placed, double kerf, std::vector<Message>& messages) {
     for (const KerfGap& gap : kerf_gaps(placed.parts, kerf)) {
         if (!gap.tight(kerf))

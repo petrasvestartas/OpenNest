@@ -37,6 +37,7 @@ class SheetMap {
         return parts[i - fixed()];
     }
 
+    /// Adds a circle to the map.
     void enter(const Circle& c) {
         for (int j = 0; j < ny; ++j) {
             const f32 dy = ((f32)j + 0.5f) * cell - c.center.y;
@@ -109,6 +110,7 @@ public:
         return false;
     }
 
+    /// True when the part overlaps a placed one; the last one found is asked first.
     bool clashes(const Polygon& cand) {
         auto hits = [&](const Polygon& o) {
             return bbox_overlap(cand.bbox, o.bbox) && brute_overlap(cand, o);

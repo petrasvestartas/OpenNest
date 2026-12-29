@@ -4,6 +4,7 @@
 
 namespace nest_physics {
 
+/// The settings of one solve.
 struct SolveSettings {
     double started; // now_seconds() at the start of the solve
     int fit;        // NpParams.fit_mode
@@ -37,6 +38,7 @@ inline ShapeModifyConfig outline_settings(const NestInput& in) {
     return outlines;
 }
 
+/// Settings of the quadtree.
 inline CollisionConfig engine_settings() {
     CollisionConfig engine;
     engine.quadtree_depth = 4;
@@ -51,6 +53,7 @@ inline CollisionConfig engine_settings() {
     return engine;
 }
 
+/// Reads the parameters and the switches of the environment.
 inline SolveSettings read_settings(const NestInput& in) {
     const NpParams& params = *in.params;
     SolveSettings s;

@@ -18,10 +18,28 @@ int main() {
         static_assert(sizeof(NcPlacement) == 40);
         static_assert(sizeof(NcStats) == 48);
         NcParams p{sizeof(NcParams),
-            2, 2, 2, 6, 2, 1, 17, 4, 0, 0, 2, 100000};
+            2,
+            2,
+            2,
+            6,
+            2,
+            1,
+            17,
+            4,
+            0,
+            0,
+            2,
+            100000};
         NcStats stats{};
         stats.struct_size = sizeof(stats);
-        double xy[] = {-3, -5, 7, -5, 7, 5, -3, 5};
+        double xy[] = {-3,
+            -5,
+            7,
+            -5,
+            7,
+            5,
+            -3,
+            5};
         int start = 0;
         int size = 4;
         int part = 0;
@@ -80,7 +98,12 @@ int main() {
         p.flags = 1048576;
         CHECK(call() == -1);
 
-        for (int flag : {2048, 4096, 8192, 16384, 32768, 65536,
+        for (int flag : {2048,
+                 4096,
+                 8192,
+                 16384,
+                 32768,
+                 65536,
                  8192 | 2048 | 512,
                  8192 | 16384 | 32768 | 512,
                  8192 | 65536,
@@ -120,14 +143,24 @@ int main() {
         mirror = 0;
 
         // Every documented option flag solves this job; reserved and unknown bits are rejected.
-        for (int flag : {1, 2, 16, 64, 256, 512, 1024,
+        for (int flag : {1,
+                 2,
+                 16,
+                 64,
+                 256,
+                 512,
+                 1024,
                  16 | 64 | 256 | 512 | 1024}) {
             p.flags = flag;
             CHECK(call() == 0);
             CHECK(stats.placed == 2);
         }
 
-        for (int flag : {4, 8, 32, 128, 1048576}) {
+        for (int flag : {4,
+                 8,
+                 32,
+                 128,
+                 1048576}) {
             p.flags = flag;
             CHECK(call() == -1);
         }
@@ -173,8 +206,20 @@ int main() {
         // belong to is refused.
         p.flags = 8192 | 524288;
         p.time_limit = 0.2;
-        output[0] = {0, 0, 0, 0, 3, 5, 0};
-        output[1] = {0, 1, 1, 0, 3, 5, 0};
+        output[0] = {0,
+            0,
+            0,
+            0,
+            3,
+            5,
+            0};
+        output[1] = {0,
+            1,
+            1,
+            0,
+            3,
+            5,
+            0};
         CHECK(call() == 0);
         CHECK(stats.iterations == 0 && stats.placed == 2 && stats.sheets == 1);
         output[0].part = 3;
@@ -186,7 +231,16 @@ int main() {
         // A stock keep-out smaller than the grid (1e-5 here) is left out; one that has area keeps
         // the second part off the sheet.
         for (double side : {1e-7, 4.0}) {
-            double all[16] = {-3, -5, 7, -5, 7, 5, -3, 5, 15, 4,
+            double all[16] = {-3,
+                -5,
+                7,
+                -5,
+                7,
+                5,
+                -3,
+                5,
+                15,
+                4,
                 15 + side,
                 4,
                 15 + side,

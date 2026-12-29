@@ -60,6 +60,7 @@ extern "C" void on_signal(int) {
     np_cancel(); // lock-free atomic store inside the solver: async-signal-safe
 }
 
+/// Name and version of the compiler, for the result file.
 std::string compiler_id() {
 #if defined(__clang__)
     return std::string("clang ") + __clang_version__;
@@ -72,6 +73,7 @@ std::string compiler_id() {
 #endif
 }
 
+/// Name of the system, for the result file.
 std::string platform_id() {
 #if defined(_WIN32)
     return "windows";
@@ -99,6 +101,7 @@ double ring_area(const Ring& r) {
     return 0.5 * a;
 }
 
+/// Axis-parallel box.
 struct BBox {
     double x0;
     double y0;
@@ -106,6 +109,7 @@ struct BBox {
     double y1;
 };
 
+/// The box around a ring.
 BBox bbox_of(const Ring& r) {
     BBox b{r[0],
         r[1],
@@ -133,6 +137,7 @@ bool ring_has_area(const Ring& r) {
     return std::fabs(ring_area(r)) > 1e-9 * ext2 + 1e-12;
 }
 
+/// A part of the job file.
 struct PartSpec {
     Value id;
     int qty = 1;
@@ -144,6 +149,7 @@ struct PartSpec {
     double shift_y = 0.0;
 };
 
+/// A sheet of the job file.
 struct SheetSpec {
     Value id;
     int count = 1;
@@ -154,6 +160,7 @@ struct SheetSpec {
     std::string not_used; // after prepare_geometry: why the solver does not get this sheet
 };
 
+/// What the job file asks for.
 struct Job {
     std::vector<PartSpec> parts;
     std::vector<SheetSpec> sheets;
@@ -163,6 +170,7 @@ struct Job {
     double margin = 0.0;       // minimum distance from a part to a sheet edge or sheet hole
 };
 
+/// Reads a whole number between lo and hi.
 int as_int(
     const Value& v,
     const std::string& what,
@@ -182,6 +190,7 @@ int as_int(
     return int(d);
 }
 
+/// Reads a ring and refuses unusable points.
 Ring read_ring(const Value& v, const std::string& what) {
     const std::vector<Value>& pts = v.as_array(what.c_str());
     Ring r;
@@ -215,6 +224,7 @@ Ring read_ring(const Value& v, const std::string& what) {
     return r;
 }
 
+/// Reads the holes, which may be missing.
 std::vector<Ring> read_holes(const Value* v, const std::string& what) {
     std::vector<Ring> out;
 
@@ -247,6 +257,7 @@ std::vector<Ring> read_holes(const Value* v, const std::string& what) {
     return out;
 }
 
+/// Refuses keys that are not known, so that a slip of the pen is noticed.
 void check_keys(
     const Value& obj, const std::string& what, std::initializer_list<const char*> allowed
 ) {
@@ -300,6 +311,7 @@ void read_positive(
     out = d;
 }
 
+/// A parameter with its limits.
 struct IntegerParam {
     const char* key;
     int NpParams::* member;
@@ -317,6 +329,7 @@ void read_integer(const Value& object, const IntegerParam& param, NpParams& p) {
         );
 }
 
+/// Reads the limit of rounds.
 void read_iter_budget(const Value& object, NpParams& p) {
     const Value* v = object.find("iter_budget");
 
@@ -331,6 +344,7 @@ void read_iter_budget(const Value& object, NpParams& p) {
     p.iter_budget = static_cast<long long>(d);
 }
 
+/// Reads the parameters on top of the defaults.
 NpParams read_params(const Value* given, int total_sheets) {
     NpParams p = default_params(total_sheets);
 
@@ -458,6 +472,7 @@ void read_outline(const Value& object, const std::string& where, Shape& shape) {
     shape.holes = read_holes(object.find("holes"), where + ".holes");
 }
 
+/// Reads one part.
 PartSpec read_part(const Value& object, size_t number) {
     const std::string where = "parts[" + std::to_string(number) + "]";
     check_keys(
@@ -493,6 +508,7 @@ PartSpec read_part(const Value& object, size_t number) {
     return part;
 }
 
+/// Reads one sheet.
 SheetSpec read_sheet(const Value& object, size_t number) {
     const std::string where = "sheets[" + std::to_string(number) + "]";
     check_keys(
@@ -554,6 +570,7 @@ double read_wall_seconds(const Value* limits) {
     return seconds;
 }
 
+/// Reads the whole job.
 Job read_job(const Value& root) {
     check_keys(
         root, "job",
@@ -766,6 +783,7 @@ bool solver_rejects(const Ring& r, float fx, float fy) {
     return false;
 }
 
+/// A ring on the grid of Clipper2.
 Clipper2Lib::Path64 to_path64(const Ring& r, double scale) {
     Clipper2Lib::Path64 p;
     p.reserve(r.size() / 2);
@@ -778,6 +796,7 @@ Clipper2Lib::Path64 to_path64(const Ring& r, double scale) {
     return p;
 }
 
+/// A ring back from the grid.
 Ring to_ring(const Clipper2Lib::Path64& q, double scale) {
     Ring c;
     c.reserve(q.size() * 2);
@@ -1074,6 +1093,7 @@ std::string prepare_part(PartSpec& p, double half, const std::string& what) {
     return "";
 }
 
+/// The box around all rings.
 BBox bbox_of(const std::vector<Ring>& rings) {
     BBox all = bbox_of(rings[0]);
 
@@ -1295,6 +1315,7 @@ void push_ring(const Ring& r, std::vector<int>& counts, std::vector<double>& xy)
     xy.insert(xy.end(), r.begin(), r.end());
 }
 
+/// The job as the arrays np_nest reads.
 Flat flatten(const Job& job) {
     Flat f;
 
@@ -1407,6 +1428,7 @@ void write_atomic(const std::string& path, const std::string& text) {
         throw std::runtime_error("cannot rename " + tmp + " -> " + path + ": " + ec.message());
 }
 
+/// Writes one line of JSON per event.
 class EventLog {
 public:
     explicit EventLog(const std::string& path) {
@@ -1438,6 +1460,7 @@ private:
     std::mutex m_;
 };
 
+/// Options of the command line.
 struct Options {
     std::string in;
     std::string out;
@@ -1461,6 +1484,7 @@ struct Options {
     std::exit(2);
 }
 
+/// Reads the command line.
 Options parse_args(int argc, char** argv) {
     Options o;
     std::vector<std::string> pos;
@@ -1547,6 +1571,7 @@ void fold_back(
     ty = ty - (s * p.shift_x + c * p.shift_y) + f.sheet_min_y[size_t(sheet)] + sh.shift_y;
 }
 
+/// The layout as JSON, for the progress events.
 std::string layout_json(
     const Job& job,
     const Flat& f,
@@ -1682,6 +1707,7 @@ private:
         xyz_.clear();
     }
 
+    /// Adds a ring, closed by its first point.
     void add_ring(const Ring& r) {
         const size_t m = r.size() / 2;
         const bool closed = m > 1 && r[0] == r[2 * m - 2] && r[1] == r[2 * m - 1];
@@ -1739,6 +1765,7 @@ private:
         return code < 0 ? -1 : 1;
     }
 
+    /// Adds a part, grown by its share of the spacing.
     bool add_part(size_t k) {
         const PartSpec& part = drawn_.parts[k];
         const PartSpec& own = job_.parts[k];
@@ -1832,6 +1859,7 @@ private:
                ) >= 0;
     }
 
+    /// Settings of the search for an exact fit.
     on_nfp_settings settings() const {
         const int steps = job_.params.num_rotations;
         on_nfp_settings out{};
@@ -1859,6 +1887,7 @@ private:
         return out;
     }
 
+    /// Runs the search until it ends or has to stop.
     int search(double seconds, const std::function<bool()>& stop_now) {
         std::atomic<bool> over{false};
         std::thread watch([&] {
@@ -1884,6 +1913,7 @@ private:
         return taken;
     }
 
+    /// Takes the layout if all parts are placed.
     bool take_layout(const Poses& poses) {
         const size_t n = flat_.part_copies.size();
         const int ns = int(flat_.sheet_copies.size());
@@ -1983,6 +2013,7 @@ int sheets_in_use(const std::vector<int>& sid) {
     return int(std::unique(ids.begin(), ids.end()) - ids.begin());
 }
 
+/// True when layout a is better than b.
 bool better(const Layout& a, const Layout& b) {
     if (!b.have)
         return a.have;
@@ -2127,6 +2158,7 @@ private:
         return std::filesystem::exists(opt.cancel_file, ec);
     }
 
+    /// Writes the start event.
     void tell_start() {
         events->line(
             "{\"event\":\"start\",\"t\":0,\"parts\":" + std::to_string(n) + ",\"sheets\":" +
@@ -2177,6 +2209,7 @@ private:
         return p;
     }
 
+    /// Runs one stage and keeps its layout if it is better.
     void run_stage(size_t si) {
         const Stage& st = stages[si];
 
@@ -2209,6 +2242,7 @@ private:
         stopped = stop_asked();
     }
 
+    /// Runs np_nest and watches it for progress and stops.
     Layout solve_stage(const Stage& st, NpParams& p) {
         Layout L;
         L.stage = st.name;
@@ -2292,6 +2326,7 @@ private:
         L.completed = L.have && q_cancelled != 1 && !stage_timeout.load() && !stop_asked();
     }
 
+    /// Moves the layout back to the parts as given.
     void fold_back_all(Layout& L) const {
         for (int k = 0; k < n; ++k)
             fold_back(
@@ -2344,6 +2379,7 @@ private:
         }
     }
 
+    /// Looks for the cancel file and the time limit.
     void look_for_stop(double t, bool look_at_file) {
         if (look_at_file && !opt.cancel_file.empty() && !file_stop.load() && cancel_file_there()) {
             file_stop.store(true);
@@ -2429,6 +2465,7 @@ private:
         std::_Exit(124);
     }
 
+    /// Writes a progress event.
     void tell_progress(double t) {
         int last_sheet = 0;
         const Layout now = poll(last_sheet);
@@ -2498,6 +2535,7 @@ private:
         );
     }
 
+    /// Runs the search for parts that fill a sheet exactly.
     void run_exact_fit(double limit) {
         Layout L = best;
         L.tx = best.raw_tx;
@@ -2539,6 +2577,7 @@ private:
             best = L;
     }
 
+    /// Writes the result file and returns the exit code.
     int finish() {
         const double wall = elapsed();
 
@@ -2587,6 +2626,7 @@ private:
         return 0;
     }
 
+    /// A sentence on which stage gave the result.
     std::string final_note() const {
         if (exact_taken)
             return "parts that fill a sheet exactly: layout of the exact-fit search (on_nest_exact_fit)";
@@ -2652,6 +2692,7 @@ private:
         return o + " ]\n}\n";
     }
 
+    /// The used sheets as JSON.
     std::string sheets_doc(const Layout& L) const {
         std::vector<int> used;
 
@@ -2679,6 +2720,7 @@ private:
         return o + "],\n";
     }
 
+    /// A placed part as JSON.
     std::string placement_doc(const Layout& L, int k) const {
         const Flat::Copy& part = f.part_copies[size_t(k)];
         int sheet = -1;
@@ -2708,6 +2750,7 @@ private:
     }
 };
 
+/// Writes a result file with the error; returns the exit code.
 int fail_result(const std::string& path, const std::string& msg) {
     std::cerr << "opennest_job: error: " << msg << "\n";
     const std::string doc = std::string("{\"schema\":") + js::quote(kResultSchema) +
@@ -2725,6 +2768,7 @@ int fail_result(const std::string& path, const std::string& msg) {
 
 } // namespace
 
+/// Reads the job, solves it and writes the result.
 int main(int argc, char** argv) {
     const JobRun::Time start = std::chrono::steady_clock::now();
     const Options opt = parse_args(argc, argv);

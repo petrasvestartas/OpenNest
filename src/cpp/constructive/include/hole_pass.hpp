@@ -8,6 +8,7 @@
 
 namespace constructive::detail {
 
+/// Moves placed parts into holes and fills the room that gets free.
 class HolePass {
 public:
     int moves = 0; // parts moved into holes
@@ -35,6 +36,7 @@ public:
     }
 
 private:
+    /// Moves parts into holes of others, the largest first.
     void move_into_holes(std::vector<Placement>& placed, int sheets) {
         std::vector<std::size_t> order(placed.size());
         std::iota(order.begin(), order.end(), std::size_t{0});
@@ -78,6 +80,7 @@ private:
         return false;
     }
 
+    /// Places a part that was left out on the first sheet with room.
     bool add(
         State& state,
         int part,
@@ -86,7 +89,10 @@ private:
     ) const {
         Placement added{part,
             copy,
-            0, 0, 0, 0};
+            0,
+            0,
+            0,
+            0};
 
         for (int sheet = 0; sheet < sheets && !stop_(); ++sheet) {
             if (!place(

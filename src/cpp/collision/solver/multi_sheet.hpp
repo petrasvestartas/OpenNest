@@ -59,12 +59,14 @@
 
 namespace nest_physics {
 
+/// A part of the layout to start from.
 struct MsSeed {
     usize part_id = 0;
     int sheet = 0;
     RigidTransform dt;
 };
 
+/// The moves that lead out of a dead end.
 enum MsMove {
     MS_SWAP_LARGE = 0,
     MS_RELOCATE = 1,
@@ -74,6 +76,7 @@ enum MsMove {
     MS_N_MOVES = 5
 };
 
+/// Name of a move, for the log.
 inline const char* ms_move_name(int m) {
     static const char* n[MS_N_MOVES] = {"swap_large",
         "relocate",
@@ -87,6 +90,7 @@ inline const char* ms_move_name(int m) {
     return "?";
 }
 
+/// Settings of the search on a fixed number of sheets.
 struct MsParams {
     usize strikes = 2;
     usize noimpr = 50;
@@ -139,6 +143,7 @@ inline usize ms_env_usize(const char* name, usize dflt) {
     return dflt;
 }
 
+/// The settings, with changes from the environment.
 inline MsParams ms_params_from_env() {
     MsParams p;
     p.strikes = ms_env_usize("NP_MS_STRIKES", p.strikes);
@@ -401,6 +406,7 @@ struct MsSync {
     }
 };
 
+/// The largest part of a layout that has no overlap.
 struct MsPartial {
     int kept = -1;
     double area = 0.0;
@@ -419,6 +425,7 @@ struct MsSeedInfo {
     std::vector<RigidTransform> local;
 };
 
+/// The place of a part on its own sheet, exactly as given where it did not move.
 inline RigidTransform ms_local_dt(
     const PlacedPart& pi,
     const ColumnGeom& cg,
@@ -438,6 +445,7 @@ inline RigidTransform ms_local_dt(
     return d;
 }
 
+/// Distance from a point to the outline.
 inline f32 ms_boundary_dist(const Polygon& p, const Point& q) {
     f32 best = std::numeric_limits<f32>::infinity();
     const usize n = p.vertices.size();
@@ -668,6 +676,7 @@ struct MsOnSheet {
     std::vector<usize> hits; // the parts it overlaps
 };
 
+/// The parts, each on its own sheet.
 inline std::vector<MsOnSheet> ms_on_own_sheets(
     const Layout& l,
     const OverlapTracker& ct,
@@ -708,6 +717,7 @@ inline std::vector<MsOnSheet> ms_on_own_sheets(
     return out;
 }
 
+/// Marks the pairs that overlap by more than the tolerance.
 inline void ms_find_overlaps(std::vector<MsOnSheet>& parts, f32 tol) {
     for (usize i = 0; i < parts.size(); ++i)
         for (usize j = i + 1; j < parts.size(); ++j) {
@@ -805,6 +815,7 @@ inline bool ms_valid_subset(
     return true;
 }
 
+/// One search on a fixed number of sheets; several run side by side.
 struct MsChain {
     int id = 0;
     const StripInstance* inst = nullptr;
@@ -920,6 +931,7 @@ struct MsChain {
         return rx->prob.layout;
     }
 
+    /// Counts a round and looks whether to stop.
     void tick() {
         ++g_iter_count;
         g_iter_pub.fetch_add(1, std::memory_order_relaxed);
@@ -1094,6 +1106,7 @@ struct MsChain {
         return out;
     }
 
+    /// Moves an overlapping part to the best place found on any sheet.
     PartKey strong_move(PartKey pk, int mode) {
         usize ne = 0;
         std::optional<std::pair<RigidTransform, SampleEval>> best = ms_search(
@@ -1118,6 +1131,7 @@ struct MsChain {
         return pk;
     }
 
+    /// Keeps the present layout if more of it is valid than before.
     void record_partial() {
         ms_valid_subset(
             rx->prob,
@@ -1131,6 +1145,7 @@ struct MsChain {
         );
     }
 
+    /// Chooses a move; those that helped before are more likely.
     int pick_move() {
         double w[MS_N_MOVES];
         double tot = 0.0;
@@ -1160,6 +1175,7 @@ struct MsChain {
         return 0;
     }
 
+    /// Carries out a move.
     void apply_move(int m) {
         const std::vector<PartKey> colliding = colliders();
 
@@ -1289,6 +1305,7 @@ struct MsChain {
         settle(traded->second);
     }
 
+    /// Gives one part the best place at once.
     void settle(PartKey pk) {
         usize evaluated = 0;
         const std::optional<std::pair<RigidTransform, SampleEval>> place = ms_search(
@@ -1403,6 +1420,7 @@ struct MsChain {
         return false;
     }
 
+    /// Prints a step of the squeeze.
     void log_squeeze(const char* what, int c, f32 step) {
         if (!mp.verbose)
             return;
@@ -1452,6 +1470,7 @@ struct MsChain {
         record_partial();
     }
 
+    /// Widens the sheets until the parts lie free.
     void widen_until_free() {
         while (!halt) {
             const bool at_max = std::none_of(walls.begin(), walls.end(), [&](f32 w) {
@@ -2027,6 +2046,7 @@ struct MsChain {
     usize n_repack_try = 0;
     usize n_repack_ok = 0;
 
+    /// The search from start to end.
     void run() {
         round0 = g_iter_count;
         t0 = now_seconds();
@@ -2140,6 +2160,7 @@ inline Sheets ms_emit(
 /// search (they stay unplaced); the others are numbered 0..n-1 here, `index` leads back to the
 /// caller's numbers.
 class MultiSheetSearch {
+    /// What every chain starts from.
     struct Start {
         StripProblem prob;
         std::vector<f32> walls; // the column widths the layout needs
@@ -2198,6 +2219,7 @@ public:
             cg = make_column_geom(W, H, k);
     }
 
+    /// Runs the chains and returns the best layout.
     Sheets run(
         const std::vector<std::pair<Part, usize>>& parts,
         const CollisionConfig& engine,
@@ -2233,6 +2255,7 @@ public:
     }
 
 private:
+    /// Builds the strip and the parts.
     void prepare(const std::vector<std::pair<Part, usize>>& parts, const CollisionConfig& engine) {
         strip.emplace(
             H,
@@ -2516,6 +2539,7 @@ private:
             run_on_threads();
     }
 
+    /// Runs every chain on its own thread.
     void run_on_threads() {
         ThreadErrors errors;
         std::vector<std::thread> threads;
@@ -2540,6 +2564,7 @@ private:
         errors.rethrow();
     }
 
+    /// Runs one chain until its limit.
     void run_chain(MsChain& chain) const {
         BasicTerminator by_time;
         IterationTerminator by_rounds;
@@ -2582,6 +2607,7 @@ private:
             chain.run();
     }
 
+    /// Prints what a chain has reached.
     static void report(const MsChain& chain) {
         std::cerr << "[ms] chain " << chain.id << " done: solved=" << (int)chain.solved
                   << " best_loss=" << std::defaultfloat << std::setprecision(5)
@@ -2618,6 +2644,7 @@ private:
         return out;
     }
 
+    /// The solved layout, or the largest valid part of one.
     Sheets result(Sheets* resume_out) const {
         for (const std::unique_ptr<MsChain>& chain : chains)
             if (chain->solved) {
@@ -2646,6 +2673,7 @@ private:
         return out;
     }
 
+    /// The chain with the most valid parts.
     const MsChain* largest_subset() const {
         const MsChain* best = nullptr;
 

@@ -55,6 +55,7 @@ bool on_segment(Point64 a, Point64 b, Point64 p) {
            p.y >= std::min(a.y, b.y) && p.y <= std::max(a.y, b.y);
 }
 
+/// True when two segments touch.
 bool segments_meet(
     Point64 a,
     Point64 b,
@@ -74,6 +75,7 @@ bool segments_meet(
            (!u && on_segment(c, d, a)) || (!v && on_segment(c, d, b));
 }
 
+/// Refuses a ring that crosses itself.
 void check_simple(const Path64& ring) {
     // Sort by edge left extent to avoid quadratic comparisons for ordinary outlines.
     std::vector<size_t> edges(ring.size());
@@ -116,6 +118,7 @@ void check_simple(const Path64& ring) {
     }
 }
 
+/// Twice the area of a ring, positive when it runs counter-clockwise.
 long double twice_area(const Path64& p) {
     long double a = 0;
 
@@ -140,6 +143,7 @@ bool has_area(const Paths64& paths) {
     return false;
 }
 
+/// A ring on the grid, without equal neighbours.
 Path64 path(const Ring& ring, double scale, bool hole = false) {
     Path64 p;
 
@@ -169,6 +173,7 @@ Path64 path(const Ring& ring, double scale, bool hole = false) {
     return p;
 }
 
+/// The material of a shape on the grid: its outline without its holes.
 Paths64 material(const Shape& shape, double scale) {
     Paths64 outer = Union(Paths64{path(shape.outer, scale)}, FillRule::NonZero);
     Paths64 holes;
@@ -211,6 +216,7 @@ Paths64 material(const Shape& shape, double scale) {
     return result;
 }
 
+/// The rings moved by x and y.
 Paths64 translate(const Paths64& paths, I x, I y) {
     Paths64 out = paths;
 
@@ -223,6 +229,7 @@ Paths64 translate(const Paths64& paths, I x, I y) {
     return out;
 }
 
+/// Convex hull of the points.
 Path64 hull(Path64 p) {
     std::sort(p.begin(), p.end(), [](Point64 a, Point64 b) {
         return std::tie(a.x, a.y) < std::tie(b.x, b.y);
@@ -437,6 +444,7 @@ public:
         });
     }
 
+    /// Goes from left to right and returns the convex pieces.
     Paths64 run() {
         for (size_t k = 0; k + 1 < cuts_.size(); ++k) {
             order_edges(cuts_[k], cuts_[k + 1]);
@@ -615,6 +623,7 @@ Paths64 trapezoids(const Paths64& rings) {
 }
 
 namespace {
+/// The Minkowski difference of two convex polygons.
 Path64 convex_difference(const Path64& a, const Path64& original_b) {
     Path64 b = original_b;
 
@@ -1108,6 +1117,7 @@ Paths64 bulk_outline(const Path64& ring, double tolerance, bool outward) {
     return out;
 }
 
+/// A turned part on the grid, with what the search needs to know about it.
 struct IntegerShape {
     Paths64 material;
     Paths64 bulk;
@@ -1184,6 +1194,7 @@ struct IntegerShape {
         return true;
     }
 
+    /// The material as convex pieces.
     Paths64 cut_bulk() const {
         if (bulk.size() == 1) {
             if (is_convex(bulk.front()))
@@ -1258,6 +1269,7 @@ struct IntegerShape {
     }
 };
 
+/// The shape turned, and turned over when asked.
 Shape transformed(const Shape& input, double angle, bool mirror) {
     Shape result = input;
     double c = std::cos(angle);
@@ -1298,6 +1310,7 @@ struct PacedStop {
     }
 };
 
+/// The rings turned by quarter turns, without rounding.
 Paths64 quarter_turns(const Paths64& paths, int turns) {
     Paths64 out = paths;
 
@@ -1752,7 +1765,9 @@ struct Geometry::Impl {
                     turns.push_back(quarter);
                     turned.push_back(
                         {self,
-                            -1, -1, -1}
+                            -1,
+                            -1,
+                            -1}
                     );
 
                     if (family != self)
@@ -1879,6 +1894,7 @@ struct Geometry::Impl {
     static constexpr size_t FINE_OUTLINE = 40;
     static constexpr size_t GROUP = 8;
 
+    /// Joins the keep-outs of a finely drawn sheet to fewer pieces.
     void merge_stock(double tolerance) {
         if (stock_count() < FINE_OUTLINE)
             return;
@@ -2196,6 +2212,7 @@ struct Geometry::Impl {
     /// (alignments in holes above all), so the last answers are kept, each in the slot its key
     /// falls into.
     struct Overlaps {
+        /// A known answer about two parts.
         struct Entry {
             std::array<I, 4> at{};
             int moving = -1;
@@ -2205,6 +2222,7 @@ struct Geometry::Impl {
 
         std::vector<Entry> entries;
 
+        /// The place in the table for a pair of parts.
         Entry& slot(int moving, int other, const std::array<I, 4>& at) {
             if (entries.empty())
                 entries.resize(size_t{1} << 16);
@@ -2221,11 +2239,13 @@ struct Geometry::Impl {
         }
     };
 
+    /// The regions one thread has computed so far.
     struct Regions {
         std::unordered_map<std::uint64_t, Paths64> kept;
         size_t points = 0;
         Overlaps overlaps;
 
+        /// Keeps a region; forgets all when there are too many points.
         void keep(std::uint64_t key, const Paths64& region) {
             for (const Path64& ring : region)
                 points += ring.size();
@@ -2271,6 +2291,7 @@ struct Geometry::Impl {
         return keys;
     }
 
+    /// The region in which the part would overlap an obstacle; false when stopped.
     bool forbidden(
         int moving,
         const std::vector<std::pair<int, Point64>>& obstacles,
@@ -2350,6 +2371,7 @@ struct Geometry::Impl {
         }
     };
 
+    /// True when the part lies inside the sheet.
     bool on_sheet(const Candidate& c) const {
         const Bounds& bounds = variants[c.variant].bounds;
         const double dx = c.x / config.scale;
@@ -2363,6 +2385,7 @@ struct Geometry::Impl {
                c.shape.max_x + c.x <= width && c.shape.max_y + c.y <= height;
     }
 
+    /// True when the part overlaps another one.
     bool collides(
         Candidate& c,
         int other,
@@ -2395,6 +2418,7 @@ struct Geometry::Impl {
         return entry.overlap;
     }
 
+    /// True when the part overlaps a keep-out of the sheet.
     bool meets_stock(Candidate& c) const {
         Paths64 touched; // of a fine outline many pieces are near: all at once
 
@@ -2420,6 +2444,7 @@ struct Geometry::Impl {
         return !touched.empty() && c.meets(touched);
     }
 
+    /// True when the part can lie at a place.
     bool valid(
         int moving,
         I x,
@@ -2658,6 +2683,7 @@ struct EdgeRows {
         return static_cast<size_t>((y - low) * static_cast<I>(bands) / (high - low + 1));
     }
 
+    /// Sorts the edges into rows by height.
     void build(const Paths64& region) {
         size_t edges = 0;
         bool any = false;
@@ -2734,6 +2760,7 @@ struct EdgeRows {
 
 using GridPoint = std::pair<I, I>;
 
+/// A box on the grid.
 struct GridBox {
     I left = 0;
     I bottom = 0;
@@ -2757,6 +2784,7 @@ struct GridBox {
     }
 };
 
+/// The box around a ring.
 GridBox box_of(const Path64& ring) {
     GridBox box{ring.front().x,
         ring.front().y,
@@ -2809,6 +2837,7 @@ struct ScanDirection {
         return p;
     }
 
+    /// The point back from its place in the order.
     GridPoint point(GridPoint key) const {
         if (!by_columns)
             std::swap(key.first, key.second);
@@ -2822,6 +2851,7 @@ struct ScanDirection {
         return key;
     }
 
+    /// Sorts the points in the order of the scan.
     void sort(std::vector<GridPoint>& points) const {
         for (GridPoint& p : points)
             p = key(p);
@@ -2839,6 +2869,7 @@ struct ScanDirection {
 /// position inside one of them comes before every position on open ground: no larger part can use
 /// that room.
 class HoleRooms {
+    /// A hole a part may lie in.
     struct Room {
         const Path64* ring;
         Point64 offset;
@@ -2864,6 +2895,7 @@ public:
         return rooms.empty();
     }
 
+    /// Adds the holes of a placed part that are large enough.
     void add_holes(const IntegerShape& holder, Point64 offset) {
         for (size_t k = 0; k < holder.open_holes.size(); ++k) {
             const std::array<I, 4>& box = holder.open_boxes[k];
@@ -3025,6 +3057,7 @@ class CavitySearch {
                play_y > hole.height() / 1000 + 4 + slack;
     }
 
+    /// Proposes places at which the corners of part and hole meet.
     template <class Add>
     void sample(const CavityTask& task, size_t budget, Add add) const {
         const Path64& inner = task.inner();
@@ -3161,6 +3194,7 @@ class RegionTest {
     std::vector<GridBox> boxes;
     EdgeRows edge_rows;
 
+    /// True when the point lies inside, by counting the rings around it.
     bool inside_by_rings(GridPoint p) const {
         int winding = 0;
 
@@ -3207,6 +3241,7 @@ public:
     }
 };
 
+/// How a search ended.
 enum class Search {
     FOUND,
     NOTHING,
@@ -3342,6 +3377,7 @@ struct Geometry::Impl::PositionSearch {
           paced{stop} {
     }
 
+    /// All steps; returns the places in the order in which they should be tried.
     std::vector<Point> run() {
         if (range.left > range.right || range.bottom > range.top)
             return {};
@@ -3367,6 +3403,7 @@ struct Geometry::Impl::PositionSearch {
     }
 
 private:
+    /// The range in which the part lies on the sheet.
     GridBox position_range() const {
         const double scale = g.config.scale;
         GridBox box;
@@ -3385,6 +3422,7 @@ private:
         return box;
     }
 
+    /// The placed parts of the sheet and its keep-outs.
     void collect_obstacles() {
         for (const Placement& p : placed)
             if (p.sheet == sheet)
@@ -3455,6 +3493,7 @@ private:
         return true;
     }
 
+    /// Proposes places on rows through the free region.
     bool propose_rows(Proposals& proposals) const {
         const Path64 box{{range.left, range.bottom}, {range.right, range.bottom},
             {range.right, range.top}, {range.left, range.top}};
@@ -3471,6 +3510,7 @@ private:
         );
     }
 
+    /// Proposes places in holes and between parts that touch.
     bool propose_cavities(Proposals& proposals) {
         CavitySearch cavities(shape);
 
@@ -3496,6 +3536,7 @@ private:
         });
     }
 
+    /// True when the part can lie there; every answer is kept.
     bool valid(GridPoint p) {
         const std::map<GridPoint, bool>::const_iterator known = validity.find(p);
 
@@ -3532,6 +3573,7 @@ private:
         return false;
     }
 
+    /// Chooses the first places in the order of the scan.
     void select_corner() {
         for (const GridPoint& p : candidates) {
             if (paced())
@@ -3562,6 +3604,7 @@ private:
         return false;
     }
 
+    /// Chooses more places, spread over the sheet.
     void select_more();
 
     std::vector<Point> result() const {
@@ -3578,6 +3621,7 @@ private:
 /// growth of the used box, and the farthest from the chosen ones. Only the first few of each order
 /// are looked at, so it is made on demand.
 struct Geometry::Impl::SpreadOrders {
+    /// Orders by which further places are chosen.
     enum Order {
         SCAN,
         COLUMNS,
@@ -3649,6 +3693,7 @@ struct Geometry::Impl::SpreadOrders {
     }
 
 private:
+    /// Updates the distance of every place to the chosen ones.
     void measure() {
         for (; measured < search.selected.size(); ++measured) {
             const GridPoint q = search.selected[measured];

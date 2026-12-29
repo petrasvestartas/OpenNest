@@ -286,6 +286,7 @@ struct PlacedEdges {
     std::vector<size_t> firstEdge{0};
     std::vector<std::array<double, 4>> box; // {minx, miny, maxx, maxy} of part m
 
+    /// Adds the edges of a placed part.
     void add(const NFP& part, double ox, double oy) {
         const int n = part.length();
 

@@ -403,7 +403,10 @@ std::vector<Circle> surrogate_poles(
 
 // The sum over circle pairs before it was written four circles at a time.
 f32 area_proxy(const Surrogate& a, const Surrogate& b, f32 epsilon) {
-    f32 lane[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+    f32 lane[4] = {0.0f,
+        0.0f,
+        0.0f,
+        0.0f};
 
     for (const Circle& p : a.poles)
         for (usize j = 0; j < b.poles.size(); ++j) {
@@ -499,7 +502,11 @@ static Polygon random_polygon(std::mt19937& rng, f32 scale, f32 offset) {
 int main() {
     std::mt19937 rng(20261222u);
     std::uniform_real_distribution<f32> u(0.0f, 1.0f);
-    const f32 scales[] = {1e-3f, 1.0f, 300.0f, 6000.0f, 1e6f};
+    const f32 scales[] = {1e-3f,
+        1.0f,
+        300.0f,
+        6000.0f,
+        1e6f};
     const f32 offsets[] = {0.0f, 1.0f, 1e4f};
 
     // 1. point in polygon, 2. distance of the pole search

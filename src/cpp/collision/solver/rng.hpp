@@ -11,6 +11,7 @@ using nest_physics::f32;
 
 using nest_physics::usize;
 
+/// A small random generator that makes the start of the large one.
 struct SplitMix64 {
     uint64_t state;
 
@@ -26,6 +27,7 @@ struct SplitMix64 {
     }
 };
 
+/// The random generator of the solver, the same on every computer.
 struct Rng {
     uint64_t s[4];
 
@@ -45,6 +47,7 @@ struct Rng {
         return (x << k) | (x >> (64 - k));
     }
 
+    /// The next 64 random bits.
     uint64_t next_u64() {
         uint64_t result = rotl(s[0] + s[3], 23) + s[0];
         uint64_t t = s[1] << 17;

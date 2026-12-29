@@ -38,6 +38,7 @@ inline int bin_popcount(uint32_t v) {
     return n;
 }
 
+/// Several equal sheets beside each other as columns of one strip.
 struct ColumnGeom {
     f32 W = 0.0f;
     f32 H = 0.0f;
@@ -79,6 +80,7 @@ inline bool bin_verbose() {
     return e && std::atoi(e) != 0;
 }
 
+/// The columns for sheets of width W and height H, at most k_hi of them.
 inline ColumnGeom make_column_geom(f32 W, f32 H, int k_hi) {
     ColumnGeom cg;
     cg.W = W;
@@ -182,6 +184,7 @@ inline std::vector<Polygon> column_holes(
     return out;
 }
 
+/// The column a place lies in, of k columns.
 inline int column_of(const ColumnGeom& cg, f32 x, int k) {
     int c = (int)std::floor(x / cg.P);
 
@@ -255,6 +258,7 @@ inline bool fits_column(const Part& part, f32 w, f32 h) {
     return false;
 }
 
+/// A layout on k columns.
 struct BinSolution {
     StripSolution sol;
     int k = 0;
@@ -262,6 +266,7 @@ struct BinSolution {
     std::vector<f32> walls; // NP_BIN_COLWALLS: local right wall of every column (empty => all W)
 };
 
+/// Settings of the search over columns.
 struct BinParams {
     f32 step_cap = 0.02f; // max shrink step (fraction of W) the adaptive step may grow to
     bool bisect = true;   // feasibility-wall bisection (g_expl_bisect logic), on by default here
@@ -829,6 +834,7 @@ private:
         }
     }
 
+    /// Goes on with one column less.
     void drop_empty_column(bool after_eviction) {
         std::vector<f32>* kept_walls = nullptr;
 
@@ -856,6 +862,7 @@ private:
         stats.last_snap_round = g_iter_count;
     }
 
+    /// Makes the last column narrower by one step.
     void shrink_further() {
         const f32 next = std::max(width - step * columns.W, last_column_floor(columns, k));
 
@@ -889,6 +896,7 @@ private:
         pool.insert(place, {layout, loss});
     }
 
+    /// After a failure: a smaller step, a part taken out, or a start from an earlier layout.
     void try_another_way() {
         stats.fails++;
         ++failures;
@@ -929,6 +937,7 @@ private:
         halvings = 0;
     }
 
+    /// Goes on from a disturbed copy of one of the best layouts that failed.
     void perturb_from_pool() {
         if (params.bisect)
             reset_step();
@@ -1042,6 +1051,7 @@ private:
                   << "% of a sheet\n";
     }
 
+    /// Prints which walls were moved.
     void print_sweep(
         int accepted, const std::vector<f32>& swept, const std::vector<std::pair<f32, f32>>& bands
     ) const {
@@ -1159,6 +1169,7 @@ public:
     explicit ShrinkStep(const CompressionConfig& config) : config_(config), start_(now()) {
     }
 
+    /// Width share of the next step of the compression.
     f32 next(int n_failed) const {
         const f32 first = config_.shrink_range.first;
 
@@ -1557,6 +1568,7 @@ public:
         }
     }
 
+    /// Packs the parts on as few equal sheets as possible.
     Sheets run(bool publish_live) {
         for (usize i = 0; i < parts.size(); ++i) {
             const Part& part = parts[i].first;
@@ -1649,6 +1661,7 @@ private:
         return std::move(placer.prob);
     }
 
+    /// A first layout on k columns with about the same area in each.
     bool fill_evenly(InitialPlacer& placer, int k, int most) const {
         placer.prob.change_strip_width(columns_width(columns, k));
         std::vector<double> placed_area((usize)most, 0.0);
@@ -1686,6 +1699,7 @@ private:
         g_live.max_bins = columns.k_hi;
     }
 
+    /// The search settings for the given time.
     SolverConfig search_config() const {
         SolverConfig config = default_solver_config();
         config.expl_cfg.time_limit_secs = budget * 0.8;
@@ -1755,6 +1769,7 @@ private:
         return best;
     }
 
+    /// Prints the result of the search.
     void print_search(const BinSolution& best, unsigned long long rounds) const {
         std::cerr << " final k=" << best.k << " last_w=" << std::fixed << std::setprecision(1)
                   << best.last_w << " rounds=" << (unsigned long long)g_iter_count
@@ -1767,6 +1782,7 @@ private:
                   << " colwalls=" << params.colwalls << "\n";
     }
 
+    /// Prints the width used on every sheet.
     void print_sheets(const Sheets& out, const BinSolution& best) const {
         std::cerr << "[bin] sheets=" << out.n_sheets << " used widths (% of W):" << std::fixed
                   << std::setprecision(1);

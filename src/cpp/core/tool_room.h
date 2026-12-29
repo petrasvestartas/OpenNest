@@ -8,6 +8,7 @@
 // sheet.
 namespace on_core {
 
+/// Room for a part and its tool.
 struct ToolRoom {
     std::string error; // empty = fine
 

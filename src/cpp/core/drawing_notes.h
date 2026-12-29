@@ -73,6 +73,7 @@ private:
     static constexpr double MARK_REACH = 2.2; // of the radius: how far a centre mark goes
     static constexpr double OVER_EDGE = 0.02; // of the part: so far a line may stand over its edge
 
+    /// What lies around the end of a line.
     struct End {
         int meets = 0;        // other ends
         int hole = -1;        // the smallest round hole it belongs to
@@ -107,6 +108,7 @@ private:
         return dist(lines[c].front(), lines[c].back()) > 0.9999 * length(lines[c]);
     }
 
+    /// Finds the round holes, with centre and radius.
     void find_round_holes() {
         for (int l = 0; l < loops.count(); l++) {
             const bool inner = loops.depth[l] % 2 && loops.parent[l] >= 0;
@@ -163,6 +165,7 @@ private:
         });
     }
 
+    /// Notes how the end of a line lies to a closed curve.
     void meet_loop(int e, int l) {
         const std::vector<Pt>& ring = loops.points[l];
         const Pt p = end(e);
@@ -182,6 +185,7 @@ private:
             hole = l;
     }
 
+    /// Joins what is known of touching lines to one group.
     void group_lines() {
         for (int c = 0; c < count; c++) {
             Group& g = groups[touching.root(c)];
@@ -220,7 +224,10 @@ private:
         for (int c = 0; c < count; c++)
             boxes.push_back(
                 straight(c) ? box_of({lines[c].front(), lines[c].back()})
-                            : Box{0, 0, 0, 0}
+                            : Box{0,
+                                  0,
+                                  0,
+                                  0}
             );
 
         for (int l = 0; l < loops.count(); l++)
@@ -251,6 +258,7 @@ private:
                 }
     }
 
+    /// True when a line crosses the whole hole, as a centre line does.
     bool goes_through(int c, int hole) const {
         if (!straight(c))
             return false;

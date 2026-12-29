@@ -17,6 +17,7 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr double kMargin = 0.25;    // free space around the text, in text heights
 constexpr double kPrecision = 0.01; // of the largest text height in one direction
 
+/// A segment of an outline, a hole or a marking.
 struct Segment {
     double ax;
     double ay;
@@ -25,6 +26,7 @@ struct Segment {
     bool ring;
 };
 
+/// Axis-parallel box, empty at the start.
 struct Bounds {
     double x0 = std::numeric_limits<double>::infinity();
     double y0 = x0;
@@ -54,6 +56,7 @@ struct Spot {
     double room = 0;
 };
 
+/// The segments of a part around a middle point.
 std::vector<Segment> segments(
     const LabelPart& part,
     bool markings,
@@ -163,6 +166,7 @@ public:
     Spot best;
 
 private:
+    /// A square of the search for a place, with the room it can offer at most.
     struct Cell {
         double x;
         double y;
@@ -263,6 +267,7 @@ private:
         v = (y * c_ - x * s_) / hh_;
     }
 
+    /// Room for the text at a place: distance to the nearest line, negative outside.
     double room_at(double x, double y) const {
         bool inside = false;
         double best = std::numeric_limits<double>::infinity();
@@ -288,7 +293,8 @@ private:
         return -best;
     }
 
-    bool centroid(double& x, double& y) const { // of the material, holes taken off
+    /// Centroid of the material, without the holes.
+    bool centroid(double& x, double& y) const {
         double area = 0;
         x = y = 0;
         std::vector<std::pair<double, std::pair<double, double>>> rings;
@@ -445,6 +451,7 @@ std::vector<double> directions(const std::vector<Segment>& part) {
     return different;
 }
 
+/// The best place for the text on one part.
 Label find_label(const std::vector<Segment>& part, TextBox text, double height) {
     const auto label = [&](const Spot& s, double angle) {
         Label l;
@@ -501,12 +508,19 @@ struct Corners {
     double y[4];
 };
 
+/// The corners of the text box with a margin around it.
 Corners corners(const Label& l, TextBox text, double margin) {
     const double hw = (text.width / 2 + margin) * l.height;
     const double hh = (text.height / 2 + margin) * l.height;
     Corners c;
-    const double sx[4] = {-1, 1, 1, -1};
-    const double sy[4] = {-1, -1, 1, 1};
+    const double sx[4] = {-1,
+        1,
+        1,
+        -1};
+    const double sy[4] = {-1,
+        -1,
+        1,
+        1};
 
     for (int i = 0; i < 4; i++) {
         c.x[i] = l.x + sx[i] * hw * l.dx - sy[i] * hh * l.dy;

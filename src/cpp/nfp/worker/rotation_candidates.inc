@@ -458,6 +458,7 @@ bool sameRingShifted(const std::vector<Point>& a, const std::vector<Point>& b, d
     return false;
 }
 
+/// The ring turned about a point.
 std::vector<Point> turnedAbout(
     const std::vector<Point>& ring, const Point& centre, double radians
 ) {

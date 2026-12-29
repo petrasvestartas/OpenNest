@@ -40,6 +40,7 @@ enum class Turns {
     other, // anything else
 };
 
+/// Whether an outline is convex and goes round once, or runs back over itself.
 inline Turns turnsOf(const Path64& p) {
     const size_t n = p.size();
     int way = 0;
@@ -347,6 +348,7 @@ public:
     explicit VertexSums(Paths64& loops) : loops_(loops) {
     }
 
+    /// Adds the sums of two corners that lie on the edges of the loops.
     void add(const Path64& A, const Path64& negB) {
         if (A.empty() || negB.empty() || static_cast<double>(A.size()) * negB.size() > 4e6)
             return;
@@ -409,6 +411,7 @@ private:
         return std::max(0, std::min(cells_ - 1, static_cast<int>((y - miny_) / cellHeight_)));
     }
 
+    /// Sorts the edges into the cells of the grid.
     void fillGrid() {
         grid_.resize(static_cast<size_t>(cells_) * cells_);
 
@@ -468,6 +471,7 @@ private:
         }
     }
 
+    /// Puts extra points into a loop.
     static void insert(Path64& loop, std::vector<Path64>& extra) {
         Path64 out;
         out.reserve(loop.size() + 8);

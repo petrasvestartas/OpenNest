@@ -16,6 +16,7 @@ struct CheckSheet {
     double grain = 0;
 };
 
+/// A part to be checked, with its slanted faces and marks.
 struct CheckPart {
     std::string name; // in the sentences; empty = its number
     PartRings rings;  // as drawn, outline first, then the holes
@@ -30,12 +31,14 @@ struct CheckPart {
     int copies = 0; // that are wanted; 0 = as many as `placed` has
 };
 
+/// Where one copy of a part lies.
 struct CheckCopy {
     int part = 0;
     int sheet = 0;
     on_placement at{};
 }; // or ON_CHECK_NO_SHEET, ON_CHECK_FIND
 
+/// Everything that is checked: sheets, parts, places, cut lines and settings.
 struct CheckInput {
     std::vector<CheckSheet> sheets;
     std::vector<CheckPart> parts;
@@ -48,6 +51,7 @@ struct CheckInput {
     int first_number = 0; // of parts, copies, sheets and edges in the sentences: 0 or 1
 };
 
+/// One thing to change or to look at, with its place in the drawing.
 struct Finding {
     int kind = 0; // ON_CHECK_..., 1 = has to be changed, 2 = to be looked at
     int level = 1;
@@ -73,6 +77,7 @@ struct CheckResult {
     std::string summary; // what was looked at, where nothing was found, and what was not looked at
 };
 
+/// Checks a finished layout before it is cut.
 CheckResult check_cuts(const CheckInput& input);
 
 } // namespace on_core

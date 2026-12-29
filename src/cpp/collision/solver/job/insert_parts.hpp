@@ -46,6 +46,7 @@ inline bool angle_allowed(const NestInput& in, int i) {
            std::fabs(std::remainder(in.warm->angle[i], 6.2831853071795864769 / steps)) <= 1e-5;
 }
 
+/// True when the input allows to add parts to a layout.
 inline bool can_insert(const NestInput& in, const NestOutput& out) {
     const WarmSeed& start = *in.warm;
 

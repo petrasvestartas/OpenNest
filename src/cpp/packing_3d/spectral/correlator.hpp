@@ -29,6 +29,7 @@ bool gpu_corr_correlate(const Grid& item, Grid& collision, Grid& proximity);
 void gpu_corr_free();
 #endif
 
+/// Finds for all places at once how much two grids overlap, with the FFT.
 class Correlator {
 public:
     Correlator(
@@ -124,6 +125,7 @@ private:
     Grid last_tray_; // GPU only: what the CPU caches are rebuilt from
     Grid last_phi_;
 
+    /// Sets one of the two grids.
     void set(
         const Grid& g,
         Grid& kept,

@@ -27,6 +27,7 @@ bool is_ring(const Ring& r) {
     return r.size() >= 6;
 }
 
+/// A ring on the grid.
 Path64 to_grid(const Ring& r) {
     Path64 p;
 
@@ -50,6 +51,7 @@ Ring from_grid(const Path64& p) {
     return r;
 }
 
+/// The loop with the largest area, null when there is none.
 const Path64* largest(const Paths64& loops) {
     const Path64* best = nullptr;
     double area = -1;
@@ -131,6 +133,7 @@ bool close_together(const Point64& a, const Point64& b, double d2) {
     return dx * dx + dy * dy <= d2;
 }
 
+/// The path without points that are closer than the distance to their neighbours or their line.
 Path64 clean(const Path64& path, double distance) {
     const int n = static_cast<int>(path.size());
     const double d2 = distance * distance;

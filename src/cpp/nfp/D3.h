@@ -43,6 +43,7 @@ public:
         return indexes;
     }
 
+    /// A point with its number in the input.
     struct HullInfoPoint {
         double x;
         double y;

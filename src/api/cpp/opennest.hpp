@@ -2168,7 +2168,9 @@ private:
         out.sheet_grains.resize(out.sheets.size());
         job.call("on_nest_sheets_grain", (int)out.sheets.size(), out.sheet_grains.data());
         detail::on_message told{(int)sizeof(detail::on_message),
-            0, 0, 0,
+            0,
+            0,
+            0,
             nullptr};
 
         for (int i = 0; i < job.call(
@@ -2365,11 +2367,9 @@ public:
     polygon room() const {
         std::vector<int> sizes((size_t)counts_[2]);
         std::vector<double> xy(2 * (size_t)counts_[3]);
-        detail::nfp_sym<int (*)(
-            const void*,
-            int*,
-            double*
-        )>("on_tool_path_room")(path_.get(), sizes.data(), xy.data());
+        detail::nfp_sym<int (*)(const void*, int*, double*)>("on_tool_path_room")(
+            path_.get(), sizes.data(), xy.data()
+        );
         std::vector<Ring> rings;
         size_t at = 0;
 

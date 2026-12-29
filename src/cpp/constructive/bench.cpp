@@ -15,6 +15,7 @@ void read(std::istream& in, T& value) {
         throw std::runtime_error("invalid/truncated NCB1 input");
 }
 
+/// Solves a problem file, for measurements.
 int main(int argc, char** argv) {
     try {
         if (argc < 3 || argc > 5) {

@@ -9,6 +9,7 @@
 #include <stdexcept>
 
 namespace constructive::detail {
+/// One filled sheet.
 struct SheetPattern {
     std::vector<Placement> placements;
     std::vector<int> used;
@@ -17,6 +18,7 @@ struct SheetPattern {
     double difficulty = 0;
 };
 
+/// Filled sheets that together need no part twice.
 struct SheetCombination {
     std::vector<int> patterns;
     std::vector<int> used;
@@ -26,12 +28,14 @@ struct SheetCombination {
     double rarity = 0;
 };
 
+/// The combinations found.
 struct PatternCombinations {
     std::vector<SheetCombination> candidates;
     std::size_t attempts = 0;
     bool stopped = false;
 };
 
+/// Keeps filled sheets of all layouts and combines them to better ones.
 class SheetPatterns {
 public:
     SheetPatterns(
@@ -50,6 +54,7 @@ public:
         return patterns_;
     }
 
+    /// Keeps a filled sheet.
     bool insert(bool completed, const std::vector<Placement>& placements, int sheet) {
         if (!completed)
             return false;
@@ -128,6 +133,7 @@ public:
         return result;
     }
 
+    /// The layout for a combination.
     std::vector<Placement> compose(const SheetCombination& combination) const {
         std::vector<int> used(demand_.size(), 0);
         std::vector<Placement> out;
@@ -201,6 +207,7 @@ private:
         return true;
     }
 
+    /// The combination with one sheet more.
     SheetCombination joined(
         const SheetCombination& node, int pattern, const std::vector<int>& frequency
     ) const {

@@ -5,6 +5,7 @@
 #include <vector>
 
 namespace constructive::detail {
+/// How much of the job a layout places.
 struct Coverage {
     bool complete = false;
     int count = 0;
@@ -32,6 +33,7 @@ public:
         return entries_;
     }
 
+    /// Adds a layout unless another one is at least as good in everything.
     bool insert(Coverage m, const Payload& value, bool preserve_equal = false) {
         for (const auto& e : entries_) {
             if (dominates(e.metric, m))
@@ -78,6 +80,7 @@ private:
                (a.count > b.count || a.area > b.area || a.difficulty > b.difficulty);
     }
 
+    /// Drops the layouts that are closest to others.
     void prune() {
         std::vector<double> crowd(entries_.size(), 0);
 

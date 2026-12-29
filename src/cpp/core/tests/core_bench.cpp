@@ -207,7 +207,18 @@ void solids() {
             xyz.insert(xyz.end(), {30 * r * std::cos(a), 20 * r * std::sin(a), 10 * z});
         }
 
-        const double world[12] = {0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1};
+        const double world[12] = {0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1};
 
         if (n <= 1000)
             measure("oriented box", n, [&](Checksum& sum) {

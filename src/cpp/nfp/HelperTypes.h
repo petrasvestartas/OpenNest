@@ -72,6 +72,7 @@ inline float canonicalAngle(float degrees, int rotationCount) {
     return static_cast<float>((k < 0 ? k + 368640 : k) / 1024.0);
 }
 
+/// One layout of the genetic search: order and turns of the parts.
 struct PopulationItem {
     bool processing = false; // C# uses 'object processing = null'; we use bool flag
     std::optional<double> fitness;
@@ -145,6 +146,7 @@ struct ClipCacheItem {
 // Forward declare for circular reference
 class dbCache;
 
+/// No-fit polygons that were computed before.
 class NfpCache {
 public:
     NfpCache();
@@ -175,6 +177,7 @@ public:
     std::vector<std::shared_ptr<NFP>> find(const DbCacheKey& obj, bool inner = false);
 
 private:
+    /// Hash of a pair of parts at their angles.
     uint64_t getKey(const DbCacheKey& obj) const;
 
     NfpCache* window;

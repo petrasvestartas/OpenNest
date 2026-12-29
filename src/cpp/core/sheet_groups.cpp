@@ -65,6 +65,7 @@ double length(Vec a) {
     return std::sqrt(dot(a, a));
 }
 
+/// Axis-parallel box, empty at the start.
 struct Box {
     double x0 = 1e300;
     double y0 = 1e300;
@@ -92,6 +93,7 @@ struct Edge {
     bool lean = false;
 }; // lean: tried as a contact
 
+/// An edge with its direction and length.
 Edge edge(Vec a, Vec b) {
     Edge e{a,
         b,
@@ -133,6 +135,7 @@ struct Turned {
     std::vector<Vec> probes; // ends and middles of the guides
 };
 
+/// A copy at a place, with the length it shares with its neighbours.
 struct Pose {
     std::shared_ptr<const Turned> part;
     Vec at;
@@ -140,6 +143,7 @@ struct Pose {
     std::uint64_t name = 0;
 };
 
+/// A sheet that is partly filled.
 struct State {
     std::vector<Pose> placed;
     std::vector<int> left;  // copies that wait, per group
@@ -150,6 +154,7 @@ struct State {
     std::uint64_t key = 0;
 };
 
+/// A possible next step of the search.
 struct Choice {
     int parent = 0;
     size_t pose = 0;
@@ -177,6 +182,7 @@ double signed_area(const std::vector<Vec>& r) {
     return 0.5 * s;
 }
 
+/// The points of a ring in the wanted direction.
 std::vector<Vec> to_ring(const std::vector<double>& xy, bool left) {
     std::vector<Vec> r;
 
@@ -189,6 +195,7 @@ std::vector<Vec> to_ring(const std::vector<double>& xy, bool left) {
     return r;
 }
 
+/// True when the point lies in the material of the rings.
 bool inside(const std::vector<std::vector<Vec>>& rings, Vec p) {
     bool in = false;
 
@@ -201,6 +208,7 @@ bool inside(const std::vector<std::vector<Vec>>& rings, Vec p) {
     return in;
 }
 
+/// A point well inside the material.
 Vec point_inside(const std::vector<std::vector<Vec>>& rings) {
     // the middle of the widest stretch of material on a few heights
     Box b;
@@ -211,7 +219,13 @@ Vec point_inside(const std::vector<std::vector<Vec>>& rings) {
     Vec best = rings[0][0];
     double widest = -1;
 
-    for (double t : {0.5, 0.37, 0.63, 0.21, 0.79, 0.08, 0.92}) {
+    for (double t : {0.5,
+             0.37,
+             0.63,
+             0.21,
+             0.79,
+             0.08,
+             0.92}) {
         const double y = b.y0 + t * (b.y1 - b.y0);
         std::vector<double> xs;
 
@@ -232,6 +246,7 @@ Vec point_inside(const std::vector<std::vector<Vec>>& rings) {
     return best;
 }
 
+/// Fills one sheet so that the parts lie edge to edge.
 class Filler {
 public:
     Filler(
@@ -272,6 +287,7 @@ public:
             parts_.push_back(make_part(g));
     }
 
+    /// How a sheet is filled: width of the search, first part, prices of the parts.
     struct Rule {
         int beam = 24;
         int first = -1;
@@ -347,6 +363,7 @@ public:
         return best;
     }
 
+    /// A sheet with the kept parts; `first` is placed if it is given.
     State first_state(const std::vector<Pose>& kept, const std::vector<int>& pool, int first) {
         State start;
         start.left.assign(parts_.size(), 0);
@@ -494,6 +511,7 @@ public:
     }
 
 private:
+    /// Prepares a part for the search.
     Part make_part(const TidyGroup& g) {
         Part p;
 
@@ -571,6 +589,7 @@ private:
         return own;
     }
 
+    /// The points of a ring that are kept for the search.
     std::vector<int> few_points(const std::vector<Vec>& ring) const {
         std::vector<double> xy;
 
@@ -615,6 +634,7 @@ private:
         }
     }
 
+    /// The part at an angle, computed once.
     std::shared_ptr<const Turned> turned(int group, double angle, bool placed = false) {
         const std::uint64_t key = mix(static_cast<std::uint64_t>(group) + 1) ^ grid(angle * size_);
         std::shared_ptr<const Turned>& known = turned_[key];
@@ -784,6 +804,7 @@ private:
         return false;
     }
 
+    /// True when the part overlaps a placed one.
     bool overlap(const Turned& m, Vec at, const Pose& o) {
         const Turned& p = *o.part;
         const Vec by = at - o.at;
@@ -887,6 +908,7 @@ public:
     }
 
 private:
+    /// True when the part lies on the sheet and clear of its holes.
     bool on_sheet(const Turned& m, Vec at) {
         if (m.box.x0 + at.x < sheet_box_.x0 - eps_ || m.box.y0 + at.y < sheet_box_.y0 - eps_ ||
             m.box.x1 + at.x > sheet_box_.x1 + eps_ || m.box.y1 + at.y > sheet_box_.y1 + eps_)
@@ -988,6 +1010,7 @@ private:
                a.y1 + at.y > b.y0 + o.at.y - near_ && b.y1 + o.at.y > a.y0 + at.y - near_;
     }
 
+    /// Length a part shares with the sheet and the placed parts.
     double contact(const Turned& m, Vec at, const State& state) {
         double sum = contact(
             m,
@@ -1119,7 +1142,11 @@ private:
 
             const double hi = border(k * step, (k + 1) * step);
 
-            for (double t : {0.0, 0.25, 0.5, 0.75, 1.0})
+            for (double t : {0.0,
+                     0.25,
+                     0.5,
+                     0.75,
+                     1.0})
                 angles.push_back(lo + t * (hi - lo));
         }
 
@@ -1194,6 +1221,7 @@ private:
         bool aligned;
     };
 
+    /// Places at which a part lies edge to edge with a placed one, or with the sheet.
     std::shared_ptr<const std::vector<Place>> places(const Pose* by, int group, bool half) {
         std::shared_ptr<const std::vector<Place>>& known = places_[mix(
             (by ? by->name
@@ -1295,7 +1323,10 @@ private:
                     bool ok = free(*m, at);
 
                     if (!ok && (bent || part.bent))
-                        for (double k : {0.25, 0.5, 1.0, 2.0}) {
+                        for (double k : {0.25,
+                                 0.5,
+                                 1.0,
+                                 2.0}) {
                             at = spots[n] + Vec{-f.dir.y, f.dir.x} * (k * 5e-4 * size_);
 
                             if ((ok = free(*m, at)))
@@ -1422,6 +1453,7 @@ private:
         }
     }
 
+    /// The edges of a placed part.
     std::vector<Edge> beside(const Pose& p) const {
         std::vector<Edge> edges = p.part->guide;
 
@@ -1617,6 +1649,7 @@ public:
     }
 
 private:
+    /// Drops the empty sheets.
     static void no_empty_sheet(Layout& l) {
         l.sheets.erase(
             std::remove_if(
@@ -1748,6 +1781,7 @@ private:
         return 5 * k * k * (3e4 + 8e3 * points / k);
     }
 
+    /// The layouts of the search.
     struct Tries {
         Layout best; // of all, with the fewest sheets
         Layout now;
@@ -1770,6 +1804,7 @@ private:
         return l.sheets.size() < 2 || !filler_.rectangle();
     }
 
+    /// The copies on all sheets and the waiting ones.
     static std::vector<int> all_copies(const Layout& l) {
         std::vector<int> all;
 
@@ -1879,6 +1914,7 @@ private:
         return l;
     }
 
+    /// The sheets that are emptied and filled again.
     std::vector<size_t> some_sheets(const Layout& l) {
         const size_t n = l.sheets.size();
         const double kind = chance();
@@ -2120,6 +2156,7 @@ public:
           fits(groups.size(), -1) {
     }
 
+    /// Searches for fewer sheets and writes the better layout.
     GroupSearchReport run() {
         GroupSearch::Layout given = given_layout();
         report.before = report.after = static_cast<int>(given.sheets.size());
@@ -2164,6 +2201,7 @@ private:
         return c.sheet >= 0 || fits[c.group];
     }
 
+    /// The layout as given.
     GroupSearch::Layout given_layout() {
         std::map<int, std::vector<Pose>> on;
         GroupSearch::Layout given;
@@ -2232,6 +2270,7 @@ private:
         }
     }
 
+    /// The search from the given layout, down to the least number of sheets.
     GroupSearch::Layout search_from(GroupSearch::Layout given, int least) {
         search.mean(area / count);
         const int sheets = static_cast<int>(given.sheets.size());
@@ -2304,7 +2343,9 @@ private:
                 {g,
                     -1,
                     false,
-                    0, 0, 0}
+                    0,
+                    0,
+                    0}
             );
 
         for (size_t s = made.sheets.size(); s-- > 0;)

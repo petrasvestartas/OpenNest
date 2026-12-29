@@ -33,6 +33,7 @@ inline thread_local int g_depth = 0; // nfp_nest_ex within nfp_nest_ex
 // searches run since the library was loaded (search()), for tests
 inline std::atomic<long long> g_searches{0};
 
+/// The best layout so far, for the live preview.
 struct Snapshot {
     std::mutex mtx;
     int placed = 0;
@@ -185,12 +186,14 @@ struct Layout {
 
 inline constexpr double kRadPerDegree = 3.14159265358979323846 / 180.0;
 
+/// Size of a sheet or part.
 struct Extent {
     double width;
     double height;
     double area;
 };
 
+/// Box and area of a ring.
 inline Extent boxOf(const double* ring, int n) {
     double x0 = ring[0];
     double x1 = x0;
@@ -216,6 +219,7 @@ struct Worth : on_core::LayoutValue {
     double used = 0;
 };
 
+/// The value of a layout: parts, sheets, then how compact it is.
 inline Worth worth(
     const Job& job,
     const double* tx,
@@ -357,7 +361,9 @@ int search(
 );
 void clearPolled();                      // the layout a caller may poll is empty again
 double smallestPartSide(const Job& job); // the shorter box side of the smallest part
-long long searchesRun();                 // searches since the library was loaded, for tests
+
+/// Searches since the library was loaded, for tests.
+long long searchesRun();
 
 // True when the caller's options block is long enough to hold `field` (an older caller hands over a
 // shorter one).

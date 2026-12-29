@@ -48,6 +48,7 @@ Vec mix(Vec a, Vec b, double f) {
     return a * (1 - f) + b * f;
 }
 
+/// A vector in space.
 struct Vec3 {
     double x = 0;
     double y = 0;
@@ -74,6 +75,7 @@ Vec3 unit(Vec3 a) {
     return a * (1 / std::sqrt(dot(a, a)));
 }
 
+/// Distance from the origin to a segment.
 double to_origin(Vec a, Vec b) {
     const Vec d = b - a;
     const double l = dot(d, d);
@@ -102,6 +104,7 @@ struct Corner {
     Vec high;
 };
 
+/// One side of the part, between two corner lines.
 struct Wall {
     Corner a; // in the direction of the tool, the part on the left
     Corner b;
@@ -182,6 +185,7 @@ struct Span {
     double to;
 };
 
+/// Finds the path of a tool that leans along slanted edges.
 class Planner {
 public:
     explicit Planner(const ToolPathInput& in)
@@ -194,6 +198,7 @@ public:
             add_ring(in.below[k], in.above[k], k == 0);
     }
 
+    /// The path of all rings, openings first, with the area it covers.
     ToolPath run() {
         for (size_t k = rings_.size(); k-- > 0;)
             follow(static_cast<int>(k));
@@ -220,6 +225,7 @@ private:
         bool forward;
     };
 
+    /// Prepares a ring, the part on the left.
     void add_ring(const std::vector<Point2a>& low, const std::vector<Point2a>& high, bool outline) {
         const int n = static_cast<int>(low.size());
         const bool forward = (twice_area(low, high) > 0) == outline;
@@ -282,6 +288,7 @@ private:
         return out;
     }
 
+    /// The side between two corners.
     Wall make_wall(const Corner& a, const Corner& b, int edge) const {
         const Vec u = b.low - a.low;
         const Vec v = b.high - a.high;
@@ -401,6 +408,7 @@ private:
         return d - (r_ - tol_);
     }
 
+    /// True when the axis of the tool lies inside the part.
     bool in_wood(const Axis& axis) const {
         const Vec p = axis.at(0.5);
         bool in = false;
@@ -418,6 +426,7 @@ private:
         return in;
     }
 
+    /// The walls near the given places of the tool, without its own.
     std::vector<const Wall*> walls_near(const std::vector<Axis>& axes, const Wall* own) const {
         Vec lo{1e300, 1e300};
         Vec hi{-1e300, -1e300};
@@ -546,7 +555,8 @@ private:
         return length(p - q) / T;
     }
 
-    struct Made { // a move with its axes
+    /// A move with its axes.
+    struct Made {
         ToolMove move;
         std::vector<Axis> axes;
         int wall = 0;
@@ -562,6 +572,7 @@ private:
         return m;
     }
 
+    /// Follows ring k with the tool.
     void follow(int k) {
         std::vector<Made> made;
         std::vector<std::vector<Span>> cut;
@@ -804,6 +815,7 @@ private:
         return true;
     }
 
+    /// Reports the stretches of edges that are not cut.
     void missing_edges(
         int k,
         const std::vector<std::vector<Span>>& cut,
@@ -843,6 +855,7 @@ private:
         }
     }
 
+    /// Reports an inner corner that stays round.
     void mark_round(
         int k,
         const Made& a,
@@ -1025,6 +1038,7 @@ private:
         out_.holds.push_back(h);
     }
 
+    /// Finds the wall that keeps the tool from an edge.
     void find_reason(ToolHold& h, const Wall& w, double q) const {
         const std::vector<const Wall*> near = walls_near({on_edge(w, q, r_)}, &w);
         const Wall* by = entered(
@@ -1143,6 +1157,7 @@ private:
     ToolPath out_;
 };
 
+/// Convex hull of the points.
 std::vector<Vec> hull(std::vector<Vec>& p) {
     std::sort(p.begin(), p.end(), [](Vec a, Vec b) {
         return a.x < b.x || (a.x == b.x && a.y < b.y);
@@ -1169,6 +1184,7 @@ std::vector<Vec> hull(std::vector<Vec>& p) {
     return h;
 }
 
+/// Computes the area the moving tool covers, seen from above.
 class Sweeper {
 public:
     Sweeper(double thickness, double radius, double tolerance)
@@ -1226,6 +1242,7 @@ public:
         return groups[0];
     }
 
+    /// The area in model units, with fewer points.
     std::vector<std::vector<Point2a>> rings(const Paths64& paths) const {
         std::vector<std::vector<Point2a>> out;
 
@@ -1281,6 +1298,7 @@ private:
     double scale_;
 };
 
+/// What is wrong with the input, empty when nothing.
 std::string problem(const ToolPathInput& in) {
     if (!(in.thickness > 0) || !(in.diameter > 0) || !std::isfinite(in.thickness + in.diameter))
         return "Thickness and diameter must be above 0.";

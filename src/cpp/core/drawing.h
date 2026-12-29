@@ -8,12 +8,14 @@
 // left has its place.
 namespace on_core {
 
+/// Shape of a piece in a drawing.
 enum PieceKind {
     PIECE_LINE = 0,
     PIECE_ARC = 1,
     PIECE_CURVE = 2
 };
 
+/// A line, arc or curve of a drawing.
 struct DrawingPiece {
     int kind = PIECE_LINE;
     int source = -1;       // of the input, -1 = made here to close a gap
@@ -22,6 +24,7 @@ struct DrawingPiece {
     std::vector<Pt> points; // along the piece; a line has two, an arc at least three
 };
 
+/// What a chain of pieces is in the drawing.
 enum ChainRole {
     CHAIN_OUTLINE = 0,
     CHAIN_HOLE = 1,
@@ -35,12 +38,14 @@ enum ChainRole {
     CHAIN_NOTE = 6
 };
 
+/// Pieces that follow each other, with their role.
 struct DrawingChain {
     int role = CHAIN_OPEN; // the outline it belongs to, as place in the result
     int outline = -1;
     std::vector<int> pieces; // of the result; ~i = piece i the other way round
 };
 
+/// What was repaired or cannot be used at a place of the drawing.
 enum DrawingMarkKind {
     MARK_DOUBLE = 0,
     MARK_MERGED = 1,
@@ -58,6 +63,7 @@ struct DrawingMark {
     Pt at;
 };
 
+/// The repaired drawing.
 struct Drawing {
     std::vector<DrawingPiece> pieces;
     std::vector<DrawingChain> chains;

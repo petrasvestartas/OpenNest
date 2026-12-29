@@ -9,6 +9,7 @@
 // places of other sheets.
 namespace on_core {
 
+/// A part with its number of turns.
 struct TidyGroup {
     /// As drawn: outer ring first, then holes; x,y, first point not repeated.
     std::vector<std::vector<double>> rings;
@@ -45,6 +46,7 @@ enum class TidyFill {
     any
 };
 
+/// Settings of the tidy finish.
 struct TidySettings {
     /// Distance the parts keep from each other; they then count as touching at this distance.
     double gap = 0;
@@ -70,6 +72,7 @@ struct TidySettings {
     std::function<bool()> stopped;
 };
 
+/// What the tidy finish has changed.
 struct TidyReport {
     double contact_before = 0; // length the parts share with each other and with the sheet edge
     double contact_after = 0;

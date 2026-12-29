@@ -7,15 +7,55 @@
 #include <math.h>
 
 int main(void) {
-    int pvc[] = {4, 4, 4, 4}; // 4 copies of one 30x12 rectangle
-    double pxy[] = {0, 0, 30, 0, 30, 12, 0, 12, 0, 0, 30, 0, 30, 12, 0, 12, 0, 0, 30, 0,
-        30, 12, 0, 12, 0, 0, 30, 0, 30, 12, 0, 12};
+    int pvc[] = {4,
+        4,
+        4,
+        4}; // 4 copies of one 30x12 rectangle
+    double pxy[] = {0,
+        0,
+        30,
+        0,
+        30,
+        12,
+        0,
+        12,
+        0,
+        0,
+        30,
+        0,
+        30,
+        12,
+        0,
+        12,
+        0,
+        0,
+        30,
+        0,
+        30,
+        12,
+        0,
+        12,
+        0,
+        0,
+        30,
+        0,
+        30,
+        12,
+        0,
+        12};
     double attr_x = 15.0;
     double attr_y = 6.0; // a point at the part's centroid
     int no_part_holes[4] = {0};
 
     int svc[] = {4};
-    double sxy[] = {0, 0, 120, 0, 120, 120, 0, 120};
+    double sxy[] = {0,
+        0,
+        120,
+        0,
+        120,
+        120,
+        0,
+        120};
     int sheet_holes[1] = {0};
 
     NpParams q = {0};

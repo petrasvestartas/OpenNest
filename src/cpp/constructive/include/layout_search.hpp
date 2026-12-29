@@ -51,6 +51,7 @@ class LayoutSearch {
 public:
     using Publish = std::function<void(const std::vector<Placement>&)>;
 
+    /// What the search has done, for measurements.
     struct Counters {
         long long moves = 0;
         long long accepted = 0;
@@ -71,6 +72,7 @@ public:
         long long group_fits = 0;
     };
 
+    /// Options of the layout search.
     struct Options {
         /// Decode directions a sheet may use (bit 0 right, bit 1 top, bit 2 column-major).
         std::vector<int> directions{0};
@@ -421,6 +423,7 @@ public:
     }
 
 private:
+    /// Hash of a sheet, long enough to stand for it.
     struct Key {
         std::uint64_t a = 0;
         std::uint64_t b = 0;
@@ -430,12 +433,14 @@ private:
         }
     };
 
+    /// Hash of a key for the table.
     struct KeyHash {
         std::size_t operator()(const Key& k) const {
             return static_cast<std::size_t>(k.a ^ (k.b * 0x9e3779b97f4a7c15ULL));
         }
     };
 
+    /// A part in the order in which a sheet is filled.
     struct Item {
         int part = 0;
         int variant = -1;
@@ -457,6 +462,7 @@ private:
         int direction = 0;
     };
 
+    /// A whole layout, with the parts left out.
     struct Layout {
         std::vector<Sheet> sheets;
         std::vector<int> pool;
@@ -467,6 +473,7 @@ private:
         int count = 0;
     };
 
+    /// A place found earlier.
     struct Entry {
         bool found = false;
         int variant = 0;
@@ -500,6 +507,7 @@ private:
         return s;
     }
 
+    /// Adds a part at a place to a sheet.
     void append(
         Sheet& sheet,
         const Item& item,
@@ -805,6 +813,7 @@ private:
         failures_.insert(tagged(state, static_cast<std::uint64_t>(part)));
     }
 
+    /// Places a part at the first free place in the order of the sheet.
     bool place(Sheet& sheet, const Item& item) {
         if (area_[item.part] > sheet_area_ - sheet.area + sheet_area_ * 1e-10)
             return false;
@@ -957,6 +966,7 @@ private:
             certify(state, part);
     }
 
+    /// Opens a sheet for a part; false when there is none left.
     bool onto_new_sheet(Layout& layout, int part) {
         if (layout.sheets.size() >= static_cast<std::size_t>(max_sheets_))
             return false;
@@ -971,6 +981,7 @@ private:
         return true;
     }
 
+    /// How far the parts reach over the sheet.
     double extent(const Sheet& sheet) const {
         double xmax = 0;
         double ymax = 0;
@@ -993,6 +1004,7 @@ private:
         return std::min(x, y);
     }
 
+    /// Drops empty sheets and computes the value of the layout.
     void finish(Layout& layout) const {
         layout.sheets.erase(
             std::remove_if(
@@ -1220,6 +1232,7 @@ private:
         return !gives_up(layout);
     }
 
+    /// Forces a waiting part onto a sheet; others may have to leave.
     void force(Layout& layout, int places) {
         if (!entries_listed_ && !list_entries(layout, places))
             return; // an interrupted list is not kept
@@ -1342,6 +1355,7 @@ private:
         return false;
     }
 
+    /// Result of a trial.
     enum Trial {
         GAIN, // the layout was replaced
         NO_GAIN,
@@ -1361,6 +1375,7 @@ private:
         return items;
     }
 
+    /// Tries a part at every angle at the first places of a sheet.
     Trial enter_in_each_angle(
         Layout& layout,
         int part,
@@ -1393,6 +1408,7 @@ private:
         return NO_GAIN;
     }
 
+    /// Tries a part beside a placed one that is turned.
     Trial enter_beside_turned(
         Layout& layout,
         int part,
@@ -1899,6 +1915,7 @@ private:
         return gain;
     }
 
+    /// The layout for a choice of groups.
     Layout layout_of(
         const std::vector<std::uint32_t>& groups, const SetPlan& plan, const SolvedSets& solved
     ) {
@@ -2012,6 +2029,7 @@ private:
         });
     }
 
+    /// Prints the test of a group.
     void trace_test(
         const std::vector<int>& group,
         double fill,
@@ -2304,6 +2322,7 @@ private:
         return true;
     }
 
+    /// Moves a part to another sheet.
     bool change_sheet(Layout& layout) {
         std::size_t s;
         std::size_t i;
@@ -2600,6 +2619,7 @@ private:
     std::size_t first_direction_ = 0;
     std::size_t entry_next_ = 0;
 
+    /// A place at which a waiting part can be forced in.
     struct Forced {
         int part;
         std::size_t sheet;

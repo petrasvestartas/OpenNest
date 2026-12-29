@@ -176,6 +176,7 @@ void triangulate(
     out.push_back({face[0], face[1], face[2]});
 }
 
+/// A solid as a flat part, with the shape seen from its flat side.
 FilePolygon lay_flat(const MeshFile& file, const MeshObject& object, double tolerance) {
     std::vector<Triangle> triangles;
 
@@ -266,6 +267,7 @@ double size_of(const std::vector<Point3a>& points) {
     return size;
 }
 
+/// True when all points have the same height.
 bool lies_flat(const MeshFile& file, const MeshObject& object, double tolerance) {
     double low = INFINITY;
     double high = -INFINITY;
@@ -280,6 +282,7 @@ bool lies_flat(const MeshFile& file, const MeshObject& object, double tolerance)
     return high - low <= tolerance;
 }
 
+/// The objects of a file as polygons, solids laid flat.
 std::vector<FilePolygon> polygons_of(const MeshFile& file, double tolerance) {
     if (!(tolerance > 0))
         tolerance = 1e-5 * size_of(file.points);
@@ -373,6 +376,7 @@ bool is_ring(const Value& value) {
            !value.arr->front().arr->empty() && value.arr->front().arr->front().is_number();
 }
 
+/// Reads a polygon from a list of points or from an object with outline and holes.
 FilePolygon json_polygon(const Value& item) {
     FilePolygon out;
 
@@ -398,6 +402,7 @@ FilePolygon json_polygon(const Value& item) {
     return out;
 }
 
+/// Number of copies, 1 when none is given.
 int copies_of(const Value& item) {
     const Value* count = first_of(item, {"qty", "count", "copies"});
 
@@ -412,6 +417,7 @@ int copies_of(const Value& item) {
     return static_cast<int>(n);
 }
 
+/// Reads the polygons of a JSON file.
 std::vector<FilePolygon> read_json(const std::string& text) {
     const Value root = json::Parser(text).parse();
     const Value* list;
@@ -435,6 +441,7 @@ std::vector<FilePolygon> read_json(const std::string& text) {
     return out;
 }
 
+/// The whole file as text.
 std::string read_text(const std::filesystem::path& path) {
     std::ifstream file(path, std::ios::binary);
 

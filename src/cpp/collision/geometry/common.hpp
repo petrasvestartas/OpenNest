@@ -63,6 +63,8 @@ enum class GeoPosition {
     Exterior,
     Interior
 };
+
+/// How two shapes lie to each other.
 enum class GeoRelation {
     Intersecting,
     Enclosed,
@@ -88,6 +90,7 @@ inline uint32_t f32_ordered_bits(f32 f) {
     return (bits ^ SIGN_BIT);
 }
 
+/// A number that counts as equal to its nearest neighbours.
 struct FPA {
     f32 v;
 
@@ -97,6 +100,7 @@ struct FPA {
     FPA(f32 x) : v(x) {
     }
 
+    /// True when two numbers differ by rounding only.
     static bool approx_eq(f32 a, f32 b) {
         if (a == b)
             return true; // exact-equality fast path

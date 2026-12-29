@@ -31,7 +31,14 @@ int main(void) {
     }
 
     int svc[] = {4};
-    double sxy[] = {0, 0, 200, 0, 200, 200, 0, 200};
+    double sxy[] = {0,
+        0,
+        200,
+        0,
+        200,
+        200,
+        0,
+        200};
     int sheet_holes[1] = {0};
 
     NfpParams p = {0};

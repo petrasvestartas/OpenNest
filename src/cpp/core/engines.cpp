@@ -62,6 +62,8 @@ void find(void* library, const char* name, F& function) {
     );
 }
 #else
+
+/// Loads an engine library that lies beside this one.
 void* open_library(const char* name) {
     Dl_info info{};
 

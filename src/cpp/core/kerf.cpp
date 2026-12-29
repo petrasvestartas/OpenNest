@@ -68,6 +68,7 @@ struct Grid {
         return {x / scale + cx, y / scale + cy};
     }
 
+    /// A loop of the grid in model units.
     std::vector<double> model(const Path64& loop) const {
         std::vector<double> xy;
 
@@ -81,6 +82,7 @@ struct Grid {
     }
 };
 
+/// A corner of an outline with the normals of its two edges.
 struct Turn {
     Pt p;
     Pt n1;
@@ -233,6 +235,7 @@ struct Edges {
     Box box;
 };
 
+/// Distance between two segments, 0 when they cross.
 double distance(const Segment& s, const Segment& t) {
     const Pt u = s.b - s.a;
     const Pt v = t.b - t.a;
@@ -309,12 +312,13 @@ bool meet(const Box& a, const Box& b) {
     return a.x0 <= b.x1 && b.x0 <= a.x1 && a.y0 <= b.y1 && b.y0 <= a.y1;
 }
 
+/// A line around a corner: from beside it to the tip and back.
 struct Spike {
     size_t ring;
     size_t corner;
     Segment before;
     Segment after;
-}; // a line around a corner: from beside it to the tip and back
+};
 
 /// Whether a sharp line comes nearer than half the kerf to an edge.
 bool touches(const Spike& s, const Segment& edge, double half) {
@@ -325,6 +329,7 @@ bool touches(const Spike& s, const Segment& edge, double half) {
            (meet(around(s.after, by), e) && distance(s.after, edge) < by);
 }
 
+/// A ring of a part, prepared for the offset by half the kerf.
 struct Ring {
     Grid grid;
     std::vector<Turn> turns;
@@ -386,6 +391,7 @@ Ring ring_of(
     return out;
 }
 
+/// The line of the tool as segments, for distances.
 struct ToolLine {
     std::vector<Segment> edges;
 
@@ -749,6 +755,7 @@ int narrow_places(const std::vector<double>& ring, bool hole, double kerf) {
 
 namespace {
 
+/// Reads the polylines of the C interface and refuses unusable ones.
 std::vector<KerfPolyline> read_polylines(
     int count,
     const int* sizes,
@@ -799,15 +806,18 @@ double usual_tolerance(const std::vector<KerfPolyline>& lines) {
     return tolerance_for(diagonals[diagonals.size() / 2], largest);
 }
 
-void open_ring(std::vector<double>& ring) { // drops the last point when it repeats the first
+/// Drops the last point when it repeats the first.
+void open_ring(std::vector<double>& ring) {
     if (ring.size() >= 4 && ring[0] == ring[ring.size() - 2] && ring[1] == ring.back())
         ring.resize(ring.size() - 2);
 }
 
+/// The rings sorted to parts, with the polyline each one came from.
 struct SortedParts {
     std::vector<KerfPart> parts;
     std::vector<std::vector<int>> from; // input polyline of every ring
 
+    /// Adds a ring to part p.
     void add(size_t p, std::vector<double> ring, int source) {
         if (p >= parts.size()) {
             parts.resize(p + 1);

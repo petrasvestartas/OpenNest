@@ -24,6 +24,8 @@ inline constexpr bool F4_IS_SCALAR_EXACT = true;
 #endif
 
 #if defined(NP_SIMD4_SSE)
+
+/// Four truth values, for SSE.
 struct Mask4 {
     __m128 v;
 
@@ -53,6 +55,7 @@ struct Mask4 {
     }
 };
 
+/// Four numbers, for SSE.
 struct F4 {
     __m128 v;
 
@@ -131,7 +134,10 @@ struct Mask4 {
     }
 
     int bits() const {
-        static const uint32_t bit[4] = {1, 2, 4, 8};
+        static const uint32_t bit[4] = {1,
+            2,
+            4,
+            8};
         return (int)vaddvq_u32(vandq_u32(v, vld1q_u32(bit)));
     }
 };

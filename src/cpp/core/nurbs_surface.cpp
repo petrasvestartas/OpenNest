@@ -137,6 +137,7 @@ double over(
     return 0.0;
 }
 
+/// The basis functions at t and their first two derivatives.
 Basis basis_with_derivatives(
     const std::vector<double>& knots,
     int degree,
@@ -294,6 +295,7 @@ struct Slopes {
     double cn;
 };
 
+/// One step of Newton along the border of the domain.
 bool step_along_border(
     const NurbsSurface& surface,
     const V3& p,
@@ -323,6 +325,7 @@ bool step_along_border(
     );
 }
 
+/// One step of Newton inside the domain, with Gauss-Newton where that fails.
 bool step_inside(
     const NurbsSurface& surface,
     const V3& p,
@@ -451,7 +454,12 @@ SurfacePoint NurbsSurface::at(
     );
     static const int ORDERS[6][2] = {{0, 0}, {1, 0}, {0, 1}, {2, 0}, {1, 1}, {0, 2}};
     V3 a[6];
-    double w[6] = {0, 0, 0, 0, 0, 0};
+    double w[6] = {0,
+        0,
+        0,
+        0,
+        0,
+        0};
 
     for (int i = 0; i <= degree_u; i++)
         for (int j = 0; j <= degree_v; j++) {

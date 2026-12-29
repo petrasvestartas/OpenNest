@@ -21,6 +21,7 @@ struct RestartFrom {
     int first_sheet = 0;
 };
 
+/// The best layouts of all threads.
 class BestLayouts {
 public:
     std::atomic<int> iterations{0}; // started so far, of all threads

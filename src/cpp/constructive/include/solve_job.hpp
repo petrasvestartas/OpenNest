@@ -9,6 +9,7 @@
 
 namespace constructive::detail {
 
+/// Refuses settings that cannot be right.
 inline void check_config(const Problem& problem, const Config& config) {
     const auto share = [](double v) {
         return v >= 0 && v <= 1;
@@ -48,6 +49,7 @@ inline std::vector<int> quantities_of(const Problem& problem) {
     return problem.quantities;
 }
 
+/// What all steps of a solve share.
 struct Job {
     const Problem& problem;
     const Config& config;
@@ -114,6 +116,7 @@ struct Job {
         double shorter = longer;
     };
 
+    /// The sides of the smallest box a part can have at its angles.
     Sides least_sides(int part) const {
         Sides sides;
 
@@ -131,6 +134,7 @@ struct Job {
         return sides;
     }
 
+    /// The value of a layout.
     Score score(const State& state) const {
         Score s;
         s.count = static_cast<int>(state.placed.size());
@@ -192,6 +196,7 @@ private:
         return std::min(x, y);
     }
 
+    /// How hard every part is to place, by its size and shape.
     std::vector<double> difficulties() const {
         std::vector<double> out(quantities.size(), 0);
 

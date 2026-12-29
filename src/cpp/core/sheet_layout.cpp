@@ -24,6 +24,7 @@ double dist(P2 a, P2 b) {
     return std::sqrt(dx * dx + dy * dy);
 }
 
+/// Area of a polygon, never negative.
 double cross_sum(const std::vector<P2>& p) {
     double a = 0.0;
 
@@ -72,7 +73,8 @@ void add_trapezoid(
     out.push_back(std::move(xy));
 }
 
-struct Crossing { // of an edge and a slab
+/// Where an edge crosses a slab.
+struct Crossing {
     double mid;
     double low;
     double high;
@@ -178,6 +180,7 @@ public:
     }
 
 private:
+    /// The edges that cross the slab lo..hi, from left to right.
     std::vector<Crossing> crossings(double lo, double hi) const {
         const double mid = 0.5 * (lo + hi);
         std::vector<Crossing> c;
@@ -236,6 +239,7 @@ private:
         );
     }
 
+    /// Adds the piece between two edges.
     void add_piece(
         const Crossing& from,
         const Crossing& to,
@@ -402,7 +406,8 @@ int sheet_supply(
 
 namespace {
 
-struct Placed { // a ring moved by dx, dy, and the source it belongs to (-1: stays)
+/// A ring moved by dx, dy, and the source it belongs to (-1: stays).
+struct Placed {
     const std::vector<double>* ring;
     double dx;
     double dy;
@@ -413,6 +418,7 @@ struct Placed { // a ring moved by dx, dy, and the source it belongs to (-1: sta
     int source;
 };
 
+/// The moved ring with its box.
 Placed place_ring(
     const std::vector<double>& ring,
     double dx,
@@ -460,6 +466,7 @@ bool boxes_overlap(const Placed& a, const Placed& b) {
     return a.x0 < b.x1 - e && b.x0 < a.x1 - e && a.y0 < b.y1 - e && b.y0 < a.y1 - e;
 }
 
+/// True when two moved rings overlap.
 bool overlap(const Placed& a, const Placed& b) {
     if (!boxes_overlap(a, b))
         return false;
@@ -493,6 +500,7 @@ bool overlap(const Placed& a, const Placed& b) {
 
 /// One call of sheet_places.
 class SheetPlacing {
+    /// Sheets of one kind, with the places of their copies.
     struct Source {
         const SheetSource& wanted;
         int first_ring = 0;
@@ -539,6 +547,7 @@ public:
             right = std::max(right, as_given(r).x1);
     }
 
+    /// Returns the move of every sheet, x and y.
     std::vector<double> run() {
         for (const auto& [s, k] : keep_given_sheets())
             move_crowded(sources[s], k);
@@ -636,6 +645,7 @@ private:
         return crowded;
     }
 
+    /// Moves a sheet that overlaps an earlier one to the right of all.
     void move_crowded(const Source& source, int k) {
         const std::vector<double>& outline = rings[source.first_ring + k];
         const double gap = source.wanted.gap_x;
@@ -649,6 +659,7 @@ private:
         keep_move(source.first_move + k, p);
     }
 
+    /// Lays the copies of a sheet in rows.
     void make_rows(Source& source) const {
         const SheetSource& wanted = source.wanted;
         std::vector<double> widths;
@@ -778,13 +789,15 @@ std::vector<double> sheet_places(
 
 namespace {
 
-struct OpenSheets { // those of which there are as many as needed
+/// The sheets of which there are as many as needed.
+struct OpenSheets {
     std::vector<int> number;
     std::vector<std::vector<double>> outlines;
     std::vector<double> boxes; // width and height inside the margin
     std::vector<double> fill;  // share of the box that is material
     std::vector<SheetSource> sources;
 
+    /// Adds a sheet that may be used as often as needed.
     void add(
         int s,
         const std::vector<std::vector<double>>& rings,
@@ -813,7 +826,10 @@ struct OpenSheets { // those of which there are as many as needed
         boxes.insert(boxes.end(), {std::max(0.0, w - 2 * margin), std::max(0.0, h - 2 * margin)});
         fill.push_back(std::max(0.0, area) / std::max(1e-300, w * h));
         sources.push_back(
-            {0, 1, 1, 0,
+            {0,
+                1,
+                1,
+                0,
                 true,
                 gap,
                 gap, {}}

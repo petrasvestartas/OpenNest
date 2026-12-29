@@ -406,6 +406,7 @@ struct Way {
     double length = 0;
 };
 
+/// The shortest way for a point back to the allowed side of the edges.
 Way wayBack(
     const NFP& ring,
     double x,

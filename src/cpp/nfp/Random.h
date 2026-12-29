@@ -62,6 +62,7 @@ private:
     int inext;
     int inextp;
 
+    /// Starts the row of numbers for a seed.
     void Init(int Seed) {
         int ii;
         int mj;
@@ -107,6 +108,7 @@ private:
         return InternalSample() * (1.0 / MBIG);
     }
 
+    /// The next number of the row.
     int InternalSample() {
         int retVal;
         int locINext = inext;
@@ -134,6 +136,7 @@ private:
         return retVal;
     }
 
+    /// A number for ranges larger than an int.
     double GetSampleForLargeRange() {
         int result = InternalSample();
         bool negative = (InternalSample() % 2 == 0);

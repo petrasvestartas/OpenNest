@@ -31,6 +31,7 @@ inline double dist(Pt a, Pt b) {
     return std::hypot(a.x - b.x, a.y - b.y);
 }
 
+/// Axis-parallel box, empty at the start.
 struct Box {
     double x0 = std::numeric_limits<double>::infinity();
     double y0 = x0;
@@ -171,6 +172,7 @@ public:
     }
 
 private:
+    /// A box of the tree, with the points in it or two smaller boxes.
     struct Node {
         Box box;
         int lo;
@@ -187,6 +189,7 @@ private:
     std::vector<char> on;
     std::vector<Node> nodes;
 
+    /// Builds the tree over the points lo to hi.
     int build(int lo, int hi, int up) {
         const int k = static_cast<int>(nodes.size());
         nodes.push_back(
@@ -249,6 +252,7 @@ private:
         );
     }
 
+    /// True when a segment comes closer to the box than r.
     static bool meets(
         const Box& b,
         Pt p,

@@ -102,12 +102,14 @@ inline f32 outline_deviation_capped(const Polygon& mod, const Polygon& exact, f3
     return d;
 }
 
+/// An outline as given, with the changes the solver makes to it.
 struct SourceShape {
     Polygon shape;
     RigidTransform pre_transform;
     ShapeModifyMode modify_mode = ShapeModifyMode::Inflate;
     ShapeModifyConfig modify_config;
 
+    /// The outline as the solver uses it: centred, grown or shrunk, with fewer points.
     Polygon convert_to_internal() const {
         Polygon internal = shape.transform_clone(pre_transform.compose());
 

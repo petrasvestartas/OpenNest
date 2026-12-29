@@ -7,6 +7,7 @@
 
 namespace constructive::detail {
 
+/// Value of a layout, compared from the first number to the last.
 struct Score {
     bool complete = false;
     int count = 0;
@@ -49,6 +50,7 @@ inline bool better(const Score& a, const Score& b, bool area_first = false) {
     return a.envelope_perimeter < b.envelope_perimeter;
 }
 
+/// A partial layout.
 struct State {
     std::vector<Placement> placed;
     std::vector<int> used; // copies placed, per part

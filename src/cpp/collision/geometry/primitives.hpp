@@ -74,6 +74,7 @@ struct Edge {
         return Edge(s, e);
     }
 
+    /// The edge made longer or shorter around its middle.
     Edge scale(f32 factor) const {
         Edge r = *this;
         f32 dx = end.x - start.x;
@@ -90,6 +91,7 @@ struct Edge {
         return Edge(end, start);
     }
 
+    /// The point of the edge that is nearest to the given one.
     Point closest_point_on_edge(const Point& point) const {
         f32 x1 = start.x;
         f32 y1 = start.y;
@@ -413,9 +415,13 @@ struct Rect {
         return Point(midpoint(x_min, x_max), midpoint(y_min, y_max));
     }
 
+    /// How the other box lies to this one.
     GeoRelation relation_to(const Rect& other) const;
+
+    /// As relation_to, with boxes that differ by rounding counted as inside.
     GeoRelation almost_relation_to(const Rect& other) const;
 
+    /// The square around the box, with the same centre.
     Rect inflate_to_square() const {
         f32 w = x_max - x_min;
         f32 h = y_max - y_min;
@@ -435,6 +441,7 @@ struct Rect {
         );
     }
 
+    /// The box grown by dx and dy, none when nothing is left of it.
     std::optional<Rect> resize_by(f32 dx, f32 dy) const {
         Rect r(
             x_min - dx,
@@ -486,6 +493,7 @@ struct Rect {
         return edges();
     }
 
+    /// The common part of two boxes, none when they do not overlap.
     static std::optional<Rect> intersection(const Rect& a, const Rect& b) {
         f32 xn = max_f(a.x_min, b.x_min);
         f32 yn = max_f(a.y_min, b.y_min);
@@ -536,6 +544,7 @@ inline bool almost_collides(const Rect& r, const Point& p) {
            FPA(p.y) <= FPA(r.y_max);
 }
 
+/// True when the edge touches the box.
 inline bool collides(const Rect& self, const Edge& edge) {
     f32 e_x_min = edge.x_min();
     f32 e_x_max = edge.x_max();
@@ -573,6 +582,7 @@ inline bool collides(const Edge& e, const Rect& r) {
     return collides(r, e);
 }
 
+/// Squared distance from a point to the box, 0 inside.
 inline f32 sq_distance_to(const Rect& r, const Point& p) {
     f32 d = 0.0f;
 
@@ -593,6 +603,7 @@ inline f32 distance_to(const Rect& r, const Point& p) {
     return std::sqrt(sq_distance_to(r, p));
 }
 
+/// Squared distance from a point to the border of the box, and on which side it lies.
 inline std::pair<GeoPosition, f32> sq_separation_distance(const Rect& r, const Point& p) {
     if (collides(r, p)) {
         f32 m = min_f(

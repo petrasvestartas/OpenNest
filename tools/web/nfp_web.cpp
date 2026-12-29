@@ -35,7 +35,13 @@ void web_candidate_send(const NestingEngine& e, const SheetPlacement& layout) {
 
     for (const auto& part : gene.placements) {
         const int group = part->source.value_or(0);
-        on_placement at{1, 0, 0, 1, 0, 0, 0};
+        on_placement at{1,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0};
         int sheet = -1;
 
         for (const auto& sheets : layout.placements)
@@ -49,7 +55,9 @@ void web_candidate_send(const NestingEngine& e, const SheetPlacement& layout) {
                             -std::sin(a),
                             std::sin(a),
                             std::cos(a),
-                            0, 0, 0};
+                            0,
+                            0,
+                            0};
                         at.tx = q.x - (at.m00 * x0 + at.m01 * y0);
                         at.ty = q.y - (at.m10 * x0 + at.m11 * y0);
                         sheet = s.sheetId;

@@ -5,12 +5,53 @@
 #include <stdio.h>
 
 int main(void) {
-    int pvc[] = {4, 4, 4, 3}; // 4 parts
-    double pxy[] = {0, 0, 30, 0, 30, 12, 0, 12, 0, 0, 20, 0, 20, 20, 0, 20, 0, 0, 40, 0,
-        40, 8, 0, 8, 0, 0, 24, 0, 0, 24};
-    int pqty[] = {3, 3, 3, 3}; // 3 copies each -> 12 instances
+    int pvc[] = {4,
+        4,
+        4,
+        3}; // 4 parts
+    double pxy[] = {0,
+        0,
+        30,
+        0,
+        30,
+        12,
+        0,
+        12,
+        0,
+        0,
+        20,
+        0,
+        20,
+        20,
+        0,
+        20,
+        0,
+        0,
+        40,
+        0,
+        40,
+        8,
+        0,
+        8,
+        0,
+        0,
+        24,
+        0,
+        0,
+        24};
+    int pqty[] = {3,
+        3,
+        3,
+        3}; // 3 copies each -> 12 instances
     int svc[] = {4};
-    double sxy[] = {0, 0, 150, 0, 150, 150, 0, 150};
+    double sxy[] = {0,
+        0,
+        150,
+        0,
+        150,
+        150,
+        0,
+        150};
 
     NfpParams p = {0};
     p.placementType = 1;
@@ -24,7 +65,10 @@ int main(void) {
     p.generations = 10;
     p.useParallel = 1;
 
-    int part_holes[4] = {0, 0, 0, 0};                   // no part holes
+    int part_holes[4] = {0,
+        0,
+        0,
+        0};                   // no part holes
     int sheet_holes[1] = {0}; // no sheet holes
     double tx[12];
     double ty[12];

@@ -19,6 +19,7 @@
 
 namespace nest {
 
+/// Prepares the outlines and runs the genetic search.
 class NestingEngine {
 public:
     static thread_local NestConfig Config; // of the search on this thread, for the static helpers
@@ -28,18 +29,28 @@ public:
 
     /// --- Polygon processing ---.
     static NFP simplifyFunction(const NFP& polygon, bool inside, const NestConfig& config);
+
+    /// Grows or shrinks a polygon and its holes.
     static void offsetTree(
         NFP& t,
         double offset,
         const NestConfig& config,
         std::optional<bool> inside = std::nullopt
     );
+
+    /// The polygon grown by a distance.
     static std::vector<NFP> polygonOffsetDeepNest(const NFP& polygon, double offset);
+
+    /// The polygon without points that do not matter.
     static NFP cleanPolygon2(const NFP& polygon, bool drop_steps = true);
+
+    /// A copy with all holes.
     static NFP cloneTree(const NFP& tree);
 
     /// --- Clipper conversion ---.
     static Clipper2Lib::Path64 svgToClipper(const NFP& polygon);
+
+    /// A polygon back from the grid of Clipper2.
     static NFP clipperToSvg(const Clipper2Lib::Path64& polygon);
 
     /// --- Worker management ---.
@@ -50,6 +61,8 @@ public:
     /// Equivalent result to calling launchWorkers populationSize times, but far faster for exact
     /// mode.
     void launchWorkersParallel(const std::vector<NestItem>& parts);
+
+    /// Notes the fitness of a layout and keeps it when it is the best so far.
     void ResponseProcessor(SheetPlacement payload);
 
     // --- Instance state ---

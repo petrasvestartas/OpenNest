@@ -35,6 +35,7 @@ struct Live {
     int sheets = 0;
 } live;
 
+/// Ends the live layout, whatever way a solve ends.
 struct LiveEnd {
     ~LiveEnd() {
         std::lock_guard<std::mutex> lock(live.mutex);
@@ -87,6 +88,7 @@ void read_switch(const char* name, double& value) {
         value = std::atof(v);
 }
 
+/// Switches of the layout search, from the flags and the environment.
 void read_layout_search(int flags, constructive::Config& c) {
     c.layout_search = LAYOUT_SEARCH_SHARE;
     // Regular rows of equal parts belong to the layout search. A strip has a measure of its own.
@@ -127,6 +129,7 @@ void read_layout_search(int flags, constructive::Config& c) {
     c.share_rotated_nfp = true;
 }
 
+/// Turns the flags of the C interface into the configuration.
 void read_flags(int flags, constructive::Config& c) {
     require((flags & ~ALL_FLAGS) == 0, "unknown configuration flags");
     require(
@@ -179,6 +182,7 @@ void read_flags(int flags, constructive::Config& c) {
         read_layout_search(flags, c);
 }
 
+/// The configuration for the given parameters.
 constructive::Config config(const NcParams* p) {
     constructive::Config c;
 
@@ -233,6 +237,7 @@ struct Given {
     double width;
     double height;
 
+    /// Refuses counts and arrays that cannot be right.
     void check(double scale) const {
         require(part_count >= 0 && part_count <= 10000, "invalid part count");
         require(point_count >= 0 && point_count <= 2000000, "invalid point count");
@@ -282,6 +287,7 @@ struct Given {
         return p;
     }
 
+    /// The angles of a part, each reduced to within half a turn.
     std::vector<double> angles_of(int part) const {
         const int first = angle_starts[part];
         const int count = angle_counts[part];
@@ -300,6 +306,7 @@ struct Given {
         return out;
     }
 
+    /// Reads a ring and refuses unusable points.
     constructive::Ring ring(int number, double scale) const {
         const int first = ring_starts[number];
         const int count = ring_sizes[number];
@@ -336,6 +343,7 @@ struct Given {
     }
 };
 
+/// True when the ring still has an area after rounding to the grid.
 bool has_area_on_grid(const constructive::Ring& ring, double scale) {
     long double twice = 0;
     const auto on_grid = [&](double v) {
@@ -350,6 +358,7 @@ bool has_area_on_grid(const constructive::Ring& ring, double scale) {
     return twice != 0;
 }
 
+/// Sorts the rings to parts, holes and keep-outs.
 void read_rings(const Given& given, double scale, constructive::Problem& p) {
     std::vector<bool> outer(given.part_count, false);
 
@@ -376,6 +385,7 @@ void read_rings(const Given& given, double scale, constructive::Problem& p) {
         require(present, "part has no outer ring");
 }
 
+/// Reads the layout to start from.
 void read_start(const NcPlacement* layout, int count, constructive::Problem& p) {
     for (int k = 0; k < count; ++k) {
         const NcPlacement& q = layout[k];
@@ -410,7 +420,11 @@ struct Copies {
                 none.push_back(
                     {static_cast<int>(i),
                         copy,
-                        -1, 0, 0, 0, 0}
+                        -1,
+                        0,
+                        0,
+                        0,
+                        0}
                 );
         }
     }
@@ -441,6 +455,7 @@ void show_start(const Copies& copies) {
     live.placed = live.sheets = 0;
 }
 
+/// Publishes a layout for the live preview.
 void show(
     const std::vector<constructive::Placement>& placed, const constructive::Geometry& g,
     const Copies& copies
@@ -503,6 +518,7 @@ int write_checked(
     return sheets;
 }
 
+/// Reads the input, solves and writes the places.
 int solve(
     const Given& given,
     const NcParams* params,

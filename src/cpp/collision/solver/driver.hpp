@@ -38,6 +38,8 @@ inline constexpr unsigned STRIP_ATTEMPTS = 1, ROUND_ATTEMPTS = 1,
 #else
 inline constexpr unsigned STRIP_ATTEMPTS = 4, ROUND_ATTEMPTS = 12, ONE_SHEET_ATTEMPTS = 24;
 #endif
+
+/// Number of threads for the attempts of a round.
 inline unsigned resolve_n_workers(unsigned attempts = ROUND_ATTEMPTS) {
     if (g_n_workers_tl > 0)
         return g_n_workers_tl; // fit_mode 3 portfolio thread (0 elsewhere)
@@ -54,6 +56,7 @@ inline unsigned resolve_n_workers(unsigned attempts = ROUND_ATTEMPTS) {
 
 namespace nest_physics {
 
+/// How finely circles cover the parts.
 inline SurrogateConfig surrogate_config() {
     // Denser poles than the Rust default {{64,0},{16,0.8},{8,0.9}}: thin ribbons need more
     // inscribed circles to cover concave crescents -> sharper separation gradient. (Only affects
@@ -116,6 +119,7 @@ inline Point move_to_origin(std::vector<Point>& pts) {
     return corner;
 }
 
+/// The points without equal neighbours.
 inline std::vector<Point> without_repeats(std::vector<Point> pts) {
     if (pts.size() >= 2 && pts.front() == pts.back())
         pts.pop_back();
@@ -242,6 +246,7 @@ inline bool edge_misses_box(const Edge& e, const Rect& r) {
            max_f(min_f(e.start.y, e.end.y), r.y_min) > min_f(max_f(e.start.y, e.end.y), r.y_max);
 }
 
+/// True when two polygons overlap, tested edge by edge.
 inline bool brute_overlap(const Polygon& a, const Polygon& b) {
     if (!collides(a.bbox, b.bbox))
         return false;
@@ -370,6 +375,7 @@ inline bool may_fit_one_sheet(
     return part_area <= NEAR_FIT_AREA * free_area;
 }
 
+/// The layout of one strip with its numbers.
 struct StripResult {
     StripSolution sol;
     StripInstance inst;
@@ -402,6 +408,7 @@ inline bool cut_better(const CutScore& a, const CutScore& b) {
     return a.width < b.width;
 }
 
+/// Value of a strip when it is cut at the width of the sheet.
 inline CutScore cut_score(
     const LayoutSnapshot& ls,
     const StripInstance& inst,
@@ -437,6 +444,7 @@ struct CutRankListener : SolutionListener {
     CutScore best_s;
     StripSolution best;
 
+    /// Keeps the layout that is best after the cut.
     void report(ReportType rt, const StripSolution& sol, const StripInstance& inst) override {
         if (fwd)
             fwd->report(rt, sol, inst);
@@ -494,6 +502,7 @@ inline f32 height_with_headroom(const std::vector<std::pair<Part, usize>>& parts
     return height;
 }
 
+/// A strip with the parts at the given places.
 inline StripSolution strip_from_placements(
     const StripInstance& inst, const std::vector<Placement>& placements, f32 width
 ) {
@@ -510,6 +519,7 @@ inline StripSolution strip_from_placements(
     return problem.save();
 }
 
+/// The search settings of one pass over a strip.
 inline SolverConfig strip_pass_config(double budget, unsigned attempts) {
     SolverConfig config = default_solver_config();
     config.expl_cfg.time_limit_secs = budget * 0.8;
@@ -541,6 +551,7 @@ inline void trace_strip_pass(
               << "\n";
 }
 
+/// The numbers of a finished strip.
 inline StripResult strip_result(
     StripSolution&& sol,
     StripInstance&& inst,
@@ -762,6 +773,7 @@ inline StripResult push_onto_sheet(
     return r;
 }
 
+/// A part at its place on a sheet.
 struct SheetPlacement {
     std::vector<Point> verts; // placed collision polygon, sheet-local coords
     usize color_id;           // GLOBAL part id (index into the master parts list)
@@ -793,6 +805,7 @@ struct Sheets {
 // for that (common) case.
 typedef std::vector<std::pair<f32, f32>> SheetDims;
 
+/// Size of sheet s; sheets beyond the list are as the last one.
 inline std::pair<f32, f32> dims_for(
     const SheetDims* dims,
     int s,
@@ -929,10 +942,11 @@ struct LiveLayout {
     f32 sheet_w = 0.0f;  // sheet width (for banding the strip into columns)
     /// Column pitch for banding (> 0: bin_driver's sheet+gap pitch; 0 => sheet_w).
     f32 col_pitch = 0.0f;
-    int max_bins = 6; // cap on sheets
+    int max_bins = 6;            // cap on sheets
     int sheet_base = 0;          // greedy_fill's current sheet index
     std::vector<usize> sub2glob; // subset part_id -> global color_id (= the `remaining` vector)
 
+    /// A part of the strip and where it begins.
     struct Item {
         usize color_id;
         RigidTransform dt;
@@ -941,6 +955,7 @@ struct LiveLayout {
 
     std::vector<Item> items; // current strip placement (subset/strip coords)
 
+    /// A placed part, as it is published while the solve runs.
     struct Done {
         usize color_id;
         RigidTransform dt;
@@ -1028,6 +1043,7 @@ public:
         });
     }
 
+    /// Slides the parts together without turning them.
     void run(bool all_directions) {
         // A single part slides too: where the search left it, it can stand out of its sheet by a
         // hair.
@@ -1167,6 +1183,7 @@ private:
         return moved;
     }
 
+    /// Slides every part down as far as it goes, the lowest first.
     bool slide_down(const Rect& limits) {
         std::sort(sliders.begin(), sliders.end(), [](const Slider& a, const Slider& b) {
             return a.outline.bbox.y_min < b.outline.bbox.y_min;
@@ -1241,6 +1258,7 @@ private:
         return moved;
     }
 
+    /// Slides a part towards a point.
     bool slide_towards(Slider& moving, Point target, const Rect& limits) {
         const Point c = moving.outline.centroid();
         const f32 dx = target.x - c.x;
@@ -1258,6 +1276,7 @@ private:
         );
     }
 
+    /// The part whose centre is nearest.
     const Slider* nearest_to(const Slider& s) const {
         const Point c = s.outline.centroid();
         const Slider* nearest = nullptr;
@@ -1394,6 +1413,7 @@ public:
             remaining.push_back(g);
     }
 
+    /// Fills one sheet after another from a strip that is cut at the width of the sheet.
     Sheets run() {
         if (publish_live) {
             std::lock_guard<std::mutex> lock(g_live.mtx);
@@ -1463,6 +1483,7 @@ private:
         return total_budget - (now_seconds() - start);
     }
 
+    /// Time for the present sheet.
     double sheet_budget(std::pair<f32, f32> size) const {
         if (g_time_budget_total && !g_iter_mode)
             return share_of_time(size);
@@ -1552,6 +1573,7 @@ private:
         g_live.gen++;
     }
 
+    /// Packs the parts that are left on a strip as high as the sheet.
     Layout pack_strip(std::pair<f32, f32> size, double budget, bool all_offered) {
         const std::vector<std::pair<Part, usize>> subset = subset_items(parts, remaining);
         publish_start(size.first);
@@ -1720,6 +1742,7 @@ private:
         out.ok = false; // parts may still overlap
     }
 
+    /// A part of the strip moved to its place on the sheet.
     SheetPlacement moved_left(const PlacedPart& p, f32 distance, int to_sheet) const {
         SheetPlacement moved{p.shape->vertices,
             remaining[p.part_id],
@@ -1741,6 +1764,7 @@ private:
     }
 };
 
+/// Fills sheet after sheet and returns the layout.
 inline Sheets greedy_fill(
     const std::vector<std::pair<Part, usize>>& parts,
     const CollisionConfig& engine,
@@ -1881,6 +1905,7 @@ public:
             max_retries = g_prio_retries_tl;
     }
 
+    /// Packs the mandatory parts first, then as much area as possible.
     Sheets run(std::vector<usize> can_take, const std::vector<usize>& too_tall_parts) {
         offered = std::move(can_take);
 
@@ -2034,6 +2059,7 @@ private:
         return layout;
     }
 
+    /// One run with the given parts; warm: the layout to start from.
     Run pack(
         const std::vector<usize>& ids,
         double run_budget,
@@ -2277,6 +2303,7 @@ private:
         }
     }
 
+    /// Tries to add one more part to the best layout.
     void insert_alone(usize part) {
         const Cut cut = insert({part}, retry_budget * 0.25);
         const bool inserted = cut.kept.size() > best.kept.size();
@@ -2290,6 +2317,7 @@ private:
             best = cut;
     }
 
+    /// The best layout as result.
     Sheets emit() const {
         Sheets out;
         emit_sheet(
@@ -2304,6 +2332,7 @@ private:
     }
 };
 
+/// Fills one sheet with the mandatory parts first.
 inline Sheets prio_fill_one(
     const std::vector<std::pair<Part, usize>>& parts,
     const CollisionConfig& engine,
@@ -2442,6 +2471,7 @@ public:
     }
 
 private:
+    /// The sheet as a strip that does not get shorter.
     Strip sheet_strip() const {
         Strip strip(
             sheet_h,

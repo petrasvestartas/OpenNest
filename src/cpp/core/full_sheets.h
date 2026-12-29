@@ -7,6 +7,7 @@
 // Parts that fill their sheets without a gap, such as the pieces of a sheet that was cut up.
 namespace on_core {
 
+/// Settings of the search for full sheets.
 struct FullSheetsSettings {
     int seed = 1;
     double work = 2e9;  // the end of the search, about the number of edge pairs looked at

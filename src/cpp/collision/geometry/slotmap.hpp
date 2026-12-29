@@ -12,6 +12,7 @@
 
 namespace nest_physics {
 
+/// Number of a slot; it is no longer valid once the slot is used again.
 struct SlotKey {
     uint32_t idx = 0;
     uint32_t version = 0; // 0 == null (even, never matches an occupied slot)
@@ -31,6 +32,7 @@ struct SlotKey {
 
 inline constexpr SlotKey NULL_KEY{0, 0};
 
+/// A list whose keys stay valid while entries come and go.
 template <class V>
 struct SlotMap {
     struct Slot {
@@ -42,6 +44,7 @@ struct SlotMap {
     std::vector<uint32_t> free_idx;
     std::size_t count_ = 0;
 
+    /// Adds a value and returns its key.
     SlotKey insert(V v) {
         uint32_t idx;
 
@@ -89,6 +92,7 @@ struct SlotMap {
         return slots[k.idx].value;
     }
 
+    /// Removes a value and returns it, none when the key is no longer valid.
     std::optional<V> remove(SlotKey k) {
         if (!contains(k))
             return std::nullopt;
@@ -114,8 +118,10 @@ struct SlotMap {
     }
 };
 
+/// Further values for the keys of a SlotMap.
 template <class V>
 struct SecondaryMap {
+    /// A value and the version of the key it belongs to.
     struct Slot {
         V value{};
         uint32_t version = 0;
@@ -125,6 +131,7 @@ struct SecondaryMap {
     std::vector<Slot> slots;
     std::size_t count_ = 0;
 
+    /// Sets the value of a key.
     void insert(SlotKey k, V v) {
         if (k.idx >= slots.size())
             slots.resize(k.idx + 1);

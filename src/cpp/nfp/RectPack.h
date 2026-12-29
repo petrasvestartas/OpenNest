@@ -334,6 +334,7 @@ public:
         : binDims_(binDims), blockedPerBin_(blockedPerBin), order_(order) {
     }
 
+    /// Places the rectangles in the given order.
     RectPass run(std::vector<RectToPack> items) {
         if (order_ == RectOrder::MaxSide || order_ == RectOrder::Area)
             sortLargest(items, order_);
@@ -360,13 +361,15 @@ public:
     }
 
 private:
-    struct Extent { // of the layout on a bin
+    /// Box of the layout on a bin.
+    struct Extent {
         double x0 = 0;
         double y0 = 0;
         double x1 = 0;
         double y1 = 0;
     };
 
+    /// A place for a rectangle.
     struct Place {
         size_t bin = 0;
         double x = 0;
@@ -374,6 +377,7 @@ private:
         bool rotated = false;
     };
 
+    /// Puts a rectangle on the first bin that takes it.
     void add(const RectToPack& it) {
         Place at;
 
@@ -451,6 +455,7 @@ private:
         return false;
     }
 
+    /// Places a rectangle and writes it to the result.
     void put(const RectToPack& it, const Place& at) {
         double w = it.w;
         double h = it.h;

@@ -10,9 +10,30 @@
 int main(void) {
     const double CLEARANCE = 4.0; // gap between parts AND from the sheet edge
 
-    double p0[] = {0, 0, 30, 0, 30, 12, 0, 12}; // two rectangular parts ...
-    double p1[] = {0, 0, 20, 0, 20, 20, 0, 20};
-    double sheet[] = {0, 0, 120, 0, 120, 120, 0, 120}; // ... and one sheet (closed rings)
+    double p0[] = {0,
+        0,
+        30,
+        0,
+        30,
+        12,
+        0,
+        12}; // two rectangular parts ...
+    double p1[] = {0,
+        0,
+        20,
+        0,
+        20,
+        20,
+        0,
+        20};
+    double sheet[] = {0,
+        0,
+        120,
+        0,
+        120,
+        120,
+        0,
+        120}; // ... and one sheet (closed rings)
 
     // grow each PART by CLEARANCE/2, shrink the SHEET by CLEARANCE/2  ->  neighbours keep CLEARANCE apart
     double g0[64];

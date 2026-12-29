@@ -72,6 +72,7 @@ struct InitialPlacer {
         width_limit = max_f(keepout_end + width_limit, 8.0f * prob.strip_width());
     }
 
+    /// The best free place for a part.
     std::optional<Placement> find_placement(usize part_id) {
         const Part& part = instance.part(part_id);
         InitialEvaluator evaluator(prob.layout, part);
@@ -110,6 +111,7 @@ struct InitialPlacer {
         }
     }
 
+    /// Places all parts one after another, the largest first.
     InitialPlacer& construct() {
         usize n_parts = instance.parts.size();
         std::vector<usize> ids;
@@ -152,6 +154,7 @@ struct SepStats {
     }
 };
 
+/// A copy of the problem on which one thread tries to remove overlaps.
 struct RelaxWorker {
     StripInstance instance;
     StripProblem prob;
@@ -299,6 +302,7 @@ struct WorkerPool {
     WorkerPool(const WorkerPool&) = delete;
     WorkerPool& operator=(const WorkerPool&) = delete;
 
+    /// Waits for work and does it.
     void loop() {
         std::unique_lock<std::mutex> l(m);
 
@@ -330,6 +334,7 @@ struct WorkerPool {
         }
     }
 
+    /// Runs f(0) to f(n - 1) on the threads and waits for them.
     void run(std::function<void(int)> f) {
         if (n <= 0)
             return;
@@ -748,6 +753,7 @@ inline void send_contained_back(
     }
 }
 
+/// Exchanges two large parts to leave a dead end.
 inline void perturb_layout(Relaxer& relaxer, const ExplorationConfig& config) {
     if (relaxer.prob.layout.placed_parts.size() < 2)
         return;
@@ -846,6 +852,7 @@ inline f32 narrowest_width(const Part& part, f32 height) {
     return best;
 }
 
+/// A width below which the parts cannot fit.
 inline f32 strip_min_width_bound(const StripInstance& instance, f32 height) {
     if (!g_min_width_stop || !(height > 0.0f))
         return 0.0f;
@@ -954,6 +961,7 @@ public:
     }
 
 private:
+    /// A layout without overlap: keep it and shorten the strip.
     bool after_success(const StripSolution& layout) {
         if (width < best_width)
             keep(layout);
@@ -1014,6 +1022,7 @@ private:
         step = config.shrink_step;
     }
 
+    /// A layout with overlap: store it and go on from one of the stored ones.
     bool after_failure(const StripSolution& layout, f32 loss) {
         listener.report(ReportType::ExplInfeas, layout, instance);
         const std::vector<std::pair<StripSolution, f32>>::iterator place = std::lower_bound(
@@ -1122,6 +1131,7 @@ inline std::optional<StripSolution> attempt_to_compress(
     return std::nullopt;
 }
 
+/// Shortens the strip in small steps while layouts without overlap are found.
 inline StripSolution compression_phase(
     const StripInstance& instance,
     Relaxer& relaxer,

@@ -13,6 +13,7 @@
 
 namespace nsp {
 
+/// A mesh as voxels.
 struct VoxelizeResult {
     Grid grid; // binary occupancy, dims derived from the mesh bbox and pitch
 
@@ -162,6 +163,8 @@ public:
         : grid_(grid), mn_(corner), pitch_(pitch), crossings_((size_t)grid.nx * grid.ny) {
     }
 
+    /// Fills the inside: a voxel is in when the lines through it cross the mesh an odd number of
+    /// times.
     void run(const MeshView& mesh) {
         for (int t = 0; t < mesh.n_tris; t++) {
             const double* corner[3];

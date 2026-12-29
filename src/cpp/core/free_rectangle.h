@@ -11,6 +11,7 @@
 
 namespace on_core::free_space {
 
+/// Axis-parallel box, empty at the start.
 struct Box {
     double x0 = std::numeric_limits<double>::infinity();
     double y0 = x0;
@@ -121,6 +122,7 @@ inline std::vector<double> grid_lines(
     return tidy(std::move(lines));
 }
 
+/// An empty rectangle that is parallel to the axes.
 struct FreeSpan {
     double x0 = 0;
     double y0 = 0;
@@ -132,6 +134,7 @@ struct FreeSpan {
     }
 };
 
+/// Finds the largest empty rectangle on a sheet.
 class FreeRectangle {
 public:
     FreeRectangle(const PartRings& sheet_, const std::vector<const PartRings*>& parts_)
@@ -192,6 +195,7 @@ private:
         return cells[static_cast<size_t>(j) * nx + i];
     }
 
+    /// Lays a grid through the points of the sheet and the parts.
     void make_grid() {
         std::vector<double> box_x;
         std::vector<double> box_y;

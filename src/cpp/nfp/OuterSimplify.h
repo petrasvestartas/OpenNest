@@ -82,6 +82,7 @@ public:
         : P_(std::move(outline)), err_(P_.size(), 0.0), tol_(tol), eps_(eps) {
     }
 
+    /// Removes points while a move within the tolerance is left.
     std::vector<Point> run() {
         while (P_.size() > 4) {
             const Move move = cheapest();
@@ -100,7 +101,9 @@ public:
     }
 
 private:
+    /// A way to drop a point.
     struct Move {
+        /// Drop a point of a notch, or an edge whose neighbours meet outside.
         enum Kind {
             none,
             fill,
@@ -121,6 +124,7 @@ private:
         return (i + P_.size() - 1) % P_.size();
     }
 
+    /// The move that adds the least.
     Move cheapest() const {
         Move best;
         best.err = tol_;
@@ -218,6 +222,7 @@ private:
         return true;
     }
 
+    /// Carries out a move.
     void apply(const Move& move) {
         const size_t in = next(move.i);
         size_t gone = in;
@@ -242,6 +247,7 @@ private:
     const double eps_; // cross products up to here count as straight
 };
 
+/// The outline with fewer points; it never gets smaller.
 inline std::vector<Point> simplify(const std::vector<Point>& input, double tol) {
     if (input.size() < 5 || !(tol > 0))
         return input;

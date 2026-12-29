@@ -25,6 +25,7 @@ double apart(const Point2a& a, const Point2a& b) {
     return std::hypot(a[0] - b[0], a[1] - b[1]);
 }
 
+/// Finds the room a part needs around it for the tool.
 class Roomer {
 public:
     Roomer(const ToolPathInput& in, const ToolPath& path)
@@ -35,6 +36,7 @@ public:
           scale_(std::exp2(std::ceil(std::log2(1024 / tol_)))) {
     }
 
+    /// The outline with room for the tool, then the openings others may lie in.
     ToolRoom run() {
         const bool upright = is_upright(0);
 
@@ -82,6 +84,7 @@ private:
         out.ring.push_back(number);
     }
 
+    /// Adds the rings, without the smallest ones.
     void add_rings(ToolRoom& out, const Paths64& outline) const {
         for (const Path64& p : outline) {
             if (std::fabs(Area(p)) < tol_ * tol_ * scale_ * scale_)
@@ -198,6 +201,7 @@ private:
         return out;
     }
 
+    /// The largest path alone.
     static Paths64 outer(const Paths64& all) {
         const Path64* best = nullptr;
 
@@ -233,6 +237,7 @@ private:
         return outer(unite(faces, walls));
     }
 
+    /// Convex hull of the points.
     static Path64 hull(Path64 p) {
         std::sort(p.begin(), p.end(), [](const Point64& a, const Point64& b) {
             return a.x < b.x || (a.x == b.x && a.y < b.y);
@@ -267,6 +272,7 @@ private:
         return Path64{};
     }
 
+    /// How far the tool reaches at one place of the outline.
     struct Sample {
         /// A place of the tool; from just inside the nearest edge to where the outline has to be.
         Point2a far{};
@@ -277,6 +283,7 @@ private:
         double more = 0; // beyond one diameter
     };
 
+    /// Measures the reach at one place.
     Sample sample(const std::vector<Paths64>& rings, const Point2a& far) const {
         Sample s;
         s.far = far;
@@ -368,6 +375,7 @@ private:
         return most;
     }
 
+    /// Measures the reach all around a path.
     std::vector<Sample> samples_around(const std::vector<Paths64>& rings, const Path64& p) const {
         std::vector<Sample> all;
 
@@ -465,7 +473,10 @@ private:
             SPARE * tol_ * d_ / 2
         ); // so near to each other that the spare reaches to the next one
 
-        for (const double f : {0.25, 0.5, 0.75, 1.0})
+        for (const double f : {0.25,
+                 0.5,
+                 0.75,
+                 1.0})
             for (const Path64& in : level(f * yes))
                 for (size_t i = 0, j = in.size() - 1; i < in.size(); j = i++) {
                     const Point2a a = from_grid(in[j]);
@@ -583,6 +594,7 @@ private:
         return out;
     }
 
+    /// True when a point lies on the outline of the plate.
     bool on_plate(const Point64& q) const {
         if (given_.count({q.x, q.y}))
             return true;

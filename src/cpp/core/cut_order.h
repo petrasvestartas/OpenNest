@@ -25,6 +25,7 @@
 // its border.
 namespace on_core {
 
+/// A line to put in order, with the nodes at which it may be entered.
 struct OrderLine {
     /// Positions in the points; an open line needs every node where it meets another one.
     std::vector<int> nodes;
@@ -33,6 +34,7 @@ struct OrderLine {
     int source = -1;
 };
 
+/// Shortens the empty moves of the tool by exchanging and turning lines.
 class CutPath {
 public:
     /// parent: per group the one that must wait for it, or -1. share: of the time, for one of
@@ -94,6 +96,7 @@ private:
         int to;
     };
 
+    /// Kinds of change to the order.
     enum {
         Reverse,
         Move,
@@ -216,6 +219,7 @@ private:
         }
     }
 
+    /// First order: always the nearest line that may be cut next.
     void nearest_next() {
         std::vector<Pt> at;
         std::vector<std::pair<int, int>> from; // line and position on it
@@ -331,6 +335,7 @@ private:
         PointTree tree;
     };
 
+    /// The ends of all lines, sorted for the search of near ones.
     Ends all_ends() {
         std::vector<Pt> at;
         end_of.assign(line.size(), {-1, -1});
@@ -441,6 +446,7 @@ private:
             found.push_back(c);
     }
 
+    /// Notes the gain of turning the run lo..hi around.
     void reverse(int lo, int hi, std::vector<Change>& found) const {
         if (lo > hi)
             return;
@@ -455,6 +461,7 @@ private:
             found);
     }
 
+    /// Notes the gain of taking the run lo..hi out as a loop of its own.
     void loop(int lo, int hi, std::vector<Change>& found) const {
         if (lo > hi || (lo == 0 && hi == count() - 1))
             return;
@@ -604,6 +611,7 @@ private:
         at_end[end_of[l][1]].second = 1;
     }
 
+    /// Carries out a change; false when inner lines would no longer come before outer ones.
     bool apply(const Change& c) {
         if (c.kind == Loop)
             return splice(c.lo, c.hi);
@@ -658,7 +666,8 @@ private:
         return 1 - dot(u, v) / std::sqrt(dot(u, u) * dot(v, v));
     }
 
-    struct Spot { // node i of line k, which is node j of line q in the loop
+    /// Place where a closed line k can be cut within line q: node i of k is node j of q.
+    struct Spot {
         double cost;
         int k;
         int i;
@@ -730,7 +739,9 @@ private:
         const std::vector<int>& nodes = line[seq[k]].nodes;
         Spot best{std::numeric_limits<double>::infinity(),
             k,
-            0, 0, 0,
+            0,
+            0,
+            0,
             false};
 
         for (int i = 0; i < static_cast<int>(nodes.size()); i++) {

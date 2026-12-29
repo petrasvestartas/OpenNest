@@ -21,6 +21,7 @@ inline Mat3 mat_dot(const Mat3& l, const Mat3& r) {
     return o;
 }
 
+/// The inverse of a matrix.
 inline Mat3 mat_inverse(const Mat3& m) {
     f32 det = m[0][0] * m[1][1] * m[2][2] + m[0][1] * m[1][2] * m[2][0] +
               m[0][2] * m[1][0] * m[2][1] - m[0][2] * m[1][1] * m[2][0] -
@@ -49,7 +50,8 @@ inline Mat3 transl_m(f32 tx, f32 ty) {
     return Mat3{{{1.0f, 0.0f, tx}, {0.0f, 1.0f, ty}, {0.0f, 0.0f, 1.0f}}};
 }
 
-inline Mat3 rot_transl_m(f32 angle, f32 tx, f32 ty) { // rotation then translation
+/// The matrix of a rotation and the move after it.
+inline Mat3 rot_transl_m(f32 angle, f32 tx, f32 ty) {
     f32 s = std::sin(angle);
     f32 c = std::cos(angle);
 
@@ -58,6 +60,7 @@ inline Mat3 rot_transl_m(f32 angle, f32 tx, f32 ty) { // rotation then translati
 
 inline const Mat3 EMPTY_MATRIX = Mat3{{{1, 0, 0}, {0, 1, 0}, {0, 0, 1}}};
 
+/// A rotation and a move as a matrix.
 struct AffineTransform {
     Mat3 m = EMPTY_MATRIX;
 

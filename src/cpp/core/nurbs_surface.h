@@ -6,6 +6,7 @@
 // geometry kernel.
 namespace on_core {
 
+/// A vector in space.
 struct V3 {
     double x = 0;
     double y = 0;
@@ -46,6 +47,7 @@ struct SurfacePoint {
     V3 svv;
 };
 
+/// A NURBS surface with its control points and knots.
 struct NurbsSurface {
     int degree_u = 0;
     int degree_v = 0;
@@ -56,6 +58,7 @@ struct NurbsSurface {
     std::vector<double> points; // x, y, z, w per control point, index = i * count_v + j; x, y, z is
                                 // the position itself, not multiplied by the weight w
 
+    /// True when counts, knots and weights fit together.
     bool valid() const;
 
     double u0() const {
@@ -95,7 +98,9 @@ struct NurbsSurface {
 class NearestOnSurface {
 public:
     explicit NearestOnSurface(const NurbsSurface& surface);
-    double find(const V3& p, double& u, double& v) const; // over the whole surface
+
+    /// The nearest point on the whole surface: returns the distance, writes u and v.
+    double find(const V3& p, double& u, double& v) const;
     double from(const V3& p, double& u, double& v) const; // near the given u, v
 private:
     double u_of(int i) const {

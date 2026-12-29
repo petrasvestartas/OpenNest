@@ -5,13 +5,54 @@
 #include <stdio.h>
 
 int main(void) {
-    int pvc[] = {4, 4, 4, 3}; // 4 parts (3 rects + a triangle)
-    double pxy[] = {0, 0, 30, 0, 30, 12, 0, 12, 0, 0, 20, 0, 20, 20, 0, 20, 0, 0, 40, 0,
-        40, 8, 0, 8, 0, 0, 24, 0, 0, 24};
+    int pvc[] = {4,
+        4,
+        4,
+        3}; // 4 parts (3 rects + a triangle)
+    double pxy[] = {0,
+        0,
+        30,
+        0,
+        30,
+        12,
+        0,
+        12,
+        0,
+        0,
+        20,
+        0,
+        20,
+        20,
+        0,
+        20,
+        0,
+        0,
+        40,
+        0,
+        40,
+        8,
+        0,
+        8,
+        0,
+        0,
+        24,
+        0,
+        0,
+        24};
     int svc[] = {4}; // one 150x150 sheet
-    double sxy[] = {0, 0, 150, 0, 150, 150, 0, 150};
+    double sxy[] = {0,
+        0,
+        150,
+        0,
+        150,
+        150,
+        0,
+        150};
     int sheet_holes[1] = {0}; // no sheet holes
-    int part_holes[4] = {0, 0, 0, 0}; // no part holes
+    int part_holes[4] = {0,
+        0,
+        0,
+        0}; // no part holes
 
     NpParams q = {0};
     q.num_rotations = 16;

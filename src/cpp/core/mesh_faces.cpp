@@ -8,6 +8,7 @@
 namespace on_core {
 namespace {
 
+/// A triangle with its plane and size.
 struct Triangle {
     std::array<int, 3> v;
     Point3a normal;
@@ -46,6 +47,7 @@ public:
         face_of.assign(all.size(), -1);
     }
 
+    /// The mesh as flat faces with loops, the largest first.
     PlateSolid faces() {
         turn_outwards();
         std::vector<int> order(all.size());
@@ -81,6 +83,7 @@ public:
     }
 
 private:
+    /// Gives points at the same place the same number.
     std::vector<int> join_corners(const std::vector<Point3a>& points) {
         std::map<std::array<long long, 3>, int> places;
         std::vector<int> corner;
@@ -102,6 +105,7 @@ private:
         return corner;
     }
 
+    /// Adds a triangle unless it is without area.
     void add_triangle(const std::array<int, 3>& v) {
         if (v[0] == v[1] || v[1] == v[2] || v[2] == v[0])
             return;
@@ -210,6 +214,7 @@ private:
         return loops;
     }
 
+    /// Follows the open sides to one closed loop.
     std::vector<Point3a> take_loop(std::multimap<int, int>& sides) const {
         std::vector<Point3a> loop;
         const int start = sides.begin()->first;

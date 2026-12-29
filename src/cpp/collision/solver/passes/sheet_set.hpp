@@ -5,6 +5,7 @@
 
 namespace nest_physics {
 
+/// The sheets of a job.
 struct SheetSet {
     SheetDims dims;
     f32 width = 0.0f; // of the first sheet
@@ -40,6 +41,7 @@ inline bool same_size(const SheetDims& dims) {
     return true;
 }
 
+/// True when two sheets have the same holes.
 inline bool same_keepouts(const std::vector<Polygon>& a, const std::vector<Polygon>& b) {
     if (a.size() != b.size())
         return false;

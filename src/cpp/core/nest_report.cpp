@@ -19,6 +19,7 @@ RingView view(const std::vector<double>& ring) {
     return {static_cast<int>(ring.size() / 2), ring.data()};
 }
 
+/// A number with a fixed count of digits, never as -0.
 std::string number(double v, int digits) {
     char text[64];
 
@@ -68,6 +69,7 @@ std::string plural(int n, const char* one) {
     return std::to_string(n) + " " + one + (n == 1 ? "" : "s");
 }
 
+/// A cell of a CSV table, in quotes where it needs them.
 std::string cell(const std::string& text) {
     if (text.find_first_of(",;\"\r\n") == std::string::npos)
         return text;

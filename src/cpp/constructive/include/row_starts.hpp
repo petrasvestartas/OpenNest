@@ -9,6 +9,7 @@
 #include <vector>
 
 namespace constructive::detail {
+/// First layouts with regular rows of equal parts.
 class RowStarts {
 public:
     static constexpr int kMany = 6; // copies of a part from which on rows are laid

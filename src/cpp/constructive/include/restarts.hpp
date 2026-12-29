@@ -11,6 +11,7 @@
 
 namespace constructive::detail {
 
+/// Builds layouts again and again, from empty sheets or from good ones.
 class Restarts {
 public:
     /// For Result: restarts that kept sheets of an earlier layout, how many sheets those were, and
@@ -27,6 +28,7 @@ public:
           turns_(count(), !clock.limited(), clock.over) {
     }
 
+    /// Runs the restarts on the given number of threads.
     void run(int threads) {
         const auto may_start = [this](int i) {
             return i % 2 == 0 && !(config_.priority_feedback > 0);
@@ -92,6 +94,7 @@ private:
                0x632be59bd9b4e019ULL * static_cast<std::uint64_t>(i + 1);
     }
 
+    /// One restart.
     void construct(int iteration) {
         Findings findings(
             turns_,
@@ -171,6 +174,7 @@ private:
             findings.add_sheets(state);
     }
 
+    /// Checks that the kept parts did not move.
     static void check_kept(
         const std::vector<Placement>& kept, const std::vector<Placement>& placed
     ) {

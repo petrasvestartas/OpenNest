@@ -17,6 +17,7 @@ inline double seconds_since(Clock::time_point start) {
     return std::chrono::duration<double>(Clock::now() - start).count();
 }
 
+/// Time, work and stops of a solve.
 class SolveClock {
 public:
     SolveClock(const Config& config, const std::atomic<bool>& cancelled)

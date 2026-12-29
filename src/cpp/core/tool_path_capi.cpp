@@ -16,6 +16,7 @@ struct on_tool_path {
 
 namespace {
 
+/// Reads the rings and refuses unusable ones.
 std::vector<std::vector<Point2a>> rings_of(int count, const int* sizes, const double* xy) {
     std::vector<std::vector<Point2a>> rings;
 

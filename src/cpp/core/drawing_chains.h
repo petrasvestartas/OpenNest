@@ -144,6 +144,7 @@ private:
         return first;
     }
 
+    /// Follows a border from one end back to itself and closes the loops on the way.
     void walk_border(int first) {
         std::vector<int> walk;
         int k = first;

@@ -12,7 +12,12 @@ public:
     Pen(Drawing& drawing, const Matrix& matrix, const std::string& layer)
         : drawing_(drawing),
           matrix_(
-              Matrix{1, 0, 0, -1, 0, 0}
+              Matrix{1,
+                  0,
+                  0,
+                  -1,
+                  0,
+                  0}
                   .after(matrix)
           ),
           layer_(layer) {

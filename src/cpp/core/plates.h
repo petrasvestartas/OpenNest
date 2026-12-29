@@ -20,6 +20,7 @@ inline Point3a cross(const Point3a& a, const Point3a& b) {
     return {a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]};
 }
 
+/// A face of a solid.
 struct PlateFace {
     bool planar = true;
     std::vector<std::vector<Point3a>> loops; // closed implicitly, any order and direction
@@ -30,6 +31,7 @@ struct PlateFace {
 
 using PlateSolid = std::vector<PlateFace>;
 
+/// What a solid is.
 enum PlateState {
     PLATE = 0,
     PLATE_SLANTED = 1,  // slanted or rounded edges: the outline is the larger one, seen from above
@@ -65,6 +67,7 @@ struct BodyOptions {
     bool face_outline = false; // outline of the flat side alone, not of the whole body
 };
 
+/// Notes on how a body was read.
 enum BodyFlag {
     BODY_MARKS_BELOW = 1,
     BODY_SIDE_NOT_FOUND = 2,
@@ -76,19 +79,22 @@ struct PlateMark { // an engraving, flat, where the part lies
     int edge = -1; // of the first body of the part, -1 = a piece of one
 };
 
-struct BodySide { // the side that lies up, in the model
+/// The side that lies up, in the model.
+struct BodySide {
     int flags = 0;
     double slant = 0; // largest angle of a slanted edge from upright, in degrees; 0 = none
     Point3a normal{};
     std::vector<std::vector<Point3a>> loops;
 };
 
+/// A ring of a flat part.
 struct PlateRing {
     std::vector<std::array<double, 2>> points; // flat, where the part lies
     int face = -1; // of the first plate of the part, when the ring is one of its loops
     int loop = -1;
 };
 
+/// A flat part that stands for all equal plates.
 struct PlatePart {
     int group = 0;                // thickness group, thinnest first
     std::vector<int> solids;      // equal plates, the first one gave the outline
@@ -97,6 +103,7 @@ struct PlatePart {
     bool turned_twin = false; // equal to an earlier part if one of them is turned over
 };
 
+/// The flat parts of a model.
 struct Plates {
     std::vector<int> state;        // per solid
     std::vector<double> thickness; // per solid, 0 = no plate

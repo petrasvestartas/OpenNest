@@ -16,6 +16,7 @@ using namespace nest;
 
 namespace {
 
+/// True when a point lies inside the ring.
 bool pointInRing(const std::vector<double>& ring, double x, double y) {
     bool in = false;
     const size_t n = ring.size() / 2;
@@ -48,6 +49,7 @@ std::pair<double, double> middleOf(const std::vector<double>& ring) {
     return {x / n, y / n};
 }
 
+/// Fills holes of parts first and nests each filled part as one block.
 class HoleBlocks {
 public:
     HoleBlocks(const Job& job, const NfpParams* params, const StageTime& time)
@@ -163,6 +165,7 @@ private:
         std::vector<char> filled;
     };
 
+    /// A hole to be filled.
     struct Hole {
         int part;
         int hole;
@@ -331,6 +334,7 @@ private:
             }
     }
 
+    /// The parameters for a nest inside a hole.
     NfpParams paramsInside(double times) const {
         NfpParams p = *params;
         p.spacing = params->spacing * times;
@@ -395,6 +399,7 @@ private:
         return sum;
     }
 
+    /// True when a point lies in a hole of a placed part.
     bool inAnyHole(
         const Layout& on,
         int sheet,

@@ -33,6 +33,7 @@ bool contains(const Space& a, const Space& b) {
     return true;
 }
 
+/// Every way the box may stand on its sides; the lying ones only with tilt.
 std::vector<Size> turns(const PackItem& p, bool tilt) {
     const double w = p.width;
     const double h = p.height;
@@ -49,6 +50,7 @@ bool fits(const Size& s, const Size& room, double eps) {
     return s[0] <= room[0] + eps && s[1] <= room[1] + eps && s[2] <= room[2] + eps;
 }
 
+/// A bin with the free spaces that are left beside the packed boxes.
 class OpenBin {
 public:
     OpenBin(const Size& bin, double eps) : spaces_{{{0, 0, 0}, bin}}, eps_(eps) {
@@ -105,6 +107,7 @@ public:
     std::vector<Spot> spots;
 
 private:
+    /// Splits every free space that the new box touches into the parts beside it.
     void cut(const Spot& b) {
         std::vector<Space> kept;
         std::vector<Space> pieces;

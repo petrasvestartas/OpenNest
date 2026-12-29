@@ -47,6 +47,7 @@ constexpr size_t kFine =
     128; // a sheet edge of more points is curved: one quad per pair of edges takes seconds
 constexpr int64_t kBig = int64_t(1) << 40; // beyond every sheet
 
+/// A segment.
 struct Edge {
     double x0;
     double y0;
@@ -54,6 +55,7 @@ struct Edge {
     double y1;
 };
 
+/// A part at one angle, with everything the search asks of it.
 struct Shape {
     Paths64 rings; // outer ring first, relative to the origin of the part as drawn
     /// The part grown by the edge distance, filled when that is below half the gap: `rings` against
@@ -79,6 +81,7 @@ struct Shape {
     std::vector<Point64> canon;
 };
 
+/// Length two segments share.
 double seg_contact(
     double ax,
     double ay,
@@ -116,6 +119,7 @@ double seg_contact(
     return 0;
 }
 
+/// Adds the edges of the rings and their length.
 void add_edges(const Paths64& rings, std::vector<Edge>& out, double* perimeter = nullptr) {
     for (const Path64& r : rings)
         for (size_t i = 0, j = r.size() - 1; i < r.size(); j = i++) {
@@ -238,6 +242,7 @@ Path64 sorted_points(const Paths64& rings, const Rect64& box) {
     return out;
 }
 
+/// Prepares a part at one angle.
 Shape make_shape(Paths64 rings, double tol) {
     Shape s;
     s.rings = std::move(rings);
@@ -304,6 +309,7 @@ struct EdgeGrid {
     int ny = 1;
     int tick = 0;
 
+    /// Sorts the edges into the cells.
     void build() {
         x0 = 0;
         y0 = 0;
@@ -369,6 +375,7 @@ struct EdgeGrid {
         j1 = std::clamp(int(std::floor((ay1 - y0) / cell)), 0, ny - 1);
     }
 
+    /// Calls found(i) for every edge near a segment.
     template <class F>
     void near(
         double ax0,
@@ -406,7 +413,8 @@ struct EdgeGrid {
     }
 };
 
-struct Extent { // of a ring of a part
+/// The box of a ring, and how far it reaches from the origin.
+struct Extent {
     double x0 = 1e300;
     double y0 = 1e300;
     double x1 = -1e300;
@@ -428,6 +436,7 @@ struct Extent { // of a ring of a part
     }
 };
 
+/// A copy on the sheet that is being tidied.
 struct Item {
     int copy = 0;
     int shape = 0;
@@ -438,6 +447,7 @@ struct Item {
     std::vector<std::pair<int, double>> with; // shared length per neighbour, -1 = the sheet
 };
 
+/// Two equal parts, one of them turned, as they lie together best.
 struct PairShape {
     bool ok = false;
     int shape = -1; // the two as one outline
@@ -446,6 +456,7 @@ struct PairShape {
     double mutual = 0;
 };
 
+/// Moves the parts of a finished layout together without losing a place.
 class Tidy {
 public:
     Tidy(
@@ -533,6 +544,7 @@ public:
         return std::fabs(steps - std::round(steps)) < 1e-9;
     }
 
+    /// Tidies sheet after sheet and tells what has changed.
     TidyReport run() {
         TidyReport report;
 
@@ -648,6 +660,7 @@ private:
                     );
     }
 
+    /// Tidies one sheet.
     void tidy_open_sheet(TidyReport& report) {
         const double shared = shared_length();
         report.contact_before += shared;
@@ -688,6 +701,7 @@ private:
         write_moved(items_, start, report);
     }
 
+    /// Writes the copies that have moved.
     void write_moved(
         const std::vector<Item>& now, const std::vector<Item>& start, TidyReport& report
     ) {
@@ -984,6 +998,7 @@ private:
         return k;
     }
 
+    /// The shape of a part at an angle, prepared once.
     int shape_of(int group, bool mirrored, double angle) {
         const auto key = std::make_tuple(group, mirrored ? 1 : 0, angle_key(angle));
         const auto known = shape_ids_.find(key);
@@ -1024,6 +1039,7 @@ private:
         return shape_ids_[key] = int(shapes_.size()) - 1;
     }
 
+    /// The rings of a part at an angle, on the grid.
     Paths64 turned_rings(int group, bool mirrored, double angle) const {
         const double c = std::cos(angle);
         const double s = std::sin(angle);
@@ -1175,6 +1191,7 @@ private:
                                                            .empty());
     }
 
+    /// True when a shape lies free at a place; skip1, skip2: copies that do not count.
     bool clear(
         const Shape& b,
         double px,
@@ -1240,6 +1257,7 @@ private:
         return true;
     }
 
+    /// Reads the copies on a sheet.
     void read_items(int s) {
         items_.clear();
 
@@ -1329,6 +1347,7 @@ private:
         );
     }
 
+    /// Limits the search to the box around the parts.
     void search_around_parts() {
         bx0_ = by0_ = 1e300;
         bx1_ = by1_ = -1e300;
@@ -1393,6 +1412,7 @@ private:
         );
     }
 
+    /// Marks the parts that lie in a hole of another one.
     void mark_held() {
         held_.assign(items_.size(), 0);
 
@@ -1438,6 +1458,7 @@ private:
         return out;
     }
 
+    /// Sorts the edges of all parts into the grid again.
     void rebuild() {
         grid_.edges = sheet_edges_;
         grid_.owner.assign(sheet_edges_.size(), -1);
@@ -1543,6 +1564,7 @@ private:
         double len;
     };
 
+    /// Adds the shift that lays two almost touching edges on each other.
     static void add_tie(const Edge& e, const Edge& q, std::vector<Tie>& ties) {
         const double len = seg_contact(
             e.x0,
@@ -1640,6 +1662,7 @@ private:
             (-first->nx * second->d + second->nx * first->d) / det};
     }
 
+    /// Shifts a shape so that it touches its neighbours exactly.
     void seat(
         const Shape& b,
         double& px,
@@ -2172,6 +2195,7 @@ private:
         return true;
     }
 
+    /// A place with the length it shares there.
     struct Spot {
         bool ok = false;
         double px = 0;
@@ -2366,6 +2390,7 @@ private:
         return any;
     }
 
+    /// Moves small parts into holes of others.
     bool fill_holes() {
         const std::vector<int> order = parts_for_holes();
 
@@ -2432,12 +2457,14 @@ private:
         return order;
     }
 
+    /// A hole with room.
     struct Hole {
         int holder;
         Rect64 box;
         double room; // what the parts in it leave free
     };
 
+    /// The holes that still have room, the smallest first.
     std::vector<Hole> open_holes() const {
         std::vector<Hole> holes;
 
@@ -2549,6 +2576,7 @@ private:
         return spot;
     }
 
+    /// Moves single parts to places where they share more length.
     bool singles() {
         bool any = false;
         std::vector<int> order(items_.size());
@@ -2783,6 +2811,7 @@ private:
         return outer;
     }
 
+    /// The best way to lay a part and its turned copy together, computed once.
     const PairShape& pair_shape(
         int group,
         bool mirrored,
@@ -2859,6 +2888,7 @@ private:
         return 0;
     }
 
+    /// Tries to lay two parts together as a block.
     bool try_pair(
         int ia,
         int ib,
@@ -2930,6 +2960,7 @@ private:
         return true;
     }
 
+    /// A place for a block of two.
     struct PairPlace {
         Spot spot;
         const PairShape* pair = nullptr;
@@ -3029,6 +3060,7 @@ private:
         return best;
     }
 
+    /// Moves equal parts together in pairs.
     bool pairs(TidyReport& report) {
         bool any = false;
         std::map<std::pair<int, int>, std::vector<int>> classes;
@@ -3183,6 +3215,7 @@ private:
         return snap;
     }
 
+    /// The parts that may move, from left to right.
     std::vector<int> movable_from_left() const {
         std::vector<int> order;
 
@@ -3341,6 +3374,7 @@ private:
         return on.bottom - b.top - py;
     }
 
+    /// The box around a sheet.
     Rect64 sheet_box(int s) const {
         Path64 p;
 
@@ -3352,15 +3386,24 @@ private:
             );
 
         if (p.empty())
-            return Rect64(0, 0, 0, 0);
+            return Rect64(
+                0,
+                0,
+                0,
+                0
+            );
 
         return GetBounds(p);
     }
 
+    /// How full a sheet is, and from which side its rest is largest.
     Load load(int s) {
         Load out;
         const Rect64 on = sheet_box(s);
-        double far[4] = {0, 0, 0, 0};
+        double far[4] = {0,
+            0,
+            0,
+            0};
 
         for (const TidyCopy& c : copies_) {
             if (c.sheet != s || c.group < 0 || c.group >= int(groups_.size()))
@@ -3471,6 +3514,7 @@ private:
                     .empty();
     }
 
+    /// How the search for a place ended.
     enum class Search {
         found,
         nothing,
@@ -3625,6 +3669,7 @@ private:
         write_moved(kept, start, report);
     }
 
+    /// The part that reaches furthest from the side, and how far.
     std::pair<int, double> front_item(int side, const Rect64& on) const {
         int k = 0;
         double front = 0;
@@ -3647,6 +3692,7 @@ private:
         return {k, front};
     }
 
+    /// Limits the search to the places behind the front.
     void search_behind(
         int side,
         const Rect64& on,
@@ -3665,12 +3711,14 @@ private:
             by0_ = on.bottom - front + step;
     }
 
-    struct Behind { // a place for an item, and how far it reaches there
+    /// A place for an item, and how far it reaches there.
+    struct Behind {
         Item item;
         double front = 1e300;
         double contact = 0;
     };
 
+    /// The place furthest back for an item, over all its angles.
     Behind furthest_back(int k, int side, const Rect64& on) {
         const TidyCopy& c = copies_[items_[k].copy];
         Behind best;
@@ -3712,6 +3760,7 @@ private:
         return best;
     }
 
+    /// The place furthest back for an item at one angle.
     Behind furthest_back_as(
         int shape,
         int k,
@@ -3764,6 +3813,7 @@ private:
         return shapes_[shape].net;
     }
 
+    /// Fills the free places of every batch.
     void fill(TidyReport& report, double total) {
         std::vector<int> batches;
 
@@ -3782,6 +3832,7 @@ private:
         limit_ = work_ + work;
     }
 
+    /// Moves parts of the sheet with the largest rest to free places of the others.
     void fill_batch(int batch, double share, TidyReport& report) {
         std::vector<int> mine; // sheets of the batch
         std::vector<Load> loads(sheets_in_.size());

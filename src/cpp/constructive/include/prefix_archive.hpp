@@ -19,6 +19,7 @@ public:
             levels_.emplace_back(4);
     }
 
+    /// Adds the state after a finished sheet, unless a better one is known.
     bool insert(
         bool sheet_completed,
         Coverage metric,

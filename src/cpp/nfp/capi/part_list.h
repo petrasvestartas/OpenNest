@@ -31,6 +31,7 @@ struct PartShape {
     int quantity = 0;
 };
 
+/// The parts of a job as shapes.
 inline std::vector<PartShape> partsOf(const Job& job) {
     std::vector<PartShape> parts(static_cast<size_t>(job.part_count));
     const double* at = job.part_xy;

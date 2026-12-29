@@ -7,6 +7,7 @@
 namespace nest_physics {
 using namespace nest_physics;
 
+/// Settings of the removal of overlaps.
 struct RelaxConfig {
     usize iter_no_imprv_limit;
     usize strike_limit;
@@ -15,6 +16,7 @@ struct RelaxConfig {
     SampleConfig sample_config;
 };
 
+/// Settings of the first phase, in which the strip gets shorter quickly.
 struct ExplorationConfig {
     f32 shrink_step;
     double time_limit_secs;
@@ -29,6 +31,7 @@ enum class ShrinkDecayKind {
     FailureBased
 };
 
+/// How the steps of the compression get smaller.
 struct ShrinkDecayStrategy {
     ShrinkDecayKind kind;
     f32 failure_ratio; // valid iff FailureBased
@@ -38,6 +41,7 @@ struct ShrinkDecayStrategy {
     }
 };
 
+/// Settings of the second phase, with small steps.
 struct CompressionConfig {
     std::pair<f32, f32> shrink_range;
     double time_limit_secs;
@@ -45,6 +49,7 @@ struct CompressionConfig {
     RelaxConfig separator_config;
 };
 
+/// All settings of the solver on a strip.
 struct SolverConfig {
     std::optional<usize> rng_seed;
     ExplorationConfig expl_cfg;
@@ -55,6 +60,7 @@ struct SolverConfig {
     std::optional<std::pair<f32, f32>> narrow_concavity_cutoff_ratio;
 };
 
+/// The settings that are used when nothing else is asked for.
 inline SolverConfig default_solver_config() {
     SolverConfig c;
     c.rng_seed = std::nullopt;
@@ -62,13 +68,19 @@ inline SolverConfig default_solver_config() {
         9.0 * 60.0,
         std::nullopt,
         0.25f,
-        RelaxConfig{200, 3, 3, 0,
+        RelaxConfig{200,
+            3,
+            3,
+            0,
             SampleConfig{50, 25, 3}},
         0.75f};
     c.cmpr_cfg = CompressionConfig{{0.0005f, 0.00001f},
         60.0,
         ShrinkDecayStrategy::time_based(),
-        RelaxConfig{100, 5, 3, 0,
+        RelaxConfig{100,
+            5,
+            3,
+            0,
             SampleConfig{50, 25, 3}}};
     c.collision_config = CollisionConfig{};
     c.collision_config.quadtree_depth = 4;

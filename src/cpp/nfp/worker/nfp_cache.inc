@@ -9,6 +9,7 @@ namespace {
 
 constexpr double kNfpScale = 10000000;
 
+/// Two parts on the grid of Clipper2, the second one mirrored through its origin.
 struct ScaledPair {
     Clipper2Lib::Path64 a;
     Clipper2Lib::Path64 negative_b;
@@ -272,6 +273,7 @@ std::shared_ptr<NFP> NfpWorker::baseOuterNfp(int sourceA, int sourceB, float rel
 }
 
 namespace {
+/// Angle from a to b, between 0 and 360.
 inline float rel360(float b, float a) {
     float r = b - a; // exact for lattice angles
 
@@ -551,6 +553,7 @@ Clipper2Lib::Path64 hullOfDifferences(
     return hull;
 }
 
+/// True when the ring never turns the other way.
 bool isConvex(const Clipper2Lib::Path64& ring) {
     const size_t n = ring.size();
     bool left = false;

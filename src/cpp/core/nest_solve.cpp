@@ -166,7 +166,8 @@ void open_rings(Rings& shape) {
     }
 }
 
-struct Moves { // the output of nc_solve in columns
+/// The output of nc_solve in columns.
+struct Moves {
 
     explicit Moves(const std::vector<NcPlacement>& at) {
         for (const NcPlacement& a : at) {
@@ -265,6 +266,7 @@ public:
           parts(of.drawn_parts) {
     }
 
+    /// Prepares sheets and parts as drawn for the solve.
     void run() {
         job.sheets.clear();
         job.groups.clear();
@@ -288,6 +290,7 @@ public:
     }
 
 private:
+    /// Turns the parts so that their grain lies as the grain of the sheets.
     void turn_parts_to_grain() {
         int turns = turns_of(o);
 
@@ -317,6 +320,7 @@ private:
         return out;
     }
 
+    /// Finds the sheets that cannot be used, and why.
     void find_problems() {
         for (const SheetEntry& s : job.all_sheets) {
             xy.push_back(flat_rings(s));
@@ -358,6 +362,7 @@ private:
         place_copies(most);
     }
 
+    /// Width and height of a ring.
     static std::pair<double, double> size_of(const Ring& ring) {
         const auto [x0, x1] =
             std::minmax_element(ring.begin(), ring.end(), [](const Point3& a, const Point3& b) {
@@ -371,6 +376,7 @@ private:
         return {x1->x - x0->x, y1->y - y0->y};
     }
 
+    /// How many copies of every open sheet the batch needs.
     std::vector<SheetCopy> copies_for(int batch, const std::vector<char>& open) const {
         std::vector<double> boxes;
         std::vector<int> copies;
@@ -400,6 +406,7 @@ private:
         );
     }
 
+    /// Puts the new copies of the sheets to their places.
     void place_copies(const std::vector<SheetCopy>& copies) {
         const std::vector<SheetEntry> before = job.all_sheets;
 
@@ -424,6 +431,7 @@ private:
         }
     }
 
+    /// Adds the usable sheets, shrunk by the margin.
     void add_sheets() {
         std::vector<int> taken(last_set + 1, 0);
 
@@ -450,6 +458,7 @@ private:
         job.sheet_sets = last_set + 1; // also when no sheet of the last sets can be used
     }
 
+    /// Adds the parts, grown by half the spacing, with their turns.
     void add_parts() {
         int turns = turns_of(o);
 
@@ -474,6 +483,7 @@ private:
         }
     }
 
+    /// The rings of a part, grown by half the spacing.
     std::vector<Ring> grown_rings(size_t part) const {
         std::vector<Ring> out;
 
@@ -1112,6 +1122,7 @@ public:
         job.live_attempt = 0;
     }
 
+    /// Runs the attempts of the plan in rounds until the time is over.
     void run() {
         size_t at_once = 1;
 
@@ -1179,6 +1190,7 @@ private:
             other->stop_requested = job.stop_requested.load();
     }
 
+    /// One round: as many attempts at once as there are cores.
     void run_round(bool first_round, double left) {
         std::atomic<bool> ended{false};
         std::vector<std::exception_ptr> errors(job.beside.size() + 1);
@@ -1216,6 +1228,7 @@ private:
         return nullptr;
     }
 
+    /// Keeps every batch of an attempt that is better than before.
     void keep_best(const NestJob& made) {
         std::vector<Kept>& kept = job.kept;
         most = std::max(most, made.solved);
@@ -1244,6 +1257,7 @@ private:
         }
     }
 
+    /// Puts the best batches together as the result.
     void write_best() {
         job.instances.clear();
         job.used.clear();
@@ -1480,6 +1494,7 @@ void NestJob::read_quality(const Engines& engine, int code) {
     verdict.demoted += demoted;
 }
 
+/// The options of a nest as settings of the Constructive engine.
 static on_constructive_settings constructive_settings(const on_nest_options& o, bool own_angles) {
     const int turns = turns_of(o);
     on_constructive_settings s{};
@@ -1561,6 +1576,7 @@ double NestJob::solve_constructive(
     return stats.elapsed;
 }
 
+/// Starts from an earlier layout, or with other constructions where the engine cannot.
 static void go_on_from(
     const std::vector<NcPlacement>& before, NcParams& p, std::vector<NcPlacement>& at
 ) {

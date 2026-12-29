@@ -14,7 +14,9 @@ namespace nest_physics {
 // Where the last np_nest_multi search stopped. The next one can continue from it.
 inline Sheets g_ms_resume;
 
+/// Runs the solver that fits the job and keeps the best of several starts.
 class Search {
+    /// The ways to solve a job.
     enum class Driver {
         sheet_by_sheet,
         by_priority,
@@ -32,6 +34,7 @@ class Search {
     const double budget; // rounds or seconds of one run
     const Driver driver;
 
+    /// Chooses the way to solve the job.
     Driver choose_driver() const {
         if (in.multi)
             return Driver::fixed_sheets;
@@ -79,6 +82,7 @@ class Search {
         );
     }
 
+    /// Packs all sheets at once as columns.
     Sheets all_sheets(double run_budget, uint64_t seed, bool live) const {
         return bin_pack_columns(
             list.parts,
@@ -171,6 +175,7 @@ class Search {
         );
     }
 
+    /// Counts what is wrong with a layout.
     int defects(Sheets layout) const {
         name_by_prepared(layout);
         const LayoutFaults faults = verify_layout(
@@ -326,6 +331,7 @@ class Search {
         return settings.seed + (uint64_t)start * 1009ull;
     }
 
+    /// Prints what a start has found.
     void say_start(
         int start,
         int used,

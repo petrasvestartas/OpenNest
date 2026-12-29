@@ -66,14 +66,20 @@ typedef struct NcPlacement {
     double tx, ty, angle;
 } NcPlacement;
 
+/// Numbers of a solve.
 typedef struct NcStats {
     int struct_size, placed, requested, sheets, iterations, cancelled;
     int64_t nfp_hits, nfp_misses;
     double elapsed;
 } NcStats;
 
+/// Version of the engine.
 NC_API const char* nc_version(void);
+
+/// Why the last call on this thread failed.
 NC_API const char* nc_last_error(void);
+
+/// Stops the running solve, from any thread.
 NC_API void nc_cancel(void);
 /* 0 complete, 1 valid partial/budget exhaustion, -1 invalid input/error,
    -2 insufficient output capacity, -3 another solve is active. */

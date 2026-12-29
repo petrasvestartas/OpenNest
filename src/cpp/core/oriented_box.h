@@ -5,6 +5,7 @@ namespace on_core {
 
 using Vec3 = std::array<double, 3>;
 
+/// A plane with its two directions and normal.
 struct Plane3 {
     Vec3 origin;
     Vec3 x;

@@ -128,6 +128,7 @@ inline f32 overlap_area_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 ep
 // the same pole-pair penetrations as max + small*sum instead of weighting them by pole radius.
 inline constexpr f32 DEPTH_SUM_W = 0.05f;
 
+/// How deep two parts overlap, estimated from their inner circles.
 inline f32 overlap_depth_proxy(const Surrogate& sp1, const Surrogate& sp2, f32 epsilon) {
     constexpr usize CAP = 128;
     f32 x2[CAP];
@@ -242,6 +243,7 @@ inline f32 pairwise_overlap_loss_capped(const Polygon& s1, const Polygon& s2, To
     ));
 }
 
+/// How far a part lies outside the sheet.
 inline f32 containment_overlap_loss(const Polygon& s, Rect c_bbox) {
     Rect s_bbox = s.bbox;
     f32 overlap;
@@ -282,6 +284,7 @@ inline std::atomic<long long> g_gls_overflows{0};
 inline std::atomic<long long> g_gls_nan_hazards{
     0}; // of those, entries with zero loss: weight x loss would be NaN without the guard
 
+/// A value for every pair of parts.
 struct PairMatrix {
     usize size = 0;
     std::vector<OverlapEntry> data;
@@ -331,6 +334,7 @@ struct OverlapTracker {
         });
     }
 
+    /// Measures the overlaps of a part again after a move.
     void recompute_loss_for_item(PartKey pk, const Layout& l) {
         usize idx = *pk_idx_map.get(pk);
         const PlacedPart& pi = l.placed_parts[pk];
@@ -406,6 +410,7 @@ struct OverlapTracker {
         });
     }
 
+    /// Takes the overlaps of an earlier state but keeps the weights learned since.
     void restore_but_keep_weights(const OverlapTracker& cts, const Layout&) {
         pk_idx_map = cts.pk_idx_map;
 
@@ -550,6 +555,7 @@ struct OverlapTracker {
         return flagged;
     }
 
+    /// Sum of all overlaps.
     f32 get_total_loss() const {
         f32 c = 0.0f;
         f32 p = 0.0f;
@@ -567,6 +573,7 @@ struct OverlapTracker {
         return c + p + h;
     }
 
+    /// Sum of all overlaps with their weights.
     f32 get_total_weighted_loss() const {
         f32 c = 0.0f;
         f32 p = 0.0f;

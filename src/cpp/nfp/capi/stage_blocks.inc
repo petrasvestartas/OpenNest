@@ -278,6 +278,7 @@ private:
         return found;
     }
 
+    /// Adds pairs and rows of four of a part as blocks.
     void addPairs(int i, BlockList& list) const {
         const PartShape& part = parts[i];
         int left = part.quantity;
@@ -405,6 +406,7 @@ private:
             *out.fitness = all.fitness;
     }
 
+    /// A short search with the blocks in place of their parts.
     void search(const BlockList& list, bool rows) {
         NfpParams third;
 
@@ -658,6 +660,7 @@ private:
         return true;
     }
 
+    /// How placing the parts of a block ended.
     enum class Placing {
         done,
         failed,

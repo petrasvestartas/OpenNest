@@ -8,6 +8,7 @@
 
 namespace nsp {
 
+/// Distance from every voxel to the nearest filled one.
 inline void distance_field(const Grid& occ, Grid& dist) {
     const int N = occ.nx;
     const int M = occ.ny;

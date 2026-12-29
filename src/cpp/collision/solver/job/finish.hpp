@@ -183,6 +183,7 @@ inline void clear_poses(int part_count, const NestOutput& out) {
         *out.sheets_used = 0;
 }
 
+/// Writes the layout for the parts as given.
 inline void write_result(
     const Sheets& layout, const PreparedParts& prepared, const NestOutput& out
 ) {
