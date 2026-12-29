@@ -8,7 +8,7 @@
 // layout with blocks is taken unless the usual one is better (on_core::better).
 
 #include "part_list.h"
-#include "../../core/unit_scale.h"
+#include "../../core/geometry/unit_scale.h"
 #include <map>
 
 namespace nfp_capi {

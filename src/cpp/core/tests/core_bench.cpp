@@ -13,7 +13,7 @@
 #include <iostream>
 #include <vector>
 
-#include "on_core_capi.h"
+#include "../on_core_capi.h"
 
 namespace {
 

@@ -8,7 +8,7 @@ namespace opennest_2
 {
     // Simplifies an outline so that the result always encloses the original: nested parts cannot
     // overlap. The user sets how much detail goes; the offset that keeps the original inside
-    // follows from it. The work is in src/cpp/core/outline_simplify.
+    // follows from it. The work is in src/cpp/core/geometry/outline_simplify.
     public class component_simplify : GH_Component
     {
         public component_simplify()
@@ -112,7 +112,7 @@ namespace opennest_2
         }
 
         // The reduction and the offset are done by the C++ core
-        // (src/cpp/core/outline_simplify.cpp). offsetUsed = the outward distance actually applied
+        // (src/cpp/core/geometry/outline_simplify.cpp). offsetUsed = the outward distance actually applied
         // (0 if none was needed).
         private static Polyline SimplifyCurve(Curve crv, double amount, out double offsetUsed)
         {

@@ -8,7 +8,7 @@
 // untouched.
 #pragma once
 #include "solve_job.hpp"
-#include "unit_scale.h"
+#include "../../../core/geometry/unit_scale.h"
 
 namespace nest_physics {
 

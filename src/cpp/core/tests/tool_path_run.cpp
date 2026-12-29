@@ -7,7 +7,7 @@
 #include <iomanip>
 #include <iostream>
 
-#include "tool_room.h"
+#include "../cutting/tool_room.h"
 
 int main() {
     on_core::ToolPathInput in;

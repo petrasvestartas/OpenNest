@@ -83,7 +83,7 @@ namespace OpenNestCore
     }
 
     // A nest before it is cut: what would go wrong, in plain words. Done by the C++ core
-    // (src/cpp/core/check_cuts.cpp). Geometry only: speed, clamps, tabs and the limits of a machine
+    // (src/cpp/core/cutting/check_cuts.cpp). Geometry only: speed, clamps, tabs and the limits of a machine
     // are not in it. No finding never means that all is fine, so show Summary too.
     // NestingResult.Check fills one with a nest:
     //     using (CheckCuts check = result.Check())

@@ -1,6 +1,6 @@
 #include "NestingEngine.h"
-#include "clearance.h"
-#include "shrink_outline.h"
+#include "../core/geometry/clearance.h"
+#include "../core/geometry/shrink_outline.h"
 #include <cmath>
 #include <iomanip>
 #include <iostream>

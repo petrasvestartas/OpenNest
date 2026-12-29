@@ -7,7 +7,7 @@ using Rhino.Geometry;
 
 namespace OpenNestCore
 {
-    // Names or numbers on parts, as single-line curves. The C++ core (src/cpp/core/part_labels.cpp)
+    // Names or numbers on parts, as single-line curves. The C++ core (src/cpp/core/cutting/part_labels.cpp)
     // finds place, size and direction on the part as it was drawn; the label then moves with the
     // part.
     public sealed class PartLabels

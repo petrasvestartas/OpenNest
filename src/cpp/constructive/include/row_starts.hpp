@@ -1,8 +1,8 @@
 #pragma once
-// Many equal parts laid in regular rows (src/cpp/core/regular_rows.h) as the start of a sheet. The
+// Many equal parts laid in regular rows (src/cpp/core/improve/regular_rows.h) as the start of a sheet. The
 // constructions place one part after another and seldom find a repeat of a part and its half turn.
 #include "constructive.hpp"
-#include "../../core/regular_rows.h"
+#include "../../core/improve/regular_rows.h"
 #include <algorithm>
 #include <cmath>
 #include <optional>

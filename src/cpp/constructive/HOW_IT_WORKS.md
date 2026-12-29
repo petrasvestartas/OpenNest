@@ -24,7 +24,7 @@ The outputs are `build/Release/nest_constructive.dll` and `build/Release/constru
 
 **Data flow.** `nc_solve` (`capi.cpp`) checks the arrays, turns `NcParams` into a `Config` and the rings into a `Problem`,
 calls `solve` (`engine.cpp`) and writes one `NcPlacement` per copy. `nc_poll` reads the best layout so far from another thread.
-The interfaces do not call it directly: `src/cpp/core/nest_job.cpp` prepares the arrays from sheets and parts in world
+The interfaces do not call it directly: `src/cpp/core/job/nest_job.cpp` prepares the arrays from sheets and parts in world
 coordinates (`on_nest_constructive_run`, one call for every run of equal sheets) and turns the answer into world transforms.
 
 | File | Purpose |
@@ -41,7 +41,7 @@ coordinates (`on_nest_constructive_run`, one call for every run of equal sheets)
 | `include/hole_pass.hpp` | the last pass: parts move into holes |
 | `include/layout_search.hpp` | local search over whole layouts |
 | `include/set_plan.hpp` | which large parts share a sheet, by what is known of every set of them |
-| `include/row_starts.hpp` | regular rows of many equal parts on an empty sheet, from `src/cpp/core/regular_rows.h` |
+| `include/row_starts.hpp` | regular rows of many equal parts on an empty sheet, from `src/cpp/core/improve/regular_rows.h` |
 | `include/ordered_search.hpp` | the search for a given order of parts (loose, strict) |
 | `include/sheet_patterns.hpp`, `prefix_archive.hpp`, `coverage_archive.hpp` | finished sheets and first sheets that later constructions reuse |
 | `include/variant_sampling.hpp`, `search_extensions.hpp` | order of the orientations tried, priority feedback, densest sheets |

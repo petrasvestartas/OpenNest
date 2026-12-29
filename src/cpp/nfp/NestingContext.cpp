@@ -1,6 +1,6 @@
 #include "NestingContext.h"
 #include "NfpStore.h"
-#include "../core/ring_math.h"
+#include "../core/geometry/ring_math.h"
 #include <algorithm>
 #include <iostream>
 #include <limits>

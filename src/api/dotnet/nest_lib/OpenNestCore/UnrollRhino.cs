@@ -8,7 +8,7 @@ namespace OpenNestCore
 {
     // Unrolls the faces of a Brep, surface, extrusion or mesh with what is drawn on them. Reads the
     // faces, their trims and joints; the unrolling itself is done by the C++ core through the class
-    // Unroll (src/cpp/core/unroll.cpp).
+    // Unroll (src/cpp/core/prepare/unroll.cpp).
     public sealed class UnrollRhino
     {
         // one flat surface per part, in a row along x on the world XY plane

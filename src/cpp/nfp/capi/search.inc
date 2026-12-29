@@ -9,7 +9,7 @@
 #include "GeometryUtil.h"
 #include "RectPack.h"
 #include "OuterSimplify.h"
-#include "../../core/unit_scale.h"
+#include "../../core/geometry/unit_scale.h"
 
 #include <chrono>
 #include <cstdio>

@@ -5,7 +5,7 @@ using OpenNestCore;
 namespace nest_rhino_lib
 {
     // How finely a curve is turned into a nesting outline, and how far the curve gets past that
-    // outline. The rules live in the C++ core (src/cpp/core/ring_math.cpp); this passes the curve
+    // outline. The rules live in the C++ core (src/cpp/core/geometry/ring_math.cpp); this passes the curve
     // in as a callback, because only RhinoCommon can evaluate it.
     //
     // Outlines are sampled ON the curve because nobody knows yet whether a ring will be a part

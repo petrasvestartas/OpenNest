@@ -6,7 +6,7 @@ namespace OpenNestCore
 {
     // Unrolls faces into flat parts without Rhino: planes, cylinders, cones and tangent surfaces
     // exactly, joined faces together where they stay joined when flat. The work is done by the
-    // C++ core (src/cpp/core/unroll.cpp); the mathematics is written down in surface_develop.h.
+    // C++ core (src/cpp/core/prepare/unroll.cpp); the mathematics is written down in surface_develop.h.
     //
     //     var job = new Unroll { Tolerance = 0.01 };
     //     int wall = job.AddSurface(2, 1, 9, 2, knotsU, knotsV, points);

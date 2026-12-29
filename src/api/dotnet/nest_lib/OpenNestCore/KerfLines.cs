@@ -7,7 +7,7 @@ namespace OpenNestCore
 {
     // Lines to cut for a tool that takes away material: the middle of the tool, half the kerf
     // outside the parts and inside their holes, so that every part has the size it was drawn with.
-    // Done by the C++ core (src/cpp/core/kerf.cpp).
+    // Done by the C++ core (src/cpp/core/cutting/kerf.cpp).
     // xy, sizes, kinds and sheets as for on_cut_lines. A kerf of 0 changes nothing.
     public sealed class KerfLines
     {

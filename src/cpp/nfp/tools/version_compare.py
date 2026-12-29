@@ -8,7 +8,7 @@
 
 Builds of other versions: `git archive TAG src | tar -x -C SCRATCH`, then cmake there.
 
-Every job is solved with the call the interfaces make today (src/cpp/core/nest_job.cpp: nfp_params and the
+Every job is solved with the call the interfaces make today (src/cpp/core/job/nest_job.cpp: nfp_params and the
 options exactFit and thinOutlines, 20 generations) through nfp_nest_ex. An older library reads the options it
 knows and ignores the rest, so every version does what its release did with these inputs.
 
@@ -102,7 +102,7 @@ class NfpOptions(ctypes.Structure):
     _fields_ = [(n, ctypes.c_int) for n in OPTION_FIELDS]
 
 
-# src/cpp/core/nest_job.cpp nfp_params(), and SolverSettings.cs for the numbers the user does not
+# src/cpp/core/job/nest_job.cpp nfp_params(), and SolverSettings.cs for the numbers the user does not
 # set.
 INTERFACE_PARAMS = dict(
     placementType=1,
@@ -542,7 +542,7 @@ def scaled(case, factor, mm):
         dict(s, outer=f(s["outer"]), holes=[f(h) for h in s["holes"]]) for s in case["sheets"]
     ]
     side = max(abs(c) for s in out["sheets"] for p in s["outer"] for c in p)
-    times = 1.0  # src/cpp/core/unit_scale.h
+    times = 1.0  # src/cpp/core/geometry/unit_scale.h
 
     if 0 < side < 100:
         while times < 1e9 and times * side < 1000:

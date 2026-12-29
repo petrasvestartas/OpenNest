@@ -9,10 +9,10 @@
 #include "NFP.h"
 #include "GeometryUtil.h"
 #include "RectPack.h"
-#include "../../core/tidy_layout.h"
-#include "../../core/clearance.h"
-#include "../../core/unit_scale.h"
-#include "../../core/shrink_outline.h"
+#include "../../core/improve/tidy_layout.h"
+#include "../../core/geometry/clearance.h"
+#include "../../core/geometry/unit_scale.h"
+#include "../../core/geometry/shrink_outline.h"
 
 #include <vector>
 #include <memory>

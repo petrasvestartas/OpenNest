@@ -2,7 +2,7 @@
 // (on_core::tidy_layout).
 
 #include "solve.h"
-#include "../../core/tidy_layout.h"
+#include "../../core/improve/tidy_layout.h"
 #include <chrono>
 #include <set>
 

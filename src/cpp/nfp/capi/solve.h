@@ -9,7 +9,7 @@
 #include "capi/nfp_nest_capi.h"
 #include "NfpStore.h"
 #include "NfpWorker.h"
-#include "../../core/layout_value.h"
+#include "../../core/job/layout_value.h"
 
 #include <algorithm>
 #include <atomic>

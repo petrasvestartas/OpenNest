@@ -8,7 +8,7 @@ using Rhino.Geometry;
 
 namespace OpenNestCore
 {
-    // Numbers about a finished nesting. Done by the C++ core (src/cpp/core/nest_report.cpp), also
+    // Numbers about a finished nesting. Done by the C++ core (src/cpp/core/job/nest_report.cpp), also
     // the texts.
     public sealed class NestReport
     {

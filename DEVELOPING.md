@@ -35,7 +35,7 @@ C interface    on_nest_create, on_nest_add_sheet_drawn, on_nest_add_part_drawn, 
    |
 NestJob        solve() -> solve_once(), the same steps for every solver
    |
-   |  1. prepare   the spacing and the margin go into the outlines (clearance.cpp, ring_math.cpp).
+   |  1. prepare   the spacing and the margin go into the outlines (geometry/).
    |               From here on the engines only have to keep outlines from overlapping
    |  2. engine    one of three, for every batch of parts:
    |                 nfp_nest           order and angles by a genetic search
@@ -49,21 +49,22 @@ result         one transform per copy, and the sheet it lies on (on_nest_result_
 ```
 
 All of this except the engines is in `src/cpp/core/`. It calls `nfp_nest` directly and loads the two other engines as libraries
-(`engines.cpp`). Each engine can also be used alone, through its own C header. `nest_spectral`, the 3D engine, does not go through `NestJob`.
+(`job/engines.cpp`). Each engine can also be used alone, through its own C header. `nest_spectral`, the 3D engine, does not go through `NestJob`.
 
 ### Where to start reading
 
 | You want to know | Read, in this order |
 | --- | --- |
-| what a solve does | `src/cpp/core/on_core_capi.h` (nesting job), then `NestJob::solve_once` in `src/cpp/core/nest_solve.cpp` |
+| what a solve does | `src/cpp/core/on_core_capi.h` (nesting job), then `NestJob::solve_once` in `src/cpp/core/job/nest_solve.cpp` |
 | how `nfp_nest` works | [how it works](src/cpp/nfp/HOW_IT_WORKS.md), then `placeParts` in `src/cpp/nfp/worker/place_parts.inc` |
 | how `nest_physics` works | [how it works](src/cpp/collision/HOW_IT_WORKS.md), then `solve_steps` in `src/cpp/collision/solver/job/solve_job.hpp` and `run_strip` in `src/cpp/collision/solver/driver.hpp` |
 | how `nest_constructive` works | [how it works](src/cpp/constructive/HOW_IT_WORKS.md), then `solve` in `src/cpp/constructive/engine.cpp` and `construct` in `src/cpp/constructive/include/construction.hpp` |
 | how `nest_spectral` works | [how it works](src/cpp/packing_3d/HOW_IT_WORKS.md), then `src/cpp/packing_3d/spectral/packer.hpp` |
-| how two layouts are compared | `src/cpp/core/layout_value.h` |
+| how two layouts are compared | `src/cpp/core/job/layout_value.h` |
 
 The `.inc` files of `nfp_nest` are parts of one source file each: `NfpWorker.cpp` and `nfp_nest_capi.cpp` include them.
-Other projects list the sources of the engines by name, so a new `.cpp` file breaks their build until their list follows.
+The sources of the core are listed once, in `src/cpp/core/sources.cmake`. Other projects list the sources of the engines by name,
+so a new `.cpp` file there breaks their build until their list follows.
 
 ### Folders
 
@@ -209,7 +210,7 @@ already there, not a new one beside it.
 | `nfp_nest` | `placeParts` in `nfp/worker/place_parts.inc` | `NestingEngine.cpp`, `nfp/capi/stage_*.inc` |
 | `nest_physics` | `collision/solver/sampler.hpp`, `overlap.hpp` | `optimizer.hpp`, `multi_sheet.hpp`, `group_fill.hpp` |
 | `nest_constructive` | `constructive/geometry.cpp`, `include/construction.hpp` | `include/layout_search.hpp`, `restarts.hpp` |
-| all, after the engine | `core/tidy_layout.cpp` | `core/nest_solve.cpp`, `sheet_groups.cpp`, `pack_together.cpp` |
+| all, after the engine | `core/improve/tidy_layout.cpp` | `core/job/nest_solve.cpp`, `core/improve/sheet_groups.cpp`, `core/improve/pack_together.cpp` |
 
 1. **Show the fault.** Make a small job that goes wrong, or measure the jobs in `tools/bench3dm`.
 2. **Read the function that decides it**, and the `HOW_IT_WORKS.md` of the solver: what always holds there must still hold.

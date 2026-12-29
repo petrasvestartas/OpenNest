@@ -6,10 +6,10 @@
 //
 // Every field: FORMAT.md. Exit codes: 0 ok or partial (see "status"), 1 error, 2 usage, 124 stopped
 // by time or signal, with the best layout written.
-#include "clearance.h"
-#include "sheet_layout.h"
-#include "shrink_outline.h"
-#include "json_mini.hpp"
+#include "../core/geometry/clearance.h"
+#include "../core/job/sheet_layout.h"
+#include "../core/geometry/shrink_outline.h"
+#include "../core/prepare/json_mini.hpp"
 #include "nest_physics_capi.h"
 #include "on_core_capi.h"     // on_nest_exact_fit: parts that fill a sheet exactly
 #include "clipper2/clipper.h" // margin offsets

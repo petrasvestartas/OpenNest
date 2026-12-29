@@ -4,9 +4,9 @@
 // many as a sheet takes in one block.
 
 #include "part_list.h"
-#include "../../core/layout_value.h"
-#include "../../core/regular_rows.h"
-#include "../../core/tidy_layout.h"
+#include "../../core/job/layout_value.h"
+#include "../../core/improve/regular_rows.h"
+#include "../../core/improve/tidy_layout.h"
 #include <limits>
 #include <optional>
 

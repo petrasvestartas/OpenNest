@@ -31,8 +31,8 @@ fast="${WEB_OPT:--O2}"
 for f in clipper.engine clipper.offset clipper.rectclip; do cc "$fast" "$src/third_party/clipper2/$f.cpp"; done
 for f in GeometryUtil NfpWorker GeneticAlgorithm NestingEngine NestingContext; do cc "$fast" "$nfp/$f.cpp"; done
 cc "$fast" "$nfp/capi/nfp_nest_capi.cpp"
-for f in on_core_capi box_packing check_cuts clearance cut_lines drawing engines fewer_sheets full_sheets inscribed_circle kerf mesh_faces mesh_file polygon_file nest_grain nest_job nest_kerf nest_solve nest_report nurbs_surface oriented_box outline_simplify part_labels plates quick_hull3 ring_math sheet_groups constructive_fill pack_together sheet_layout surface_develop tidy_layout tool_path unroll; do
-    cc -Os "$src/core/$f.cpp"
+for f in "$src"/core/on_core_capi.cpp "$src"/core/{cutting,geometry,improve,job,prepare}/*.cpp; do
+    cc -Os "$f"
 done
 cc -Os "$web/common_web.cpp"
 shared=("${objects[@]}")   # the job and its geometry need the NFP sources; the linker drops what a module does not use

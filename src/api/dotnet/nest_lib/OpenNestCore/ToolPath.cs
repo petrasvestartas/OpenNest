@@ -16,7 +16,7 @@ namespace OpenNestCore
 
     // The way of a leaning tool around a flat plate with slanted edges, for a machine with five
     // axes. Geometry only: no feeds, entries, tabs or limits of a machine. Done by the C++ core
-    // (src/cpp/core/tool_path.cpp).
+    // (src/cpp/core/cutting/tool_path.cpp).
     public sealed class ToolPath
     {
         private readonly CoreNative.ToolPathHandle _path;

@@ -7,7 +7,7 @@ description: Reviews a change of the C++ solvers, the C interfaces or the plug-i
 
 ```
 review the change                 the diff against main: report and correct
-review src/cpp/core/kerf.cpp      one file, no change of behaviour
+review src/cpp/core/cutting/kerf.cpp      one file, no change of behaviour
 review read-only                  report only
 ```
 

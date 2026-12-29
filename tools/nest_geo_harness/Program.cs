@@ -1,7 +1,7 @@
 // Tests how curves become nesting outlines, without Rhino.
 //     dotnet run --project tools/nest_geo_harness -c Release      (exit 0 = all checks passed)
 //
-// Real code under test, in src/cpp/core/ring_math.cpp through the C# classes curve_sampling and
+// Real code under test, in src/cpp/core/geometry/ring_math.cpp through the C# classes curve_sampling and
 // polygon_offset: how many chords an arc gets, how far a curve leaves its outline, and the offset
 // that repairs it.
 //

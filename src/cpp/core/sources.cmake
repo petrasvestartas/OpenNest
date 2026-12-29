@@ -1,0 +1,43 @@
+# The sources of the core: include this file instead of naming them, then a new or moved one breaks no build.
+#   ON_CORE_RINGS    outlines; the engine of nfp_nest uses these itself
+#   ON_CORE_SOURCES  all others
+set(ON_CORE_DIR ${CMAKE_CURRENT_LIST_DIR})
+set(ON_CORE_RINGS geometry/clearance.cpp geometry/ring_math.cpp)
+set(ON_CORE_SOURCES
+    on_core_capi.cpp
+    cutting/check_cuts.cpp
+    cutting/cut_lines.cpp
+    cutting/kerf.cpp
+    cutting/part_labels.cpp
+    cutting/tool_path.cpp
+    cutting/tool_path_capi.cpp
+    cutting/tool_room.cpp
+    geometry/box_packing.cpp
+    geometry/inscribed_circle.cpp
+    geometry/oriented_box.cpp
+    geometry/outline_simplify.cpp
+    geometry/quick_hull3.cpp
+    improve/constructive_fill.cpp
+    improve/fewer_sheets.cpp
+    improve/full_sheets.cpp
+    improve/pack_together.cpp
+    improve/sheet_groups.cpp
+    improve/tidy_layout.cpp
+    job/engines.cpp
+    job/nest_grain.cpp
+    job/nest_job.cpp
+    job/nest_kerf.cpp
+    job/nest_report.cpp
+    job/nest_solve.cpp
+    job/sheet_layout.cpp
+    prepare/drawing.cpp
+    prepare/mesh_faces.cpp
+    prepare/mesh_file.cpp
+    prepare/nurbs_surface.cpp
+    prepare/plates.cpp
+    prepare/polygon_file.cpp
+    prepare/surface_develop.cpp
+    prepare/unroll.cpp
+)
+list(TRANSFORM ON_CORE_RINGS PREPEND ${ON_CORE_DIR}/)
+list(TRANSFORM ON_CORE_SOURCES PREPEND ${ON_CORE_DIR}/)
