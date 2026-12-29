@@ -199,7 +199,32 @@ Preview: `pip install mkdocs-material`, then `mkdocs serve`.
 
 Pictures, example pages, downloads and the interactive examples are made by scripts: [tools](tools/README.md).
 
-## 10. Contributing
+## 10. Change a solver
+
+Using the solvers is one thing, improving them another. A better solver is mostly a better version of a function that is
+already there, not a new one beside it.
+
+| Solver | Decides where a part lies | Decides what is tried next |
+| --- | --- | --- |
+| `nfp_nest` | `placeParts` in `nfp/worker/place_parts.inc` | `NestingEngine.cpp`, `nfp/capi/stage_*.inc` |
+| `nest_physics` | `collision/solver/sampler.hpp`, `overlap.hpp` | `optimizer.hpp`, `multi_sheet.hpp`, `group_fill.hpp` |
+| `nest_constructive` | `constructive/geometry.cpp`, `include/construction.hpp` | `include/layout_search.hpp`, `restarts.hpp` |
+| all, after the engine | `core/tidy_layout.cpp` | `core/nest_solve.cpp`, `sheet_groups.cpp`, `pack_together.cpp` |
+
+1. **Show the fault.** Make a small job that goes wrong, or measure the jobs in `tools/bench3dm`.
+2. **Read the function that decides it**, and the `HOW_IT_WORKS.md` of the solver: what always holds there must still hold.
+3. **Clean first, then change**, in two commits. The first gives the same layouts to the last digit
+   (`python tools/run_tests.py --base main`), the second does one thing.
+4. **Change the function that is there.** Replace the old way and delete it. No wrapper, no copy with a new name, no switch that stays
+   to choose between old and new. Something that helps all solvers goes into `src/cpp/core`.
+5. **Measure** old against new with [the fair test](tools/bench3dm/README.md). First count parts placed and sheets used, then the
+   material, then the time. A change that is not clearly better stays out, even when the idea is good.
+6. **Add a test** that fails without the change.
+7. **Review** with [the list for reviewers](.agents/skills/review/SKILL.md), by hand or with an assistant.
+
+A new option comes last: first the field in the C interface, at its end, then every interface.
+
+## 11. Contributing
 
 One topic per pull request, tests run, tried in Rhino, docs updated when behaviour changes, no built binaries. For a bug attach the `.gh`,
 `.ghx` or `.3dm` file. Code or an idea from elsewhere: name the source in the file and in [CREDITS.md](CREDITS.md), and keep the
@@ -222,8 +247,10 @@ formats everything: C++ with `.clang-format`, C# with CSharpier, Python with Ruf
 - **Files** have one subject, named in their first lines.
 - **Names** say what a thing is: `free_area`, not `fa`. The same thing has the same name everywhere. C++: types `CamelCase`,
   the rest `snake_case` (`camelCase` in `src/cpp/nfp`), private members end with `_`.
-- **Comments** say why, with the number that proves it: "without this the part is lost, because ...". What the code was before
-  belongs in the commit message, long measurements on the branch `research`.
+- **Documentation comments**: one sentence with `///` above types and functions, after a blank line, saying what the thing is or
+  does. The C interfaces also say units, what 0 and null mean, and what is returned.
+- **Other comments** say why, with the number that proves it: "without this the part is lost, because ...". What the code was
+  before belongs in the commit message, long measurements on the branch `research`.
 - **Layouts are results.** A cleanup changes no layout, not even the last digit: keep the order of floating-point operations,
   random numbers and containers. The C interfaces only grow.
 - **Commits** do one thing: move, rename, format or change behaviour. A changed rule or a repaired fault comes with a test.
