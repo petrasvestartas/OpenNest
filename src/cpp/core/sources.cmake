@@ -1,9 +1,26 @@
 # The sources of the core: include this file instead of naming them, then a new or moved one breaks no build.
 #   ON_CORE_RINGS    outlines; the engine of nfp_nest uses these itself
-#   ON_CORE_SOURCES  all others
+#   ON_CORE_TIDY     the tidy finish, for programs that need nothing else
+#   ON_CORE_SOURCES  all but the outlines
 set(ON_CORE_DIR ${CMAKE_CURRENT_LIST_DIR})
 set(ON_CORE_RINGS geometry/clearance.cpp geometry/ring_math.cpp)
+set(ON_CORE_TIDY
+    improve/tidy_layout.cpp
+    improve/tidy/block.cpp
+    improve/tidy/free_places.cpp
+    improve/tidy/into_holes.cpp
+    improve/tidy/one_rest.cpp
+    improve/tidy/open_sheet.cpp
+    improve/tidy/pairs.cpp
+    improve/tidy/part_shapes.cpp
+    improve/tidy/places.cpp
+    improve/tidy/shape.cpp
+    improve/tidy/single_parts.cpp
+    improve/tidy/straighten.cpp
+    improve/tidy/tidy.cpp
+)
 set(ON_CORE_SOURCES
+    ${ON_CORE_TIDY}
     on_core_capi.cpp
     cutting/check_cuts.cpp
     cutting/cut_lines.cpp
@@ -22,7 +39,6 @@ set(ON_CORE_SOURCES
     improve/full_sheets.cpp
     improve/pack_together.cpp
     improve/sheet_groups.cpp
-    improve/tidy_layout.cpp
     job/engines.cpp
     job/nest_grain.cpp
     job/nest_job.cpp
@@ -39,5 +55,6 @@ set(ON_CORE_SOURCES
     prepare/surface_develop.cpp
     prepare/unroll.cpp
 )
+list(TRANSFORM ON_CORE_TIDY PREPEND ${ON_CORE_DIR}/)
 list(TRANSFORM ON_CORE_RINGS PREPEND ${ON_CORE_DIR}/)
 list(TRANSFORM ON_CORE_SOURCES PREPEND ${ON_CORE_DIR}/)
