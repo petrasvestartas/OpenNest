@@ -1,13 +1,4 @@
-// Shared nesting driver: part construction, single-strip warm-restart packing, and greedy
-// sequential multi-sheet bin fill. Extracted verbatim from nest_physics.cpp so BOTH the CLI exe
-// and the C-ABI shared library (nest_physics_capi.cpp) can drive the solver identically.
-//
-// Two small, behaviour-preserving additions vs the original main_nest helpers:
-//   * build_part() takes an optional `input_centroid` out-param (the centroid of the ORIGINAL
-//     un-shifted input polygon). The exe passes nullptr (no effect); the C ABI uses it to fold the
-//     part-centering pre-transform into the rigid transform it returns to the host (Rhino).
-//   * run_strip()/greedy_fill() take optional per-sheet HOLE polygons (forbidden interior regions).
-//     When none are supplied the code path is identical to the original (holes default to empty).
+// Packs parts into one strip, and strips into sheets. Used by the C interface and the programs.
 #pragma once
 #include "optimizer.hpp"
 #include <iomanip>

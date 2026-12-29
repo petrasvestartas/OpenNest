@@ -17,38 +17,25 @@ extern "C" {
 /// Parameters of np_nest. Set all bytes to 0 first.
 typedef struct NpParams {
     int num_rotations; // number of start angles; parts end at any angle. 1 = parts are not turned
+    double spacing;    // ignored: parts and sheets are given with their distances already in them
+    double simplify_tolerance; // how far outlines may be simplified, <= 0 = default
+    int seed;                  // start of the random numbers, 0 or more
+    double time_budget_secs;   // seconds, used with iter_mode 0
+    long long iter_budget;     // rounds, used with iter_mode 1
+    int iter_mode;             // 0 = ends by the clock, 1 = by rounds: a seed gives the same layout
+    int max_sheets;            // most sheets to use, 0 = 6
+    int n_starts;              // number of seeds to try, the densest layout is kept; 0 = 1
+    int part_holes_mode;       // 0 = holes of parts stay empty, 1 = parts may lie in them
+    int pole_max;              // circles per part, 0 = 48; 16 is about 2.7 times faster per round
+    int final_compact;         // 1 = parts are pushed together at the end
 
-    /// IGNORED: offset is applied upstream (host offsets parts/sheets before solving). Kept for ABI
-    /// stability.
-    double spacing;
-    double simplify_tolerance; // geometry simplification tolerance (<=0 keeps the lean default)
-    int seed;                  // base RNG seed (>=0)
-    double time_budget_secs;   // wall-clock budget, used when iter_mode == 0
-    long long iter_budget;     // relaxation-round budget, used when iter_mode != 0 (deterministic)
-    int iter_mode;             // 0 = wall-clock, 1 = deterministic iteration count
-    int max_sheets;            // cap on sheets used (0 -> default 6)
-    int n_starts;              // multi-start: run this many seeds, keep the densest (0/1 -> single)
-    int part_holes_mode;       // 0 = keep-empty (default, part holes ignored); 1 = fill-holes
-    //     (parts may nest INTO other parts' holes; needs part_hole_* arrays)
-    int pole_max;      // surrogate poles per part (0 = default 48; ~16 ≈ 2.7x faster per round)
-    int final_compact; // 1 = post-relaxation geometric left/down compaction slide (tighter pack)
-    int fit_mode; // 0 = place ALL parts on the fewest sheets (default); 1 = ONE sheet, MAX FILL
-                  //     (cap to a single sheet; multi-start keeps the run with the most parts on
-    //      it; parts that don't fit are reported unplaced for the host to lay outside)
-    //   2 = ALL parts, GLOBAL BIN PACK: every sheet is a column of one wide strip
-    //       (keep-out gaps between columns) optimised jointly, emptying the last
-    //       column until it can be dropped. Needs uniform sheet sizes and a non-
-    //       preview budget (iter_budget >= 500); otherwise falls back to mode 0.
-    //   3 = ALL parts, GROUP-AND-FILL (solver/group_fill.hpp): plate groups tested for
-    //       single-sheet feasibility per sheet type, exact cover of the plates, every
-    //       sheet one joint pack (plates mandatory + long + knapsack small parts),
-    //       insertion, leftover repack, part-in-hole seating, extra sheets, remnant
-    //       compaction; threaded portfolio + the fit 2 (fit 0 for mixed sizes) run as
-    //       a baseline member. Mixed sheet sizes, sheet holes and irregular outlines
-    //       (as keep-outs) are supported. Preview budgets fall back to mode 0.
-    int n_threads; // fit_mode 3 only: total solver threads of the portfolio (<= 0 -> 4). APPENDED
-                   //   field (2026-10): it sits in the former tail padding, so sizeof(NpParams)
-                   //   stays 80 and a host that zero-fills the struct gets the default.
+    /// 0 = all parts on the fewest sheets.
+    /// 1 = one sheet, as full as possible; the other parts are not placed.
+    /// 2 = all parts, all sheets together. Needs equal sheets and iter_budget >= 500, else as 0.
+    /// 3 = all parts, first groups of large parts that fit a sheet, then the small ones. Sheets
+    /// may differ and have holes; with a small budget as 0.
+    int fit_mode;
+    int n_threads; // threads of fit_mode 3, 0 = 4
 } NpParams;
 
 /// Nests parts on sheets. Holes of sheets stay empty. Rings are not closed and may run either way.
