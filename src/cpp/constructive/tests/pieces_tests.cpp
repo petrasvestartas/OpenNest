@@ -1,5 +1,6 @@
 // The convex pieces of outlines with holes: they are convex, cover every point of the material and
 // go at most one grid unit beyond it. All tests are exact integer tests.
+#include "../geometry/convex_pieces.hpp"
 #include "clipper2/clipper.h"
 #include <algorithm>
 #include <cmath>
@@ -9,10 +10,6 @@
 #include <stdexcept>
 using namespace Clipper2Lib;
 using I = int64_t;
-
-namespace constructive {
-Paths64 trapezoids(const Paths64& rings);
-}
 
 static std::mt19937_64 random_bits(7);
 
