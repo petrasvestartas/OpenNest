@@ -20,13 +20,30 @@ struct CellRows {
     int height = 0;
     int words = 0; // per row
     std::vector<uint64_t> bits;
+    int count = 0; // cells in use
+    int first = 0; // all rows before it are full
 
     CellRows(int w, int h)
         : width(w), height(h), words(w / 64 + 2), bits(static_cast<size_t>(words) * h, 0) {
     }
 
+    bool same_as(const CellRows& o) const {
+        return width == o.width && height == o.height && bits == o.bits;
+    }
+
+    bool is_full(int y) const {
+        for (int x = 0; x < width; x++)
+            if (!(bits[static_cast<size_t>(y) * words + x / 64] >> (x % 64) & 1))
+                return false;
+
+        return true;
+    }
+
     void set(int x, int y) {
-        bits[static_cast<size_t>(y) * words + x / 64] |= uint64_t{1} << (x % 64);
+        uint64_t& word = bits[static_cast<size_t>(y) * words + x / 64];
+        const uint64_t bit = uint64_t{1} << (x % 64);
+        count += !(word & bit);
+        word |= bit;
     }
 };
 
@@ -38,10 +55,18 @@ class SheetEstimate {
     std::vector<CellRows> sheets_;
     int top_ = 0; // rows in use on the last sheet
 
+    // the piece before this one: the same piece again fits no earlier place
+    std::vector<CellRows> before_;
+    int before_sheet_ = 0;
+    int before_row_ = 0;
+
 public:
     SheetEstimate(double width, double height) : width_(width), height_(height) {
         const double CELLS = 160; // along the longer side
-        cell_ = std::max(width, height) / CELLS;
+        const double FEWEST = 8;  // along the shorter one
+        const double MOST = 4096; // along the longer side of a very thin sheet
+        const double longer = std::max(width, height);
+        cell_ = std::max(std::min(longer / CELLS, std::min(width, height) / FEWEST), longer / MOST);
     }
 
     /// Sheets in use, the last one by its share. rings: of every piece its outline and holes.
@@ -82,7 +107,22 @@ private:
         if (turned.empty())
             return false;
 
-        for (size_t s = 0; s <= sheets_.size(); s++) {
+        const bool again = turned.size() == before_.size() &&
+                           std::equal(
+                               turned.begin(),
+                               turned.end(),
+                               before_.begin(), [](const CellRows& a, const CellRows& b) {
+                                   return a.same_as(b);
+                               }
+                           );
+
+        if (!again) {
+            before_ = turned;
+            before_sheet_ = 0;
+            before_row_ = 0;
+        }
+
+        for (size_t s = before_sheet_; s <= sheets_.size(); s++) {
             if (s == sheets_.size()) {
                 sheets_.emplace_back(sheet_width(), sheet_height());
                 top_ = 0;
@@ -104,7 +144,10 @@ private:
         for (int quarter = 0; quarter < 4; quarter++) {
             CellRows cells = cells_of(rings, -angle + quarter * std::acos(0.0));
 
-            if (cells.width <= sheet_width() && cells.height <= sheet_height())
+            if (cells.width > 0 &&
+                std::none_of(turned.begin(), turned.end(), [&](const CellRows& t) {
+                    return t.same_as(cells);
+                }))
                 turned.push_back(std::move(cells));
         }
 
@@ -112,23 +155,28 @@ private:
     }
 
     int sheet_width() const {
-        return static_cast<int>(width_ / cell_ + 1e-6);
+        return std::max(1, static_cast<int>(width_ / cell_ + 1e-6));
     }
 
     int sheet_height() const {
-        return static_cast<int>(height_ / cell_ + 1e-6);
+        return std::max(1, static_cast<int>(height_ / cell_ + 1e-6));
     }
 
     /// Puts the piece where its top is lowest.
     bool place_on(int s, const std::vector<CellRows>& turned) {
         CellRows& sheet = sheets_[s];
+
+        if (sheet.count + turned[0].count > 1.02 * sheet.width * sheet.height)
+            return false;
+
         int best_top = std::numeric_limits<int>::max();
         int best_x = 0;
         int best_y = 0;
         const CellRows* best = nullptr;
 
         for (const CellRows& piece : turned)
-            for (int y = 0; y + piece.height <= std::min(sheet.height, best_top - 1); y++) {
+            for (int y = std::max(sheet.first, s == before_sheet_ ? before_row_ : 0);
+                y + piece.height <= std::min(sheet.height, best_top - 1); y++) {
                 const int x = free_place(sheet, piece, y);
 
                 if (x < 0)
@@ -144,10 +192,16 @@ private:
         if (!best)
             return false;
 
+        before_sheet_ = s;
+        before_row_ = turned.size() == 1 ? best_y : 0;
+
         for (int row = 0; row < best->height; row++)
             for (int x = 0; x < best->width; x++)
                 if (best->bits[static_cast<size_t>(row) * best->words + x / 64] >> (x % 64) & 1)
                     sheet.set(best_x + x, best_y + row);
+
+        while (sheet.first < sheet.height && sheet.is_full(sheet.first))
+            sheet.first++;
 
         if (s + 1 == static_cast<int>(sheets_.size()))
             top_ = std::max(top_, best_top);
@@ -194,7 +248,7 @@ private:
         return true;
     }
 
-    /// The cells whose middle lies in the piece, and those its rings pass through.
+    /// The cells of a piece, at least one; none when it does not fit the sheet.
     CellRows cells_of(const std::vector<std::vector<Point2a>>& rings, double angle) const {
         const double c = std::cos(angle) / cell_;
         const double s = std::sin(angle) / cell_;
@@ -218,13 +272,13 @@ private:
 
         // what fits the sheet to a hair must not need a cell more
         const double HAIR = 1e-4;
-        CellRows cells(
-            std::max(1, static_cast<int>(std::ceil(x1 - x0 - HAIR))),
-            std::max(1, static_cast<int>(std::ceil(y1 - y0 - HAIR)))
-        );
+        const double wide = std::max(1.0, std::ceil(x1 - x0 - HAIR));
+        const double high = std::max(1.0, std::ceil(y1 - y0 - HAIR));
 
-        if (cells.width > sheet_width() || cells.height > sheet_height())
-            return cells;
+        if (wide > sheet_width() || high > sheet_height())
+            return {0, 0};
+
+        CellRows cells(static_cast<int>(wide), static_cast<int>(high));
 
         for (int y = 0; y < cells.height; y++)
             fill_row(
@@ -234,6 +288,9 @@ private:
                 y,
                 cells
             );
+
+        if (cells.count == 0)
+            cells.set(0, 0);
 
         return cells;
     }

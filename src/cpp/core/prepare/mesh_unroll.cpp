@@ -167,7 +167,7 @@ void measure(
     }
 }
 
-/// True when a flat piece keeps the limits for stretch and sheet. A single face always does.
+/// True when a flat piece keeps the limits for stretch, sheet and blocks. A single face always does.
 bool keeps_limits(
     const FaceGraph& graph,
     const Layout& layout,
@@ -199,11 +199,26 @@ bool keeps_limits(
     if (settings.max_stretch > 0 && !(measured.length_error <= settings.max_stretch))
         return false;
 
-    return !is_sheet(settings.sheet_width, settings.sheet_height) || fits_sheet(
-                                                                         hull_of(points),
+    const std::vector<Point2a> hull = hull_of(std::move(points));
+    double area = 0;
+
+    for (int t : tiles)
+        for (const std::array<int, 3>& q : graph.tiles[t].triangles) {
+            const Triangle2 flat = triangle_at(layout, t, q);
+            area += 0.5 * turn(flat[0], flat[1], flat[2]);
+        }
+
+    if (settings.shape == MESH_SHAPE_BLOCKS && area < settings.regular * smallest_rectangle(hull))
+        return false;
+
+    double angle = 0;
+
+    return !is_sheet(settings.sheet_width, settings.sheet_height) || fits_along_side(
+                                                                         hull,
                                                                          settings.sheet_width,
                                                                          settings.sheet_height,
-                                                                         graph.tolerance
+                                                                         graph.tolerance,
+                                                                         angle
                                                                      );
 }
 
@@ -682,7 +697,11 @@ MeshTry measure_try(
         rectangles += smallest_rectangle(hull_of(rings[0]));
     }
 
-    const double sheets = SheetEstimate(settings.sheet_width, settings.sheet_height).count(pieces);
+    // small pieces can share a cell: never less than the area needs
+    const double sheets = std::max(
+        area / (settings.sheet_width * settings.sheet_height),
+        SheetEstimate(settings.sheet_width, settings.sheet_height).count(pieces)
+    );
 
     return {settings.shape,
         settings.regular,

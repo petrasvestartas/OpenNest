@@ -399,6 +399,31 @@ def test_best_shape():
         check("best shape", found[0.0]["sheets"] < tries[0]["sheets"] + 0.5, "worse than free")
 
     check("best shape", not io.create_raw(lib, *cube(), shape=4), "without a sheet")
+    plate = grid(lambda u, v: (u, v, 0), 1, 1)
+
+    for side in (1e-3, 1e-9):
+        flat = io.mesh_unroll(lib, *plate, shape=4, sheet_width=side, sheet_height=side)
+        check("tiny sheet", not flat["pieces"][0]["fits"])
+
+    for wide, high in ((400, 400), (1000, 7), (3000, 2)):
+        flat = io.mesh_unroll(
+            lib,
+            *grid(lambda u, v: (40 * u, 40 * v, 0), 40, 40),
+            shape=4,
+            max_faces=1,
+            sheet_width=wide,
+            sheet_height=high,
+        )
+        sheets = flat["tries"][0]["sheets"]
+        least = 1600 / (wide * high)
+        check("small pieces", least <= sheets <= max(1.0, 1.5 * least), f"{sheets} for {least}")
+
+
+def test_blocks_flattened():
+    mesh = triangles(saddle(12))
+    flat = check_unfolded("blocks, flattened", mesh, False, 2e-4, method=1, shape=3, regular=0.85)
+    large = [p for p in flat["pieces"] if len(p["faces"]) > 1]
+    check("blocks, flattened", min(map(fill, large)) > 0.84, f"{min(map(fill, large))}")
 
 
 # ---- meshes that go wrong easily -----------------------------------------------------------------
