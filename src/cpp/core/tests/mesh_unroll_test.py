@@ -252,11 +252,11 @@ def test_surfaces():
         ("cone", tube(24, 6, 1.0, 0.3), 1),
         ("dome", dome(20), 1),
         ("saddle", saddle(20), 16),
-        ("torus", torus(40, 16), 3),
+        ("torus", torus(40, 16), 1),
         ("sphere", sphere(16, 24), 1),
     ):
         # a saddle bends its quads: they become triangles
-        for weight in range(5):
+        for weight in range(6):
             flat = check_unfolded(
                 f"{name}, weight {weight}",
                 mesh,

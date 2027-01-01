@@ -26,7 +26,7 @@ MeshUnrollSettings from_c(const on_mesh_unroll_settings& settings) {
         throw std::invalid_argument("settings");
 
     if (settings.method < MESH_UNFOLD || settings.method > MESH_FLATTEN ||
-        settings.weight < MESH_WEIGHT_BEST || settings.weight > MESH_WEIGHT_MIDDLE)
+        settings.weight < MESH_WEIGHT_BEST || settings.weight > MESH_WEIGHT_SIZE)
         throw std::invalid_argument("method");
 
     MeshUnrollSettings s;

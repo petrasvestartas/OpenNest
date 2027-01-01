@@ -13,7 +13,7 @@ Mountain folds are red and valley folds blue in this picture. For surfaces that 
 | **Mesh** (M) | Mesh | item | Mesh with or without ngons. A face that is not flat is split into triangles. |
 | **Cuts** (C) | Curve | list | Curves along edges that are always cut |
 | **Flatten** (F) | Boolean | item | False: every face keeps its shape and the edges fold. True: smooth pieces are stretched flat as a whole. _Default: False._ |
-| **Order** (O) | Integer | item | What stays together first: 1 long edges, 2 flat edges, 3 both alike, 4 from the middle outwards. 0 = all are tried, and the result with the fewest pieces is taken. _Default: 0._ |
+| **Order** (O) | Integer | item | What stays together first: 1 long edges, 2 flat edges, 3 both alike, 4 from the middle outwards, 5 large faces. 0 = all are tried, and the result with the fewest pieces is taken. _Default: 0._ |
 | **Max Faces** (MF) | Integer | item | Most faces in a piece. 0 = no limit. _Default: 0._ |
 | **Max Angle** (MA) | Number | item | An edge that folds more than this angle in degrees is cut. 0 = no limit. _Default: 0._ |
 | **Max Stretch** (MS) | Number | item | For Flatten: no side of a face changes its length by more percent than this. Pieces are cut in two until it holds. 0 = no limit. _Default: 0._ |

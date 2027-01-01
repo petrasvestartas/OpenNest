@@ -14,7 +14,7 @@ typedef struct on_mesh_unroll_settings {
     int method;
 
     /// What stays together first: 1 long edges, 2 flat edges, 3 both alike, 4 what is near the
-    /// middle of the mesh. 0 = all of them are tried, and the result with the fewest pieces is
+    /// middle of the mesh, 5 large faces. 0 = all of them are tried, and the result with the fewest pieces is
     /// taken, then the one with the shortest cuts.
     int weight;
     int max_faces;       // per piece, 0 = no limit

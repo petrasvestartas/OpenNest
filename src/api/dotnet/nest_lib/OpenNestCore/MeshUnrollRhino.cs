@@ -16,7 +16,7 @@ namespace OpenNestCore
         public const string FLATTEN_TEXT =
             "True: smooth pieces are stretched flat as a whole (boundary first flattening). False: every face keeps its shape and the edges fold.";
         public const string WEIGHT_TEXT =
-            "What stays together first: 1 long edges, 2 flat edges, 3 both alike, 4 from the middle outwards. 0 = the one with the fewest pieces.";
+            "What stays together first: 1 long edges, 2 flat edges, 3 both alike, 4 from the middle outwards, 5 large faces. 0 = the one with the fewest pieces.";
         public const string FACES_TEXT = "Most faces in a piece. 0 = no limit.";
         public const string ANGLE_TEXT =
             "An edge that folds more than this angle in degrees is cut. 0 = no limit.";

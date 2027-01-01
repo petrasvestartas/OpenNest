@@ -30,6 +30,7 @@ enum MeshUnrollWeight {
     MESH_WEIGHT_ANGLE = 2,  // flat edges stay together, sharp ones are cut
     MESH_WEIGHT_MIXED = 3,  // half and half
     MESH_WEIGHT_MIDDLE = 4, // from the middle of the mesh outwards
+    MESH_WEIGHT_SIZE = 5,   // large faces stay together: cuts run where the mesh is narrow
 };
 
 /// The wish for one edge, given by its two points.

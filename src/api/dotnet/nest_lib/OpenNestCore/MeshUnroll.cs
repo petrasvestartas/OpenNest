@@ -153,6 +153,7 @@ namespace OpenNestCore
         Angle = 2, // flat edges stay together
         Mixed = 3,
         Middle = 4, // from the middle of the mesh outwards
+        Size = 5, // large faces stay together
     }
 
     public enum MeshLineKind

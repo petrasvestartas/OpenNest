@@ -123,7 +123,7 @@ namespace opennest_gh2.components
             return new MeshUnroll
             {
                 Flatten = NestGh2Util.First(access, 2, false),
-                Weight = (MeshUnrollWeight)Math.Max(0, Math.Min(4, order)),
+                Weight = (MeshUnrollWeight)Math.Max(0, Math.Min(5, order)),
                 MaxFaces = NestGh2Util.First(access, 4, 0),
                 MaxAngle = Rhino.RhinoMath.ToRadians(NestGh2Util.First(access, 5, 0.0)),
                 MaxStretch = NestGh2Util.First(access, 6, 0.0) / 100,

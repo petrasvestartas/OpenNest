@@ -46,6 +46,7 @@ OpenNestCollision is a C++ port of these two projects, with our own additions.
 - **Unfolding a mesh through a spanning tree of its faces** — Joseph Kruskal, *"On the shortest spanning subtree of a graph"*, 1956, for the order;
   Rainer Straub & Hartmut Prautzsch, *"Creating optimized cut-out sheets for paper models from meshes"*, 2011, for long edges that stay
   together. In practice known from NGon (Petras Vestartas), Ivy (Andrei Nejur) and the work of Marc Fornes / THEVERYMANY. Our own code.
+  Large faces first, which opens a torus as one comb, is shown in a video of Ivy ("unroll optimization").
 
 ## Geometry libraries (used directly)
 

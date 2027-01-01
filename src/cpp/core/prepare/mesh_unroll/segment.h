@@ -35,25 +35,35 @@ struct Segments {
 };
 
 /// What the weight of a link is made of.
+enum class WeightBy {
+    LENGTH_AND_ANGLE,
+    WAY_TO_MIDDLE,
+    SIZE_OF_FACES
+};
+
 struct WeightRule {
-    bool from_middle = false;
+    WeightBy by = WeightBy::LENGTH_AND_ANGLE;
     double angle_share = 0; // the rest is for the length
 };
 
 /// The rules to try.
 inline std::vector<WeightRule> rules_of(int weight) {
+    const WeightBy mix = WeightBy::LENGTH_AND_ANGLE;
+
     switch (weight) {
         case MESH_WEIGHT_LENGTH:
-            return {{false, 0.0}};
+            return {{mix, 0.0}};
         case MESH_WEIGHT_ANGLE:
-            return {{false, 1.0}};
+            return {{mix, 1.0}};
         case MESH_WEIGHT_MIXED:
-            return {{false, 0.5}};
+            return {{mix, 0.5}};
         case MESH_WEIGHT_MIDDLE:
-            return {{true, 0.0}};
+            return {{WeightBy::WAY_TO_MIDDLE, 0.0}};
+        case MESH_WEIGHT_SIZE:
+            return {{WeightBy::SIZE_OF_FACES, 0.0}};
         default:
-            return {{false, 0.5}, {false, 0.0}, {false, 0.25}, {false, 0.75}, {false, 1.0},
-                {true, 0.0}};
+            return {{mix, 0.5}, {mix, 0.0}, {mix, 0.25}, {mix, 0.75}, {mix, 1.0},
+                {WeightBy::WAY_TO_MIDDLE, 0.0}, {WeightBy::SIZE_OF_FACES, 0.0}};
     }
 }
 
@@ -185,27 +195,57 @@ inline void halve(
     }
 }
 
+/// Weights from a number per tile: the mean of both tiles over the largest number.
+inline std::vector<double> weights_of_tiles(
+    const FaceGraph& graph, const std::vector<double>& numbers
+) {
+    double largest = 1e-300;
+
+    for (double number : numbers)
+        largest = std::max(largest, number);
+
+    std::vector<double> weights;
+
+    for (const Link& link : graph.links)
+        weights.push_back((numbers[link.a.tile] + numbers[link.b.tile]) / (2 * largest));
+
+    return weights;
+}
+
+/// The largest tiles first. Links from a large to a small tile come before those
+/// between small ones, and the piece grows as a comb.
+inline std::vector<double> weights_by_size(const FaceGraph& graph) {
+    std::vector<double> areas;
+
+    for (const Tile& tile : graph.tiles) {
+        double area = 0;
+
+        for (const std::array<int, 3>& t : tile.triangles)
+            area += 0.5 * std::fabs(turn(tile.flat[t[0]], tile.flat[t[1]], tile.flat[t[2]]));
+
+        areas.push_back(area);
+    }
+
+    std::vector<double> weights = weights_of_tiles(graph, areas);
+
+    for (double& weight : weights)
+        weight = 1 - weight;
+
+    return weights;
+}
+
 /// The weight of every link by a rule, 0 to 1.
 inline std::vector<double> weights_by(const FaceGraph& graph, const WeightRule& rule) {
     const double PI = std::acos(-1.0);
     std::vector<double> weights;
 
-    if (rule.from_middle) {
-        const std::vector<double> ways = TileWays(graph, [](size_t) {
+    if (rule.by == WeightBy::WAY_TO_MIDDLE)
+        return weights_of_tiles(graph, TileWays(graph, [](size_t) {
             return true;
-        }).to_middle();
-        double furthest = 0;
+        }).to_middle());
 
-        for (double way : ways)
-            furthest = std::max(furthest, way);
-
-        for (const Link& link : graph.links)
-            weights.push_back(
-                (ways[link.a.tile] + ways[link.b.tile]) / std::max(2 * furthest, 1e-300)
-            );
-
-        return weights;
-    }
+    if (rule.by == WeightBy::SIZE_OF_FACES)
+        return weights_by_size(graph);
 
     double shortest = std::numeric_limits<double>::max();
     double longest = 0;

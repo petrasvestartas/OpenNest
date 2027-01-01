@@ -206,7 +206,7 @@ namespace opennest_2
             DA.GetData(6, ref stretch);
             DA.GetData(7, ref job.SheetWidth);
             DA.GetData(8, ref job.SheetHeight);
-            job.Weight = (MeshUnrollWeight)Math.Max(0, Math.Min(4, order));
+            job.Weight = (MeshUnrollWeight)Math.Max(0, Math.Min(5, order));
             job.MaxAngle = Rhino.RhinoMath.ToRadians(angle);
             job.MaxStretch = stretch / 100;
 
