@@ -85,17 +85,19 @@ enum MeshLineKind {
     MESH_VALLEY = 3,   // two points
     MESH_FLAT = 4,     // two points: an edge that folds less than 0.001 radians
     MESH_SLIT = 5,     // closed, without width: a cut inside the piece
+    MESH_CARRIED = 6,  // open: a line drawn on the mesh, or one point
 };
 
 struct MeshLine {
     int kind;
     std::vector<Point2a> points;
+    int carried = -1; // for MESH_CARRIED its place in the list
 };
 
 /// A flat piece, seen from the front of its faces.
 struct MeshPiece {
     std::vector<int> faces;
-    std::vector<MeshLine> lines; // outline first, then holes, then folds
+    std::vector<MeshLine> lines; // outline first, then holes, then folds, then what is carried
     bool fits = true;            // on the sheet; false only for a single face that is larger
     double length_error = 0;     // flat against space, relative, worst side of a face
     double area_error = 0;       // flat against space, relative, worst triangle
@@ -104,15 +106,21 @@ struct MeshPiece {
 /// The flat mesh, its pieces, and what became of every edge.
 struct MeshUnrolled {
     std::vector<MeshPiece> pieces;
-    std::vector<int> face_piece;               // per face, -1 = without area
-    std::vector<Point2a> points;               // of the flat mesh
-    std::vector<std::vector<int>> face_points; // per face as its corners; empty = without area
+    std::vector<int> face_piece; // per face, -1 = without area
+    std::vector<Point2a> points; // of the flat mesh
+    /// Per face as its corners. Empty = without area, or torn: a face that is not flat and would
+    /// overlap itself.
+    std::vector<std::vector<int>> face_points;
     std::vector<MeshUnrollEdge> edges;
 };
 
-/// Lays a mesh flat. Throws std::invalid_argument for numbers that are not finite or point nowhere.
+/// Lays a mesh flat. Carried: lines or single points drawn on the mesh, which are laid flat with
+/// it and part at the cuts. Throws std::invalid_argument for numbers that are not finite or point
+/// nowhere.
 MeshUnrolled mesh_unroll(
-    const PolygonMesh& mesh, const std::vector<MeshEdgeWish>& wishes,
+    const PolygonMesh& mesh,
+    const std::vector<MeshEdgeWish>& wishes,
+    const std::vector<std::vector<Point3a>>& carried,
     const MeshUnrollSettings& settings
 );
 

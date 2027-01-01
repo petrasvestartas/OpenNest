@@ -77,19 +77,29 @@ ON_API on_mesh_unroll* on_mesh_unroll_create(
     int wish_count,
     const int* wish_points,
     const double* wish_weights,
+    int carried_count,
+    const int* carried_sizes,
+    const double* carried_xyz,
     const on_mesh_unroll_settings* settings
 ) try {
-    if (point_count < 0 || face_count < 0 || wish_count < 0 || !settings)
+    if (point_count < 0 || face_count < 0 || wish_count < 0 || carried_count < 0 || !settings)
         return nullptr;
 
     if ((point_count > 0 && !xyz) || (face_count > 0 && (!face_sizes || !corners)) ||
-        (wish_count > 0 && (!wish_points || !wish_weights)))
+        (wish_count > 0 && (!wish_points || !wish_weights)) ||
+        (carried_count > 0 && (!carried_sizes || !carried_xyz)))
         return nullptr;
 
     std::vector<MeshEdgeWish> wishes;
 
     for (int k = 0; k < wish_count; k++)
         wishes.push_back({wish_points[2 * k], wish_points[2 * k + 1], wish_weights[k]});
+
+    std::vector<std::vector<Point3a>> carried(carried_count);
+
+    for (int k = 0; k < carried_count; k++)
+        for (int p = 0; p < carried_sizes[k]; p++, carried_xyz += 3)
+            carried[k].push_back({carried_xyz[0], carried_xyz[1], carried_xyz[2]});
 
     const PolygonMesh mesh = read_mesh(
         point_count,
@@ -99,7 +109,12 @@ ON_API on_mesh_unroll* on_mesh_unroll_create(
         corners
     );
 
-    return new on_mesh_unroll{mesh_unroll(mesh, wishes, from_c(*settings)),
+    return new on_mesh_unroll{mesh_unroll(
+                                  mesh,
+                                  wishes,
+                                  carried,
+                                  from_c(*settings)
+                              ),
         std::vector<int>(face_sizes, face_sizes + face_count)};
 } catch (...) {
     return nullptr;
@@ -156,6 +171,7 @@ ON_API int on_mesh_unroll_pieces(
 ON_API int on_mesh_unroll_lines(
     const on_mesh_unroll* unrolled,
     int* out_kinds,
+    int* out_carried,
     int* out_sizes,
     double* out_xy
 ) {
@@ -166,6 +182,9 @@ ON_API int on_mesh_unroll_lines(
         for (const MeshLine& line : piece.lines) {
             if (out_kinds)
                 *out_kinds++ = line.kind;
+
+            if (out_carried)
+                *out_carried++ = line.carried;
 
             if (out_sizes)
                 *out_sizes++ = static_cast<int>(line.points.size());

@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
+#include "mesh_unroll/carried.h"
 #include "mesh_unroll/flatten.h"
 #include "unroll/flat_rings.h"
 
@@ -111,7 +113,7 @@ bool overlaps_itself(const FaceGraph& graph, const Layout& layout, const std::ve
             const double twice = turn(last[0], last[1], last[2]);
             area += std::fabs(twice);
 
-            if (twice < 0)
+            if (!(twice > 0))
                 return true;
         }
 
@@ -161,8 +163,8 @@ void measure(
     }
 }
 
-/// True when a flat piece may stay as it is: a single face, or within all limits.
-bool may_stay(
+/// True when a flat piece keeps the limits for stretch and sheet. A single face always does.
+bool keeps_limits(
     const FaceGraph& graph,
     const Layout& layout,
     const std::vector<int>& tiles,
@@ -190,19 +192,15 @@ bool may_stay(
             points.push_back(layout.at[c]);
     }
 
-    if (settings.max_stretch > 0 && measured.length_error > settings.max_stretch)
+    if (settings.max_stretch > 0 && !(measured.length_error <= settings.max_stretch))
         return false;
 
-    if (settings.sheet_width > 0 && settings.sheet_height > 0 &&
-        !fits_sheet(
-            hull_of(points),
-            settings.sheet_width,
-            settings.sheet_height,
-            graph.tolerance
-        ))
-        return false;
-
-    return !overlaps_itself(graph, layout, tiles);
+    return !is_sheet(settings.sheet_width, settings.sheet_height) || fits_sheet(
+                                                                         hull_of(points),
+                                                                         settings.sheet_width,
+                                                                         settings.sheet_height,
+                                                                         graph.tolerance
+                                                                     );
 }
 
 /// Lays the pieces flat as a whole. Those that go over a limit are cut in two and laid again; that
@@ -213,12 +211,12 @@ Layout flatten_pieces(const FaceGraph& graph, LinkOrder links, const MeshUnrollS
         std::vector<int> too_much;
 
         for (int p = 0; p < static_cast<int>(out.segments.pieces.size()); p++)
-            if (!may_stay(
-                    graph,
-                    out,
-                    out.segments.pieces[p],
-                    settings
-                ))
+            if (overlaps_itself(graph, out, out.segments.pieces[p]) || !keeps_limits(
+                                                                           graph,
+                                                                           out,
+                                                                           out.segments.pieces[p],
+                                                                           settings
+                                                                       ))
                 too_much.push_back(p);
 
         if (too_much.empty())
@@ -227,8 +225,7 @@ Layout flatten_pieces(const FaceGraph& graph, LinkOrder links, const MeshUnrollS
         const std::vector<int>& piece_of = out.segments.piece_of;
         const TileWays ways(graph, [&](size_t l) {
             const Link& link = graph.links[l];
-            return piece_of[link.a.tile] == piece_of[link.b.tile] &&
-                   (links.weights[l] >= 0 || link.inside);
+            return piece_of[link.a.tile] == piece_of[link.b.tile] && links.weights[l] >= 0;
         });
 
         for (int p : too_much)
@@ -269,14 +266,16 @@ Layout best_layout(
     return best;
 }
 
-/// The outline, the holes and the slits of a piece.
+/// The outline, the holes and the slits of a piece. The ring with the largest area is the outline.
 void add_rings(
     const FaceGraph& graph,
     const Layout& layout,
     const std::vector<int>& tiles,
     MeshPiece& piece
 ) {
-    std::vector<MeshLine> holes;
+    std::vector<MeshLine> lines;
+    size_t outline = 0;
+    double largest = -std::numeric_limits<double>::max();
 
     for (const SideRing& sides : rings_of(graph, layout.flat, tiles)) {
         std::vector<Point2a> ring;
@@ -285,27 +284,26 @@ void add_rings(
             ring.push_back(layout.at[layout.flat.corners[s.tile][s.side]]);
 
         const double area = unrolling::signed_area(ring);
+        const bool slit = std::fabs(area) <= graph.tolerance * unrolling::closed_length(ring);
 
-        if (std::fabs(area) <= graph.tolerance * unrolling::closed_length(ring)) {
-            holes.push_back({MESH_SLIT, ring});
-            continue;
+        if (area > largest) {
+            largest = area;
+            outline = lines.size();
         }
 
         std::vector<Point2a> thin = unrolling::thinned_ring(ring, 0.5 * graph.tolerance);
 
-        if (thin.size() >= 3)
+        if (!slit && thin.size() >= 3)
             ring = std::move(thin);
 
-        if (area > 0)
-            piece.lines.push_back({MESH_OUTLINE, std::move(ring)});
-        else
-            holes.push_back({MESH_HOLE, std::move(ring)});
+        lines.push_back({slit ? MESH_SLIT : MESH_HOLE, std::move(ring), -1});
     }
 
-    std::stable_sort(holes.begin(), holes.end(), [](const MeshLine& a, const MeshLine& b) {
+    lines[outline].kind = MESH_OUTLINE;
+    std::stable_sort(lines.begin(), lines.end(), [](const MeshLine& a, const MeshLine& b) {
         return a.kind < b.kind;
     });
-    piece.lines.insert(piece.lines.end(), holes.begin(), holes.end());
+    piece.lines.insert(piece.lines.end(), lines.begin(), lines.end());
 }
 
 /// What kind of line a fold is.
@@ -383,12 +381,12 @@ MeshPiece describe(
         piece
     );
 
-    if (settings.sheet_width > 0 && settings.sheet_height > 0)
+    if (is_sheet(settings.sheet_width, settings.sheet_height))
         piece.fits = fits_sheet(
             hull_of(points),
             settings.sheet_width,
             settings.sheet_height,
-            graph.tolerance
+            2 * graph.tolerance
         );
 
     return piece;
@@ -467,6 +465,7 @@ void fill_faces(
 ) {
     out.face_piece.assign(mesh.faces.size(), -1);
     out.face_points.resize(mesh.faces.size());
+    std::vector<char> torn(mesh.faces.size(), 0);
 
     for (size_t t = 0; t < graph.tiles.size(); t++) {
         const Tile& tile = graph.tiles[t];
@@ -474,24 +473,69 @@ void fill_faces(
         out.face_piece[tile.face] = layout.segments.piece_of[t];
         points.resize(mesh.faces[tile.face].size(), -1);
 
-        for (size_t k = 0; k < tile.corners.size(); k++)
-            points[tile.corners[k]] = layout.flat.corners[t][k];
+        for (size_t k = 0; k < tile.corners.size(); k++) {
+            int& here = points[tile.corners[k]];
+            torn[tile.face] |= here >= 0 && here != layout.flat.corners[t][k];
+            here = layout.flat.corners[t][k];
+        }
     }
 
-    // a corner on the same place as the one before shares its flat point
-    for (std::vector<int>& points : out.face_points)
+    for (size_t f = 0; f < mesh.faces.size(); f++) {
+        std::vector<int>& points = out.face_points[f];
+
+        if (torn[f])
+            points.clear();
+
+        // a corner on the same place as the one before shares its flat point
         for (size_t k = 0; k < 2 * points.size(); k++) {
             int& here = points[k % points.size()];
 
             if (here < 0)
                 here = points[(k + points.size() - 1) % points.size()];
         }
+    }
+}
+
+/// Adds the lines drawn on the mesh to the pieces they lie in.
+void add_carried(
+    const FaceGraph& graph,
+    const Layout& layout,
+    const std::vector<std::vector<Point3a>>& carried,
+    std::vector<MeshPiece>& pieces
+) {
+    std::vector<Triangle3> space;
+    std::vector<Triangle2> flat;
+    std::vector<int> piece;
+
+    for (size_t t = 0; t < graph.tiles.size(); t++)
+        for (const std::array<int, 3>& q : graph.tiles[t].triangles) {
+            const std::vector<int>& p = graph.tiles[t].points;
+            space.push_back({graph.points[p[q[0]]], graph.points[p[q[1]]], graph.points[p[q[2]]]});
+            flat.push_back(triangle_at(layout, static_cast<int>(t), q));
+            piece.push_back(layout.segments.piece_of[t]);
+        }
+
+    const Carrier carrier(
+        std::move(space),
+        std::move(flat),
+        std::move(piece),
+        graph.tolerance
+    );
+
+    for (size_t k = 0; k < carried.size(); k++)
+        for (const FlatLine& line : carrier.carry(carried[k]))
+            pieces[line.piece].lines.push_back(
+                {MESH_CARRIED, unrolling::thinned_line(line.points, 0.5 * graph.tolerance),
+                    static_cast<int>(k)}
+            );
 }
 
 } // namespace
 
 MeshUnrolled mesh_unroll(
-    const PolygonMesh& mesh, const std::vector<MeshEdgeWish>& wishes,
+    const PolygonMesh& mesh,
+    const std::vector<MeshEdgeWish>& wishes,
+    const std::vector<std::vector<Point3a>>& carried,
     const MeshUnrollSettings& settings
 ) {
     const int points = static_cast<int>(mesh.points.size());
@@ -500,6 +544,11 @@ MeshUnrolled mesh_unroll(
         if (wish.a < 0 || wish.b < 0 || wish.a >= points || wish.b >= points ||
             !std::isfinite(wish.weight))
             throw std::invalid_argument("wish");
+
+    for (const std::vector<Point3a>& line : carried)
+        for (const Point3a& p : line)
+            if (!std::isfinite(p[0] + p[1] + p[2]))
+                throw std::invalid_argument("carried");
 
     const FaceGraph graph = read_graph(mesh, settings.tolerance, settings.method == MESH_UNFOLD);
     Layout layout = best_layout(graph, wishes, settings);
@@ -514,6 +563,14 @@ MeshUnrolled mesh_unroll(
             tiles,
             settings
         ));
+
+    if (!carried.empty())
+        add_carried(
+            graph,
+            layout,
+            carried,
+            out.pieces
+        );
 
     out.points = layout.at;
     out.edges = graph.edges;

@@ -97,7 +97,7 @@ inline void fold_where_closed(
         }
 
         if (segments.piece_of[link.a.tile] != segments.piece_of[link.b.tile] ||
-            (links.weights[l] < 0 && !link.inside))
+            links.weights[l] < 0)
             continue;
 
         const std::vector<Point2a>& a = segments.flat[link.a.tile];

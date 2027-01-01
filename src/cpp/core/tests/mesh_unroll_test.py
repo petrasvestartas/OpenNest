@@ -380,6 +380,128 @@ def test_odd_meshes():
     check("nothing", io.mesh_unroll(lib, [], [])["pieces"] == [])
 
 
+def carried_of(flat, k):
+    return [line["points"] for p in flat["pieces"] for line in p["lines"] if line["carried"] == k]
+
+
+def line_length(lines):
+    return sum(np.linalg.norm(np.diff(line, axis=0), axis=1).sum() for line in lines)
+
+
+def test_carried():
+    """Lines and points on a mesh keep their lengths and their places on the faces."""
+    points, faces = tube(24, 6)
+    ring = [(math.cos(a), math.sin(a), 1.3) for a in np.linspace(0.1, 5.9, 80)]
+    spiral = [(math.cos(a), math.sin(a), 0.2 + 0.4 * a) for a in np.linspace(0.05, 6.2, 400)]
+    flat = io.mesh_unroll(lib, points, faces, carried=[ring, spiral, points[:7], [points[9]]])
+    around = 24 * 2 * math.sin(math.pi / 24)  # the 24-gon in the unit circle
+    laid = line_length(carried_of(flat, 0))
+    check("ring on a tube", abs(laid - 5.8 / (2 * math.pi) * around) < 0.02, f"{laid}")
+    laid = line_length(carried_of(flat, 1))
+    exact = math.hypot(6.15 / (2 * math.pi) * around, 0.4 * 6.15)
+    check("spiral on a tube", abs(laid / exact - 1) < 0.01, f"{laid} for {exact}")
+    check("line along an edge", len(carried_of(flat, 2)) == 1)
+    check("line along an edge", abs(line_length(carried_of(flat, 2)) - 3) < 1e-6)
+    mark = carried_of(flat, 3)
+    corner = [f[faces[k].index(9)] for k, f in enumerate(flat["faces"]) if 9 in faces[k]]
+    near = min(np.linalg.norm(flat["points"][c] - mark[0][0]) for c in corner)
+    check("point on a mesh", len(mark) == 1 and len(mark[0]) == 1 and near < 1e-6)
+
+    # where the cube is cut the line parts
+    square = [(1, 0.5, 0.5), (0.5, 1, 0.5), (0, 0.5, 0.5), (0.5, 0, 0.5), (1, 0.5, 0.5)]
+    laid = carried_of(io.mesh_unroll(lib, *cube(), carried=[square]), 0)
+    check("line round a cube", abs(line_length(laid) - 4) < 1e-3, f"{line_length(laid)}")
+    curve = [
+        (math.sin(t) * math.cos(5 * t), math.sin(t) * math.sin(5 * t), math.cos(t))
+        for t in np.linspace(0.3, 2.8, 300)
+    ]
+
+    for method in (0, 1):
+        flat = io.mesh_unroll(lib, *sphere(12, 16), carried=[curve], method=method, max_faces=60)
+        check("curve on a sphere", outside(flat) < 1e-3, f"method {method}: {outside(flat)}")
+
+
+def outside(flat):
+    """The furthest a carried point lies outside of its piece."""
+    from shapely.geometry import Point, Polygon
+
+    return max(
+        Polygon(piece["lines"][0]["points"]).distance(Point(p))
+        for piece in flat["pieces"]
+        for line in piece["lines"]
+        if line["kind"] == io.CARRIED
+        for p in line["points"]
+    )
+
+
+def test_found_by_review():
+    """Meshes that once went wrong."""
+    points = [(0, 0, 0), (5, 0, 0), (10, 0, 0), (10, 1, 0), (5, 1, 0), (0, 1, 0), (2.5, 1.3, 0)]
+    long = points, [[0, 1, 2, 3, 4, 5], [5, 4, 6]]
+    flat = io.mesh_unroll(lib, *long, method=1, sheet_width=5, sheet_height=5)
+    check("long face beside a small one", len(flat["pieces"]) == 2)
+
+    points = [(0, 0, 0), (2, 0, 0), (0, 1, 0), (0, 0, 1)]
+    solid = points, [[0, 2, 1], [0, 1, 3], [1, 2, 3], [2, 0, 3]]
+    flat = check_unfolded("one cut in a solid", solid, False, wishes=[(0, 1, -1.0)], method=1)
+    check("one cut in a solid", all(p["length_error"] < 0.9 for p in flat["pieces"]))
+
+    pole = [(0, 0, 0), (1, 0, 0), (0, 1, 0), (0, 0, 0), (0, 0, 1)], [[0, 1, 2, 3], [0, 2, 4]]
+    warped = [(0, 0, 0), (1, 0, 0), (1, 1, 0.5), (0, 1, 0), (2, 2, 5)]
+
+    for mesh in (pole, (warped, [[0, 1, 2, 3], [1, 3, 4], [0, 2, 4]])):
+        for edge in io.mesh_unroll(lib, *mesh)["edges"]:
+            check("sides", edge["side_a"] >= 0 and (edge["face_b"] < 0 or edge["side_b"] >= 0))
+
+    flat = io.mesh_unroll(lib, warped[:4], [[0, 1, 2, 3]], sheet_width=0.9, sheet_height=0.9)
+    check("large warped face", len(flat["pieces"]) == 1 and not flat["pieces"][0]["fits"])
+
+    square = [
+        (0, 0, 0),
+        (3, 0, 0),
+        (3, 3, 0),
+        (0, 3, 0),
+        (1, 1, 0),
+        (1, 2, 0),
+        (2, 2, 0),
+        (2, 1, 0),
+    ]
+    for method in (0, 1):
+        flat = io.mesh_unroll(lib, square, [[0, 1, 2, 3, 0, 4, 5, 6, 7, 4]], method=method)
+        piece = flat["pieces"][0]
+        check("bridge to a hole", len(flat["pieces"]) == 1 and piece["length_error"] < 1e-9)
+
+    plate = grid(lambda u, v: (4 * u, 4 * v, 0), 4, 4)
+    flat = io.mesh_unroll(lib, *plate, sheet_width=1.5)
+    check("only a width", len(flat["pieces"]) == 4, f"{len(flat['pieces'])}")
+    needle = io.mesh_unroll(
+        lib, [(0, 0, 0), (1.3, 0, 0), (0.6, 0.01, 0)], [[0, 1, 2]], sheet_width=1, sheet_height=1
+    )
+    check("across the sheet", bool(needle["pieces"][0]["fits"]))
+    twice = io.mesh_unroll(lib, [(0, 0, 0), (1, 0, 0), (0, 1, 0)], [[0, 1, 2], [2, 1, 0]], weight=4)
+    check("two sides of a sheet", len(twice["pieces"]) == 1)
+    thin = io.mesh_unroll(lib, [(0, 0, 0), (1, 0, 0), (0.5, 1.5e-5, 0)], [[0, 1, 2]])
+    check("thin triangle", thin["pieces"][0]["lines"][0]["kind"] == io.OUTLINE)
+    flat = io.mesh_unroll(lib, *cube(), tolerance=1e-30)
+    check("no tolerance", len(flat["pieces"]) == 1)
+
+    rng = np.random.default_rng(3)
+
+    for _ in range(20 if QUICK else 200):
+        n = int(rng.integers(5, 12))
+        inner = [
+            (math.cos(a), math.sin(a), rng.normal(0, 0.6)) for a in np.arange(n) * 2 * math.pi / n
+        ]
+        outer = [(2 * x, 2 * y, rng.normal(0, 0.6)) for x, y, _ in inner]
+        ring = [[k, n + k, n + (k + 1) % n, (k + 1) % n] for k in range(n)]
+        mesh = [*inner, *outer], [list(range(n)), *ring]
+
+        for method in (0, 1):
+            flat = io.mesh_unroll(lib, *mesh, method=method)
+            sides = [d["face_b"] < 0 or d["side_b"] >= 0 for d in flat["edges"]]
+            check("warped faces", all(sides) and np.isfinite(flat["points"]).all())
+
+
 def test_bad_input():
     points, faces = cube()
     refused = [
@@ -388,6 +510,7 @@ def test_bad_input():
         io.create_raw(lib, [(math.nan, 0, 0), *points], faces),
         io.create_raw(lib, points, faces, [(0, 99, 1.0)]),
         io.create_raw(lib, points, faces, [(0, 1, math.inf)]),
+        io.create_raw(lib, points, faces, carried=[[(0, 0, math.nan)]]),
         io.create_raw(lib, points, faces, method=7),
         io.create_raw(lib, points, faces, weight=9),
         io.create_raw(lib, points, faces, tolerance=math.nan),

@@ -58,7 +58,10 @@ typedef struct on_mesh_edge {
 ///   wishes                wish_count edges, 2 numbers of points each, with a weight: below 0 =
 ///                         always cut; else it replaces the weight of the edge. Weights are 0 to 1,
 ///                         the smallest fold first. A later wish for an edge replaces an earlier one
-/// Edges with more than two faces are cut.
+///   carried               carried_count lines or single points drawn on the mesh, with their number of
+///                         points, then all points: laid flat with the mesh where it is nearest to
+///                         them. They part at the cuts
+/// Edges with more than two faces are cut; the third face of one has a record of its own.
 /// Null when the input is wrong. Free the result with on_mesh_unroll_destroy.
 ON_API on_mesh_unroll* on_mesh_unroll_create(
     int point_count,
@@ -69,6 +72,9 @@ ON_API on_mesh_unroll* on_mesh_unroll_create(
     int wish_count,
     const int* wish_points,
     const double* wish_weights,
+    int carried_count,
+    const int* carried_sizes,
+    const double* carried_xyz,
     const on_mesh_unroll_settings* settings
 );
 
@@ -88,11 +94,13 @@ ON_API int on_mesh_unroll_pieces(
 /// Per line of all pieces its kind and number of points; all points x, y after each other. Kinds:
 /// 0 outline (closed, counter-clockwise), 1 hole (closed, clockwise), 2 mountain fold, 3 valley
 /// fold, 4 edge that folds less than 0.001 radians (2 points each), 5 slit: a cut inside the piece
-/// without width (closed). The pieces lie in a row along x, each with the low corner of its box on
+/// without width (closed), 6 carried line (open, or 1 point). out_carried: the number of the carried
+/// line, -1 for other kinds. The pieces lie in a row along x, each with the low corner of its box on
 /// y = 0. Null = not wanted.
 ON_API int on_mesh_unroll_lines(
     const on_mesh_unroll* unrolled,
     int* out_kinds,
+    int* out_carried,
     int* out_sizes,
     double* out_xy
 );
@@ -101,5 +109,6 @@ ON_API int on_mesh_unroll_lines(
 ON_API int on_mesh_unroll_edges(const on_mesh_unroll* unrolled, on_mesh_edge* out);
 
 /// The flat mesh: its points x, y, and for every corner of the faces, in the order they were given,
-/// the number of its flat point. -1 = a face without area. Null = not wanted.
+/// the number of its flat point. -1 = a face without area, or one that is not flat and was torn
+/// because it would overlap itself. Null = not wanted.
 ON_API int on_mesh_unroll_mesh(const on_mesh_unroll* unrolled, double* out_xy, int* out_corners);

@@ -27,6 +27,7 @@ struct CutGraph {
     std::map<int, std::set<int>> links_at; // per point the links that end there
     std::set<int> held;                    // points on the border: cuts may end there
     size_t count = 0;
+    size_t border = 0; // sides on the border
 };
 
 inline std::pair<int, int> ends_of(const FaceGraph& graph, const Link& link) {
@@ -80,13 +81,14 @@ inline CutGraph cuts_of_tree(
             if (l >= 0 && segments.tree[l])
                 continue;
 
-            if (l >= 0 && (links.weights[l] >= 0 || graph.links[l].inside) &&
+            if (l >= 0 && links.weights[l] >= 0 &&
                 segments.piece_of[graph.links[l].a.tile] ==
                     segments.piece_of[graph.links[l].b.tile]) {
                 cuts.count += cuts.links_at[a].insert(l).second;
                 cuts.links_at[b].insert(l);
             } else {
                 cuts.held.insert({a, b});
+                cuts.border++;
             }
         }
 
@@ -115,6 +117,14 @@ inline void cut_to_disk(
         cuts.held = {one, furthest(graph, cuts, one)};
     }
 
+    // one cut alone has two sides, which bound no area: a second one goes on from it
+    if (!cuts.held.empty() && cuts.border < 3)
+        for (int p : cuts.held)
+            if (cuts.links_at.count(p)) {
+                cuts.held.insert(furthest(graph, cuts, p));
+                break;
+            }
+
     std::vector<int> loose;
 
     for (const auto& [p, at] : cuts.links_at)
@@ -136,25 +146,32 @@ inline void cut_to_disk(
     }
 }
 
+/// The corners of a triangle in space: its angles and their cotangents.
+struct CornerAngles {
+    std::array<double, 3> angles;
+    std::array<double, 3> cotangents;
+};
+
 /// A disk of triangles with its own numbers for the points.
 struct Disk {
     std::vector<int> points;     // flat points, border first, counter-clockwise
     int border = 0;              // so many of them
     std::vector<double> lengths; // of the border, from each point to the next one
     std::vector<std::array<int, 3>> triangles;
-    std::vector<std::array<double, 3>> angles;
+    std::vector<CornerAngles> corners;
 };
 
-/// Angles of a triangle in space; never quite 0, which would have no cotangent.
-inline std::array<double, 3> angles_of(const FaceGraph& graph, const std::vector<int>& points) {
-    const double LEAST = 1e-9;
-    std::array<double, 3> out;
+/// Measures a triangle in space.
+inline CornerAngles angles_of(const FaceGraph& graph, const std::vector<int>& points) {
+    CornerAngles out;
 
     for (int k = 0; k < 3; k++) {
         const Point3a at = graph.points[points[k]];
         const Point3a u = minus(graph.points[points[(k + 1) % 3]], at);
         const Point3a v = minus(graph.points[points[(k + 2) % 3]], at);
-        out[k] = std::max(LEAST, std::atan2(length(outer(u, v)), inner(u, v)));
+        const double across = length(outer(u, v));
+        out.angles[k] = std::atan2(across, inner(u, v));
+        out.cotangents[k] = inner(u, v) / across;
     }
 
     return out;
@@ -190,7 +207,7 @@ inline Disk disk_of(
     for (int t : piece) {
         const std::vector<int>& c = flat.corners[t];
         disk.triangles.push_back({add(c[0]), add(c[1]), add(c[2])});
-        disk.angles.push_back(angles_of(graph, graph.tiles[t].points));
+        disk.corners.push_back(angles_of(graph, graph.tiles[t].points));
     }
 
     return disk;
@@ -215,8 +232,8 @@ inline DiskShape shape_of(const Disk& disk) {
         for (int k = 0; k < 3; k++) {
             const int a = disk.triangles[t][(k + 1) % 3];
             const int b = disk.triangles[t][(k + 2) % 3];
-            const double weight = 0.5 / std::tan(disk.angles[t][k]);
-            shape.curvature[disk.triangles[t][k]] -= disk.angles[t][k];
+            const double weight = 0.5 * disk.corners[t].cotangents[k];
+            shape.curvature[disk.triangles[t][k]] -= disk.corners[t].angles[k];
             shape.beside[a].push_back({b, -weight});
             shape.beside[b].push_back({a, -weight});
             shape.diagonal[a] += weight;
@@ -226,13 +243,12 @@ inline DiskShape shape_of(const Disk& disk) {
     return shape;
 }
 
-/// The matrix of the inner points alone.
-inline SparseMatrix inner_matrix(const DiskShape& shape, int border) {
-    const double ROUNDING = 1e-12; // keeps the matrix positive when triangles are needles
+/// The matrix of the inner points alone, its diagonal larger by a share `more`.
+inline SparseMatrix inner_matrix(const DiskShape& shape, int border, double more) {
     SparseMatrix matrix;
 
     for (size_t p = border; p < shape.diagonal.size(); p++) {
-        matrix.diagonal.push_back(shape.diagonal[p] * (1 + ROUNDING));
+        matrix.diagonal.push_back(shape.diagonal[p] * (1 + more));
         matrix.beside.emplace_back();
 
         for (const auto& [other, value] : shape.beside[p])
@@ -241,6 +257,20 @@ inline SparseMatrix inner_matrix(const DiskShape& shape, int border) {
     }
 
     return matrix;
+}
+
+/// The factor of the inner matrix. Needles among the triangles can make it lose its sign by
+/// rounding: then the diagonal grows a little.
+inline Cholesky inner_factor(const DiskShape& shape, int border) {
+    for (double more : {1e-12, 1e-9, 1e-6}) {
+        try {
+            return Cholesky(inner_matrix(shape, border, more));
+        } catch (const std::runtime_error&) {
+            continue;
+        }
+    }
+
+    return Cholesky(inner_matrix(shape, border, 1e-3));
 }
 
 /// Step 3: the closed border. The lengths change as little as closing it needs.
@@ -284,7 +314,7 @@ inline std::vector<Point2a> flatten(const Disk& disk) {
     const DiskShape shape = shape_of(disk);
     const size_t count = disk.points.size();
     const size_t inside = count - disk.border;
-    const Cholesky solver(inner_matrix(shape, disk.border));
+    const Cholesky solver = inner_factor(shape, disk.border);
     std::vector<double> right(inside);
 
     for (size_t k = 0; k < inside; k++)

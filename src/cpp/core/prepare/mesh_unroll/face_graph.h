@@ -6,7 +6,7 @@
 #include <map>
 #include <numeric>
 #include <stdexcept>
-#include <unordered_map>
+#include <tuple>
 #include <vector>
 
 #include "../mesh_unroll.h"
@@ -41,6 +41,7 @@ struct Tile {
     std::vector<int> corners;  // the corners of the face, in the same order
     std::vector<Point2a> flat; // on its own plane, counter-clockwise
     std::vector<std::array<int, 3>> triangles; // places in the lists above
+    bool turned = false;                       // the corners run against the face as it was given
     Point3a normal;
 };
 
@@ -194,7 +195,8 @@ inline bool is_ear(
         return false;
 
     for (int p : rest) {
-        if (p == a || p == b || p == c)
+        // a face with a bridge to its hole passes some places twice
+        if (flat[p] == flat[a] || flat[p] == flat[b] || flat[p] == flat[c])
             continue;
 
         if (turn(flat[a], flat[b], flat[p]) >= 0 && turn(flat[b], flat[c], flat[p]) >= 0 &&
@@ -314,17 +316,49 @@ inline void add_face(
     }
 }
 
-/// All sides of the tiles by their two points.
-using SideMap = std::map<std::pair<int, int>, std::vector<TileSide>>;
+/// The number of a side in the face as it was given, -1 for a side inside a face.
+inline int side_of_face(const PolygonMesh& mesh, const FaceGraph& graph, const TileSide& s) {
+    const Tile& tile = graph.tiles[s.tile];
+    const std::vector<int>& face = mesh.faces[tile.face];
+    const int n = static_cast<int>(face.size());
+    int from = tile.corners[s.side];
+    int to = tile.corners[(s.side + 1) % tile.corners.size()];
 
-inline SideMap sides_of_tiles(const FaceGraph& graph) {
+    if (tile.turned)
+        std::swap(from, to);
+
+    const int start = graph.joined[face[from]];
+    const int end = graph.joined[face[to]];
+
+    // corners on the same place count as one
+    for (int k = from, steps = 0; steps < n; steps++, k = (k + 1) % n) {
+        const int next = graph.joined[face[(k + 1) % n]];
+
+        if (next == end)
+            return k;
+
+        if (next != start)
+            return -1;
+    }
+
+    return -1;
+}
+
+/// All sides of the tiles by their two points. Sides inside a face are apart from all others: they
+/// have the number of the face, the others -1.
+using SideMap = std::map<std::tuple<int, int, int>, std::vector<TileSide>>;
+
+inline SideMap sides_of_tiles(const PolygonMesh& mesh, const FaceGraph& graph) {
     SideMap sides;
 
     for (int t = 0; t < static_cast<int>(graph.tiles.size()); t++) {
         const std::vector<int>& p = graph.tiles[t].points;
 
-        for (int k = 0; k < static_cast<int>(p.size()); k++)
-            sides[std::minmax(p[k], p[(k + 1) % p.size()])].push_back({t, k});
+        for (int k = 0; k < static_cast<int>(p.size()); k++) {
+            const auto [a, b] = std::minmax(p[k], p[(k + 1) % p.size()]);
+            const bool inside = side_of_face(mesh, graph, {t, k}) < 0;
+            sides[{a, b, inside ? graph.tiles[t].face : -1}].push_back({t, k});
+        }
     }
 
     return sides;
@@ -335,6 +369,7 @@ inline void turn_over(Tile& tile) {
     std::reverse(tile.points.begin(), tile.points.end());
     std::reverse(tile.corners.begin(), tile.corners.end());
     std::reverse(tile.flat.begin(), tile.flat.end());
+    tile.turned = !tile.turned;
     const int last = static_cast<int>(tile.points.size()) - 1;
 
     for (double& v : tile.normal)
@@ -353,11 +388,11 @@ inline bool same_way(const FaceGraph& graph, const TileSide& a, const TileSide& 
 }
 
 /// Turns tiles so that neighbours have the same front; the larger number of them stays as it is.
-inline void turn_alike(FaceGraph& graph) {
-    const SideMap sides = sides_of_tiles(graph);
+inline void turn_alike(const PolygonMesh& mesh, FaceGraph& graph) {
+    const SideMap sides = sides_of_tiles(mesh, graph);
     std::vector<std::vector<std::pair<int, bool>>> beside(graph.tiles.size());
 
-    for (const auto& [ends, both] : sides) {
+    for (const auto& [key, both] : sides) {
         if (both.size() != 2 || both[0].tile == both[1].tile)
             continue;
 
@@ -404,45 +439,26 @@ inline double fold_angle(const FaceGraph& graph, const TileSide& a, const TileSi
     return std::atan2(across, inner(ta.normal, tb.normal));
 }
 
-/// The number of a side in the face as it was given, -1 for a side inside a face.
-inline int side_of_face(const PolygonMesh& mesh, const FaceGraph& graph, const TileSide& s) {
-    const Tile& tile = graph.tiles[s.tile];
-    const std::vector<int>& face = mesh.faces[tile.face];
-    const int n = static_cast<int>(face.size());
-    const int p = tile.corners[s.side];
-    const int q = tile.corners[(s.side + 1) % tile.corners.size()];
-    const auto next_to = [&](int from, int to) {
-        int k = from;
-
-        // corners on the same place count as one
-        while ((k + 1) % n != to && graph.joined[face[(k + 1) % n]] == graph.joined[face[from]])
-            k = (k + 1) % n;
-
-        return (k + 1) % n == to ? k : -1;
-    };
-    const int forward = next_to(p, q);
-
-    return forward >= 0 ? forward : next_to(q, p);
-}
-
 /// Adds the edges of the mesh and the links of the graph. Where more than two faces meet, or two
 /// have different fronts, nothing stays together.
 inline void link_tiles(const PolygonMesh& mesh, FaceGraph& graph) {
-    for (const auto& [ends, all] : sides_of_tiles(graph)) {
-        const double edge_length =
-            length(minus(graph.points[ends.first], graph.points[ends.second]));
+    for (const auto& [key, all] : sides_of_tiles(mesh, graph)) {
+        const auto [from, to, inside_of] = key;
+        const double edge_length = length(minus(graph.points[from], graph.points[to]));
         const bool joinable =
             all.size() == 2 && all[0].tile != all[1].tile && !same_way(graph, all[0], all[1]);
 
-        if (joinable && graph.tiles[all[0].tile].face == graph.tiles[all[1].tile].face) {
-            graph.links.push_back(
-                {all[0],
-                    all[1],
-                    edge_length,
-                    fold_angle(graph, all[0], all[1]),
-                    true,
-                    -1}
-            );
+        if (inside_of >= 0) {
+            if (joinable)
+                graph.links.push_back(
+                    {all[0],
+                        all[1],
+                        edge_length,
+                        fold_angle(graph, all[0], all[1]),
+                        true,
+                        -1}
+                );
+
             continue;
         }
 
@@ -451,10 +467,12 @@ inline void link_tiles(const PolygonMesh& mesh, FaceGraph& graph) {
             edge.face_a = graph.tiles[all[k].tile].face;
             edge.side_a = side_of_face(mesh, graph, all[k]);
 
+            if (all.size() > 1)
+                edge.state = MESH_EDGE_CUT;
+
             if (k + 1 < all.size()) {
                 edge.face_b = graph.tiles[all[k + 1].tile].face;
                 edge.side_b = side_of_face(mesh, graph, all[k + 1]);
-                edge.state = MESH_EDGE_CUT;
                 edge.angle = fold_angle(graph, all[k], all[k + 1]);
             }
 
@@ -469,7 +487,7 @@ inline void link_tiles(const PolygonMesh& mesh, FaceGraph& graph) {
                 );
 
             graph.edges.push_back(edge);
-            graph.edge_points.push_back(ends);
+            graph.edge_points.push_back({from, to});
         }
     }
 }
@@ -478,7 +496,8 @@ inline void link_tiles(const PolygonMesh& mesh, FaceGraph& graph) {
 inline FaceGraph read_graph(const PolygonMesh& mesh, double tolerance, bool whole) {
     FaceGraph graph;
     graph.size = checked_size(mesh);
-    graph.tolerance = tolerance > 0 ? tolerance : 1e-5 * graph.size;
+    const double FINEST = 1e-12; // of the size: what numbers in double can tell apart
+    graph.tolerance = std::max(tolerance > 0 ? tolerance : 1e-5 * graph.size, FINEST * graph.size);
     join_points(mesh, graph);
 
     for (int f = 0; f < static_cast<int>(mesh.faces.size()); f++)
@@ -489,7 +508,7 @@ inline FaceGraph read_graph(const PolygonMesh& mesh, double tolerance, bool whol
             whole
         );
 
-    turn_alike(graph);
+    turn_alike(mesh, graph);
     link_tiles(mesh, graph);
 
     return graph;

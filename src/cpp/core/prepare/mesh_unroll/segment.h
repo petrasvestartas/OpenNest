@@ -144,7 +144,8 @@ public:
     }
 };
 
-/// Cuts a piece in two across its longest way: every face goes to the nearer end.
+/// Cuts a piece in two across its longest way: every face goes to the nearer end. A piece of one
+/// face is cut between its triangles.
 inline void halve(
     const FaceGraph& graph,
     const TileWays& ways,
@@ -156,19 +157,30 @@ inline void halve(
     const int end = ways.from(piece[0], first).back();
     const int other_end = ways.from(end, first).back();
     ways.from(other_end, second);
-    std::map<int, bool> nearer; // per face: its triangles stay together
+    const int face = graph.tiles[piece[0]].face;
+    const bool one_face = std::all_of(piece.begin(), piece.end(), [&](int t) {
+        return graph.tiles[t].face == face;
+    });
+    const auto unit = [&](int t) {
+        return one_face ? t : graph.tiles[t].face;
+    };
+    const bool same_end = unit(end) == unit(other_end); // then it goes alone to one side
+    std::map<int, bool> nearer;
+    std::vector<char> in_piece(graph.tiles.size(), 0);
 
-    for (int t : piece)
-        nearer.emplace(graph.tiles[t].face, first[t] < second[t]);
+    for (int t : piece) {
+        nearer.emplace(unit(t), !same_end && first[t] < second[t]);
+        in_piece[t] = 1;
+    }
 
-    nearer[graph.tiles[end].face] = true;
-    nearer[graph.tiles[other_end].face] = false;
+    nearer[unit(other_end)] = false;
+    nearer[unit(end)] = true;
 
     for (size_t l = 0; l < graph.links.size(); l++) {
-        const auto a = nearer.find(graph.tiles[graph.links[l].a.tile].face);
-        const auto b = nearer.find(graph.tiles[graph.links[l].b.tile].face);
+        const int a = graph.links[l].a.tile;
+        const int b = graph.links[l].b.tile;
 
-        if (a != nearer.end() && b != nearer.end() && a->second != b->second)
+        if (in_piece[a] && in_piece[b] && nearer[unit(a)] != nearer[unit(b)])
             links.weights[l] = -1;
     }
 }
@@ -188,7 +200,9 @@ inline std::vector<double> weights_by(const FaceGraph& graph, const WeightRule& 
             furthest = std::max(furthest, way);
 
         for (const Link& link : graph.links)
-            weights.push_back((ways[link.a.tile] + ways[link.b.tile]) / (2 * furthest));
+            weights.push_back(
+                (ways[link.a.tile] + ways[link.b.tile]) / std::max(2 * furthest, 1e-300)
+            );
 
         return weights;
     }
@@ -230,8 +244,10 @@ inline LinkOrder weigh_links(
     for (size_t l = 0; l < graph.links.size(); l++) {
         const Link& link = graph.links[l];
 
-        if (link.inside)
+        if (link.inside) {
+            out.weights[l] = 0;
             continue;
+        }
 
         const auto wish = wished.find(graph.edge_points[link.edge]);
 
@@ -310,7 +326,7 @@ public:
         out_.tree.assign(graph_.links.size(), 0);
 
         for (int l : links.order)
-            if (links.weights[l] >= 0 || graph_.links[l].inside)
+            if (links.weights[l] >= 0)
                 out_.tree[l] = join(graph_.links[l]);
 
         for (Piece& piece : pieces_)
@@ -326,7 +342,7 @@ public:
 
 private:
     bool has_sheet() const {
-        return rigid_ && settings_.sheet_width > 0 && settings_.sheet_height > 0;
+        return rigid_ && is_sheet(settings_.sheet_width, settings_.sheet_height);
     }
 
     std::vector<Triangle2> triangles_at(int tile, const std::vector<Point2a>& flat) const {
@@ -361,7 +377,8 @@ private:
                           large,
                           small,
                           still,
-                          moved
+                          moved,
+                          link.inside
                       ))
             return false;
 
@@ -381,7 +398,8 @@ private:
         Piece& large,
         Piece& small,
         const TileSide& still,
-        const TileSide& moved
+        const TileSide& moved,
+        bool inside
     ) {
         const auto end = [&](const TileSide& s, int k) {
             const std::vector<Point2a>& flat = out_.flat[s.tile];
@@ -410,12 +428,13 @@ private:
 
             hull = hull_of(std::move(hull));
 
-            if (!fits_sheet(
-                    hull,
-                    settings_.sheet_width,
-                    settings_.sheet_height,
-                    graph_.tolerance
-                ))
+            // a face that is larger than the sheet stays whole
+            if (!inside && !fits_sheet(
+                               hull,
+                               settings_.sheet_width,
+                               settings_.sheet_height,
+                               graph_.tolerance
+                           ))
                 return false;
         }
 
