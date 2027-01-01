@@ -344,11 +344,238 @@ void updateSnapshot(const NestingContext& rc, const std::vector<int>& instancePa
 
 // Rectangle fast path -------------------------------------------------------
 
-/// When every part is an axis-aligned rectangle with no holes and every sheet is an axis-aligned
-/// rectangle whose voids (if any) are ALSO axis-aligned rectangles, the general NFP+GA solve is
-/// overkill: place with MaxRects (deterministic, sub-millisecond), treating each rect void as a
-/// pre-blocked region. Returns the placed-instance count if it handled the job, or -1 to fall
-/// through to the genetic-algorithm path (non-rect part/sheet/void, or part holes).
+/// An outline that is its own bounding rectangle. Its holes are not looked at.
+bool isAxisRect(const NFP& p) {
+    int n = p.length();
+
+    if (n == 5 && std::fabs(p[0].x - p[4].x) < 1e-9 && std::fabs(p[0].y - p[4].y) < 1e-9)
+        n = 4;
+
+    if (n != 4)
+        return false;
+
+    const PolygonBounds b = GeometryUtil::getPolygonBounds(p);
+
+    if (b.width <= 1e-9 || b.height <= 1e-9)
+        return false;
+
+    // a turned rectangle has a smaller area than its bounding box
+    const double area = std::fabs(GeometryUtil::polygonArea(p));
+
+    if (std::fabs(area - b.width * b.height) > 1e-6 * b.width * b.height)
+        return false;
+
+    for (int i = 0; i < 4; i++) {
+        const bool onX =
+            std::fabs(p[i].x - b.x) < 1e-6 || std::fabs(p[i].x - (b.x + b.width)) < 1e-6;
+        const bool onY =
+            std::fabs(p[i].y - b.y) < 1e-6 || std::fabs(p[i].y - (b.y + b.height)) < 1e-6;
+
+        if (!onX || !onY)
+            return false;
+    }
+
+    return true;
+}
+
+/// Only rectangles: parts without holes, sheets whose holes are rectangles too.
+bool onlyAxisRects(const NestingContext& ctx) {
+    for (const std::shared_ptr<NFP>& part : ctx.Polygons)
+        if (!part->children.empty() || !isAxisRect(*part))
+            return false;
+
+    for (const std::shared_ptr<NFP>& sheet : ctx.Sheets) {
+        if (!isAxisRect(*sheet))
+            return false;
+
+        for (const std::shared_ptr<NFP>& hole : sheet->children)
+            if (!hole || !isAxisRect(*hole))
+                return false;
+    }
+
+    return true;
+}
+
+/// The sheets for packMaxRects.
+struct RectSheets {
+    std::vector<std::array<double, 4>> bins;    // {originX, originY, width, height}
+    std::vector<std::vector<RectFree>> blocked; // per sheet: its holes
+};
+
+/// A part is packed with the spacing on its top and right edge only, as (w + spacing) by
+/// (h + spacing). So the sheet gets one spacing more as well: k parts in a row need
+/// k * w + (k - 1) * spacing, with no gap after the last one. The general solver gives the same
+/// room: NestingContext::init() grows a part by spacing / 2 and shrinks a sheet by
+/// sheetSpacing - spacing / 2.
+RectSheets rectSheets(const NestingContext& ctx, const NestConfig& cfg, int count) {
+    RectSheets out;
+    out.bins.reserve(count);
+    out.blocked.resize(count);
+
+    for (int i = 0; i < count; i++) {
+        const PolygonBounds b = GeometryUtil::getPolygonBounds(*ctx.Sheets[i]);
+        double width = b.width - 2 * cfg.sheetSpacing;
+        double height = b.height - 2 * cfg.sheetSpacing;
+
+        if (width <= 0 || height <= 0)
+            width = height = 0; // nothing is left of the sheet
+        else {
+            width += cfg.spacing;
+            height += cfg.spacing;
+        }
+
+        out.bins.push_back(
+            {b.x + cfg.sheetSpacing,
+                b.y + cfg.sheetSpacing,
+                width,
+                height}
+        );
+
+        // A hole from x to x + w blocks x to x + w + spacing: a part that ends at x has its own
+        // edge at x - spacing, so the gap is kept on both sides.
+        for (const std::shared_ptr<NFP>& hole : ctx.Sheets[i]->children) {
+            const PolygonBounds h = GeometryUtil::getPolygonBounds(*hole);
+            out.blocked[i].push_back(
+                {h.x,
+                    h.y,
+                    h.width + cfg.spacing,
+                    h.height + cfg.spacing}
+            );
+        }
+    }
+
+    return out;
+}
+
+/// The parts for packMaxRects, `boxes` are their bounding boxes.
+std::vector<RectToPack> rectParts(
+    const NestingContext& ctx, const NestConfig& cfg, const std::vector<PolygonBounds>& boxes
+) {
+    std::vector<RectToPack> items;
+    items.reserve(boxes.size());
+
+    for (int k = 0; k < static_cast<int>(boxes.size()); k++) {
+        // A part with N own angles may take a quarter turn only when N is a multiple of 4.
+        const int own = ctx.Polygons[k]->rotationCount;
+        const bool ownQuarterTurn = own > 0 && own % 4 == 0;
+        bool quarterTurn = ownQuarterTurn;
+
+        if (own <= 0)
+            quarterTurn = cfg.rotations >= 2;
+
+        // The packer also tries the layout without the turns that only the setting allows: so more
+        // rotation never places fewer parts, see packMaxRects in RectPack.h.
+        items.push_back(
+            {boxes[k].width + cfg.spacing,
+                boxes[k].height + cfg.spacing,
+                k,
+                quarterTurn,
+                ownQuarterTurn}
+        );
+    }
+
+    return items;
+}
+
+/// Whether the rectangle turned by `degrees` fits into width by height.
+bool fitsTurned(
+    const PolygonBounds& box,
+    double width,
+    double height,
+    double degrees
+) {
+    const double c = std::fabs(std::cos(degrees * 3.14159265358979323846 / 180.0));
+    const double s = std::fabs(std::sin(degrees * 3.14159265358979323846 / 180.0));
+
+    return box.width * c + box.height * s <= width + 1e-6 &&
+           box.width * s + box.height * c <= height + 1e-6;
+}
+
+/// Whether a rectangle fits the sheets only when tilted, at an angle it may take: any angle for a
+/// free part, one of its own 360 / N steps for a limited one.
+bool needsTilt(
+    const PolygonBounds& box,
+    int own,
+    const NestConfig& cfg,
+    const std::vector<std::array<double, 4>>& bins
+) {
+    if (own == 1 || own == 2 || own == 4 || (own <= 0 && cfg.rotations < 2))
+        return false; // no tilted angle allowed
+
+    double step = 0.25;
+    double end = 90.0;
+
+    if (own > 0) {
+        step = 360.0 / own;
+        end = 360.0 - 0.5 * step;
+    }
+
+    const bool quarterTurn = own <= 0 || own % 4 == 0;
+    bool tilted = false;
+
+    for (const std::array<double, 4>& bin : bins) {
+        const double width = bin[2] - cfg.spacing;
+        const double height = bin[3] - cfg.spacing;
+
+        if (fitsTurned(
+                box,
+                width,
+                height,
+                0
+            ) ||
+            (quarterTurn && fitsTurned(
+                                box,
+                                width,
+                                height,
+                                90
+                            )))
+            return false;
+
+        for (double a = step; a < end && !tilted; a += step)
+            tilted = fitsTurned(
+                box,
+                width,
+                height,
+                a
+            );
+    }
+
+    return tilted;
+}
+
+/// Writes the packed rectangles into the parts; a part that is not packed has no sheet.
+void placeRects(
+    NestingContext& ctx, const std::vector<PolygonBounds>& boxes,
+    const std::vector<RectPacked>& packed
+) {
+    for (std::shared_ptr<NFP>& part : ctx.Polygons)
+        part->sheet = nullptr;
+
+    for (const RectPacked& place : packed) {
+        const PolygonBounds& box = boxes[place.id];
+        NFP& part = *ctx.Polygons[place.id];
+        NFP* sheet = ctx.Sheets[place.bin].get();
+
+        // the lower left corner of the part turned about its origin
+        double left = box.x;
+        double bottom = box.y;
+        part.Rotation = 0.0f;
+
+        if (place.rotated) {
+            left = -(box.y + box.height);
+            bottom = box.x;
+            part.Rotation = 90.0f;
+        }
+
+        part.sheet = sheet;
+        part.x = (place.x - left) + sheet->x;
+        part.y = (place.y - bottom) + sheet->y;
+    }
+}
+
+/// A job of rectangles only needs no search: packMaxRects places them in less than a millisecond
+/// and always the same way. Returns the number of placed parts, or -1 when the general solver has
+/// to do the job.
 int rectFastPath(
     NestingContext& ctx,
     const NestConfig& cfg,
@@ -359,274 +586,41 @@ int rectFastPath(
     if (std::getenv("NFP_NO_RECT_FASTPATH") != nullptr)
         return -1;
 
-    if (ctx.Polygons.empty() || ctx.Sheets.empty())
+    if (ctx.Polygons.empty() || ctx.Sheets.empty() || !onlyAxisRects(ctx))
         return -1;
 
-    // Outline-only rectangle test (children checked separately: parts must have NONE, sheets may
-    // carry axis-aligned rectangular VOIDS — a defect region is just a pre-blocked area in
-    // MaxRects).
-    auto isAxisRectOutline = [](const NFP& p) -> bool {
-        int n = p.length();
-
-        if (n == 5 && std::fabs(p[0].x - p[4].x) < 1e-9 && std::fabs(p[0].y - p[4].y) < 1e-9)
-            n = 4;
-
-        if (n != 4)
-            return false;
-
-        PolygonBounds b = GeometryUtil::getPolygonBounds(p);
-
-        if (b.width <= 1e-9 || b.height <= 1e-9)
-            return false;
-
-        // A simple quad whose area equals its bbox area AND whose vertices sit on the bbox corners
-        // is exactly the axis-aligned bounding rectangle (a rotated quad has strictly smaller
-        // area).
-        double area = std::fabs(GeometryUtil::polygonArea(p));
-
-        if (std::fabs(area - b.width * b.height) > 1e-6 * b.width * b.height)
-            return false;
-
-        for (int i = 0; i < 4; i++) {
-            bool onX = std::fabs(p[i].x - b.x) < 1e-6 || std::fabs(p[i].x - (b.x + b.width)) < 1e-6;
-            bool onY =
-                std::fabs(p[i].y - b.y) < 1e-6 || std::fabs(p[i].y - (b.y + b.height)) < 1e-6;
-
-            if (!onX || !onY)
-                return false;
-        }
-
-        return true;
-    };
-
-    for (const std::shared_ptr<nest::NFP>& p : ctx.Polygons)
-        if (!p->children.empty() || !isAxisRectOutline(*p))
-            return -1; // part holes => GA path
-
-    for (const std::shared_ptr<nest::NFP>& s : ctx.Sheets) {
-        if (!isAxisRectOutline(*s))
-            return -1;
-
-        for (const std::shared_ptr<nest::NFP>& c : s->children)
-            if (!c || !isAxisRectOutline(*c))
-                return -1; // non-rect void => GA path
-    }
-
-    const double spacing = cfg.spacing;
-    const double sheetSpacing = cfg.sheetSpacing;
-    int maxSheets;
+    int count = static_cast<int>(ctx.Sheets.size());
 
     if (params->maxSheets > 0)
-        maxSheets = std::min(params->maxSheets, (int)ctx.Sheets.size());
-    else
-        maxSheets = (int)ctx.Sheets.size();
+        count = std::min(params->maxSheets, count);
 
-    std::vector<std::array<double, 4>> binDims; // {originX, originY, W, H} per usable sheet
-    std::vector<std::vector<RectFree>>
-        blocked; // per sheet: rect voids (defects), inflated by spacing
-    binDims.reserve(maxSheets);
-    blocked.resize(maxSheets);
+    const RectSheets sheets = rectSheets(ctx, cfg, count);
+    std::vector<PolygonBounds> boxes;
+    boxes.reserve(ctx.Polygons.size());
 
-    for (int i = 0; i < maxSheets; i++) {
-        PolygonBounds b = GeometryUtil::getPolygonBounds(*ctx.Sheets[i]);
-        // FOOTPRINT FRAME. Every part is packed as (w + spacing) x (h + spacing) — the gap rides on
-        // its top and right edge only (see `items` below) — so the usable region must carry the
-        // SAME +spacing or the sheet silently loses one whole gap of width and height. With it, k
-        // parts in a row need k*(w+spacing) <= usable+spacing, i.e. k*w + (k-1)*spacing <= usable:
-        // k parts and the k-1 gaps BETWEEN them, with no phantom gap past the last one.
-        //
-        // This is exactly the convention the GA path uses — NestingContext::init() offsets each
-        // part OUT by spacing/2 (footprint w+spacing) and each sheet IN by (sheetSpacing -
-        // spacing/2), which admits real part positions in [sheetSpacing, W - sheetSpacing]. Without
-        // the +spacing here the fast path admitted only [sheetSpacing, W - sheetSpacing - spacing]
-        // and so under-filled every sheet relative to the GA whenever spacing > 0.
-        double usableW = b.width - 2 * sheetSpacing;
-        double usableH = b.height - 2 * sheetSpacing;
+    for (const std::shared_ptr<NFP>& part : ctx.Polygons) {
+        boxes.push_back(GeometryUtil::getPolygonBounds(*part));
 
-        if (usableW <= 0 || usableH <= 0)
-            usableW = usableH = 0; // sheetSpacing ate the sheet
-        else {
-            usableW += spacing;
-            usableH += spacing;
-        }
-
-        binDims.push_back(
-            {b.x + sheetSpacing,
-                b.y + sheetSpacing,
-                usableW,
-                usableH}
-        );
-
-        // Each rect void becomes a pre-blocked region, sized in the same footprint frame: a void
-        // occupying [vx, vx+vw] blocks exactly [vx, vx+vw+spacing]. A part footprint ending at vx
-        // has its real body ending at vx-spacing, and one starting at vx+vw+spacing starts a full
-        // `spacing` clear of the void — the gap is kept on BOTH sides with no extra loss.
-        for (const std::shared_ptr<nest::NFP>& c : ctx.Sheets[i]->children) {
-            PolygonBounds vb = GeometryUtil::getPolygonBounds(*c);
-            blocked[i].push_back(
-                {vb.x,
-                    vb.y,
-                    vb.width + spacing,
-                    vb.height + spacing}
-            );
-        }
-    }
-
-    // Per-part bbox origin + dims; footprint inflated by `spacing` so neighbours keep the gap.
-    struct PInfo {
-        double bx;
-        double by;
-        double w;
-        double h;
-    };
-
-    std::vector<PInfo> pinfo(ctx.Polygons.size());
-    std::vector<RectToPack> items;
-    items.reserve(ctx.Polygons.size());
-
-    for (int k = 0; k < (int)ctx.Polygons.size(); k++) {
-        const nest::NFP& p = *ctx.Polygons[k];
-        PolygonBounds b = GeometryUtil::getPolygonBounds(p);
-        pinfo[k] = {b.x,
-            b.y,
-            b.width,
-            b.height};
-        // Per-part override: a quarter turn is on the part's own 360/N grid only when N is a
-        // multiple of 4 (2 = half turns only, e.g. grain direction; a half turn leaves a
-        // rectangle's footprint unchanged).
-        const bool ownQuarterTurn = p.rotationCount > 0 && p.rotationCount % 4 == 0;
-        bool quarterTurn;
-
-        if (p.rotationCount > 0)
-            quarterTurn = ownQuarterTurn;
-        else
-            quarterTurn = cfg.rotations >= 2;
-
-        // canRotate = may this part turn under the CURRENT settings; canRotateMin = may it turn
-        // even with the global rotation count at its lowest (i.e. its own override says so). The
-        // packer needs both so its rotation-floor passes reproduce the exact layout the user would
-        // get by turning rotation off, and "more rotation" can never place FEWER parts. (It can
-        // still use more sheets when the sheet supply runs out — see the guarantee spelled out
-        // above packMaxRects in RectPack.h; the extra sheets always carry extra parts.)
-        items.push_back(
-            {b.width + spacing,
-                b.height + spacing,
-                k,
-                quarterTurn,
-                ownQuarterTurn}
-        );
-    }
-
-    // A rectangle that fits a sheet only when tilted needs the general solver, which searches that
-    // angle: any angle for a free part, one of its own 360 / N steps for a limited one.
-    auto fits = [](const PInfo& r,
-                    double W,
-                    double H,
-                    double degrees) {
-        const double c = std::fabs(std::cos(degrees * 3.14159265358979323846 / 180.0));
-        const double s = std::fabs(std::sin(degrees * 3.14159265358979323846 / 180.0));
-
-        return r.w * c + r.h * s <= W + 1e-6 && r.w * s + r.h * c <= H + 1e-6;
-    };
-
-    for (size_t k = 0; k < pinfo.size(); k++) {
-        const int own = ctx.Polygons[k]->rotationCount;
-
-        if (own == 1 || own == 2 || own == 4 || (own <= 0 && cfg.rotations < 2))
-            continue; // no tilted angle allowed
-
-        double step;
-
-        if (own > 0)
-            step = 360.0 / own;
-        else
-            step = 0.25;
-
-        double end;
-
-        if (own > 0)
-            end = 360.0 - 0.5 * step;
-        else
-            end = 90.0;
-
-        bool straight = false;
-        bool tilted = false;
-
-        for (const std::array<double, 4>& bin : binDims) {
-            const double W = bin[2] - spacing;
-            const double H = bin[3] - spacing;
-            straight = straight ||
-                       fits(
-                           pinfo[k],
-                           W,
-                           H,
-                           0
-                       ) ||
-                       ((own <= 0 || own % 4 == 0) && fits(
-                                                          pinfo[k],
-                                                          W,
-                                                          H,
-                                                          90
-                                                      ));
-
-            for (double a = step; a < end && !straight && !tilted; a += step)
-                tilted = fits(
-                    pinfo[k],
-                    W,
-                    H,
-                    a
-                );
-        }
-
-        if (tilted && !straight)
+        if (needsTilt(
+                boxes.back(),
+                part->rotationCount,
+                cfg,
+                sheets.bins
+            ))
             return -1;
     }
 
-    std::vector<RectPacked> placed = packMaxRects(
-        items,
-        binDims,
-        blocked.empty() ? nullptr : &blocked,
-        cfg.inputOrder,
-        cfg.exactFit,
-        cfg.strictOrder
+    placeRects(
+        ctx, boxes,
+        packMaxRects(
+            rectParts(ctx, cfg, boxes),
+            sheets.bins,
+            &sheets.blocked,
+            cfg.inputOrder,
+            cfg.exactFit,
+            cfg.strictOrder
+        )
     );
-
-    for (std::shared_ptr<nest::NFP>& p : ctx.Polygons)
-        p->sheet = nullptr; // reset; anything unplaced stays sheet==null
-
-    for (const nest::RectPacked& pk : placed) {
-        const PInfo& info = pinfo[pk.id];
-        NFP* sheet = ctx.Sheets[pk.bin].get();
-        // Rotated-bbox min corner in the part's rotate-about-origin frame:
-        //   0deg -> (bx, by)     90deg -> (-(by+h), bx)
-        double rminx;
-
-        if (pk.rotated)
-            rminx = -(info.by + info.h);
-        else
-            rminx = info.bx;
-
-        double rminy;
-
-        if (pk.rotated)
-            rminy = info.bx;
-        else
-            rminy = info.by;
-
-        // Translate so the rotated rect's min corner lands at the footprint corner (pk.x, pk.y).
-        double tx = pk.x - rminx;
-        double ty = pk.y - rminy;
-        std::shared_ptr<nest::NFP>& poly = ctx.Polygons[pk.id];
-        poly->sheet = sheet;
-        poly->x =
-            tx + sheet->x; // AssignPlacement convention: sheet-local translation + sheet origin
-        poly->y = ty + sheet->y;
-
-        if (pk.rotated)
-            poly->Rotation = 90.0f;
-        else
-            poly->Rotation = 0.0f;
-    }
 
     return readOutputs(ctx, instancePart, out);
 }
