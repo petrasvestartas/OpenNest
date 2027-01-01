@@ -421,6 +421,28 @@ def test_carried():
         check("curve on a sphere", outside(flat) < 1e-3, f"method {method}: {outside(flat)}")
 
 
+def test_lines_past_the_mesh():
+    plate = [(0, 0, 0), (4, 0, 0), (4, 4, 0), (0, 4, 0)], [[0, 1, 2, 3]]
+    flat = io.mesh_unroll(lib, *plate, carried=[[(-10, -4, 0), (14, 8, 0)]])
+    line = np.concatenate(carried_of(flat, 0))
+    inside = (np.minimum(line, 4 - line) > 1e-3).all(axis=1)  # both ways off the border
+    check("line past a plate", not inside.any(), f"{line[inside][:3]}")
+    length = line_length(carried_of(flat, 0))
+    # along the border to (0, 1), across to (4, 3), along the border
+    check("line past a plate", abs(length - (2 + math.hypot(4, 2))) < 1e-3, f"{length}")
+
+    points, faces = triangles(grid(lambda u, v: (2.6e6 + u, 1.2e6 + v, 0), 1, 2))
+    line = [
+        (2.6e6 + 0.1, 1.2e6 + 0.1, 0),
+        (2.6e6 + 0.7, 1.2e6 + 0.5, 0),
+        (2.6e6 + 0.9, 1.2e6 + 0.9, 0),
+    ]
+    flat = io.mesh_unroll(lib, points, faces, carried=[line], tolerance=1e-10)
+    check("line far from the origin", len(carried_of(flat, 0)) < 9)
+    far = io.create_raw(lib, *cube(), carried=[[(1e155, 0, 0)]])
+    check("line too far away", not far)
+
+
 def outside(flat):
     """The furthest a carried point lies outside of its piece."""
     from shapely.geometry import Point, Polygon

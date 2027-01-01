@@ -515,11 +515,17 @@ void add_carried(
             piece.push_back(layout.segments.piece_of[t]);
         }
 
+    const double ROUNDINGS = 1e-14; // of the largest coordinate: a place cannot be found closer
+    double furthest = 0;
+
+    for (const Point3a& p : graph.points)
+        furthest = std::max(furthest, length(p));
+
     const Carrier carrier(
         std::move(space),
         std::move(flat),
         std::move(piece),
-        graph.tolerance
+        std::max(graph.tolerance, ROUNDINGS * furthest)
     );
 
     for (size_t k = 0; k < carried.size(); k++)
@@ -547,7 +553,7 @@ MeshUnrolled mesh_unroll(
 
     for (const std::vector<Point3a>& line : carried)
         for (const Point3a& p : line)
-            if (!std::isfinite(p[0] + p[1] + p[2]))
+            if (!std::isfinite(inner(p, p)))
                 throw std::invalid_argument("carried");
 
     const FaceGraph graph = read_graph(mesh, settings.tolerance, settings.method == MESH_UNFOLD);

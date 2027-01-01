@@ -222,8 +222,9 @@ class Carrier {
     std::vector<int> piece_;
     NearestTriangle nearest_;
 
-    /// A place on the mesh.
+    /// A point as it was given, and its nearest place on the mesh.
     struct Place {
+        Point3a given;
         Point3a point;
         int triangle;
     };
@@ -281,13 +282,33 @@ private:
     Place place_of(const Point3a& p) const {
         const int t = nearest_.find(p);
 
-        return {mixed(space_[t], nearest_shares(p, space_[t])), t};
+        return {p, mixed(space_[t], nearest_shares(p, space_[t])), t};
     }
 
     bool lies_on(const Point3a& p, int triangle) const {
         const Triangle3& t = space_[triangle];
 
         return length(minus(mixed(t, nearest_shares(p, t)), p)) <= tolerance_;
+    }
+
+    bool on_mesh(const Place& place) const {
+        return length(minus(place.given, place.point)) <= tolerance_;
+    }
+
+    /// True when the nearest places of the line between a and b lie on a straight line too. Always so
+    /// when both are on the mesh; a line that runs past the mesh has a corner at its border.
+    bool goes_straight(const Place& a, const Place& b) const {
+        if (on_mesh(a) && on_mesh(b))
+            return true;
+
+        for (double t : {0.3, 0.55, 0.8}) {
+            const Place there = place_of(between(a.given, b.given, t));
+
+            if (length(minus(there.point, between(a.point, b.point, t))) > tolerance_)
+                return false;
+        }
+
+        return true;
     }
 
     /// Adds the way from a to b, halved until both ends lie on one triangle.
@@ -300,7 +321,7 @@ private:
         const int MOST_HALVES = 40; // over the size of a mesh that is far below any tolerance
 
         for (int t : {a.triangle, b.triangle})
-            if (lies_on(a.point, t) && lies_on(b.point, t)) {
+            if (lies_on(a.point, t) && lies_on(b.point, t) && goes_straight(a, b)) {
                 add(t,
                     a.point,
                     b.point,
@@ -308,10 +329,15 @@ private:
                 return;
             }
 
-        if (depth == MOST_HALVES || length(minus(a.point, b.point)) <= tolerance_)
+        if (depth == MOST_HALVES || length(minus(a.given, b.given)) <= tolerance_)
             return; // the line jumps here: nothing of the mesh lies between
 
-        const Place middle = place_of(between(a.point, b.point, 0.5));
+        Place middle = place_of(between(a.given, b.given, 0.5));
+
+        // between two places on the mesh the line cuts through the body: it goes on from the surface
+        if (on_mesh(a) && on_mesh(b))
+            middle.given = middle.point;
+
         follow(
             a,
             middle,

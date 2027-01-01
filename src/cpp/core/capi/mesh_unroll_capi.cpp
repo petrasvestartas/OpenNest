@@ -97,9 +97,13 @@ ON_API on_mesh_unroll* on_mesh_unroll_create(
 
     std::vector<std::vector<Point3a>> carried(carried_count);
 
-    for (int k = 0; k < carried_count; k++)
+    for (int k = 0; k < carried_count; k++) {
+        if (carried_sizes[k] < 0)
+            return nullptr;
+
         for (int p = 0; p < carried_sizes[k]; p++, carried_xyz += 3)
             carried[k].push_back({carried_xyz[0], carried_xyz[1], carried_xyz[2]});
+    }
 
     const PolygonMesh mesh = read_mesh(
         point_count,

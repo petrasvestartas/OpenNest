@@ -82,7 +82,7 @@ inline double checked_size(const PolygonMesh& mesh) {
         for (int k = 0; k < 3; k++) {
             const double v = mesh.points[i][k];
 
-            if (!std::isfinite(v))
+            if (!std::isfinite(v * v))
                 throw std::invalid_argument("point");
 
             low[k] = i == 0 ? v : std::min(low[k], v);
