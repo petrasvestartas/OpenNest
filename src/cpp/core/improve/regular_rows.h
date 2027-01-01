@@ -18,23 +18,10 @@
 
 #include "ClipperFast.h"
 #include "OuterSimplify.h"
+#include "regular_rows/row_types.h"
+#include "regular_rows/rows_as_holes.h"
 
 namespace on_core {
-
-/// A copy: x' = R(angle) x + (x, y), radians.
-struct RowSeat {
-    double angle;
-    double x;
-    double y;
-};
-
-/// Rows of parts on a sheet.
-struct RowLayout {
-    /// From left to right; the box of all of them stands at 0, 0 or above.
-    std::vector<RowSeat> seats;
-    double length = 0; // how far they reach along the length (upwards: the height) of the rectangle
-    double density = 0; // share of the plane the repeat fills
-};
 
 /// Whether rows are worth a try: many copies of a part that is no rectangle and that cover much of
 /// a sheet, or of what is used of a single one. used: sheets in use, the last one up to a straight
@@ -197,99 +184,14 @@ private:
     static constexpr int kShifts = 24; // places along a row where the next one is tried first
     static constexpr double kPi = 3.14159265358979323846;
 
-    struct Vec {
-        double x;
-        double y;
-    };
-
-    /// A segment with material on its left.
-    struct Line {
-        double x0;
-        double y0;
-        double x1;
-        double y1;
-    };
-
-    /// One part, or a part and a turned one at q.
-    struct Cell {
-        Vec q;
-        bool pair;
-        std::vector<Line> lines; // the borders around which another cell may not lie
-
-        int parts() const {
-            if (pair)
-                return 2;
-
-            return 1;
-        }
-    };
-
-    /// A regular repeat: two steps, and the turned part at q for pairs.
-    struct Repeat {
-        Vec v;
-        Vec w;
-        Vec q;
-        bool pair;
-        double cell; // area per part
-    };
-
-    /// A repeat with its places along the borders.
-    struct Found {
-        Repeat repeat;
-        double q; // places along the borders
-        double v;
-    };
-
-    struct Score {
-        size_t taken = 0;
-        double reach = 0;
-    };
-
-    /// A repeat on a sheet, one copy at `at`.
-    struct Laid {
-        const Repeat* r;
-        double turn;
-        Vec v;
-        Vec w;
-        Vec at;
-        Score score;
-    };
-
-    /// A rectangle to be filled.
-    struct Rectangle {
-        double length;
-        double height;
-        int count;
-        bool upwards;
-    };
-
-    static double cross(const Vec& a, const Vec& b) {
-        return a.x * b.y - a.y * b.x;
-    }
-
-    static double length_of(const Line& l) {
-        return std::hypot(l.x1 - l.x0, l.y1 - l.y0);
-    }
-
-    static Vec turned(const Vec& p, double a) {
-        return {std::cos(a) * p.x - std::sin(a) * p.y, std::sin(a) * p.x + std::cos(a) * p.y};
-    }
-
-    /// The shortest steps of the same repeat.
-    static void shorten(Vec& v, Vec& w) {
-        for (int k = 0; k < 60; k++) {
-            if (v.x * v.x + v.y * v.y > w.x * w.x + w.y * w.y)
-                std::swap(v, w);
-
-            const double m = std::round((v.x * w.x + v.y * w.y) / (v.x * v.x + v.y * v.y));
-
-            if (m == 0)
-                break;
-
-            w.x -= m * v.x;
-            w.y -= m * v.y;
-        }
-    }
+    using Vec = rows::Vec;
+    using Line = rows::Line;
+    using Cell = rows::Cell;
+    using Repeat = rows::Repeat;
+    using Found = rows::Found;
+    using Score = rows::Score;
+    using Laid = rows::Laid;
+    using Rectangle = rows::Rectangle;
 
     // ---- the part -------------------------------------------------------------------------------
 
@@ -631,7 +533,7 @@ private:
             out.along = out.up = -1e300;
 
             for (const nest::Point& p : rows_.shape_) {
-                const Vec c = turned({p.x, p.y}, angle);
+                const Vec c = rows::turned({p.x, p.y}, angle);
                 out.along = std::max(out.along, c.x);
                 out.up = std::max(out.up, c.y);
                 back.emplace_back(-std::llround(c.x * scale_), -std::llround(c.y * scale_));
@@ -1386,7 +1288,7 @@ private:
                 m.at = turned(r.q, turn);
 
             for (const nest::Point& p : shape_) {
-                const Vec c = turned({p.x, p.y}, m.angle);
+                const Vec c = rows::turned({p.x, p.y}, m.angle);
                 m.x0 = std::min(m.x0, c.x + m.at.x);
                 m.x1 = std::max(m.x1, c.x + m.at.x);
                 m.y0 = std::min(m.y0, c.y + m.at.y);
@@ -1539,115 +1441,5 @@ private:
     std::vector<Repeat> pool_;
     mutable std::vector<std::pair<double, RowSeat>> seats_;
 };
-
-/// The largest distance from the first point of a ring.
-inline double extent(const std::vector<double>& ring) {
-    double size = 0;
-
-    for (size_t v = 0; v + 1 < ring.size(); v += 2)
-        size = std::max(size, std::hypot(ring[v] - ring[0], ring[v + 1] - ring[1]));
-
-    return size;
-}
-
-inline double gridOf(const std::vector<double>& ring, const std::vector<RowSeat>& seats) {
-    double reach = 0;
-
-    for (const RowSeat& s : seats)
-        reach = std::max({reach, std::fabs(s.x), std::fabs(s.y)});
-
-    return 1e9 / (reach + extent(ring) + std::hypot(ring[0], ring[1]));
-}
-
-/// The parts of a row on the grid of Clipper2.
-inline Clipper2Lib::Paths64 copiesAt(
-    const std::vector<double>& ring, const std::vector<RowSeat>& seats, double scale
-) {
-    using namespace Clipper2Lib;
-    Paths64 copies;
-
-    for (const RowSeat& s : seats) {
-        const double co = std::cos(s.angle);
-        const double si = std::sin(s.angle);
-        Path64 p;
-
-        for (size_t v = 0; v + 1 < ring.size(); v += 2)
-            p.emplace_back(
-                std::llround((co * ring[v] - si * ring[v + 1] + s.x) * scale),
-                std::llround((si * ring[v] + co * ring[v + 1] + s.y) * scale)
-            );
-
-        if (Area(p) < 0)
-            std::reverse(p.begin(), p.end());
-
-        copies.push_back(std::move(p));
-    }
-
-    return copies;
-}
-
-/// The copies as holes of their sheet, `grow` larger. Slits between them that are narrow against
-/// the part are closed.
-inline std::vector<std::vector<double>> asHoles(
-    const std::vector<double>& ring,
-    const std::vector<RowSeat>& seats,
-    double gap,
-    double grow
-) {
-    using namespace Clipper2Lib;
-    const double size = extent(ring);
-    const double scale = gridOf(ring, seats);
-    const double close = 0.5 * gap + 0.01 * size;
-    const double arc = 0.002 * size * scale;
-    Paths64 whole = Union(copiesAt(ring, seats, scale), FillRule::NonZero);
-    Paths64 closed = InflatePaths(
-        InflatePaths(
-            whole,
-            close * scale,
-            JoinType::Round,
-            EndType::Polygon,
-            2.0,
-            arc
-        ),
-        -close * scale,
-        JoinType::Round,
-        EndType::Polygon,
-        2.0,
-        arc
-    );
-    whole.insert(whole.end(), closed.begin(), closed.end());
-    whole = Union(whole, FillRule::NonZero);
-
-    if (grow > 0)
-        whole = InflatePaths(
-            whole,
-            grow * scale,
-            JoinType::Round,
-            EndType::Polygon,
-            2.0,
-            arc
-        );
-
-    std::vector<std::vector<double>> out;
-
-    for (const Path64& p : whole) {
-        if (Area(p) <= 0)
-            continue;
-
-        std::vector<nest::Point> points;
-
-        for (const Point64& c : p)
-            points.emplace_back(c.x / scale, c.y / scale);
-
-        out.emplace_back();
-
-        for (const nest::Point& c : nest::outersimplify::simplify(points, 0.002 * size)) {
-            out.back().push_back(c.x);
-            out.back().push_back(c.y);
-        }
-    }
-
-    return out;
-}
 
 } // namespace on_core
