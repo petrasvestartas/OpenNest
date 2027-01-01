@@ -1,4 +1,3 @@
-using System;
 using System.Globalization;
 using GH_IO.Serialization;
 using Grasshopper.Kernel;

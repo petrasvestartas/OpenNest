@@ -1,8 +1,5 @@
-using System;
 using System.Collections.Generic;
-using Rhino.Collections;
 using Rhino.Geometry;
-using Rhino.Runtime;
 
 namespace nest_rhino_lib
 {

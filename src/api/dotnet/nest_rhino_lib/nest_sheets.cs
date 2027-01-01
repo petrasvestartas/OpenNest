@@ -1,10 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
-using Grasshopper.Kernel.Types;
-using Grasshopper.Kernel.Types.Transforms;
-using Rhino.Collections;
 using Rhino.Geometry;
 
 namespace nest_rhino_lib

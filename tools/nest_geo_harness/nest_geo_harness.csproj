@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\api\dotnet\nest_lib\OpenNestCore\CoreNative.cs" />
+    <Compile Include="..\..\src\api\dotnet\nest_lib\OpenNestCore\CoreNativeJobs.cs" />
     <Compile Include="..\..\src\api\dotnet\nest_lib\NestConstructiveWrapper.cs" />
     <Compile Include="..\..\src\api\dotnet\nest_lib\OpenNestCore\curve_sampling.cs" />
     <Compile Include="..\..\src\api\dotnet\nest_lib\OpenNestCore\polygon_offset.cs" />

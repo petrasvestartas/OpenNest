@@ -1,7 +1,4 @@
 using System;
-using System.CodeDom.Compiler;
-using System.Collections.Generic;
-using Grasshopper;
 using Grasshopper.Kernel;
 using Grasshopper.Kernel.Data;
 using Grasshopper.Kernel.Types;

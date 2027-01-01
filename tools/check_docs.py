@@ -129,7 +129,9 @@ for f in walk(os.path.join(ROOT, "src", "api", "dotnet"), ".cs") + walk(
     os.path.join(ROOT, "src", "api", "grasshopper1"), ".cs"
 ):
     text = open(f, encoding="utf-8-sig").read()
-    classes.update((c, text) for c in re.findall(r"class (\w+)", text))
+
+    for c in set(re.findall(r"class (\w+)", text)):
+        classes[c] = classes.get(c, "") + text  # a partial class is in several files
 
     for g in re.findall(r'"\{?([0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12})\}?"', text):
         source.setdefault(g.lower(), text)

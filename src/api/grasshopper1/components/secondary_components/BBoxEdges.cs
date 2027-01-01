@@ -1,7 +1,4 @@
 using System;
-using System.Collections.Generic;
-using System.Drawing;
-using System.Drawing.Text;
 using Grasshopper.Kernel;
 using Rhino.Geometry;
 

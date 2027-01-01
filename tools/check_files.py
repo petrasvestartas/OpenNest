@@ -17,12 +17,6 @@ TEXTS = ["DEVELOPING.md", "AGENTS.md", "src/README.md", "src/cpp/*/HOW_IT_WORKS.
 LONGEST = 1500
 TOO_LONG = {
     "src/api/cpp/opennest.hpp": 2500,
-    "src/api/dotnet/nest_lib/OpenNestCore/CoreNative.cs": 1800,
-    "src/api/dotnet/nest_rhino_lib/nest_geo.cs": 2500,
-    "src/api/grasshopper1/components/SheetSolverComponent.cs": 1700,
-    "src/api/grasshopper1/components/component_nest1.cs": 1700,
-    "src/api/grasshopper1/components/component_nest2.cs": 1900,
-    "src/api/rhino_command/OpenNestCommand.cs": 2400,
     "src/cpp/collision/bench/np_bench.cpp": 1900,
     "src/cpp/constructive/tests/search_tests.cpp": 1600,
     "src/cpp/core/on_core_capi.h": 2100,

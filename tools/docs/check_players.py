@@ -85,7 +85,9 @@ class Source:
                     r"(?m)^\s*(?:\[[^\]]*\]\s*)?(?:(?:public|internal|sealed|abstract|partial) )+class (\w+)(?:\s*:\s*(\w+))?",
                     text,
                 ):
-                    self.classes.setdefault(m[1], (m[2], block(text, m.end())))
+                    # a partial class: its base is named in one of the files
+                    base, other = self.classes.get(m[1], (None, ""))
+                    self.classes[m[1]] = (base or m[2], other + block(text, m.end()))
 
     def chain(self, name):
         while name in self.classes:

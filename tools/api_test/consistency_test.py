@@ -36,6 +36,7 @@ HPP = "src/api/cpp/opennest.hpp"
 NESTING = "src/api/dotnet/nest_lib/OpenNestCore/Nesting.cs"
 CATALOG = "src/api/grasshopper1/components/nest_options_catalog.cs"
 COMMAND = "src/api/rhino_command/OpenNestCommand.cs"
+COMMAND_OPTIONS = "src/api/rhino_command/OpenNestCommandSelection.cs"
 SERVER = "src/api/mcp/src/opennest_mcp/server.py"
 C_LIST, COMPAS_LIST, TABLE = (
     HERE / "c_api.txt",
@@ -61,7 +62,7 @@ WHERE = {
     "small": [HPP],
     "cs": [NESTING],
     "gh": [CATALOG],
-    "rhino": [COMMAND],
+    "rhino": [COMMAND, COMMAND_OPTIONS],
     "mcp": [SERVER, "src/api/mcp/src/opennest_mcp/models.py"],
 }
 
@@ -238,7 +239,7 @@ def opennest1():
 
 def sources(compas_api):
     """interface -> solver -> name -> default, as the code has it. The solver "" stands for all."""
-    hpp, command = read(HPP), read(COMMAND)
+    hpp, command = read(HPP), read(COMMAND) + read(COMMAND_OPTIONS)
     nesting = block(hpp, "\nclass nesting {", "int add_sheet(")
     cs = block(read(NESTING), "class Nesting", "internal sealed class Shape")
     one, _ = opennest1()

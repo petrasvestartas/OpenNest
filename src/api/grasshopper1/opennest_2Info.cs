@@ -1,7 +1,6 @@
 using System;
 using System.Drawing;
 using System.Reflection;
-using Grasshopper;
 using Grasshopper.Kernel;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("plugin_test")] // tools/plugin_test

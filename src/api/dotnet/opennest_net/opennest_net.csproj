@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../nest_lib/OpenNestCore/CoreNative.cs" />
+    <Compile Include="../nest_lib/OpenNestCore/CoreNativeJobs.cs" />
     <Compile Include="../nest_lib/OpenNestCore/KerfLines.cs" />
     <Compile Include="../nest_lib/OpenNestCore/CheckCuts.cs" />
     <Compile Include="../nest_lib/OpenNestCore/Nesting.cs" />
