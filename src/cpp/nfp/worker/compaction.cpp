@@ -11,396 +11,454 @@
 
 namespace nest {
 
+namespace {
+
+/// Share of a score below which two positions are equally good.
+constexpr double BETTER_BY = 1e-6;
+
+/// One part of a finished sheet, which may move to a better position among the others.
+class MovablePart {
+public:
+    MovablePart(
+        NfpWorker& worker,
+        const std::vector<std::shared_ptr<NFP>>& placed,
+        std::vector<PlacementItem>& placements,
+        NFP& sheet,
+        const NestConfig& config,
+        int index
+    )
+        : worker_(worker),
+          placed_(placed),
+          placements_(placements),
+          sheet_(sheet),
+          config_(config),
+          index_(index),
+          part_(*placed[index]),
+          at_(placements[index]),
+          bottomLeft_(config.placementType == PlacementTypeEnum::bottomLeft),
+          boxScore_(
+              config.placementType == PlacementTypeEnum::gravity ||
+              config.placementType == PlacementTypeEnum::box || bottomLeft_
+          ) {
+    }
+
+    /// Moves the part when that is better; false when it stays.
+    bool improve() {
+        if (!findFree())
+            return false;
+
+        prepareScore();
+        bool moved = moveToBest();
+
+        if (config_.slideCompaction && !config_.faithful)
+            moved = slide() || moved;
+
+        return moved;
+    }
+
+private:
+    /// The area the other parts cover for the reference point of this one.
+    bool coveredByOthers(Clipper2Lib::Paths64& covered) {
+        Clipper2Lib::Clipper64 clipper;
+
+        for (int other = 0; other < static_cast<int>(placed_.size()); other++) {
+            if (other == index_)
+                continue;
+
+            auto nfp = worker_.getOuterNfp(*placed_[other], part_, 0);
+
+            if (!nfp)
+                return false;
+
+            clipper.AddSubject(
+                NfpWorker::nfpToClipperWithShift(
+                    *nfp,
+                    config_.clipperScale,
+                    placements_[other].x,
+                    placements_[other].y
+                )
+            );
+        }
+
+        return clipper.Execute(
+            Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, covered
+        );
+    }
+
+    /// Where the reference point of the part may lie: on the sheet and outside the others.
+    bool findFree() {
+        auto onSheet = worker_.getInnerNfp(
+            sheet_,
+            part_,
+            0,
+            config_
+        );
+
+        if (onSheet.empty() || onSheet[0]->length() == 0)
+            return false;
+
+        auto sheetPaths = NfpWorker::innerNfpToClipperCoordinates(onSheet, config_);
+        Clipper2Lib::Paths64 covered;
+
+        if (!coveredByOthers(covered))
+            return false;
+
+        Clipper2Lib::Clipper64 clipper;
+        clipper.AddClip(covered);
+        clipper.AddSubject(Clipper2Lib::Paths64(sheetPaths.begin(), sheetPaths.end()));
+        Clipper2Lib::Paths64 free;
+
+        if (!clipper.Execute(
+                Clipper2Lib::ClipType::Difference, Clipper2Lib::FillRule::EvenOdd, free
+            ))
+            return false;
+
+        for (const Clipper2Lib::Path64& path : free)
+            free_.push_back(NfpWorker::toNestCoordinates(path, config_.clipperScale));
+
+        if (config_.edgeSamples > 0)
+            for (NFP& ring : free_)
+                ring = densifyPath(ring, config_.edgeSamples);
+
+        return !free_.empty();
+    }
+
+    /// The boxes, the point of gravity and the sorted points that score() needs.
+    void prepareScore() {
+        NFP others;
+
+        for (int other = 0; other < static_cast<int>(placed_.size()); other++) {
+            if (other == index_)
+                continue;
+
+            const NFP& ring = *placed_[other];
+
+            for (int m = 0; m < ring.length(); m++)
+                others.AddPoint(
+                    Point(ring[m].x + placements_[other].x, ring[m].y + placements_[other].y)
+                );
+        }
+
+        othersBox_ = GeometryUtil::getPolygonBounds(others);
+        NFP own;
+
+        for (int m = 0; m < part_.length(); m++)
+            own.AddPoint(Point(part_[m].x, part_[m].y));
+
+        partBox_ = GeometryUtil::getPolygonBounds(own);
+
+        // otherwise the parts are drawn to the origin, as in placeParts
+        if (config_.faithful) {
+            gravityX_ = (othersBox_.x + othersBox_.width / 2.0);
+            gravityY_ = (othersBox_.y + othersBox_.height / 2.0);
+        }
+
+        if (!boxScore_) {
+            othersSorted_ = sortedPoints(others);
+            partSorted_ = sortedPoints(part_);
+        }
+    }
+
+    static std::vector<HullPt> sortedPoints(const NFP& ring) {
+        std::vector<HullPt> points;
+        points.reserve(ring.length());
+
+        for (int m = 0; m < ring.length(); m++)
+            points.push_back({ring[m].x, ring[m].y});
+
+        std::sort(points.begin(), points.end(), hullPtLess);
+
+        return points;
+    }
+
+    /// The score of the part moved by sx, sy; lower is better.
+    double score(double sx, double sy) {
+        if (boxScore_)
+            return boxScore(sx, sy);
+
+        // the area of the hull rewards parts that interlock
+        return hullAreaMergedSorted(
+            othersSorted_,
+            partSorted_,
+            sx,
+            sy,
+            hullScratch_,
+            upperScratch_,
+            lowerScratch_
+        );
+    }
+
+    /// The same from the box around all parts.
+    double boxScore(double sx, double sy) const {
+        if (bottomLeft_)
+            return (partBox_.x + sx) + 1e-6 * (partBox_.y + sy);
+
+        const double x0 = std::min(othersBox_.x, partBox_.x + sx);
+        const double y0 = std::min(othersBox_.y, partBox_.y + sy);
+        const double x1 =
+            std::max(othersBox_.x + othersBox_.width, partBox_.x + partBox_.width + sx);
+        const double y1 =
+            std::max(othersBox_.y + othersBox_.height, partBox_.y + partBox_.height + sy);
+        const double width = x1 - x0;
+        const double height = y1 - y0;
+        double value;
+
+        if (config_.placementType == PlacementTypeEnum::gravity)
+            value = 2.0 * width + config_.heightWeight * height;
+        else
+            value = width * height;
+
+        if (config_.gravityWeight > 0) {
+            const double x = partBox_.x + partBox_.width / 2.0 + sx;
+            const double y = partBox_.y + partBox_.height / 2.0 + sy;
+            const double away =
+                std::sqrt((x - gravityX_) * (x - gravityX_) + (y - gravityY_) * (y - gravityY_));
+            value += config_.gravityWeight * away;
+        }
+
+        return value;
+    }
+
+    /// The score of the part at distance t from its place along d.
+    double scoreAlong(const double (&d)[2], double t) {
+        return score(at_.x + t * d[0], at_.y + t * d[1]);
+    }
+
+    /// Takes the best corner of the free area when it is better than the present place.
+    bool moveToBest() {
+        std::optional<double> best;
+        std::optional<double> leftmost;
+        std::optional<double> lowest;
+        double bestX = 0;
+        double bestY = 0;
+
+        for (const NFP& ring : free_)
+            for (int k = 0; k < ring.length(); k++) {
+                const double sx = ring[k].x - part_[0].x;
+                const double sy = ring[k].y - part_[0].y;
+                const double value = score(sx, sy);
+
+                if (best.has_value() && !(value < *best)) {
+                    if (!GeometryUtil::_almostEqual(*best, value))
+                        continue;
+
+                    if (!(sx < *leftmost) &&
+                        !(GeometryUtil::_almostEqual(sx, *leftmost) && sy < *lowest))
+                        continue;
+                }
+
+                best = value;
+                bestX = sx;
+                bestY = sy;
+
+                if (!leftmost.has_value() || sx < *leftmost)
+                    leftmost = sx;
+
+                if (!lowest.has_value() || sy < *lowest)
+                    lowest = sy;
+            }
+
+        if (!best.has_value() || !(*best < score(at_.x, at_.y) - BETTER_BY))
+            return false;
+
+        PlacementItem place;
+        place.id = part_.Id;
+        place.x = bestX;
+        place.y = bestY;
+        place.source = part_.source.value();
+        place.rotation = part_.Rotation;
+
+        if (config_.exactFit)
+            snapOntoSheet(
+                sheet_,
+                part_,
+                place.x,
+                place.y,
+                1.0 / config_.clipperScale
+            );
+
+        at_ = place;
+
+        return true;
+    }
+
+    /// Slides the part left, down and diagonally to the first border and keeps the best point on
+    /// the way, which is often in the middle of an edge. The free area depends only on the other
+    /// parts, so it stays valid.
+    bool slide() {
+        static const double directions[3][2] = {
+            {-1.0, 0.0}, {0.0, -1.0}, {-0.70710678118654752, -0.70710678118654752}};
+        bool moved = false;
+
+        for (int round = 0; round < 4; round++) {
+            bool again = false;
+
+            for (const double (&d)[2] : directions)
+                again = slideAlong(d) || again;
+
+            if (!again)
+                break;
+
+            moved = true;
+        }
+
+        return moved;
+    }
+
+    /// One slide along d; false when the part stays.
+    bool slideAlong(const double (&d)[2]) {
+        const double x = part_[0].x + at_.x;
+        const double y = part_[0].y + at_.y;
+        const double toBorder = rayFirstHit(
+            free_,
+            x,
+            y,
+            d[0],
+            d[1]
+        );
+
+        if (toBorder <= 1e-6)
+            return false;
+
+        // the ray may start on the border and run outside
+        if (!regionContains(free_, x + 0.5 * toBorder * d[0], y + 0.5 * toBorder * d[1]))
+            return false;
+
+        const double present = score(at_.x, at_.y);
+        double t = 0;
+        const double value = bestAlong(
+            d,
+            toBorder,
+            present,
+            t
+        );
+
+        if (t <= 1e-7 || value >= present - BETTER_BY)
+            return false;
+
+        // rounding may put the point just outside: then half the way
+        int halvings = 0;
+
+        while (halvings < 6 && !regionContains(
+                                   free_,
+                                   x + t * d[0],
+                                   y + t * d[1]
+                               )) {
+            t *= 0.5;
+            halvings++;
+        }
+
+        if (halvings >= 6 || scoreAlong(d, t) >= present - BETTER_BY)
+            return false;
+
+        at_.x += t * d[0];
+        at_.y += t * d[1];
+
+        return true;
+    }
+
+    /// The best score within `length` along d and its distance t; `present` is the score at 0.
+    double bestAlong(
+        const double (&d)[2],
+        double length,
+        double present,
+        double& t
+    ) {
+        const int SAMPLES = 16; // the score of a box may have several valleys
+        double best = present;
+
+        for (int k = 1; k <= SAMPLES; k++) {
+            const double here = length * k / SAMPLES;
+            const double value = scoreAlong(d, here);
+
+            if (value < best) {
+                best = value;
+                t = here;
+            }
+        }
+
+        // then the third of the interval that is worse is cut off again and again
+        double low = std::max(0.0, t - length / SAMPLES);
+        double high = std::min(length, t + length / SAMPLES);
+
+        for (int k = 0; k < 24; k++) {
+            const double first = low + (high - low) / 3.0;
+            const double second = high - (high - low) / 3.0;
+            const double atFirst = scoreAlong(d, first);
+            const double atSecond = scoreAlong(d, second);
+
+            if (atFirst <= atSecond)
+                high = second;
+            else
+                low = first;
+        }
+
+        const double middle = 0.5 * (low + high);
+        const double value = scoreAlong(d, middle);
+
+        if (value < best) {
+            best = value;
+            t = middle;
+        }
+
+        return best;
+    }
+
+    NfpWorker& worker_;
+    const std::vector<std::shared_ptr<NFP>>& placed_;
+    std::vector<PlacementItem>& placements_;
+    NFP& sheet_;
+    const NestConfig& config_;
+    const int index_;
+    NFP& part_;
+    PlacementItem& at_; // the place of the part
+    const bool bottomLeft_;
+    const bool boxScore_;
+    std::vector<NFP> free_;
+    PolygonBounds othersBox_;
+    PolygonBounds partBox_;
+    double gravityX_ = 0.0;
+    double gravityY_ = 0.0;
+    std::vector<HullPt> othersSorted_;
+    std::vector<HullPt> partSorted_;
+    std::vector<HullPt> hullScratch_;
+    std::vector<int> upperScratch_;
+    std::vector<int> lowerScratch_;
+};
+
+} // namespace
+
 void NfpWorker::compactPlacements(
     std::vector<std::shared_ptr<NFP>>& placed,
     std::vector<PlacementItem>& placements,
     NFP& sheet,
     const NestConfig& config
 ) {
-    int numParts = static_cast<int>(placed.size());
+    const int count = static_cast<int>(placed.size());
 
-    if (numParts <= 1)
+    if (count <= 1)
         return;
 
     for (int pass = 0; pass < config.compactionPasses; pass++) {
-        bool anyImproved = false;
+        bool moved = false;
 
-        // Re-place last-placed parts first (they got worst positions)
-        for (int ci = numParts - 1; ci >= 0; ci--) {
+        // the parts placed last got the worst positions
+        for (int index = count - 1; index >= 0; index--) {
             if (aborted())
-                return; // cooperative budget/cancel; placements stay valid as-is
+                return; // the placements are valid as they are
 
-            auto& part = placed[ci];
-
-            // 1. Get inner NFP (sheet feasible region for this part)
-            auto sheetNfp = getInnerNfp(
+            MovablePart part(
+                *this,
+                placed,
+                placements,
                 sheet,
-                *part,
-                0,
-                config
+                config,
+                index
             );
-
-            if (sheetNfp.empty() || sheetNfp[0]->length() == 0)
-                continue;
-
-            auto clipperSheetNfp = innerNfpToClipperCoordinates(sheetNfp, config);
-
-            // 2. Build union of outer NFPs for all OTHER placed parts
-            Clipper2Lib::Clipper64 clipper;
-            bool error = false;
-
-            for (int oj = 0; oj < numParts; oj++) {
-                if (oj == ci)
-                    continue;
-
-                auto nfpResult = getOuterNfp(*placed[oj], *part, 0);
-
-                if (!nfpResult) {
-                    error = true;
-                    break;
-                }
-
-                auto clipperNfpPaths = nfpToClipperWithShift(
-                    *nfpResult,
-                    config.clipperScale,
-                    placements[oj].x,
-                    placements[oj].y
-                );
-                clipper.AddSubject(clipperNfpPaths);
-            }
-
-            if (error)
-                continue;
-
-            // Union of all outer NFPs
-            Clipper2Lib::Paths64 unionResult;
-
-            if (!clipper.Execute(
-                    Clipper2Lib::ClipType::Union, Clipper2Lib::FillRule::NonZero, unionResult
-                )) {
-                continue;
-            }
-
-            // 3. Feasible region = sheetNfp - union(outerNfps)
-            Clipper2Lib::Clipper64 clipper2;
-            clipper2.AddClip(unionResult);
-            Clipper2Lib::Paths64 sheetSubject(clipperSheetNfp.begin(), clipperSheetNfp.end());
-            clipper2.AddSubject(sheetSubject);
-
-            Clipper2Lib::Paths64 feasibleClip;
-
-            if (!clipper2.Execute(
-                    Clipper2Lib::ClipType::Difference, Clipper2Lib::FillRule::EvenOdd, feasibleClip
-                )) {
-                continue;
-            }
-
-            if (feasibleClip.empty())
-                continue;
-
-            // Convert to nest coordinates
-            std::vector<NFP> feasibleList;
-
-            for (int fi = 0; fi < static_cast<int>(feasibleClip.size()); fi++) {
-                feasibleList.push_back(toNestCoordinates(feasibleClip[fi], config.clipperScale));
-            }
-
-            // Densify edges
-            if (config.edgeSamples > 0) {
-                for (auto& nf : feasibleList)
-                    nf = densifyPath(nf, config.edgeSamples);
-            }
-
-            // 4. Score all candidates (same logic as main loop)
-            // Build allpoints from all OTHER placed parts
-            NFP allpoints;
-
-            for (int oj = 0; oj < numParts; oj++) {
-                if (oj == ci)
-                    continue;
-
-                for (int m = 0; m < placed[oj]->length(); m++) {
-                    allpoints.AddPoint(Point(
-                        (*placed[oj])[m].x + placements[oj].x, (*placed[oj])[m].y + placements[oj].y
-                    ));
-                }
-            }
-
-            PolygonBounds allbounds = GeometryUtil::getPolygonBounds(allpoints);
-            NFP partpoints;
-
-            for (int m = 0; m < part->length(); m++) {
-                partpoints.AddPoint(Point((*part)[m].x, (*part)[m].y));
-            }
-
-            PolygonBounds partbounds = GeometryUtil::getPolygonBounds(partpoints);
-
-            // Q4b: origin-anchored gravity (see placeParts) — same pull during compaction.
-            double gravityCx;
-
-            if (config.faithful)
-                gravityCx = (allbounds.x + allbounds.width / 2.0);
-            else
-                gravityCx = 0.0;
-
-            double gravityCy;
-
-            if (config.faithful)
-                gravityCy = (allbounds.y + allbounds.height / 2.0);
-            else
-                gravityCy = 0.0;
-
-            std::optional<double> bestArea;
-            std::optional<double> bestX;
-            std::optional<double> bestY;
-            double bestSx = 0;
-            double bestSy = 0;
-            bool foundBetter = false;
-
-            const bool bboxScoring =
-                (config.placementType == PlacementTypeEnum::gravity ||
-                    config.placementType == PlacementTypeEnum::box ||
-                    config.placementType == PlacementTypeEnum::bottomLeft);
-            const bool bottomLeft = config.placementType == PlacementTypeEnum::bottomLeft;
-            const double abMinX = allbounds.x;
-            const double abMinY = allbounds.y;
-            const double abMaxX = allbounds.x + allbounds.width;
-            const double abMaxY = allbounds.y + allbounds.height;
-
-            // Squeeze: pre-sort the other-parts points and this part's points once per ci.
-            std::vector<HullPt> sortedAllPts;
-            std::vector<HullPt> sortedPartPts;
-            std::vector<HullPt> hullScratch;
-            std::vector<int> upperScratch;
-            std::vector<int> lowerScratch;
-
-            if (!bboxScoring) {
-                sortedAllPts.reserve(allpoints.length());
-
-                for (int m = 0; m < allpoints.length(); m++)
-                    sortedAllPts.push_back({allpoints[m].x, allpoints[m].y});
-
-                std::sort(sortedAllPts.begin(), sortedAllPts.end(), hullPtLess);
-                sortedPartPts.reserve(part->length());
-
-                for (int m = 0; m < part->length(); m++)
-                    sortedPartPts.push_back({(*part)[m].x, (*part)[m].y});
-
-                std::sort(sortedPartPts.begin(), sortedPartPts.end(), hullPtLess);
-            }
-
-            // The score of one candidate shift.
-            auto scoreShift = [&](double sx, double sy) -> double {
-                double area;
-
-                if (bboxScoring) {
-                    const double cminx = std::min(abMinX, partbounds.x + sx);
-                    const double cminy = std::min(abMinY, partbounds.y + sy);
-                    const double cmaxx = std::max(abMaxX, partbounds.x + partbounds.width + sx);
-                    const double cmaxy = std::max(abMaxY, partbounds.y + partbounds.height + sy);
-                    const double rw = cmaxx - cminx;
-                    const double rh = cmaxy - cminy;
-
-                    if (bottomLeft)
-                        area = (partbounds.x + sx) + 1e-6 * (partbounds.y + sy);
-                    else if (config.placementType == PlacementTypeEnum::gravity)
-                        area = 2.0 * rw + config.heightWeight * rh;
-                    else
-                        area = rw * rh;
-
-                    if (config.gravityWeight > 0 && !bottomLeft) {
-                        double partCx = partbounds.x + partbounds.width / 2.0 + sx;
-                        double partCy = partbounds.y + partbounds.height / 2.0 + sy;
-                        double dist = std::sqrt(
-                            (partCx - gravityCx) * (partCx - gravityCx) +
-                            (partCy - gravityCy) * (partCy - gravityCy)
-                        );
-                        area += config.gravityWeight * dist;
-                    }
-                } else {
-                    // Squeeze mode: hull-area scoring (rewards interlocking)
-                    area = hullAreaMergedSorted(
-                        sortedAllPts,
-                        sortedPartPts,
-                        sx,
-                        sy,
-                        hullScratch,
-                        upperScratch,
-                        lowerScratch
-                    );
-                }
-
-                return area;
-            };
-
-            for (int fi = 0; fi < static_cast<int>(feasibleList.size()); fi++) {
-                auto& nf = feasibleList[fi];
-
-                for (int k = 0; k < nf.length(); k++) {
-                    const double sx = nf[k].x - (*part)[0].x;
-                    const double sy = nf[k].y - (*part)[0].y;
-                    double area = scoreShift(sx, sy);
-
-                    if (!bestArea.has_value() || area < *bestArea ||
-                        (GeometryUtil::_almostEqual(*bestArea, area) &&
-                            (!bestX.has_value() || sx < *bestX)) ||
-                        (GeometryUtil::_almostEqual(*bestArea, area) && bestX.has_value() &&
-                            GeometryUtil::_almostEqual(sx, *bestX) && sy < bestY)) {
-                        bestArea = area;
-                        bestSx = sx;
-                        bestSy = sy;
-                        foundBetter = true;
-
-                        if (!bestX.has_value() || sx < *bestX)
-                            bestX = sx;
-
-                        if (!bestY.has_value() || sy < *bestY)
-                            bestY = sy;
-                    }
-                }
-            }
-
-            // 5. Update if better position found
-            if (foundBetter) {
-                double curArea = scoreShift(placements[ci].x, placements[ci].y);
-
-                if (*bestArea < curArea - 1e-6) {
-                    PlacementItem bestPos;
-                    bestPos.id = part->Id;
-                    bestPos.x = bestSx;
-                    bestPos.y = bestSy;
-                    bestPos.source = part->source.value();
-                    bestPos.rotation = part->Rotation;
-
-                    if (config.exactFit)
-                        snapOntoSheet(
-                            sheet,
-                            *part,
-                            bestPos.x,
-                            bestPos.y,
-                            1.0 / config.clipperScale
-                        );
-
-                    placements[ci] = bestPos;
-                    anyImproved = true;
-                }
-            }
-
-            // 6. NFP_SLIDE=1: slide the part left, down and diagonally to the first border and keep
-            //    the best point on the way, which is often in the middle of an edge. feasibleList
-            //    depends only on the other parts, so it stays valid.
-            if (config.slideCompaction && !config.faithful) {
-                static const double dirs[3][2] = {
-                    {-1.0, 0.0}, {0.0, -1.0}, {-0.70710678118654752, -0.70710678118654752}};
-                bool slid = true;
-
-                for (int round = 0; slid && round < 4; round++) {
-                    slid = false;
-
-                    for (const auto& d : dirs) {
-                        const double Rx = (*part)[0].x + placements[ci].x;
-                        const double Ry = (*part)[0].y + placements[ci].y;
-                        double tExit = rayFirstHit(
-                            feasibleList,
-                            Rx,
-                            Ry,
-                            d[0],
-                            d[1]
-                        );
-
-                        if (tExit <= 1e-6)
-                            continue;
-
-                        // the ray may start ON the boundary heading outside — verify
-                        if (!regionContains(
-                                feasibleList, Rx + 0.5 * tExit * d[0], Ry + 0.5 * tExit * d[1]
-                            ))
-                            continue;
-
-                        const double curScore = scoreShift(placements[ci].x, placements[ci].y);
-                        // presample (handles non-convex box-mode score), then refine
-                        double tBest = 0;
-                        double sBest = curScore;
-                        const int NS = 16;
-
-                        for (int s = 1; s <= NS; s++) {
-                            const double t = tExit * s / NS;
-                            const double sc = scoreShift(
-                                placements[ci].x + t * d[0], placements[ci].y + t * d[1]
-                            );
-
-                            if (sc < sBest) {
-                                sBest = sc;
-                                tBest = t;
-                            }
-                        }
-
-                        // local ternary refinement around the best sample (gravity
-                        // score is convex along the ray; box benefits too locally)
-                        double lo = std::max(0.0, tBest - tExit / NS);
-                        double hi = std::min(tExit, tBest + tExit / NS);
-
-                        for (int it = 0; it < 24; it++) {
-                            const double m1 = lo + (hi - lo) / 3.0;
-                            const double m2 = hi - (hi - lo) / 3.0;
-                            const double f1 = scoreShift(
-                                placements[ci].x + m1 * d[0], placements[ci].y + m1 * d[1]
-                            );
-                            const double f2 = scoreShift(
-                                placements[ci].x + m2 * d[0], placements[ci].y + m2 * d[1]
-                            );
-
-                            if (f1 <= f2)
-                                hi = m2;
-                            else
-                                lo = m1;
-                        }
-                        {
-                            const double tm = 0.5 * (lo + hi);
-                            const double sm = scoreShift(
-                                placements[ci].x + tm * d[0], placements[ci].y + tm * d[1]
-                            );
-
-                            if (sm < sBest) {
-                                sBest = sm;
-                                tBest = tm;
-                            }
-                        }
-
-                        if (tBest <= 1e-7 || sBest >= curScore - 1e-6)
-                            continue;
-
-                        // landing feasibility insurance: halve on failure (rounding)
-                        double tLand = tBest;
-                        int halvings = 0;
-
-                        while (halvings < 6 && !regionContains(
-                                                   feasibleList,
-                                                   Rx + tLand * d[0],
-                                                   Ry + tLand * d[1]
-                                               )) {
-                            tLand *= 0.5;
-                            halvings++;
-                        }
-
-                        if (halvings >= 6)
-                            continue;
-
-                        if (scoreShift(
-                                placements[ci].x + tLand * d[0], placements[ci].y + tLand * d[1]
-                            ) >= curScore - 1e-6)
-                            continue;
-
-                        placements[ci].x += tLand * d[0];
-                        placements[ci].y += tLand * d[1];
-                        anyImproved = true;
-                        slid = true;
-                    }
-                }
-            }
+            moved = part.improve() || moved;
         }
 
-        if (!anyImproved)
+        if (!moved)
             break;
     }
 }
