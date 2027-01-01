@@ -549,6 +549,16 @@ struct Geometry::Impl {
         }
     }
 
+    /// The ring turned by half a turn about the origin.
+    static Path64 point_reflected(Path64 ring) {
+        for (Point64& p : ring) {
+            p.x = -p.x;
+            p.y = -p.y;
+        }
+
+        return ring;
+    }
+
     /// The same for every query and every sheet.
     std::shared_ptr<const StockRegion> stock_region(int moving, const Stop& stop) {
         {
@@ -597,12 +607,8 @@ struct Geometry::Impl {
     /// convolution of the outline, walked backwards, with the turned shape winds -1 times round the
     /// positions where the shape lies inside the outline, and round a hole of the sheet once or
     /// more where it meets the hole.
-    Paths64 outside_ground(Path64 reflected) const {
-        for (Point64& p : reflected) {
-            p.x = -p.x;
-            p.y = -p.y;
-        }
-
+    Paths64 outside_ground(const Path64& shape) const {
+        const Path64 reflected = point_reflected(shape);
         Paths64 inside;
         Paths64 holes;
 
@@ -676,13 +682,10 @@ struct Geometry::Impl {
         if (!base)
             return {};
 
-        Paths64 reflected = *base;
+        Paths64 reflected;
 
-        for (Path64& ring : reflected)
-            for (Point64& p : ring) {
-                p.x = -p.x;
-                p.y = -p.y;
-            }
+        for (const Path64& ring : *base)
+            reflected.push_back(point_reflected(ring));
 
         return keep_nfp(fixed, moving, std::move(reflected));
     }
@@ -695,10 +698,36 @@ struct Geometry::Impl {
         return turned[canon[moving]][(turns[moving] - turns[fixed] + 4) % 4];
     }
 
-    /// The union of the differences of all convex pieces. The bulk outline (holes filled) is
-    /// conservative for holed shapes; only the holes the moving shape fits into are cut out. Every
-    /// position still passes the unchanged full material validator. Null when stopped.
+    /// The no-fit polygon of two shapes. The bulk outline (holes filled) is conservative for holed
+    /// shapes; with `hollow` the holes the moving shape fits into are cut out. Every position still
+    /// passes the unchanged full material validator. Null when stopped.
     std::shared_ptr<const Paths64> new_nfp(
+        const IntegerShape& fixed,
+        const IntegerShape& moving,
+        bool hollow,
+        const Stop& stop
+    ) const {
+        if (!hollow && fixed.bulk.size() == 1 && moving.bulk.size() == 1) {
+            Path64 outline = fixed.bulk.front();
+            Path64 reflected = point_reflected(moving.bulk.front());
+            Paths64 sum;
+
+            if (nest::clipfast::minkowskiRegion(outline, reflected, sum)) {
+                for (Path64& ring : sum)
+                    ring = TrimCollinear(ring);
+
+                return std::make_shared<const Paths64>(std::move(sum));
+            }
+        }
+
+        return union_of_pieces(
+            hollow ? fixed.hollow_pieces() : fixed.pieces(), moving.pieces(), stop
+        );
+    }
+
+    /// The same from the differences of all convex pieces, for outlines that touch themselves and
+    /// for holes. Null when stopped.
+    std::shared_ptr<const Paths64> union_of_pieces(
         const Paths64& fixed, const Paths64& moving, const Stop& stop
     ) const {
         Paths64 sums;
@@ -763,13 +792,12 @@ struct Geometry::Impl {
             return keep_nfp(fixed, moving, quarter_turns(*base, turns[fixed]));
         }
 
-        const IntegerShape& shape = *shapes.at(fixed);
-        const Paths64& pieces = hollow ? shape.hollow_pieces() : shape.pieces();
-
-        if (stopped(stop))
-            return {};
-
-        std::shared_ptr<const Paths64> result = new_nfp(pieces, shapes.at(moving)->pieces(), stop);
+        std::shared_ptr<const Paths64> result = new_nfp(
+            *shapes.at(fixed),
+            *shapes.at(moving),
+            hollow,
+            stop
+        );
 
         if (!result || stopped(stop))
             return {};

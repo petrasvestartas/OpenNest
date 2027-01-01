@@ -35,6 +35,12 @@ Times on a Lenovo Legion Pro 7 (Intel Core i9-13900HX, 32 GB), Ubuntu 26.04. Ope
 
 Small parts also go into the openings of large ones. [The files of these pictures and the command for each](examples/cpp_files/README.md#the-pictures-of-the-first-page)
 
+## Texture atlas
+
+![The 147 texture islands of a lantern, before and after packing](docs/assets/readme/lantern.svg)
+
+[`uv_atlas`](examples/cpp_files/README.md) reads an OBJ file, packs its UV islands with OpenNest and writes the new texture coordinates. [Compared with xatlas and sparrow](examples/cpp_files/README.md#compared-with-other-programs)
+
 ## Rhino and Grasshopper
 
 For Rhino 8 and 9, on Windows and Mac.

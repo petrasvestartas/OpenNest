@@ -29,6 +29,13 @@ OpenNestCollision is a C++ port of these two projects, with our own additions.
   <https://cgshop.ibr.cs.tu-bs.de/competition/cg-shop-2024/>
 - …and **many other references** on irregular nesting and restart/diversification strategies.
 
+## Test models
+
+- **BoomBox** (Microsoft), **Lantern** (Microsoft, Frank Galligan), **Corset** (Microsoft, UX3D) and **SciFiHelmet**
+  (Michael Pavlovic, Norbert Nopper) — from the glTF Sample Assets of the Khronos Group, CC0.
+  <https://github.com/KhronosGroup/glTF-Sample-Assets>
+- **xatlas** — Jonathan Young, MIT. Only downloaded for a comparison, not part of OpenNest. <https://github.com/jpcy/xatlas>
+
 ## 3D packing (method behind `nest_spectral`)
 
 - **Spectral packing** — *"Dense, Interlocking‑Free and Scalable Spectral Packing of Generic 3D Objects"*, Qiaodong Cui,

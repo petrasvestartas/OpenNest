@@ -15,7 +15,7 @@ cmake --build build/files --config Release
 build/files/bin/from_memory
 build/files/bin/from_file examples/cpp_files/data/annen_plates.svg --spacing 10
 build/files/bin/from_file examples/cpp_files/data/annen_solids.obj --width 5000 --height 2000 --spacing 10
-build/files/bin/uv_atlas examples/cpp_files/data/annen_plates.obj
+build/files/bin/uv_atlas examples/cpp_files/data/lantern.obj
 build/files/bin/pack_3d examples/cpp_files/data/blocks.stl 100 100 70 2              # box, spacing
 build/files/bin/pack_3d examples/cpp_files/data/machine_parts.stl 180 180 180 0 36   # and cells along the box
 ```
@@ -86,20 +86,52 @@ time. The result depends on the seed and on the order of the parts, so try sever
 | constructive, 60 s | 0 of 4 | 3 sheets, 47.2 % |
 | opennest2, 20 s | 0 of 3 | 3 sheets, 47.2 % |
 
-**`uv_atlas`**
+## Compared with other programs
 
-Share of the square that the 16 plates cover, 16.8 % before. One run each with 2 threads, seed 1, a texture of 1024 pixels and
-4 pixels between islands, on a cloud computer with Linux. The search ends by the clock, so other computers give other numbers.
+**Texture islands, with [xatlas](https://github.com/jpcy/xatlas).** Share of the square that is covered, 1024 pixels, at least 4 pixels between islands and to the edge.
 
-| Solver | 10 s | 30 s | 120 s |
-| --- | --- | --- | --- |
-| opennest2 | 68.8 % | 69.8 % | 70.5 % |
-| collision | 73.2 % | 73.2 % | 76.9 % |
-| constructive | 65.2 % | 68.4 % | 71.0 % |
+| Model | Islands | As drawn | opennest2 | collision | constructive | xatlas | xatlas, every place |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| BoomBox | 20 | 55.1 % | **78.8 %** | **78.8 %** | **78.8 %** | 70.1 %, 0.9 s | 71.7 %, 4.4 s |
+| Lantern | 147 | 59.5 % | **80.7 %** | 78.8 % | 78.8 % | 65.9 %, 0.6 s | 69.8 %, 6.8 s |
+| Corset | 98 | 75.4 % | 76.9 % | **80.7 %** | 78.8 % | 69.1 %, 1.2 s | 79.1 %, 8.2 s |
+| SciFiHelmet | 137 | 58.4 % | 53.9 % | **60.5 %** | 50.0 % | 60.0 %, 0.9 s | 57.6 %, 12.7 s |
+| Timber plates | 16 | 16.8 % | 69.5 % | **75.0 %** | 70.1 % | 53.6 %, 0.7 s | 55.7 %, 8.2 s |
+
+- OpenNest packs denser but takes far longer: 30 s with 2 threads for every result here, the middle one of three seeds. xatlas used one thread.
+- The helmet has 137 different islands with many points. There OpenNest is hardly better than xatlas, or worse.
+- xatlas may mirror islands and stretches them to whole pixels; its distance came out at 4.4 to 4.5 pixels. OpenNest only moves, turns and scales.
+- The scale of xatlas is searched by halving, 9 runs. Both programs pass the same [check](#the-check).
 
 ```bash
-python examples/cpp_files/compare_solvers.py build/files/bin/uv_atlas               # Windows: build/files/bin/Release/uv_atlas.exe
+python examples/cpp_files/data/get_models.py models
+cmake -S examples/cpp_files -B build/files -DOPENNEST_COMPARE_XATLAS=ON
+cmake --build build/files --config Release
+python examples/cpp_files/compare/uv_solvers.py build/files/bin models/*.obj          # Windows: build/files/bin/Release
 ```
+
+**Strips, with [sparrow](https://github.com/JeroenGar/sparrow)** (commit `07f8bf53`). Material used on ten public strips, mean of three seeds. OpenNestCollision builds on the method of sparrow.
+
+| Strip | collision | sparrow | constructive | opennest2 |
+| --- | --- | --- | --- | --- |
+| swim | **74.8 %** | 74.1 % | 70.2 % | 69.1 % |
+| shirts | **87.6 %** | 86.6 % | 84.8 % | 83.9 % |
+| trousers | **90.1 %** | 89.9 % | 87.8 % | 87.0 % |
+| albano | 87.7 % | **87.8 %** | 84.9 % | 84.4 % |
+| mao | **84.7 %** | 83.1 % | 78.9 % | 80.4 % |
+| marques | **89.3 %** | 88.8 % | 86.7 % | 86.5 % |
+| dagli | 86.5 % | **86.9 %** | 83.5 % | 82.8 % |
+| shapes1 | 72.1 % | **73.3 %** | 67.2 % | 66.9 % |
+| gardeyn2 | **85.7 %** | 85.4 % | 84.4 % | 84.4 % |
+| gardeyn9 | **84.4 %** | 82.8 % | 80.2 % | 81.9 % |
+| Mean | **84.3 %** | 83.9 % | 80.8 % | 80.7 % |
+| Processor time, mean | 50 s | 61 s | 60 s | 17 s |
+
+Collision and sparrow are about level, the other two solvers are behind on strips. How to repeat it: [`tools/bench3dm`](../../tools/bench3dm/README.md).
+
+All results of this section: December 2026, Intel Core i9-13900HX, Ubuntu 26.04, with other programs running.
+
+## The search of `uv_atlas`
 
 `uv_atlas` starts at the scale at which the islands cover half of the square. When all fit it goes on 10 % larger, when they do
 not it halves the step. Steps below 0.2 % are not worth a run: it starts again from the best layout with the next seed.
@@ -124,4 +156,5 @@ Rotation limits are not checked.
 has the plates of a shell. The others are 16 plates of a timber arch: as solids in
 `annen_solids.obj`, and as outlines in `annen_plates.obj`, `.svg`, `.dxf` and `.json`. The plates have slanted edges, so each outline
 is the union of the two sides. [`make_annen_plates.py`](data/make_annen_plates.py) makes the outlines from the solids with OpenNest's
-core. Research: IBOIS, EPFL.
+core. Research: IBOIS, EPFL. `lantern.obj` is a model of the glTF Sample Assets (CC0);
+[`get_models.py`](data/get_models.py) downloads it and three more.

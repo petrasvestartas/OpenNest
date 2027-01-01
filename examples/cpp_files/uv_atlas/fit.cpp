@@ -1,5 +1,6 @@
 #include "fit.hpp"
 
+#include "check.hpp"
 #include "on_core_capi.h"
 
 #include <chrono>
@@ -157,39 +158,82 @@ void add_island(
     );
 }
 
-// Whether the best layout so far holds all islands. Not for Collision: its layouts may still
-// overlap on the way.
-bool all_placed(const Job& job, size_t count) {
+Move move_of(const on_placement& at, double scale) {
+    return {at.m00 * scale / sheet_side,
+        at.m10 * scale / sheet_side,
+        at.tx / sheet_side,
+        at.ty / sheet_side};
+}
+
+// Whether the best layout so far holds all islands. A layout of Collision may still overlap on the
+// way, so the distances are checked.
+bool all_fit(
+    const Job& job,
+    const std::vector<Island>& islands,
+    const PackOptions& options,
+    double scale
+) {
+    const size_t count = islands.size();
     std::vector<int> part(count);
     std::vector<on_placement> placed(count);
+    const int found = on_nest_live(
+        job.get(), (int)count,
+        part.data(),
+        placed.data()
+    );
 
-    return on_nest_live(
-               job.get(), (int)count,
-               part.data(),
-               placed.data()
-           ) == (int)count;
+    if (found != (int)count)
+        return false;
+
+    if (options.solver != Solver::collision)
+        return true;
+
+    std::vector<Piece> pieces;
+
+    for (size_t i = 0; i < count; ++i)
+        pieces.push_back({part[i], {move_of(placed[i], scale)(islands[part[i]].shape)}});
+
+    const double margin = options.margin / options.texture;
+    Check check;
+    check_layout(
+        pieces,
+        rectangle(1, 1),
+        Rules{"Island",
+            "",
+            margin,
+            margin,
+            0},
+        check
+    );
+
+    return check.passed();
 }
 
 // Ends a run when its time is over, or as soon as everything fits: a denser layout at this scale is
 // of no use.
 int solve_until(
     const Job& job,
-    const on_nest_options& options,
-    size_t count,
+    const std::vector<Island>& islands,
+    const PackOptions& options,
+    double scale,
+    int seed,
     double seconds
 ) {
+    const on_nest_options solver = solver_options(options, seed, seconds);
     const std::chrono::steady_clock::time_point start = std::chrono::steady_clock::now();
     auto run = std::async(std::launch::async, [&] {
-        return on_nest_solve(job.get(), &options);
+        return on_nest_solve(job.get(), &solver);
     });
 
-    while (run.wait_for(std::chrono::milliseconds(20)) == std::future_status::timeout) {
-        const bool fits = options.solver != ON_SOLVER_COLLISION && all_placed(job, count);
-
-        if (fits ||
+    while (run.wait_for(std::chrono::milliseconds(50)) == std::future_status::timeout)
+        if (all_fit(
+                job,
+                islands,
+                options,
+                scale
+            ) ||
             std::chrono::steady_clock::now() - start > std::chrono::duration<double>(seconds))
             on_nest_stop(job.get());
-    }
 
     return checked(job, run.get());
 }
@@ -211,13 +255,8 @@ std::vector<Move> read_moves(const Job& job, size_t count, double scale) {
 
     std::vector<Move> moves(count);
 
-    for (size_t i = 0; i < count; ++i) {
-        const on_placement& at = placed[i];
-        moves[part[i]] = {at.m00 * scale / sheet_side,
-            at.m10 * scale / sheet_side,
-            at.tx / sheet_side,
-            at.ty / sheet_side};
-    }
+    for (size_t i = 0; i < count; ++i)
+        moves[part[i]] = move_of(placed[i], scale);
 
     return moves;
 }
@@ -258,11 +297,12 @@ std::optional<std::vector<Move>> fit(
             simplify_pixels * sheet_side / options.texture, (int)i
         );
 
-    const on_nest_options solver = solver_options(options, seed, seconds);
     const int left_out = solve_until(
         job,
-        solver,
-        islands.size(),
+        islands,
+        options,
+        enlarged,
+        seed,
         seconds
     );
     int overlaps = 0;

@@ -69,6 +69,22 @@ if(OPENNEST_UV_ATLAS)
     add_executable(uv_atlas uv_atlas/main.cpp uv_atlas/model.cpp uv_atlas/islands.cpp uv_atlas/fit.cpp uv_atlas/pack.cpp)
     target_include_directories(uv_atlas SYSTEM PRIVATE ${tinyobjloader_SOURCE_DIR})
     target_link_libraries(uv_atlas PRIVATE shared Clipper2)
+
+    # --- xatlas (MIT) packs the same islands, only for a comparison ---
+    option(OPENNEST_COMPARE_XATLAS "Build xatlas_pack. Downloads xatlas" OFF)
+    if(OPENNEST_COMPARE_XATLAS)
+        FetchContent_Declare(xatlas
+            GIT_REPOSITORY https://github.com/jpcy/xatlas
+            GIT_TAG        f700c7790aaa030e794b52ba7791a05c085faf0c)
+        FetchContent_MakeAvailable(xatlas)
+        add_library(xatlas STATIC ${xatlas_SOURCE_DIR}/source/xatlas/xatlas.cpp)
+        target_include_directories(xatlas SYSTEM PUBLIC ${xatlas_SOURCE_DIR}/source/xatlas)
+        target_link_libraries(xatlas PRIVATE Threads::Threads)
+        add_executable(xatlas_pack compare/xatlas_pack.cpp uv_atlas/model.cpp uv_atlas/islands.cpp)
+        target_include_directories(xatlas_pack PRIVATE uv_atlas)
+        target_include_directories(xatlas_pack SYSTEM PRIVATE ${tinyobjloader_SOURCE_DIR})
+        target_link_libraries(xatlas_pack PRIVATE shared Clipper2 xatlas)
+    endif()
 endif()
 
 # --- the tests: ctest --test-dir <build folder> -C Release ---

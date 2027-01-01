@@ -12,7 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 PROGRAM = str(Path(sys.argv[1]).resolve())
-SHIPPED = Path(__file__).resolve().parent.parent / "data" / "annen_plates.obj"
+DATA = Path(__file__).resolve().parent.parent / "data"
+SHIPPED = DATA / "annen_plates.obj"
 SOLVERS = ("opennest2", "collision", "constructive")
 
 
@@ -259,6 +260,16 @@ def test_shipped_file(folder):
     assert code == 0, output
     assert numbers["islands"] == 16
     assert numbers["covered_after"] > 0.4, output
+
+
+def test_real_model(folder):
+    """147 islands. Collision ends a run as soon as everything fits, so there is time for larger scales."""
+    text = (DATA / "lantern.obj").read_text(encoding="utf-8")
+    code, output, numbers = run(folder, text, "--solver", "collision", "--seconds", "20")
+    assert code == 0, output
+    assert numbers["islands"] == 147
+    assert numbers["runs"] > 4, output
+    assert numbers["covered_after"] > numbers["covered_before"], output
 
 
 def run_test(test):

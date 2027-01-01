@@ -1,8 +1,9 @@
 # Files: SVG, DXF, JSON, OBJ
 
-![16 plates of a timber arch as texture islands, before and after packing](files_atlas.svg)
+![The 147 texture islands of a lantern, before and after packing](../../assets/readme/lantern.svg)
 
 `uv_atlas` packs the texture islands of any OBJ file into one square, as large as possible, and checks the result.
+[Compared with xatlas and sparrow](https://github.com/petrasvestartas/OpenNest/blob/main/examples/cpp_files/README.md#compared-with-other-programs)
 
 === "Linux, macOS"
 
@@ -12,7 +13,7 @@
     cmake -S examples/cpp_files -B build/files
     cmake --build build/files --config Release
     build/files/bin/from_memory
-    build/files/bin/uv_atlas examples/cpp_files/data/annen_plates.obj
+    build/files/bin/uv_atlas examples/cpp_files/data/lantern.obj
     build/files/bin/from_file examples/cpp_files/data/brackets.dxf --spacing 4
     ```
 
@@ -24,7 +25,7 @@
     cmake -S examples/cpp_files -B build/files -A x64
     cmake --build build/files --config Release
     build\files\bin\Release\from_memory.exe
-    build\files\bin\Release\uv_atlas.exe examples\cpp_files\data\annen_plates.obj
+    build\files\bin\Release\uv_atlas.exe examples\cpp_files\data\lantern.obj
     build\files\bin\Release\from_file.exe examples\cpp_files\data\brackets.dxf --spacing 4
     ```
 
@@ -35,6 +36,6 @@
 ![Frames, angles and wedges on two sheets, one with a cut corner and one with a hole](files_memory.svg)
 
 `from_memory` does the same with points in the source: [30 lines](https://github.com/petrasvestartas/OpenNest/blob/main/examples/cpp_files/from_memory.cpp). Options, limits and a
-comparison of the solvers: [README](https://github.com/petrasvestartas/OpenNest/blob/main/examples/cpp_files/README.md).
+comparison: [README](https://github.com/petrasvestartas/OpenNest/blob/main/examples/cpp_files/README.md).
 
-Research of the timber arch: IBOIS, EPFL.
+Lantern: Microsoft, CC0.

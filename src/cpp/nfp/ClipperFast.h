@@ -585,8 +585,9 @@ inline bool sumOfPieces(
 }
 
 /// Sum of the filled outlines A and B: positive loops around it, negative ones around its pockets.
-/// False when an outline crosses or touches itself; then `sum` is left alone.
-inline bool minkowskiFilled(Path64 A, Path64 B, Paths64& sum) {
+/// Both come back without repeated points and counter-clockwise. False when an outline crosses or
+/// touches itself; then `sum` is left alone.
+inline bool minkowskiRegion(Path64& A, Path64& B, Paths64& sum) {
     bool convexA;
     bool convexB;
 
@@ -595,7 +596,6 @@ inline bool minkowskiFilled(Path64 A, Path64 B, Paths64& sum) {
 
     if (convexA && convexB) {
         sum = {convexdecomp::minkowskiConvex(A, B)};
-        VertexSums(sum).add(A, B);
 
         return true;
     }
@@ -611,8 +611,17 @@ inline bool minkowskiFilled(Path64 A, Path64 B, Paths64& sum) {
                           ))
         out = Clipper2Lib::Union(lines.loops(), Clipper2Lib::FillRule::NonZero);
 
-    VertexSums(out).add(A, B);
     sum = std::move(out);
+
+    return true;
+}
+
+/// The same with the sums of two corners that lie on straight edges.
+inline bool minkowskiFilled(Path64 A, Path64 B, Paths64& sum) {
+    if (!minkowskiRegion(A, B, sum))
+        return false;
+
+    VertexSums(sum).add(A, B);
 
     return true;
 }

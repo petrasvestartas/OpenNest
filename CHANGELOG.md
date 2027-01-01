@@ -8,6 +8,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- OpenNestConstructive: much faster with outlines of many points, so more parts find a place in the same time.
+- Example `uv_atlas`: a real model with 147 texture islands, and a comparison with xatlas and sparrow.
 - Source code in shorter functions, same layouts.
 
 ## [2.113.0.0] - 2026-12-28
