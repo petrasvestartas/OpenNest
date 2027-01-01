@@ -324,6 +324,83 @@ def test_wishes():
     check("slit", kinds.count(io.SLIT) == 1 and kinds.count(io.FLAT) == 23, str(kinds))
 
 
+# ---- shapes ---------------------------------------------------------------------------------------
+
+
+def fill(piece):
+    """The share of its smallest rectangle that an outline fills."""
+    from shapely.geometry import Polygon
+
+    outline = Polygon(piece["lines"][0]["points"])
+
+    return outline.area / outline.minimum_rotated_rectangle.area
+
+
+def test_strips():
+    flat = check_unfolded("torus in strips", torus(40, 16), shape=1)
+    check("torus in strips", len(flat["pieces"]) == 40)
+    check("torus in strips", all(len(p["faces"]) == 16 for p in flat["pieces"]))
+
+    for piece in flat["pieces"]:
+        wide, high = np.ptp(piece["lines"][0]["points"], axis=0)
+        check("torus in strips", wide > 9 * high, f"lies across: {wide} x {high}")
+
+    for shape in (1, 2, 3):
+        for name, mesh in (("saddle", triangles(saddle(16))), ("sphere", sphere(16, 24))):
+            loose = check_unfolded(
+                f"{name}, shape {shape}", mesh, False, 2e-4, shape=shape, regular=0.7
+            )
+            strict = check_unfolded(
+                f"{name}, shape {shape}", mesh, False, 2e-4, shape=shape, regular=0.95
+            )
+            check(f"{name}, shape {shape}", len(loose["pieces"]) <= len(strict["pieces"]))
+
+            if shape == 3:
+                large = [p for p in strict["pieces"] if len(p["faces"]) > 1]
+                check("blocks", min(map(fill, large)) > 0.94, f"{min(map(fill, large))}")
+
+    # an arc of quads is one curved strip, and several straight ones
+    def arc(u, v):
+        r = 10 + v
+        return r * math.cos(3 * u), r * math.sin(3 * u), 0.3 * math.sin(40 * u)
+
+    mesh = grid(arc, 40, 1)
+    counts = [len(io.mesh_unroll(lib, *mesh, shape=k)["pieces"]) for k in (1, 2)]
+    check("arc", counts[1] == 1 < counts[0], f"{counts}")
+    flat = check_unfolded(
+        "strips, flattened", triangles(saddle(16)), False, 2e-4, shape=1, method=1
+    )
+    check("strips, flattened", len(flat["pieces"]) > 4)
+
+
+def test_best_shape():
+    size = {"sheet_width": 7.0, "sheet_height": 4.5}
+
+    for name, mesh in (("torus", torus(40, 16)), ("dome", dome(12))):
+        found = {}
+
+        for straightness in (0.0, 1.0):
+            flat = check_unfolded(
+                f"{name}, best shape", mesh, False, 2e-4, shape=4, straightness=straightness, **size
+            )
+            tries = flat["tries"]
+            taken = [t for t in tries if t["taken"]]
+            check("best shape", len(tries) == 16 and len(taken) == 1)
+            check("best shape", taken[0]["pieces"] == len(flat["pieces"]))
+            check("best shape", all(p["fits"] for p in flat["pieces"]))
+            area = sum(abs(ring_area(flat["points"][f])) for f in flat["faces"])
+            check(
+                "best shape",
+                all(t["sheets"] * 31.5 >= 0.99 * area for t in tries),
+                "less than the area",
+            )
+            found[straightness] = taken[0]
+
+        check("best shape", found[0.0]["sheets"] < tries[0]["sheets"] + 0.5, "worse than free")
+
+    check("best shape", not io.create_raw(lib, *cube(), shape=4), "without a sheet")
+
+
 # ---- meshes that go wrong easily -----------------------------------------------------------------
 
 

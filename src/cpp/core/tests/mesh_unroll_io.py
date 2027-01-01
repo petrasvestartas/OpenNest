@@ -14,6 +14,10 @@ class Settings(C.Structure):
         ("method", C.c_int),
         ("weight", C.c_int),
         ("max_faces", C.c_int),
+        ("shape", C.c_int),
+        ("reserved", C.c_int),
+        ("regular", C.c_double),
+        ("straightness", C.c_double),
         ("max_angle", C.c_double),
         ("max_stretch", C.c_double),
         ("sheet_width", C.c_double),
@@ -31,6 +35,12 @@ class Piece(C.Structure):
         ("reserved", C.c_int),
         ("length_error", C.c_double),
         ("area_error", C.c_double),
+    ]
+
+
+class Try(C.Structure):
+    _fields_ = [(name, C.c_int) for name in ("shape", "pieces", "taken", "reserved")] + [
+        (name, C.c_double) for name in ("regular", "sheets", "fill")
     ]
 
 
@@ -65,6 +75,7 @@ def load(path):
         ("lines", 5),
         ("edges", 2),
         ("mesh", 3),
+        ("tries", 2),
     ):
         getattr(lib, "on_mesh_unroll_" + name).argtypes = [C.c_void_p] * count
 
@@ -130,6 +141,8 @@ def mesh_unroll(lib, points, faces, wishes=(), carried=(), **options):
     flat = np.zeros((n_flat + 1, 2))
     corners = np.zeros(sum(len(f) for f in faces) + 1, dtype=np.int32)
     lib.on_mesh_unroll_mesh(handle, flat.ctypes.data, corners.ctypes.data)
+    tries = (Try * (lib.on_mesh_unroll_tries(handle, None) + 1))()
+    count = lib.on_mesh_unroll_tries(handle, C.byref(tries))
     lib.on_mesh_unroll_destroy(handle)
 
     pieces, line, at, face = [], 0, 0, 0
@@ -161,5 +174,6 @@ def mesh_unroll(lib, points, faces, wishes=(), carried=(), **options):
         "pieces": pieces,
         "edges": [{name: getattr(e, name) for name, _ in Edge._fields_} for e in edges[:n_edges]],
         "points": flat[:n_flat],
+        "tries": [{name: getattr(t, name) for name, _ in Try._fields_} for t in tries[:count]],
         "faces": [corners[a:b].tolist() for a, b in zip(ends, ends[1:])],
     }

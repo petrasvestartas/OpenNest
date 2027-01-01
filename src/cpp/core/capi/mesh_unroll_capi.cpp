@@ -20,13 +20,14 @@ namespace {
 MeshUnrollSettings from_c(const on_mesh_unroll_settings& settings) {
     if (settings.struct_size != static_cast<int>(sizeof(on_mesh_unroll_settings)) ||
         !std::isfinite(
-            settings.max_angle + settings.max_stretch + settings.sheet_width +
-            settings.sheet_height + settings.tolerance + settings.gap
+            settings.max_angle + settings.regular + settings.straightness + settings.max_stretch +
+            settings.sheet_width + settings.sheet_height + settings.tolerance + settings.gap
         ))
         throw std::invalid_argument("settings");
 
     if (settings.method < MESH_UNFOLD || settings.method > MESH_FLATTEN ||
-        settings.weight < MESH_WEIGHT_BEST || settings.weight > MESH_WEIGHT_SIZE)
+        settings.weight < MESH_WEIGHT_BEST || settings.weight > MESH_WEIGHT_SIZE ||
+        settings.shape < MESH_SHAPE_FREE || settings.shape > MESH_SHAPE_BEST)
         throw std::invalid_argument("method");
 
     MeshUnrollSettings s;
@@ -34,6 +35,9 @@ MeshUnrollSettings from_c(const on_mesh_unroll_settings& settings) {
     s.weight = settings.weight;
     s.max_faces = settings.max_faces;
     s.max_angle = settings.max_angle;
+    s.shape = settings.shape;
+    s.regular = settings.regular;
+    s.straightness = std::clamp(settings.straightness, 0.0, 1.0);
     s.max_stretch = settings.max_stretch;
     s.sheet_width = settings.sheet_width;
     s.sheet_height = settings.sheet_height;
@@ -235,4 +239,21 @@ ON_API int on_mesh_unroll_mesh(const on_mesh_unroll* unrolled, double* out_xy, i
         }
 
     return 0;
+}
+
+ON_API int on_mesh_unroll_tries(const on_mesh_unroll* unrolled, on_mesh_try* out) {
+    if (!unrolled)
+        return ON_ERR_INPUT;
+
+    if (out)
+        for (const MeshTry& t : unrolled->result.tries)
+            *out++ = {t.shape,
+                t.pieces,
+                t.taken ? 1 : 0,
+                0,
+                t.regular,
+                t.sheets,
+                t.fill};
+
+    return static_cast<int>(unrolled->result.tries.size());
 }

@@ -34,8 +34,14 @@ internal static class MeshUnrollRuns
         MeshUnroll soft = Cube();
         soft.Flatten = true;
 
+        MeshUnroll best = Cube();
+        best.Shape = MeshUnrollShape.Best;
+        best.SheetWidth = 9;
+        best.SheetHeight = 7;
+
         return new
         {
+            tries = best.Solve().Tries.Select(t => t.taken).ToArray(),
             outline = flat.Pieces[0].Lines[0].Points,
             pieces = flat.Pieces.Length,
             folds = flat.Edges.Count(e => e.state == 1),

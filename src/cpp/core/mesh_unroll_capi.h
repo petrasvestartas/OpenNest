@@ -17,7 +17,21 @@ typedef struct on_mesh_unroll_settings {
     /// middle of the mesh, 5 large faces. 0 = all of them are tried, and the result with the fewest pieces is
     /// taken, then the one with the shortest cuts.
     int weight;
-    int max_faces;       // per piece, 0 = no limit
+    int max_faces; // per piece, 0 = no limit
+
+    /// The shape of the pieces: 0 free, 1 straight strips, 2 strips along a line or an arc, 3 blocks
+    /// that fill a rectangle, 4 = all of these are tried on the sheet, which must be given, and the
+    /// best one is taken.
+    int shape;
+    int reserved; // 0
+
+    /// How regular these pieces are, 0 to 1: strips against a line or an arc, blocks by the share of
+    /// their smallest rectangle that they fill. 0 = 0.9. Not for shape 0 and 4.
+    double regular;
+
+    /// For shape 4: 0 = only the number of sheets counts, 1 = only how well the pieces fill their
+    /// rectangles.
+    double straightness;
     double max_angle;    // radians: an edge that folds more is cut. 0 = no limit
     double max_stretch;  // method 1: no side of a face changes by a larger share of its length,
                          // 0.02 = 2 %. 0 = no limit
@@ -50,6 +64,17 @@ typedef struct on_mesh_edge {
     int state;    // 0 border of the mesh, 1 fold, 2 cut
     double angle; // radians between the two faces, 0 = flat, above 0 = mountain fold
 } on_mesh_edge;
+
+/// One way to cut the mesh that shape 4 has tried.
+typedef struct on_mesh_try {
+    int shape;
+    int pieces;
+    int taken; // bool
+    int reserved;
+    double regular;
+    double sheets; // estimated, the last one by the share in use
+    double fill;   // area of the pieces over that of their smallest rectangles
+} on_mesh_try;
 
 /// Lays a mesh flat in pieces without overlaps. Method 1 cuts a piece in two when it would overlap,
 /// stretch too much or miss the sheet.
@@ -95,8 +120,8 @@ ON_API int on_mesh_unroll_pieces(
 /// 0 outline (closed, counter-clockwise), 1 hole (closed, clockwise), 2 mountain fold, 3 valley
 /// fold, 4 edge that folds less than 0.001 radians (2 points each), 5 slit: a cut inside the piece
 /// without width (closed), 6 carried line (open, or 1 point). out_carried: the number of the carried
-/// line, -1 for other kinds. The pieces lie in a row along x, each with the low corner of its box on
-/// y = 0. Null = not wanted.
+/// line, -1 for other kinds. The pieces lie in a row along x, turned so that the longer side of its
+/// smallest rectangle runs along x, with the low corner of its box on y = 0. Null = not wanted.
 ON_API int on_mesh_unroll_lines(
     const on_mesh_unroll* unrolled,
     int* out_kinds,
@@ -112,3 +137,7 @@ ON_API int on_mesh_unroll_edges(const on_mesh_unroll* unrolled, on_mesh_edge* ou
 /// the number of its flat point. -1 = a face without area, or one that is not flat and was torn
 /// because it would overlap itself. Null = not wanted.
 ON_API int on_mesh_unroll_mesh(const on_mesh_unroll* unrolled, double* out_xy, int* out_corners);
+
+/// The ways to cut that shape 4 has tried. Returns their number, 0 for other shapes. Null = only the
+/// number.
+ON_API int on_mesh_unroll_tries(const on_mesh_unroll* unrolled, on_mesh_try* out);

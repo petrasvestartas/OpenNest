@@ -25,9 +25,17 @@ namespace OpenNestCore
         public const string WIDTH_TEXT =
             "Width of the sheet: pieces are cut until they fit, turned if needed. 0 = no limit.";
         public const string HEIGHT_TEXT = "Height of the sheet. 0 = no limit.";
+        public const string SHAPE_TEXT =
+            "Shape of the pieces: 0 free, 1 straight strips, 2 straight or curved strips, 3 blocks that fill a rectangle. 4 = all are tried on the sheet and the best one is taken.";
+        public const string REGULAR_TEXT =
+            "For shapes 1 to 3: how regular the pieces are, 0.95 nearly perfect, 0.6 loose. 0 = 0.9.";
+        public const string STRAIGHTNESS_TEXT =
+            "For shape 4: 0 = few sheets, 1 = pieces that fill their rectangles, or between.";
         public const string CURVES_TEXT =
             "Curves on the mesh that go along: openings, engravings. They part at the cuts.";
         public const string POINTS_TEXT = "Points on the mesh that go along.";
+        public const string NO_SHEET_TEXT =
+            "Shape 4 needs Sheet Width and Sheet Height.";
         public const string FLAT_CURVES_TEXT = "Per piece the flat curves.";
         public const string FLAT_POINTS_TEXT = "Per piece the flat points.";
         public const string FLAT_TEXT = "The flat meshes, one per piece, in a row along x.";
@@ -275,6 +283,22 @@ namespace OpenNestCore
                 + " %, of an area: "
                 + (100 * area).ToString("G2", plain)
                 + " %";
+
+            foreach (CoreNative.MeshTry t in flat.Tries)
+                Report +=
+                    "\n"
+                    + (t.taken != 0 ? "> " : "  ")
+                    + (MeshUnrollShape)t.shape
+                    + " "
+                    + t.regular.ToString("0.##", plain)
+                    + ": "
+                    + t.pieces
+                    + " pieces, about "
+                    + t.sheets.ToString("0.0", plain)
+                    + " sheets, "
+                    + (100 * t.fill).ToString("0", plain)
+                    + " % of their rectangles";
+
             int large = flat.Pieces.Count(p => !p.Fits);
 
             if (large > 0)

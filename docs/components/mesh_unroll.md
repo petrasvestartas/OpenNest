@@ -21,6 +21,9 @@ Mountain folds are red and valley folds blue in this picture. For surfaces that 
 | **Sheet Height** (H) | Number | item | Height of the sheet. _Default: 0._ |
 | **Curves** (Cu) | Curve | list | Curves on the mesh that go along: openings, engravings. They part at the cuts. A curve beside the mesh is laid where the mesh is nearest. |
 | **Points** (P) | Point | list | Points on the mesh that go along |
+| **Shape** (Sh) | Integer | item | 0 free, 1 straight strips, 2 straight or curved strips, 3 blocks that fill a rectangle. 4 = all are tried on the sheet and the best one is taken. _Default: 0._ |
+| **Regular** (Re) | Number | item | For shapes 1 to 3: how regular the pieces are, 0.95 nearly perfect, 0.6 loose. 0 = 0.9. _Default: 0._ |
+| **Straightness** (S) | Number | item | For shape 4: 0 = few sheets, 1 = pieces that fill their rectangles, or between. _Default: 0._ |
 
 ## Outputs
 
@@ -41,6 +44,12 @@ One branch per piece, the largest first.
 ## How it works
 
 **Folding.** The faces are the nodes of a graph, the edges between them its links. Kruskal's algorithm takes the links in order and folds each one that joins two pieces without an overlap. All pieces are flat all the time, so the result has no overlaps and needs no repair. A surface like a saddle, with more than 360 degrees round a point, always needs several pieces or deep cuts.
+
+**Strips.** From every edge a strip is followed both ways, always to the side where it stays straightest. The large and straight ones are taken first, the rest is followed anew. A strip may get wider or narrower, but not bend.
+
+[![A torus and a saddle, free and in straight strips](img/mesh_unroll/strips.webp)](img/mesh_unroll/strips.webp){ target=_blank }
+
+**Best shape.** With Shape 4 and a sheet, 16 ways to cut are laid out quickly on the sheet. The best one has few sheets, well filled rectangles (**Straightness** says which counts more) and not too many pieces. The report lists them all. The number of sheets is an estimate; the nesting components find a tighter layout.
 
 **Flatten.** Boundary first flattening keeps the angles and nearly the length of the border, but not the area. A dome becomes one smooth piece instead of a star, for material that stretches. Give a **Max Stretch** for material that stretches little.
 

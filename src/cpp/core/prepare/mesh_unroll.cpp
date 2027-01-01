@@ -4,10 +4,14 @@
 #include <cmath>
 #include <limits>
 #include <stdexcept>
+#include <tuple>
+#include <utility>
 #include <vector>
 
 #include "mesh_unroll/carried.h"
 #include "mesh_unroll/flatten.h"
+#include "mesh_unroll/sheet_estimate.h"
+#include "mesh_unroll/strips.h"
 #include "unroll/flat_rings.h"
 
 namespace on_core {
@@ -238,21 +242,94 @@ Layout flatten_pieces(const FaceGraph& graph, LinkOrder links, const MeshUnrollS
     }
 }
 
+/// The links inside strips; none for blocks.
+std::vector<int> strips_of(
+    const FaceGraph& graph, const LinkOrder& links, const MeshUnrollSettings& settings
+) {
+    if (settings.shape == MESH_SHAPE_BLOCKS)
+        return {};
+
+    LinkOrder inside = links;
+
+    for (size_t l = 0; l < graph.links.size(); l++)
+        if (!graph.links[l].inside)
+            inside.weights[l] = -1;
+
+    const MeshUnrollSettings no_limits;
+    const Segments faces = Kruskal(graph, no_limits).run(inside);
+
+    return Strips(
+        graph,
+        faces,
+        links.weights,
+        settings.regular,
+        settings.shape == MESH_SHAPE_CURVED
+    )
+        .links(graph);
+}
+
+/// Puts the links of the strips before all others. Pieces that are flattened as a whole are the
+/// strips alone: what they would fill with more faces is not known before.
+void strips_first(
+    const FaceGraph& graph,
+    const std::vector<int>& strips,
+    int method,
+    LinkOrder& links
+) {
+    links.in_strip.assign(graph.links.size(), 0);
+    std::vector<int> order;
+
+    for (int l : links.order)
+        if (graph.links[l].inside)
+            order.push_back(l);
+
+    for (int l : strips) {
+        links.in_strip[l] = 1;
+        order.push_back(l);
+    }
+
+    for (int l : links.order) {
+        if (graph.links[l].inside || links.in_strip[l])
+            continue;
+
+        order.push_back(l);
+
+        if (method == MESH_FLATTEN && !strips.empty())
+            links.weights[l] = -1;
+    }
+
+    links.order = std::move(order);
+}
+
 /// The layout with the fewest pieces, then with the shortest cuts.
 Layout best_layout(
     const FaceGraph& graph, const std::vector<MeshEdgeWish>& wishes,
     const MeshUnrollSettings& settings
 ) {
     const std::vector<WeightRule> rules = rules_of(settings.weight);
+    std::vector<int> strips;
     Layout best;
 
     for (size_t k = 0; k < rules.size(); k++) {
-        const LinkOrder links = weigh_links(
+        LinkOrder links = weigh_links(
             graph,
             wishes,
             settings.max_angle,
             rules[k]
         );
+
+        if (settings.shape != MESH_SHAPE_FREE) {
+            if (k == 0)
+                strips = strips_of(graph, links, settings);
+
+            strips_first(
+                graph,
+                strips,
+                settings.method,
+                links
+            );
+        }
+
         Layout next = settings.method == MESH_FLATTEN ? flatten_pieces(graph, links, settings)
                                                       : unfold(graph, links, settings);
         const size_t pieces = next.segments.pieces.size();
@@ -390,6 +467,36 @@ MeshPiece describe(
         );
 
     return piece;
+}
+
+/// Turns every piece so that the longer side of its smallest rectangle runs along x: most nesting
+/// turns parts by right angles only.
+void turn_along_x(Layout& layout) {
+    std::vector<Point2a> turned = layout.at;
+
+    for (const std::vector<int>& piece : layout.segments.pieces) {
+        std::vector<Point2a> points;
+
+        for (int t : piece)
+            for (int c : layout.flat.corners[t])
+                points.push_back(layout.at[c]);
+
+        const std::vector<Point2a> hull = hull_of(std::move(points));
+        const double angle = angle_of_rectangle(hull);
+        double x = std::cos(angle);
+        double y = std::sin(angle);
+
+        if (extent_along(hull, x, y) < extent_along(hull, -y, x))
+            std::tie(x, y) = std::make_pair(-y, x);
+
+        for (int t : piece)
+            for (int c : layout.flat.corners[t]) {
+                const Point2a& p = layout.at[c];
+                turned[c] = {x * p[0] + y * p[1], x * p[1] - y * p[0]};
+            }
+    }
+
+    layout.at = std::move(turned);
 }
 
 /// The pieces side by side along x, each with the low corner of its box on y = 0.
@@ -536,14 +643,149 @@ void add_carried(
             );
 }
 
+/// The outline and the holes of every piece.
+std::vector<std::vector<std::vector<Point2a>>> rings_of_pieces(
+    const FaceGraph& graph, const Layout& layout
+) {
+    std::vector<std::vector<std::vector<Point2a>>> out;
+
+    for (const std::vector<int>& tiles : layout.segments.pieces) {
+        MeshPiece piece;
+        add_rings(
+            graph,
+            layout,
+            tiles,
+            piece
+        );
+        out.emplace_back();
+
+        for (MeshLine& line : piece.lines)
+            if (line.kind != MESH_SLIT)
+                out.back().push_back(std::move(line.points));
+    }
+
+    return out;
+}
+
+/// Tries one shape: the numbers that decide.
+MeshTry measure_try(
+    const FaceGraph& graph, const Layout& layout, const MeshUnrollSettings& settings
+) {
+    const std::vector<std::vector<std::vector<Point2a>>> pieces = rings_of_pieces(graph, layout);
+    double area = 0;
+    double rectangles = 0;
+
+    for (const std::vector<std::vector<Point2a>>& rings : pieces) {
+        for (const std::vector<Point2a>& ring : rings)
+            area += unrolling::signed_area(ring);
+
+        rectangles += smallest_rectangle(hull_of(rings[0]));
+    }
+
+    const double sheets = SheetEstimate(settings.sheet_width, settings.sheet_height).count(pieces);
+
+    return {settings.shape,
+        settings.regular,
+        static_cast<int>(pieces.size()),
+        sheets,
+        area / std::max(rectangles, 1e-300),
+        false};
+}
+
+/// What a try costs, 1 or a little more at best: its sheets against the fewest that hold the area,
+/// and its rectangles against full ones. Whole sheets count as much as the exact share, which says
+/// how large the rest is. Small pieces cost work: with every face alone as much as 2 x all sheets.
+double cost_of(
+    const MeshTry& t,
+    double straightness,
+    double least_sheets,
+    size_t faces
+) {
+    const double PIECES = 2;
+    const double sheets = 0.5 * (std::ceil(t.sheets) + t.sheets) / std::max(1.0, least_sheets);
+
+    return (1 - straightness) * sheets + straightness / t.fill +
+           PIECES * t.pieces / static_cast<double>(faces);
+}
+
+/// The shape with the best balance of few sheets and well filled rectangles. Every shape is tried
+/// from nearly perfect to loose.
+Layout best_shape(
+    const FaceGraph& graph,
+    const std::vector<MeshEdgeWish>& wishes,
+    MeshUnrollSettings settings,
+    std::vector<MeshTry>& tries
+) {
+    const double sheet = settings.sheet_width * settings.sheet_height;
+    double area = 0;
+
+    for (const Tile& tile : graph.tiles)
+        area += unrolling::signed_area(tile.flat);
+
+    const int weight = settings.weight;
+    Layout best;
+    double best_cost = std::numeric_limits<double>::max();
+    size_t taken = 0;
+
+    for (int shape : {MESH_SHAPE_FREE,
+             MESH_SHAPE_STRAIGHT,
+             MESH_SHAPE_CURVED,
+             MESH_SHAPE_BLOCKS})
+        for (double regular : {0.95,
+                 0.9,
+                 0.8,
+                 0.7,
+                 0.6}) {
+            settings.shape = shape;
+            settings.regular = shape == MESH_SHAPE_FREE ? 0 : regular;
+
+            // beside strips the order matters little: one of them does for all
+            const bool strips = shape == MESH_SHAPE_STRAIGHT || shape == MESH_SHAPE_CURVED;
+            settings.weight = weight == MESH_WEIGHT_BEST && strips ? MESH_WEIGHT_SIZE : weight;
+
+            Layout next = best_layout(graph, wishes, settings);
+            tries.push_back(measure_try(graph, next, settings));
+            const MeshTry& last = tries.back();
+
+            const double cost = cost_of(
+                last,
+                settings.straightness,
+                area / sheet,
+                graph.tiles.size()
+            );
+
+            if (cost < best_cost) {
+                best_cost = cost;
+                best = std::move(next);
+                taken = tries.size() - 1;
+            }
+
+            if (shape == MESH_SHAPE_FREE)
+                break;
+        }
+
+    tries[taken].taken = true;
+
+    return best;
+}
+
 } // namespace
 
 MeshUnrolled mesh_unroll(
     const PolygonMesh& mesh,
     const std::vector<MeshEdgeWish>& wishes,
     const std::vector<std::vector<Point3a>>& carried,
-    const MeshUnrollSettings& settings
+    const MeshUnrollSettings& given
 ) {
+    MeshUnrollSettings settings = given;
+
+    if (!(settings.regular > 0))
+        settings.regular = 0.9;
+
+    if (settings.shape == MESH_SHAPE_BEST &&
+        !(settings.sheet_width > 0 && settings.sheet_height > 0))
+        throw std::invalid_argument("sheet");
+
     const int points = static_cast<int>(mesh.points.size());
 
     for (const MeshEdgeWish& wish : wishes)
@@ -557,10 +799,18 @@ MeshUnrolled mesh_unroll(
                 throw std::invalid_argument("carried");
 
     const FaceGraph graph = read_graph(mesh, settings.tolerance, settings.method == MESH_UNFOLD);
-    Layout layout = best_layout(graph, wishes, settings);
-    sort_pieces(graph, layout.segments);
-    lay_in_row(graph, layout, settings.gap);
     MeshUnrolled out;
+    Layout layout = settings.shape == MESH_SHAPE_BEST && !graph.tiles.empty()
+                        ? best_shape(
+                              graph,
+                              wishes,
+                              settings,
+                              out.tries
+                          )
+                        : best_layout(graph, wishes, settings);
+    sort_pieces(graph, layout.segments);
+    turn_along_x(layout);
+    lay_in_row(graph, layout, settings.gap);
 
     for (const std::vector<int>& tiles : layout.segments.pieces)
         out.pieces.push_back(describe(

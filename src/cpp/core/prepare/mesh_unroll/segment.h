@@ -24,6 +24,7 @@ namespace on_core::mesh_unrolling {
 struct LinkOrder {
     std::vector<double> weights; // below 0 = always cut
     std::vector<int> order;
+    std::vector<char> in_strip; // per link: it joins two faces of a strip; empty = no strips
 };
 
 /// Pieces as sets of tiles, and where the tiles lie.
@@ -315,7 +316,8 @@ class Kruskal {
     /// A piece while it grows.
     struct Piece {
         std::vector<int> tiles;
-        std::vector<Point2a> hull; // only with a sheet
+        std::vector<Point2a> hull; // only with a sheet or strips
+        double area = 0;
         TriangleGrid grid;
         size_t in_grid = 0; // so many of its tiles are in the grid
         int faces = 1;
@@ -346,7 +348,7 @@ public:
             out_.flat.push_back(tile.flat);
             first_triangle_.push_back(static_cast<int>(triangle_.size()));
 
-            if (has_sheet())
+            if (needs_hull())
                 pieces_[t].hull = hull_of(tile.flat);
 
             for (int k = 0; k < static_cast<int>(tile.triangles.size()); k++)
@@ -355,7 +357,9 @@ public:
             triangles_.push_back(triangles_at(t, tile.flat));
 
             for (const Triangle2& q : triangles_.back())
-                area += 0.5 * std::fabs(turn(q[0], q[1], q[2]));
+                pieces_[t].area += 0.5 * std::fabs(turn(q[0], q[1], q[2]));
+
+            area += pieces_[t].area;
         }
 
         if (!triangle_.empty())
@@ -367,7 +371,7 @@ public:
 
         for (int l : links.order)
             if (links.weights[l] >= 0)
-                out_.tree[l] = join(graph_.links[l]);
+                out_.tree[l] = join(graph_.links[l], !links.in_strip.empty() && !links.in_strip[l]);
 
         for (Piece& piece : pieces_)
             if (!piece.tiles.empty())
@@ -381,6 +385,10 @@ public:
     }
 
 private:
+    bool needs_hull() const {
+        return has_sheet() || (rigid_ && settings_.shape != MESH_SHAPE_FREE);
+    }
+
     bool has_sheet() const {
         return rigid_ && is_sheet(settings_.sheet_width, settings_.sheet_height);
     }
@@ -394,8 +402,9 @@ private:
         return out;
     }
 
-    /// Joins the two pieces at a link if they may be one.
-    bool join(const Link& link) {
+    /// Joins the two pieces at a link if they may be one. must_fill: only to a piece that fills its
+    /// smallest rectangle well.
+    bool join(const Link& link, bool must_fill) {
         TileSide still = link.a;
         TileSide moved = link.b;
 
@@ -418,7 +427,8 @@ private:
                           small,
                           still,
                           moved,
-                          link.inside
+                          link.inside,
+                          must_fill && !link.inside
                       ))
             return false;
 
@@ -427,6 +437,7 @@ private:
 
         large.tiles.insert(large.tiles.end(), small.tiles.begin(), small.tiles.end());
         large.faces = faces;
+        large.area += small.area;
         small = Piece{};
 
         return true;
@@ -439,7 +450,8 @@ private:
         Piece& small,
         const TileSide& still,
         const TileSide& moved,
-        bool inside
+        bool inside,
+        bool must_fill
     ) {
         const auto end = [&](const TileSide& s, int k) {
             const std::vector<Point2a>& flat = out_.flat[s.tile];
@@ -460,7 +472,8 @@ private:
         };
         std::vector<Point2a> hull;
 
-        if (has_sheet()) {
+        if (needs_hull()) {
+            double along = 0;
             hull = large.hull;
 
             for (const Point2a& p : small.hull)
@@ -468,13 +481,19 @@ private:
 
             hull = hull_of(std::move(hull));
 
-            // a face that is larger than the sheet stays whole
-            if (!inside && !fits_sheet(
-                               hull,
-                               settings_.sheet_width,
-                               settings_.sheet_height,
-                               graph_.tolerance
-                           ))
+            if (must_fill && large.area + small.area < settings_.regular * smallest_rectangle(hull))
+                return false;
+
+            // A face that is larger than the sheet stays whole. A piece that fits only
+            // across the sheet would waste all of it.
+            if (!inside && has_sheet() &&
+                !fits_along_side(
+                    hull,
+                    settings_.sheet_width,
+                    settings_.sheet_height,
+                    graph_.tolerance,
+                    along
+                ))
                 return false;
         }
 

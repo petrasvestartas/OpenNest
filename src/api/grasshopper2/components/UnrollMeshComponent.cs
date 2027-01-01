@@ -49,6 +49,19 @@ namespace opennest_gh2.components
                 .Set(0.0);
             inputs.AddCurve("Curves", "Cu", MeshUnrollRhino.CURVES_TEXT, Access.Tree, FREE);
             inputs.AddPoint("Points", "P", MeshUnrollRhino.POINTS_TEXT, Access.Tree, FREE);
+            inputs.AddInteger("Shape", "Sh", MeshUnrollRhino.SHAPE_TEXT, Access.Tree, FREE).Set(0);
+            inputs
+                .AddNumber("Regular", "Re", MeshUnrollRhino.REGULAR_TEXT, Access.Tree, FREE)
+                .Set(0.0);
+            inputs
+                .AddNumber(
+                    "Straightness",
+                    "S",
+                    MeshUnrollRhino.STRAIGHTNESS_TEXT,
+                    Access.Tree,
+                    FREE
+                )
+                .Set(0.0);
         }
 
         protected override void AddOutputs(OutputAdder outputs)
@@ -71,6 +84,17 @@ namespace opennest_gh2.components
             if (meshes.Count == 0)
             {
                 access.AddWarning("No mesh", "Connect a mesh to the first input.");
+                return;
+            }
+
+            MeshUnroll settings = ReadSettings(access);
+
+            if (
+                settings.Shape == MeshUnrollShape.Best
+                && !(settings.SheetWidth > 0 && settings.SheetHeight > 0)
+            )
+            {
+                access.AddError("No sheet", MeshUnrollRhino.NO_SHEET_TEXT);
                 return;
             }
 
@@ -119,11 +143,15 @@ namespace opennest_gh2.components
         private static MeshUnroll ReadSettings(IDataAccess access)
         {
             int order = NestGh2Util.First(access, 3, 0);
+            int shape = NestGh2Util.First(access, 11, 0);
 
             return new MeshUnroll
             {
                 Flatten = NestGh2Util.First(access, 2, false),
                 Weight = (MeshUnrollWeight)Math.Max(0, Math.Min(5, order)),
+                Shape = (MeshUnrollShape)Math.Max(0, Math.Min(4, shape)),
+                Regular = NestGh2Util.First(access, 12, 0.0),
+                Straightness = NestGh2Util.First(access, 13, 0.0),
                 MaxFaces = NestGh2Util.First(access, 4, 0),
                 MaxAngle = Rhino.RhinoMath.ToRadians(NestGh2Util.First(access, 5, 0.0)),
                 MaxStretch = NestGh2Util.First(access, 6, 0.0) / 100,

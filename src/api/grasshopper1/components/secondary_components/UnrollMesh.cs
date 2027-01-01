@@ -101,6 +101,28 @@ namespace opennest_2
                 GH_ParamAccess.list
             );
 
+            pManager.AddIntegerParameter(
+                "Shape",
+                "Sh",
+                MeshUnrollRhino.SHAPE_TEXT,
+                GH_ParamAccess.item,
+                0
+            );
+            pManager.AddNumberParameter(
+                "Regular",
+                "Re",
+                MeshUnrollRhino.REGULAR_TEXT,
+                GH_ParamAccess.item,
+                0.0
+            );
+            pManager.AddNumberParameter(
+                "Straightness",
+                "S",
+                MeshUnrollRhino.STRAIGHTNESS_TEXT,
+                GH_ParamAccess.item,
+                0.0
+            );
+
             foreach (int input in new[] { 1, 9, 10 })
                 pManager[input].Optional = true;
         }
@@ -171,12 +193,23 @@ namespace opennest_2
             DA.GetDataList(1, cuts);
             DA.GetDataList(9, curves);
             DA.GetDataList(10, points);
+            MeshUnroll job = ReadSettings(DA);
+
+            if (
+                job.Shape == MeshUnrollShape.Best
+                && !(job.SheetWidth > 0 && job.SheetHeight > 0)
+            )
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, MeshUnrollRhino.NO_SHEET_TEXT);
+                return;
+            }
+
             MeshUnrollRhino flat = MeshUnrollRhino.Run(
                 mesh,
                 cuts,
                 curves,
                 points,
-                ReadSettings(DA),
+                job,
                 nest_rhino_lib.outline_input.tolerance()
             );
 
@@ -197,6 +230,7 @@ namespace opennest_2
         {
             MeshUnroll job = new MeshUnroll();
             int order = 0;
+            int shape = 0;
             double angle = 0;
             double stretch = 0;
             DA.GetData(2, ref job.Flatten);
@@ -206,6 +240,10 @@ namespace opennest_2
             DA.GetData(6, ref stretch);
             DA.GetData(7, ref job.SheetWidth);
             DA.GetData(8, ref job.SheetHeight);
+            DA.GetData(11, ref shape);
+            DA.GetData(12, ref job.Regular);
+            DA.GetData(13, ref job.Straightness);
+            job.Shape = (MeshUnrollShape)Math.Max(0, Math.Min(4, shape));
             job.Weight = (MeshUnrollWeight)Math.Max(0, Math.Min(5, order));
             job.MaxAngle = Rhino.RhinoMath.ToRadians(angle);
             job.MaxStretch = stretch / 100;

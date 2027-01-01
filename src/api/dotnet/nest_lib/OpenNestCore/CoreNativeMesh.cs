@@ -30,6 +30,10 @@ namespace OpenNestCore
             public int method;
             public int weight;
             public int max_faces;
+            public int shape;
+            public int reserved;
+            public double regular;
+            public double straightness;
             public double max_angle;
             public double max_stretch;
             public double sheet_width;
@@ -47,6 +51,18 @@ namespace OpenNestCore
             public int reserved;
             public double length_error;
             public double area_error;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MeshTry
+        {
+            public int shape;
+            public int pieces;
+            public int taken;
+            public int reserved;
+            public double regular;
+            public double sheets;
+            public double fill;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -112,6 +128,12 @@ namespace OpenNestCore
             MeshUnrollHandle unrolled,
             [Out] double[] xy,
             [Out] int[] corners
+        );
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_mesh_unroll_tries(
+            MeshUnrollHandle unrolled,
+            [Out] MeshTry[] tries
         );
     }
 }

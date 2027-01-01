@@ -33,6 +33,15 @@ enum MeshUnrollWeight {
     MESH_WEIGHT_SIZE = 5,   // large faces stay together: cuts run where the mesh is narrow
 };
 
+/// The shape of the pieces.
+enum MeshUnrollShape {
+    MESH_SHAPE_FREE = 0,     // whatever gives few pieces
+    MESH_SHAPE_STRAIGHT = 1, // strips along a line, one face wide
+    MESH_SHAPE_CURVED = 2,   // strips along a line or an arc, one face wide
+    MESH_SHAPE_BLOCKS = 3,   // groups that fill a rectangle
+    MESH_SHAPE_BEST = 4,     // all others are tried on the sheet, see straightness
+};
+
 /// The wish for one edge, given by its two points.
 struct MeshEdgeWish {
     int a;
@@ -46,6 +55,17 @@ struct MeshUnrollSettings {
     int weight = MESH_WEIGHT_BEST;
     int max_faces = 0;    // per piece, 0 = no limit
     double max_angle = 0; // radians: an edge that folds more is cut. 0 = no limit
+
+    int shape = MESH_SHAPE_FREE;
+
+    /// How regular the pieces are, 0 to 1, for all shapes but the free one: strips against a line or
+    /// an arc, and blocks by the share of their smallest rectangle that they fill. What stays over
+    /// beside strips joins like blocks. 0 = 0.9; not for MESH_SHAPE_BEST.
+    double regular = 0;
+
+    /// For MESH_SHAPE_BEST: 0 = only the number of sheets counts, 1 = only how well the pieces fill
+    /// their rectangles.
+    double straightness = 0;
 
     /// For MESH_FLATTEN: no side of a face changes by a larger share of its length, 0.02 = 2 %.
     /// 0 = no limit.
@@ -104,6 +124,16 @@ struct MeshPiece {
     double area_error = 0;       // flat against space, relative, worst triangle
 };
 
+/// One way to cut the mesh that MESH_SHAPE_BEST has tried.
+struct MeshTry {
+    int shape;
+    double regular;
+    int pieces;
+    double sheets; // estimated, the last one by the share in use
+    double fill;   // area of the pieces over that of their smallest rectangles
+    bool taken;
+};
+
 /// The flat mesh, its pieces, and what became of every edge.
 struct MeshUnrolled {
     std::vector<MeshPiece> pieces;
@@ -113,6 +143,7 @@ struct MeshUnrolled {
     /// overlap itself.
     std::vector<std::vector<int>> face_points;
     std::vector<MeshUnrollEdge> edges;
+    std::vector<MeshTry> tries; // only for MESH_SHAPE_BEST
 };
 
 /// Lays a mesh flat. Carried: lines or single points drawn on the mesh, which are laid flat with

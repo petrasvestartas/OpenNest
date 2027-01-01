@@ -224,6 +224,9 @@ def check_mesh_unroll(u):
     if abs(around - 8) > 1e-3 or [len(mark) for mark in u["mark"]] != [2]:
         faults.append(f"cube: line round it {around}, mark {u['mark']}")
 
+    if len(u["tries"]) != 16 or sum(u["tries"]) != 1:
+        faults.append(f"cube: shapes tried {u['tries']}")
+
     if u["corners"] != 24 or u["small"] > 2 or not 0 < u["stretched"] < 1 or not u["fault"]:
         faults.append(f"cube: {u}")
 

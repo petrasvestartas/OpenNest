@@ -166,6 +166,7 @@ nfp_nest: int on_mesh_unroll_pieces(const on_mesh_unroll* unrolled, on_mesh_piec
 nfp_nest: int on_mesh_unroll_lines(const on_mesh_unroll* unrolled, int* out_kinds, int* out_carried, int* out_sizes, double* out_xy)
 nfp_nest: int on_mesh_unroll_edges(const on_mesh_unroll* unrolled, on_mesh_edge* out)
 nfp_nest: int on_mesh_unroll_mesh(const on_mesh_unroll* unrolled, double* out_xy, int* out_corners)
+nfp_nest: int on_mesh_unroll_tries(const on_mesh_unroll* unrolled, on_mesh_try* out)
 nest_physics: int np_nest(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets)
 nest_physics: int np_nest_warm_one(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, const int* warm_present, const double* warm_tx, const double* warm_ty, const double* warm_angle, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets)
 nest_physics: int np_nest_multi(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, const int* warm_sheet, const double* warm_tx, const double* warm_ty, const double* warm_angle, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, int flags, int legs, const char* checkpoint_path, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets, double* state_tx, double* state_ty, double* state_angle, int* state_sheet)
@@ -464,6 +465,10 @@ struct on_mesh_unroll_settings: int struct_size
 struct on_mesh_unroll_settings: int method
 struct on_mesh_unroll_settings: int weight
 struct on_mesh_unroll_settings: int max_faces
+struct on_mesh_unroll_settings: int shape
+struct on_mesh_unroll_settings: int reserved
+struct on_mesh_unroll_settings: double regular
+struct on_mesh_unroll_settings: double straightness
 struct on_mesh_unroll_settings: double max_angle
 struct on_mesh_unroll_settings: double max_stretch
 struct on_mesh_unroll_settings: double sheet_width
@@ -482,6 +487,13 @@ struct on_mesh_edge: int face_b
 struct on_mesh_edge: int side_b
 struct on_mesh_edge: int state
 struct on_mesh_edge: double angle
+struct on_mesh_try: int shape
+struct on_mesh_try: int pieces
+struct on_mesh_try: int taken
+struct on_mesh_try: int reserved
+struct on_mesh_try: double regular
+struct on_mesh_try: double sheets
+struct on_mesh_try: double fill
 struct NpParams: int num_rotations
 struct NpParams: double spacing
 struct NpParams: double simplify_tolerance

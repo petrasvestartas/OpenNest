@@ -21,6 +21,14 @@ namespace OpenNestCore
         public bool Flatten;
         public MeshUnrollWeight Weight; // what stays together first
         public int MaxFaces; // per piece, 0 = no limit
+        public MeshUnrollShape Shape; // of the pieces
+
+        // how regular the pieces of this shape are, 0 to 1. 0 = 0.9; not for Free and Best
+        public double Regular;
+
+        // for Shape Best: 0 = only the number of sheets counts, 1 = only how well the pieces fill
+        // their rectangles
+        public double Straightness;
         public double MaxAngle; // radians: an edge that folds more is cut. 0 = no limit
 
         // for Flatten: no side of a face changes by a larger share of its length. 0 = no limit
@@ -102,6 +110,9 @@ namespace OpenNestCore
                 method = Flatten ? 1 : 0,
                 weight = (int)Weight,
                 max_faces = MaxFaces,
+                shape = (int)Shape,
+                regular = Regular,
+                straightness = Straightness,
                 max_angle = MaxAngle,
                 max_stretch = MaxStretch,
                 sheet_width = SheetWidth,
@@ -129,7 +140,7 @@ namespace OpenNestCore
             {
                 if (handle.IsInvalid)
                     throw new ArgumentException(
-                        "The core refused the mesh: a number is not finite, or a corner is no point."
+                        "The core refused the mesh: a number is not finite, a corner is no point, or shape Best has no sheet."
                     );
 
                 return new MeshUnrollResult(handle, _sizes);
@@ -154,6 +165,15 @@ namespace OpenNestCore
         Mixed = 3,
         Middle = 4, // from the middle of the mesh outwards
         Size = 5, // large faces stay together
+    }
+
+    public enum MeshUnrollShape
+    {
+        Free = 0, // whatever gives few pieces
+        Straight = 1, // strips along a line, one face wide
+        Curved = 2, // strips along a line or an arc, one face wide
+        Blocks = 3, // groups that fill a rectangle
+        Best = 4, // all others are tried on the sheet, which must be given
     }
 
     public enum MeshLineKind
@@ -196,6 +216,9 @@ namespace OpenNestCore
         // per face the flat points of its corners, -1 = a face without area, or torn
         public int[][] FacePoints { get; }
 
+        // what shape Best has tried; empty for the others
+        public CoreNative.MeshTry[] Tries { get; }
+
         internal MeshUnrollResult(CoreNative.MeshUnrollHandle handle, List<int> faceSizes)
         {
             int[] counts = new int[6];
@@ -213,6 +236,8 @@ namespace OpenNestCore
                 FacePoints[f] = Slice(corners, at, faceSizes[f]);
 
             Pieces = ReadPieces(handle, counts);
+            Tries = new CoreNative.MeshTry[CoreNative.on_mesh_unroll_tries(handle, null)];
+            CoreNative.on_mesh_unroll_tries(handle, Tries);
         }
 
         private static MeshUnrolledPiece[] ReadPieces(
