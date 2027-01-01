@@ -159,6 +159,13 @@ nfp_nest: const char* on_polygons_error(const on_polygons* polygons)
 nfp_nest: int on_polygons_counts(const on_polygons* polygons, int* out3)
 nfp_nest: int on_polygons_get(const on_polygons* polygons, int* out_ring_counts, int* out_ring_sizes, double* out_xy)
 nfp_nest: const char* on_polygons_name(const on_polygons* polygons, int i)
+nfp_nest: on_mesh_unroll* on_mesh_unroll_create(int point_count, const double* xyz, int face_count, const int* face_sizes, const int* corners, int wish_count, const int* wish_points, const double* wish_weights, const on_mesh_unroll_settings* settings)
+nfp_nest: void on_mesh_unroll_destroy(on_mesh_unroll* unrolled)
+nfp_nest: int on_mesh_unroll_counts(const on_mesh_unroll* unrolled, int* out6)
+nfp_nest: int on_mesh_unroll_pieces(const on_mesh_unroll* unrolled, on_mesh_piece* out, int* out_faces)
+nfp_nest: int on_mesh_unroll_lines(const on_mesh_unroll* unrolled, int* out_kinds, int* out_sizes, double* out_xy)
+nfp_nest: int on_mesh_unroll_edges(const on_mesh_unroll* unrolled, on_mesh_edge* out)
+nfp_nest: int on_mesh_unroll_mesh(const on_mesh_unroll* unrolled, double* out_xy, int* out_corners)
 nest_physics: int np_nest(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets)
 nest_physics: int np_nest_warm_one(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, const int* warm_present, const double* warm_tx, const double* warm_ty, const double* warm_angle, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets)
 nest_physics: int np_nest_multi(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, const int* warm_sheet, const double* warm_tx, const double* warm_ty, const double* warm_angle, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, int flags, int legs, const char* checkpoint_path, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets, double* state_tx, double* state_ty, double* state_angle, int* state_sheet)
@@ -453,6 +460,28 @@ struct on_finding: double x
 struct on_finding: double y
 struct on_finding: double amount
 struct on_finding: const char* text
+struct on_mesh_unroll_settings: int struct_size
+struct on_mesh_unroll_settings: int method
+struct on_mesh_unroll_settings: int weight
+struct on_mesh_unroll_settings: int max_faces
+struct on_mesh_unroll_settings: double max_angle
+struct on_mesh_unroll_settings: double max_stretch
+struct on_mesh_unroll_settings: double sheet_width
+struct on_mesh_unroll_settings: double sheet_height
+struct on_mesh_unroll_settings: double tolerance
+struct on_mesh_unroll_settings: double gap
+struct on_mesh_piece: int faces
+struct on_mesh_piece: int lines
+struct on_mesh_piece: int fits
+struct on_mesh_piece: int reserved
+struct on_mesh_piece: double length_error
+struct on_mesh_piece: double area_error
+struct on_mesh_edge: int face_a
+struct on_mesh_edge: int side_a
+struct on_mesh_edge: int face_b
+struct on_mesh_edge: int side_b
+struct on_mesh_edge: int state
+struct on_mesh_edge: double angle
 struct NpParams: int num_rotations
 struct NpParams: double spacing
 struct NpParams: double simplify_tolerance

@@ -1,0 +1,463 @@
+// Kruskal's algorithm on the graph of the faces: which links fold.
+//
+// The links are taken from the lightest to the heaviest. A link joins the two pieces it lies
+// between if nothing forbids it. For MESH_UNFOLD every piece is laid flat all the time: the smaller
+// one is moved against the larger one, and they stay apart if they would overlap. A link that was
+// refused once need not be tried again, because pieces only grow.
+#pragma once
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <limits>
+#include <map>
+#include <numeric>
+#include <queue>
+#include <vector>
+
+#include "face_graph.h"
+#include "overlap.h"
+#include "sheet_fit.h"
+
+namespace on_core::mesh_unrolling {
+
+/// The order of the links, and which may fold at all.
+struct LinkOrder {
+    std::vector<double> weights; // below 0 = always cut
+    std::vector<int> order;
+};
+
+/// Pieces as sets of tiles, and where the tiles lie.
+struct Segments {
+    std::vector<std::vector<int>> pieces;
+    std::vector<int> piece_of;              // per tile
+    std::vector<std::vector<Point2a>> flat; // per tile; only for MESH_UNFOLD
+    std::vector<char> tree;                 // per link: it joined two pieces
+};
+
+/// What the weight of a link is made of.
+struct WeightRule {
+    bool from_middle = false;
+    double angle_share = 0; // the rest is for the length
+};
+
+/// The rules to try.
+inline std::vector<WeightRule> rules_of(int weight) {
+    switch (weight) {
+        case MESH_WEIGHT_LENGTH:
+            return {{false, 0.0}};
+        case MESH_WEIGHT_ANGLE:
+            return {{false, 1.0}};
+        case MESH_WEIGHT_MIXED:
+            return {{false, 0.5}};
+        case MESH_WEIGHT_MIDDLE:
+            return {{true, 0.0}};
+        default:
+            return {{false, 0.5}, {false, 0.0}, {false, 0.25}, {false, 0.75}, {false, 1.0},
+                {true, 0.0}};
+    }
+}
+
+/// The ways between the tiles from middle to middle.
+class TileWays {
+    std::vector<std::vector<std::pair<int, double>>> beside_;
+
+public:
+    /// Only links for which `open` is true are ways.
+    template <class Open>
+    TileWays(const FaceGraph& graph, const Open& open) : beside_(graph.tiles.size()) {
+        std::vector<Point3a> middle;
+
+        for (const Tile& tile : graph.tiles) {
+            Point3a sum{0, 0, 0};
+
+            for (int p : tile.points)
+                for (int k = 0; k < 3; k++)
+                    sum[k] += graph.points[p][k] / static_cast<double>(tile.points.size());
+
+            middle.push_back(sum);
+        }
+
+        for (size_t l = 0; l < graph.links.size(); l++) {
+            const Link& link = graph.links[l];
+
+            if (!open(l))
+                continue;
+
+            const double way = length(minus(middle[link.a.tile], middle[link.b.tile]));
+            beside_[link.a.tile].push_back({link.b.tile, way});
+            beside_[link.b.tile].push_back({link.a.tile, way});
+        }
+    }
+
+    /// Writes the shortest ways from `start` (Dijkstra) and returns the tiles by their distance.
+    std::vector<int> from(int start, std::vector<double>& ways) const {
+        using Next = std::pair<double, int>;
+        std::priority_queue<Next, std::vector<Next>, std::greater<Next>> next;
+        std::vector<int> reached;
+        std::map<int, double> found{{start, 0.0}};
+        next.push({0.0, start});
+
+        while (!next.empty()) {
+            const auto [way, t] = next.top();
+            next.pop();
+
+            if (way > found[t])
+                continue;
+
+            ways[t] = way;
+            reached.push_back(t);
+
+            for (const auto& [other, step] : beside_[t]) {
+                const auto [place, added] = found.emplace(other, way + step);
+
+                if (!added && place->second <= way + step)
+                    continue;
+
+                place->second = way + step;
+                next.push({way + step, other});
+            }
+        }
+
+        return reached;
+    }
+
+    /// Per tile its way to the middle of its body: the tile whose two ends are the least far away.
+    std::vector<double> to_middle() const {
+        std::vector<double> ways(beside_.size(), -1);
+        std::vector<double> first(beside_.size());
+        std::vector<double> second(beside_.size());
+
+        for (int t = 0; t < static_cast<int>(beside_.size()); t++) {
+            if (ways[t] >= 0)
+                continue;
+
+            const int end = from(t, first).back();
+            const int other_end = from(end, first).back();
+            const std::vector<int> body = from(other_end, second);
+            const int middle = *std::min_element(body.begin(), body.end(), [&](int a, int b) {
+                return std::max(first[a], second[a]) < std::max(first[b], second[b]);
+            });
+            from(middle, ways);
+        }
+
+        return ways;
+    }
+};
+
+/// Cuts a piece in two across its longest way: every face goes to the nearer end.
+inline void halve(
+    const FaceGraph& graph,
+    const TileWays& ways,
+    const std::vector<int>& piece,
+    LinkOrder& links
+) {
+    std::vector<double> first(graph.tiles.size(), -1);
+    std::vector<double> second(graph.tiles.size(), -1);
+    const int end = ways.from(piece[0], first).back();
+    const int other_end = ways.from(end, first).back();
+    ways.from(other_end, second);
+    std::map<int, bool> nearer; // per face: its triangles stay together
+
+    for (int t : piece)
+        nearer.emplace(graph.tiles[t].face, first[t] < second[t]);
+
+    nearer[graph.tiles[end].face] = true;
+    nearer[graph.tiles[other_end].face] = false;
+
+    for (size_t l = 0; l < graph.links.size(); l++) {
+        const auto a = nearer.find(graph.tiles[graph.links[l].a.tile].face);
+        const auto b = nearer.find(graph.tiles[graph.links[l].b.tile].face);
+
+        if (a != nearer.end() && b != nearer.end() && a->second != b->second)
+            links.weights[l] = -1;
+    }
+}
+
+/// The weight of every link by a rule, 0 to 1.
+inline std::vector<double> weights_by(const FaceGraph& graph, const WeightRule& rule) {
+    const double PI = std::acos(-1.0);
+    std::vector<double> weights;
+
+    if (rule.from_middle) {
+        const std::vector<double> ways = TileWays(graph, [](size_t) {
+            return true;
+        }).to_middle();
+        double furthest = 0;
+
+        for (double way : ways)
+            furthest = std::max(furthest, way);
+
+        for (const Link& link : graph.links)
+            weights.push_back((ways[link.a.tile] + ways[link.b.tile]) / (2 * furthest));
+
+        return weights;
+    }
+
+    double shortest = std::numeric_limits<double>::max();
+    double longest = 0;
+
+    for (const Link& link : graph.links) {
+        shortest = std::min(shortest, link.length);
+        longest = std::max(longest, link.length);
+    }
+
+    for (const Link& link : graph.links) {
+        const double shortness =
+            longest > shortest ? (longest - link.length) / (longest - shortest) : 0.0;
+        weights.push_back(
+            rule.angle_share * std::fabs(link.angle) / PI + (1 - rule.angle_share) * shortness
+        );
+    }
+
+    return weights;
+}
+
+/// Weighs the links: 0 to 1, and below 0 for those that are always cut.
+inline LinkOrder weigh_links(
+    const FaceGraph& graph,
+    const std::vector<MeshEdgeWish>& wishes,
+    double max_angle,
+    const WeightRule& rule
+) {
+    std::map<std::pair<int, int>, double> wished;
+
+    for (const MeshEdgeWish& wish : wishes)
+        wished[std::minmax(graph.joined[wish.a], graph.joined[wish.b])] = wish.weight;
+
+    LinkOrder out;
+    out.weights = weights_by(graph, rule);
+
+    for (size_t l = 0; l < graph.links.size(); l++) {
+        const Link& link = graph.links[l];
+
+        if (link.inside)
+            continue;
+
+        const auto wish = wished.find(graph.edge_points[link.edge]);
+
+        if (wish != wished.end())
+            out.weights[l] = wish->second;
+
+        if (max_angle > 0 && std::fabs(link.angle) > max_angle)
+            out.weights[l] = -1;
+    }
+
+    out.order.resize(graph.links.size());
+    std::iota(out.order.begin(), out.order.end(), 0);
+    std::stable_sort(out.order.begin(), out.order.end(), [&](int a, int b) {
+        if (graph.links[a].inside != graph.links[b].inside)
+            return graph.links[a].inside; // the triangles of a face belong together
+
+        return out.weights[a] < out.weights[b];
+    });
+
+    return out;
+}
+
+/// One run of Kruskal's algorithm.
+class Kruskal {
+    /// A piece while it grows.
+    struct Piece {
+        std::vector<int> tiles;
+        std::vector<Point2a> hull; // only with a sheet
+        TriangleGrid grid;
+        size_t in_grid = 0; // so many of its tiles are in the grid
+        int faces = 1;
+    };
+
+    const FaceGraph& graph_;
+    const MeshUnrollSettings& settings_;
+    const bool rigid_;
+    Segments out_;
+    std::vector<Piece> pieces_;
+    std::vector<std::vector<Triangle2>> triangles_; // per tile, where they lie
+    std::vector<std::pair<int, int>> triangle_;     // tile and place of every triangle
+    std::vector<int> first_triangle_;
+    double cell_ = 1;
+
+public:
+    Kruskal(const FaceGraph& graph, const MeshUnrollSettings& settings)
+        : graph_(graph), settings_(settings), rigid_(settings.method == MESH_UNFOLD) {
+        const int count = static_cast<int>(graph.tiles.size());
+        out_.piece_of.resize(count);
+        std::iota(out_.piece_of.begin(), out_.piece_of.end(), 0);
+        pieces_.resize(count);
+        double area = 0;
+
+        for (int t = 0; t < count; t++) {
+            const Tile& tile = graph.tiles[t];
+            pieces_[t].tiles = {t};
+            out_.flat.push_back(tile.flat);
+            first_triangle_.push_back(static_cast<int>(triangle_.size()));
+
+            if (has_sheet())
+                pieces_[t].hull = hull_of(tile.flat);
+
+            for (int k = 0; k < static_cast<int>(tile.triangles.size()); k++)
+                triangle_.push_back({t, k});
+
+            triangles_.push_back(triangles_at(t, tile.flat));
+
+            for (const Triangle2& q : triangles_.back())
+                area += 0.5 * std::fabs(turn(q[0], q[1], q[2]));
+        }
+
+        if (!triangle_.empty())
+            cell_ = 2 * std::sqrt(2 * area / static_cast<double>(triangle_.size()));
+    }
+
+    Segments run(const LinkOrder& links) {
+        out_.tree.assign(graph_.links.size(), 0);
+
+        for (int l : links.order)
+            if (links.weights[l] >= 0 || graph_.links[l].inside)
+                out_.tree[l] = join(graph_.links[l]);
+
+        for (Piece& piece : pieces_)
+            if (!piece.tiles.empty())
+                out_.pieces.push_back(std::move(piece.tiles));
+
+        for (int p = 0; p < static_cast<int>(out_.pieces.size()); p++)
+            for (int t : out_.pieces[p])
+                out_.piece_of[t] = p;
+
+        return std::move(out_);
+    }
+
+private:
+    bool has_sheet() const {
+        return rigid_ && settings_.sheet_width > 0 && settings_.sheet_height > 0;
+    }
+
+    std::vector<Triangle2> triangles_at(int tile, const std::vector<Point2a>& flat) const {
+        std::vector<Triangle2> out;
+
+        for (const std::array<int, 3>& t : graph_.tiles[tile].triangles)
+            out.push_back({flat[t[0]], flat[t[1]], flat[t[2]]});
+
+        return out;
+    }
+
+    /// Joins the two pieces at a link if they may be one.
+    bool join(const Link& link) {
+        TileSide still = link.a;
+        TileSide moved = link.b;
+
+        if (out_.piece_of[still.tile] == out_.piece_of[moved.tile])
+            return false;
+
+        if (pieces_[out_.piece_of[still.tile]].tiles.size() <
+            pieces_[out_.piece_of[moved.tile]].tiles.size())
+            std::swap(still, moved);
+
+        Piece& large = pieces_[out_.piece_of[still.tile]];
+        Piece& small = pieces_[out_.piece_of[moved.tile]];
+        const int faces = large.faces + small.faces - (link.inside ? 1 : 0);
+
+        if (settings_.max_faces > 0 && faces > settings_.max_faces)
+            return false;
+
+        if (rigid_ && !lay_against(
+                          large,
+                          small,
+                          still,
+                          moved
+                      ))
+            return false;
+
+        for (int t : small.tiles)
+            out_.piece_of[t] = out_.piece_of[still.tile];
+
+        large.tiles.insert(large.tiles.end(), small.tiles.begin(), small.tiles.end());
+        large.faces = faces;
+        small = Piece{};
+
+        return true;
+    }
+
+    /// Moves the small piece with its side onto the side of the large one; false, and nothing
+    /// moves, when they overlap or no longer fit the sheet.
+    bool lay_against(
+        Piece& large,
+        Piece& small,
+        const TileSide& still,
+        const TileSide& moved
+    ) {
+        const auto end = [&](const TileSide& s, int k) {
+            const std::vector<Point2a>& flat = out_.flat[s.tile];
+            return flat[(s.side + k) % flat.size()];
+        };
+        const Point2a from = end(moved, 1);
+        const Point2a from_end = end(moved, 0);
+        const Point2a to = end(still, 0);
+        const Point2a to_end = end(still, 1);
+        const double angle = std::atan2(to_end[1] - to[1], to_end[0] - to[0]) -
+                             std::atan2(from_end[1] - from[1], from_end[0] - from[0]);
+        const double c = std::cos(angle);
+        const double s = std::sin(angle);
+        const auto place = [&](const Point2a& p) {
+            const double x = p[0] - from[0];
+            const double y = p[1] - from[1];
+            return Point2a{c * x - s * y + to[0], s * x + c * y + to[1]};
+        };
+        std::vector<Point2a> hull;
+
+        if (has_sheet()) {
+            hull = large.hull;
+
+            for (const Point2a& p : small.hull)
+                hull.push_back(place(p));
+
+            hull = hull_of(std::move(hull));
+
+            if (!fits_sheet(
+                    hull,
+                    settings_.sheet_width,
+                    settings_.sheet_height,
+                    graph_.tolerance
+                ))
+                return false;
+        }
+
+        fill_grid(large);
+
+        for (int t : small.tiles)
+            for (Triangle2 q : triangles_[t]) {
+                for (Point2a& p : q)
+                    p = place(p);
+
+                if (hits(large, q))
+                    return false;
+            }
+
+        for (int t : small.tiles) {
+            for (Point2a& p : out_.flat[t])
+                p = place(p);
+
+            triangles_[t] = triangles_at(t, out_.flat[t]);
+        }
+
+        large.hull = std::move(hull);
+
+        return true;
+    }
+
+    /// Brings the tiles that came last into the grid.
+    void fill_grid(Piece& piece) {
+        for (; piece.in_grid < piece.tiles.size(); piece.in_grid++) {
+            const int t = piece.tiles[piece.in_grid];
+
+            for (int k = 0; k < static_cast<int>(triangles_[t].size()); k++)
+                piece.grid.add(triangles_[t][k], first_triangle_[t] + k, cell_);
+        }
+    }
+
+    bool hits(const Piece& piece, const Triangle2& q) const {
+        return piece.grid.any_near(q, cell_, [&](int id) {
+            const auto [tile, k] = triangle_[id];
+            return overlap(triangles_[tile][k], q, graph_.tolerance);
+        });
+    }
+};
+
+} // namespace on_core::mesh_unrolling

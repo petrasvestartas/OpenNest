@@ -1,0 +1,485 @@
+"""Tests of unrolling a mesh in the OpenNest core (part of the nfp_nest library).
+
+    python mesh_unroll_test.py path/to/nfp_nest.so [--quick]
+
+Solids, tubes, saddles and spheres are laid flat. Measured apart from the core: every face has its shape, no two overlap
+(Shapely), the lines bound the same area as the faces. Then the limits: faces, angle, sheet, edges to cut. Then meshes
+that go wrong easily: faces turned over, warped or concave, holes, more than two faces at an edge, a Moebius band, parts
+apart, corners at the same place. Last boundary first flattening: exact where a surface unrolls, angles kept elsewhere.
+"""
+
+import math
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import mesh_unroll_io as io
+
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+QUICK = "--quick" in sys.argv
+lib = io.load(ARGS[0])
+bad = 0
+
+
+def check(name, ok, note=""):
+    global bad
+
+    if not ok:
+        bad += 1
+        print(f"  FAIL {name} {note}")
+
+
+# ---- meshes --------------------------------------------------------------------------------------
+
+
+def grid(place, n, m, close_u=False, close_v=False):
+    """Quads over the unit square."""
+    rows, columns = n + (not close_u), m + (not close_v)
+    points = [place(i / n, j / m) for i in range(rows) for j in range(columns)]
+    faces = []
+
+    for i in range(n):
+        for j in range(m):
+            a, b = i % rows * columns, (i + 1) % rows * columns
+            faces.append([a + j, b + j, b + (j + 1) % columns, a + (j + 1) % columns])
+
+    return points, faces
+
+
+def triangles(mesh):
+    points, faces = mesh
+
+    return points, [[f[0], f[k], f[k + 1]] for f in faces for k in range(1, len(f) - 1)]
+
+
+def cube():
+    points = [(x, y, z) for x in (0, 1) for y in (0, 1) for z in (0, 1)]
+
+    return points, [
+        [0, 1, 3, 2],
+        [4, 6, 7, 5],
+        [0, 4, 5, 1],
+        [2, 3, 7, 6],
+        [0, 2, 6, 4],
+        [1, 5, 7, 3],
+    ]
+
+
+def tube(n, m, radius=1.0, top=1.0):
+    def place(u, v):
+        r = radius + (top - radius) * v
+        return r * math.cos(2 * math.pi * u), r * math.sin(2 * math.pi * u), 3 * v
+
+    return grid(place, n, m, True)
+
+
+def torus(n, m):
+    def place(u, v):
+        r = 3 + math.cos(2 * math.pi * v)
+        return (
+            r * math.cos(2 * math.pi * u),
+            r * math.sin(2 * math.pi * u),
+            math.sin(2 * math.pi * v),
+        )
+
+    return grid(place, n, m, True, True)
+
+
+def saddle(n):
+    return grid(
+        lambda u, v: (2 * u - 1, 2 * v - 1, 0.6 * ((2 * u - 1) ** 2 - (2 * v - 1) ** 2)), n, n
+    )
+
+
+def dome(n):
+    return grid(
+        lambda u, v: (
+            2 * u - 1,
+            2 * v - 1,
+            0.8 * math.cos(1.5 * (u - 0.5)) * math.cos(1.5 * (v - 0.5)),
+        ),
+        n,
+        n,
+    )
+
+
+def sphere(rings, sectors):
+    """A closed sphere: triangles at the poles, quads between."""
+    points = [(0.0, 0.0, 1.0)]
+
+    for i in range(1, rings):
+        t = math.pi * i / rings
+        points += [
+            (
+                math.sin(t) * math.cos(2 * math.pi * k / sectors),
+                math.sin(t) * math.sin(2 * math.pi * k / sectors),
+                math.cos(t),
+            )
+            for k in range(sectors)
+        ]
+
+    points.append((0.0, 0.0, -1.0))
+    last = len(points) - 1
+    faces = []
+
+    for k in range(sectors):
+        n = (k + 1) % sectors
+        faces.append([0, 1 + k, 1 + n])
+
+        for i in range(rings - 2):
+            a, b = 1 + i * sectors, 1 + (i + 1) * sectors
+            faces.append([a + k, b + k, b + n, a + n])
+
+        faces.append([last, last - sectors + n, last - sectors + k])
+
+    return points, faces
+
+
+def flat_ring():
+    """A square with a square hole, as four quads."""
+    points = [
+        (x, y, 0) for x, y in ((0, 0), (3, 0), (3, 3), (0, 3), (1, 1), (2, 1), (2, 2), (1, 2))
+    ]
+
+    return points, [[k, (k + 1) % 4, 4 + (k + 1) % 4, 4 + k] for k in range(4)]
+
+
+# ---- what must hold for every result -------------------------------------------------------------
+
+
+def newell(points):
+    p = np.asarray(points, float)
+    n = sum(np.cross(p[k] - p[0], p[k + 1] - p[0]) for k in range(1, len(p) - 1))
+
+    return float(np.linalg.norm(n)) / 2
+
+
+def ring_area(ring):
+    x, y = np.asarray(ring).T
+
+    return 0.5 * float(x @ np.roll(y, -1) - y @ np.roll(x, -1))
+
+
+def overlapping(polygons):
+    """The largest area two of them share."""
+    from shapely import STRtree
+    from shapely.geometry import Polygon
+
+    shapes = [Polygon(p) for p in polygons]
+    worst = 0.0
+
+    for i, j in STRtree(shapes).query(shapes).T:
+        if i < j:
+            worst = max(worst, shapes[i].intersection(shapes[j]).area)
+
+    return worst
+
+
+def check_unfolded(name, mesh, exact=True, off=0.0, **options):
+    """Unfolds a mesh and checks it. exact: every face is flat, so it must keep all its distances."""
+    points, faces = mesh
+    flat = io.mesh_unroll(lib, points, faces, **options)
+    size = float(np.linalg.norm(np.ptp(np.asarray(points, float), axis=0)))
+    near = 1e-9 * size + off
+    shapes = [flat["points"][f] for f in flat["faces"]]
+
+    if exact:
+        for face, shape in zip(faces, shapes):
+            p = np.asarray(points, float)[face]
+
+            for step in range(1, len(face) // 2 + 1):
+                real = np.linalg.norm(p - np.roll(p, step, axis=0), axis=1)
+                laid = np.linalg.norm(shape - np.roll(shape, step, axis=0), axis=1)
+
+                if abs(real - laid).max() > near:
+                    check(name, False, f"a face changed by {abs(real - laid).max()}")
+                    return flat
+
+    area = sum(abs(ring_area(s)) for s in shapes)  # a face turned over is clockwise
+    shared = overlapping(shapes)
+    rings = sum(
+        ring_area(line["points"])
+        for piece in flat["pieces"]
+        for line in piece["lines"]
+        if line["kind"] in (io.OUTLINE, io.HOLE)
+    )
+    check(name, shared <= 1e-4 * size * size / len(faces) + size * off, f"overlap {shared}")
+    check(name, abs(rings - area) <= 1e-3 * area, f"lines {rings}, faces {area}")
+    check(
+        name,
+        sorted(f for p in flat["pieces"] for f in p["faces"]) == list(range(len(faces))),
+        "faces",
+    )
+    check(
+        name,
+        all(sum(line["kind"] == io.OUTLINE for line in p["lines"]) == 1 for p in flat["pieces"]),
+        "one outline per piece",
+    )
+    piece_of = {f: k for k, p in enumerate(flat["pieces"]) for f in p["faces"]}
+
+    for edge in flat["edges"]:
+        if edge["state"] == io.FOLD:
+            check(
+                name, piece_of[edge["face_a"]] == piece_of[edge["face_b"]], "a fold between pieces"
+            )
+
+    return flat
+
+
+def test_solids():
+    flat = check_unfolded("cube", cube())
+    states = [e["state"] for e in flat["edges"]]
+    check("cube", len(flat["pieces"]) == 1)
+    check("cube", states.count(io.FOLD) == 5 and states.count(io.CUT) == 7, str(states))
+    check("cube", all(abs(abs(e["angle"]) - math.pi / 2) < 1e-12 for e in flat["edges"]))
+    kinds = {line["kind"] for line in flat["pieces"][0]["lines"]}
+    check("cube", len(kinds) == 2, f"all folds alike: {kinds}")
+    outline = flat["pieces"][0]["lines"][0]["points"]
+    border = np.linalg.norm(outline - np.roll(outline, 1, axis=0), axis=1).sum()
+    check("cube", abs(border - 14) < 1e-9, f"outline {border}")
+    points, faces = cube()
+    inside = io.mesh_unroll(lib, points, [f[::-1] for f in faces])
+    signs = {e["angle"] > 0 for e in flat["edges"] + inside["edges"]}
+    check("cube", len(signs) == 2, "from behind mountains are valleys")
+
+
+def test_surfaces():
+    for name, mesh, most in (
+        ("tube", tube(24, 6), 1),
+        ("cone", tube(24, 6, 1.0, 0.3), 1),
+        ("dome", dome(20), 1),
+        ("saddle", saddle(20), 16),
+        ("torus", torus(40, 16), 3),
+        ("sphere", sphere(16, 24), 1),
+    ):
+        # a saddle bends its quads: they become triangles
+        for weight in range(5):
+            flat = check_unfolded(
+                f"{name}, weight {weight}",
+                mesh,
+                name not in ("saddle", "dome"),
+                2e-4,
+                weight=weight,
+            )
+
+            if weight == 0:
+                check(name, len(flat["pieces"]) <= most, f"{len(flat['pieces'])} pieces")
+
+        check_unfolded(f"{name} of triangles", triangles(mesh), off=2e-4)
+
+
+def test_places():
+    points, faces = sphere(12, 16)
+    base = len(io.mesh_unroll(lib, points, faces)["pieces"])
+    turn, _ = np.linalg.qr(np.random.default_rng(1).normal(size=(3, 3)))
+
+    for scale in (1e-3, 1e3):
+        moved = np.asarray(points) @ turn.T * scale + 100 * scale
+        flat = io.mesh_unroll(lib, moved, faces)
+        check("size and place", len(flat["pieces"]) <= base + 1, f"{scale}: {len(flat['pieces'])}")
+        first = io.mesh_unroll(lib, moved, faces)
+        check("same again", np.array_equal(first["points"], flat["points"]))
+
+
+# ---- limits --------------------------------------------------------------------------------------
+
+
+def test_limits():
+    mesh = tube(24, 6)
+    flat = check_unfolded("max faces", mesh, max_faces=10)
+    check("max faces", max(len(p["faces"]) for p in flat["pieces"]) <= 10)
+    flat = check_unfolded("max angle", cube(), max_angle=1.0)
+    check("max angle", len(flat["pieces"]) == 6)
+    flat = check_unfolded("sheet", mesh, sheet_width=2.0, sheet_height=1.2)
+    check("sheet", all(p["fits"] for p in flat["pieces"]) and len(flat["pieces"]) >= 8)
+
+    for piece in flat["pieces"]:
+        outline = piece["lines"][0]["points"]
+        angles = np.linspace(0, math.pi, 721)
+        x = outline @ np.array([np.cos(angles), np.sin(angles)])
+        y = outline @ np.array([-np.sin(angles), np.cos(angles)])
+        wide, high = np.ptp(x, axis=0), np.ptp(y, axis=0)
+        check("sheet", bool(((wide <= 2.02) & (high <= 1.22)).any()), "too large")
+
+    flat = io.mesh_unroll(lib, *cube(), sheet_width=0.5, sheet_height=0.5)
+    check("sheet", len(flat["pieces"]) == 6 and not any(p["fits"] for p in flat["pieces"]))
+
+
+def test_wishes():
+    points, faces = cube()
+    flat = io.mesh_unroll(lib, points, faces, [(0, 1, -1.0), (0, 2, 0.0)])
+    state = {
+        frozenset((faces[e["face_a"]][e["side_a"]], faces[e["face_a"]][(e["side_a"] + 1) % 4])): e[
+            "state"
+        ]
+        for e in flat["edges"]
+    }
+    check("wishes", state[frozenset((0, 1))] == io.CUT and state[frozenset((0, 2))] == io.FOLD)
+    points, faces = grid(lambda u, v: (4 * u, 4 * v, 0), 4, 4)
+    flat = check_unfolded("slit", (points, faces), wishes=[(7, 12, -1.0)])
+    kinds = [line["kind"] for line in flat["pieces"][0]["lines"]]
+    check("slit", kinds.count(io.SLIT) == 1 and kinds.count(io.FLAT) == 23, str(kinds))
+
+
+# ---- meshes that go wrong easily -----------------------------------------------------------------
+
+
+def test_odd_meshes():
+    points, faces = tube(12, 3)
+    turned = [f[::-1] if k % 3 == 0 else f for k, f in enumerate(faces)]
+    mixed = io.mesh_unroll(lib, points, turned)
+    check("turned faces", len(mixed["pieces"]) == 1)
+    areas = {round(abs(ring_area(mixed["points"][f])), 9) for f in mixed["faces"]}
+    check("turned faces", len(areas) == 1)
+
+    flat = check_unfolded("hole", flat_ring())
+    kinds = [line["kind"] for line in flat["pieces"][0]["lines"]]
+    check("hole", kinds.count(io.HOLE) == 1 and len(flat["pieces"]) == 1, str(kinds))
+
+    warped = ([(0, 0, 0), (1, 0, 0), (1, 1, 0.5), (0, 1, 0)], [[0, 1, 2, 3]])
+    flat = check_unfolded("warped quad", warped, False)
+    folds = [line["kind"] for line in flat["pieces"][0]["lines"]]
+    check("warped quad", len(folds) == 2 and len(flat["edges"]) == 4, str(folds))
+
+    concave = [(0, 0, 0), (4, 0, 0), (4, 3, 0), (2, 1, 0), (0, 3, 0)]
+    beside = [(2, 1, 0), (4, 3, 0), (2, 4, 1), (0, 3, 0)]
+    flat = check_unfolded("concave", (concave + beside, [[0, 1, 2, 3, 4], [5, 6, 7], [5, 7, 8]]))
+    check("concave", len(flat["pieces"]) >= 1)
+
+    book = (
+        [(0, 0, 0), (0, 0, 1), (1, 0, 0), (0, 1, 0), (-1, -1, 0)],
+        [[0, 1, 2], [0, 1, 3], [0, 1, 4]],
+    )
+    check("three at an edge", len(check_unfolded("three at an edge", book)["pieces"]) == 3)
+
+    def band(u, v):
+        a, w = 2 * math.pi * u, v - 0.5
+        r = 3 + w * math.cos(a / 2)
+        return r * math.cos(a), r * math.sin(a), w * math.sin(a / 2)
+
+    points, faces = grid(band, 30, 1)
+    twisted = check_unfolded("Moebius band", (points, faces), False)
+    check("Moebius band", len(twisted["pieces"]) == 1)
+
+    points, faces = cube()
+    two = (
+        points + [(x + 5, y, z) for x, y, z in points],
+        faces + [[c + 8 for c in f] for f in faces],
+    )
+    check("two bodies", len(check_unfolded("two bodies", two)["pieces"]) == 2)
+
+    loose = [points[c] for f in faces for c in f], [list(range(4 * k, 4 * k + 4)) for k in range(6)]
+    check("loose corners", len(check_unfolded("loose corners", loose)["pieces"]) == 1)
+
+    odd = io.mesh_unroll(lib, points, [*faces, [0, 0, 1], [], [0, 1], [0, 0, 1, 3, 3, 2]])
+    check("faces without area", odd["faces"][6] == [-1] * 3 and odd["faces"][8] == [-1, -1])
+    check("corners twice", odd["faces"][9][0] == odd["faces"][9][1] >= 0)
+    check("nothing", io.mesh_unroll(lib, [], [])["pieces"] == [])
+
+
+def test_bad_input():
+    points, faces = cube()
+    refused = [
+        io.create_raw(lib, points, [[0, 1, 99]]),
+        io.create_raw(lib, points, [[0, 1, -1]]),
+        io.create_raw(lib, [(math.nan, 0, 0), *points], faces),
+        io.create_raw(lib, points, faces, [(0, 99, 1.0)]),
+        io.create_raw(lib, points, faces, [(0, 1, math.inf)]),
+        io.create_raw(lib, points, faces, method=7),
+        io.create_raw(lib, points, faces, weight=9),
+        io.create_raw(lib, points, faces, tolerance=math.nan),
+        io.create_raw(lib, points, faces, struct_size=8),
+    ]
+    check("bad input", not any(refused), str(refused))
+    check("bad input", lib.on_mesh_unroll_counts(None, None) < 0)
+
+
+# ---- boundary first flattening -------------------------------------------------------------------
+
+
+def angle_error(mesh, flat):
+    """Mean difference of the angles of the triangles in radians."""
+    points, faces = np.asarray(mesh[0], float), mesh[1]
+    off = []
+
+    for face, laid in zip(faces, flat["faces"]):
+        for p, sign in ((points[face], 1), (flat["points"][laid], -1)):
+            sides = np.roll(p, -1, axis=0) - p
+            unit = sides / np.linalg.norm(sides, axis=1)[:, None]
+            off.append(sign * np.arccos(np.clip(-(unit * np.roll(unit, 1, axis=0)).sum(1), -1, 1)))
+
+    return float(np.mean(np.abs(np.add(off[::2], off[1::2]))))
+
+
+def test_flattening():
+    for name, mesh in (
+        ("tube", tube(24, 6)),
+        ("cone", tube(24, 6, 1, 0.3)),
+        ("plate", flat_ring()),
+    ):
+        flat = io.mesh_unroll(lib, *triangles(mesh), method=1)
+        errors = [max(p["length_error"], p["area_error"]) for p in flat["pieces"]]
+        check(f"flatten {name}", len(errors) == 1 and errors[0] < 1e-6, str(errors))
+
+    before = None
+
+    for n in (10, 20) if QUICK else (10, 20, 40):
+        mesh = triangles(dome(n))
+        flat = io.mesh_unroll(lib, *mesh, method=1)
+        piece, error = flat["pieces"][0], angle_error(mesh, flat)
+        check("flatten dome", len(flat["pieces"]) == 1)
+        check("flatten dome", before is None or error < 0.7 * before, f"{error} after {before}")
+        before = error
+        outline = flat["pieces"][0]["lines"][0]["points"]
+        border = sum(
+            math.dist(
+                mesh[0][mesh[1][e["face_a"]][e["side_a"]]],
+                mesh[0][mesh[1][e["face_a"]][(e["side_a"] + 1) % 3]],
+            )
+            for e in flat["edges"]
+            if e["state"] == io.BORDER
+        )
+        laid = np.linalg.norm(outline - np.roll(outline, 1, axis=0), axis=1).sum()
+        check("flatten dome", abs(laid / border - 1) < 0.01, f"border {laid}, in space {border}")
+
+    for name, mesh in (("sphere", sphere(16, 24)), ("torus", torus(40, 16))):
+        mesh = triangles(mesh)
+
+        for limits in (
+            {},
+            {"max_faces": 40},
+            {"max_stretch": 0.05},
+            {"sheet_width": 1.5, "sheet_height": 1},
+        ):
+            flat = check_unfolded(f"flatten {name}, {limits}", mesh, False, method=1, **limits)
+            stretched = max(p["length_error"] for p in flat["pieces"])
+            check(f"flatten {name}", stretched <= limits.get("max_stretch", 9), f"{stretched}")
+            check(f"flatten {name}", all(p["fits"] for p in flat["pieces"]), "too large")
+            check(
+                f"flatten {name}",
+                max(len(p["faces"]) for p in flat["pieces"]) <= limits.get("max_faces", 9e9),
+            )
+
+
+def test_speed():
+    mesh = torus(60, 30) if QUICK else torus(300, 100)
+
+    for method in (0, 1):
+        start = time.perf_counter()
+        io.mesh_unroll(lib, *mesh, method=method, weight=1)
+        took = time.perf_counter() - start
+        print(f"  {len(mesh[1])} faces, method {method}: {took:.2f} s")
+        check("speed", took < 30)
+
+
+TESTS = [value for name, value in list(globals().items()) if name.startswith("test_")]
+
+if __name__ == "__main__":
+    for test in TESTS:
+        test()
+
+    print(f"{bad} failures" if bad else "mesh unroll: all good")
+    sys.exit(1 if bad else 0)

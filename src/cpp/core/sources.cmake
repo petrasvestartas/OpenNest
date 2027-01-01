@@ -24,6 +24,7 @@ set(ON_CORE_SOURCES
     capi/check_cuts_capi.cpp
     capi/cutting_capi.cpp
     capi/drawings_capi.cpp
+    capi/mesh_unroll_capi.cpp
     capi/nesting_job_capi.cpp
     capi/plates_and_bodies_capi.cpp
     capi/polygon_files_capi.cpp
@@ -72,6 +73,7 @@ set(ON_CORE_SOURCES
     prepare/drawing.cpp
     prepare/mesh_faces.cpp
     prepare/mesh_file.cpp
+    prepare/mesh_unroll.cpp
     prepare/nurbs_surface.cpp
     prepare/plates.cpp
     prepare/polygon_file.cpp

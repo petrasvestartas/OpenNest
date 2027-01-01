@@ -1,0 +1,154 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Grasshopper2.Components;
+using Grasshopper2.Data;
+using Grasshopper2.Parameters;
+using Grasshopper2.UI;
+using Grasshopper2.UI.Icon;
+using GrasshopperIO;
+using OpenNestCore;
+using Rhino.Geometry;
+
+namespace opennest_gh2.components
+{
+    [IoId("5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6")]
+    public sealed class UnrollMeshComponent : Component
+    {
+        public UnrollMeshComponent()
+            : base(new Nomen(MeshUnrollRhino.NAME, MeshUnrollRhino.TEXT, "OpenNest", "Util")) { }
+
+        public UnrollMeshComponent(IReader reader)
+            : base(reader) { }
+
+        protected override IIcon IconInternal => NestIcon.Load("mesh_unroll");
+
+        protected override void AddInputs(InputAdder inputs)
+        {
+            const Requirement FREE = Requirement.MayBeMissing;
+            inputs.AddGeneric("Mesh", "M", MeshUnrollRhino.MESH_TEXT, Access.Tree, FREE);
+            inputs.AddCurve("Cuts", "C", MeshUnrollRhino.CUTS_TEXT, Access.Tree, FREE);
+            inputs
+                .AddBoolean("Flatten", "F", MeshUnrollRhino.FLATTEN_TEXT, Access.Tree, FREE)
+                .Set(false);
+            inputs.AddInteger("Order", "O", MeshUnrollRhino.WEIGHT_TEXT, Access.Tree, FREE).Set(0);
+            inputs
+                .AddInteger("Max Faces", "MF", MeshUnrollRhino.FACES_TEXT, Access.Tree, FREE)
+                .Set(0);
+            inputs
+                .AddNumber("Max Angle", "MA", MeshUnrollRhino.ANGLE_TEXT, Access.Tree, FREE)
+                .Set(0.0);
+            inputs
+                .AddNumber("Max Stretch", "MS", MeshUnrollRhino.STRETCH_TEXT, Access.Tree, FREE)
+                .Set(0.0);
+            inputs
+                .AddNumber("Sheet Width", "W", MeshUnrollRhino.WIDTH_TEXT, Access.Tree, FREE)
+                .Set(0.0);
+            inputs
+                .AddNumber("Sheet Height", "H", MeshUnrollRhino.HEIGHT_TEXT, Access.Tree, FREE)
+                .Set(0.0);
+        }
+
+        protected override void AddOutputs(OutputAdder outputs)
+        {
+            outputs.AddGeneric("Mesh", "M", MeshUnrollRhino.FLAT_TEXT, Access.Tree);
+            outputs.AddCurve("Outlines", "O", MeshUnrollRhino.OUTLINES_TEXT, Access.Tree);
+            outputs.AddCurve("Mountains", "Mo", MeshUnrollRhino.MOUNTAINS_TEXT, Access.Tree);
+            outputs.AddCurve("Valleys", "V", MeshUnrollRhino.VALLEYS_TEXT, Access.Tree);
+            outputs.AddPoint("Label Points", "LP", MeshUnrollRhino.LABEL_POINTS_TEXT, Access.Tree);
+            outputs.AddText("Labels", "L", MeshUnrollRhino.LABELS_TEXT, Access.Tree);
+            outputs.AddText("Report", "Rep", MeshUnrollRhino.REPORT_TEXT, Access.Twig);
+        }
+
+        protected override void Process(IDataAccess access)
+        {
+            List<Mesh> meshes = NestGh2Util.All<GeometryBase>(access, 0).OfType<Mesh>().ToList();
+
+            if (meshes.Count == 0)
+            {
+                access.AddWarning("No mesh", "Connect a mesh to the first input.");
+                return;
+            }
+
+            access.GetTolerance(out double tolerance);
+            List<Curve> cuts = NestGh2Util
+                .All<Curve>(access, 1)
+                .Where(c => c != null)
+                .Select(c => c.DuplicateCurve())
+                .ToList();
+            List<MeshUnrollRhino> all = new List<MeshUnrollRhino>();
+
+            foreach (Mesh mesh in meshes)
+            {
+                access.Solution.Token.ThrowIfCancellationRequested();
+                // Grasshopper 2 works on several threads, and a mesh builds its topology when it is asked for it
+                MeshUnrollRhino flat = MeshUnrollRhino.Run(
+                    mesh.DuplicateMesh(),
+                    cuts,
+                    ReadSettings(access),
+                    tolerance
+                );
+
+                if (flat == null)
+                {
+                    access.AddError("No faces", "The mesh has no faces.");
+                    return;
+                }
+
+                if (flat.Problem != null)
+                    access.AddWarning("Too large", flat.Problem);
+
+                all.Add(flat);
+            }
+
+            WritePieces(access, all);
+            access.SetTwig(6, all.Select(f => f.Report).ToArray());
+        }
+
+        private static MeshUnroll ReadSettings(IDataAccess access)
+        {
+            int order = NestGh2Util.First(access, 3, 0);
+
+            return new MeshUnroll
+            {
+                Flatten = NestGh2Util.First(access, 2, false),
+                Weight = (MeshUnrollWeight)Math.Max(0, Math.Min(4, order)),
+                MaxFaces = NestGh2Util.First(access, 4, 0),
+                MaxAngle = Rhino.RhinoMath.ToRadians(NestGh2Util.First(access, 5, 0.0)),
+                MaxStretch = NestGh2Util.First(access, 6, 0.0) / 100,
+                SheetWidth = NestGh2Util.First(access, 7, 0.0),
+                SheetHeight = NestGh2Util.First(access, 8, 0.0),
+            };
+        }
+
+        private static void WritePieces(IDataAccess access, List<MeshUnrollRhino> all)
+        {
+            WriteTree(access, 0, all, p => new[] { p.Flat });
+            WriteTree(access, 1, all, p => p.Outlines);
+            WriteTree(access, 2, all, p => p.Mountains);
+            WriteTree(access, 3, all, p => p.Valleys);
+            WriteTree(access, 4, all, p => p.LabelPoints);
+            WriteTree(access, 5, all, p => p.Labels);
+        }
+
+        // One branch per piece: number of the mesh, number of the piece.
+        private static void WriteTree<T>(
+            IDataAccess access,
+            int output,
+            List<MeshUnrollRhino> all,
+            Func<MeshUnrollRhino.Piece, IEnumerable<T>> items
+        )
+        {
+            NestGh2Util.SetTree(
+                access,
+                output,
+                Garden.TreeFromUnchecked(
+                    all.SelectMany(
+                        (f, m) => f.Pieces.Select((p, k) => new Grasshopper2.Data.Path(m, k))
+                    ),
+                    all.SelectMany(f => f.Pieces.Select(p => Garden.TwigFromList(items(p))))
+                )
+            );
+        }
+    }
+}

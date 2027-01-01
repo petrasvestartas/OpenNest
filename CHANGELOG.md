@@ -8,6 +8,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
+- New component **Unroll Mesh** (Grasshopper 1 and 2), also for C++ and C#: lays meshes with ngons flat in pieces without overlaps. It finds which
+  edges fold and which are cut, keeps to a sheet size, a number of faces or a largest angle, and numbers the sides that belong together. With
+  `Flatten` smooth pieces are stretched flat as a whole (boundary first flattening), on request up to a largest stretch. Unroll is as before.
 - Source code in shorter functions, same layouts.
 
 ## [2.113.0.0] - 2026-12-28

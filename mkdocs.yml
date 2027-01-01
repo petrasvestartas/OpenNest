@@ -95,6 +95,7 @@ nav:
           - "Transform Object": components/transform_guid.md
       - Tools:
           - "Unroll": components/unroll.md
+          - "Unroll Mesh": components/mesh_unroll.md
           - "Project to Plane": components/project.md
           - "Region Slits": components/region_slits.md
           - "Rhino Objects": components/rhino_objects.md

@@ -134,6 +134,12 @@ def tests(full, base):
     )
     yield "unroll", [[*PY, "src/cpp/core/tests/unroll_test.py", nfp, *quick]], ["nfp"], ["numpy"]
     yield (
+        "mesh unroll",
+        [[*PY, "src/cpp/core/tests/mesh_unroll_test.py", nfp, *quick]],
+        ["nfp"],
+        ["numpy", "shapely"],
+    )
+    yield (
         "offcuts",
         [
             [

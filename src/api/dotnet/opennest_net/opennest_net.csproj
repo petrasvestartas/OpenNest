@@ -10,8 +10,10 @@
   <ItemGroup>
     <Compile Include="../nest_lib/OpenNestCore/CoreNative.cs" />
     <Compile Include="../nest_lib/OpenNestCore/CoreNativeJobs.cs" />
+    <Compile Include="../nest_lib/OpenNestCore/CoreNativeMesh.cs" />
     <Compile Include="../nest_lib/OpenNestCore/KerfLines.cs" />
     <Compile Include="../nest_lib/OpenNestCore/CheckCuts.cs" />
+    <Compile Include="../nest_lib/OpenNestCore/MeshUnroll.cs" />
     <Compile Include="../nest_lib/OpenNestCore/Nesting.cs" />
     <Compile Include="../nest_lib/OpenNestCore/Polygon.cs" />
     <Compile Include="../nest_lib/OpenNestCore/ToolPath.cs" />

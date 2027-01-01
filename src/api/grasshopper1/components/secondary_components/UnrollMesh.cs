@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+using Grasshopper;
+using Grasshopper.Kernel;
+using Grasshopper.Kernel.Data;
+using OpenNestCore;
+using Rhino.Geometry;
+
+namespace opennest_2
+{
+    public class UnrollMesh : GH_Component
+    {
+        public override Guid ComponentGuid
+        {
+            get { return new Guid("5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6"); }
+        }
+        public override GH_Exposure Exposure => GH_Exposure.octonary;
+
+        protected override System.Drawing.Bitmap Icon
+        {
+            get { return Properties.Resources.mesh_unroll; }
+        }
+
+        public UnrollMesh()
+            : base(
+                MeshUnrollRhino.NAME,
+                "UnrollMesh",
+                MeshUnrollRhino.TEXT,
+                "Params",
+                "OpenNest2"
+            ) { }
+
+        protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
+        {
+            pManager.AddMeshParameter(
+                "Mesh",
+                "M",
+                MeshUnrollRhino.MESH_TEXT,
+                GH_ParamAccess.item
+            );
+            pManager.AddCurveParameter("Cuts", "C", MeshUnrollRhino.CUTS_TEXT, GH_ParamAccess.list);
+            pManager.AddBooleanParameter(
+                "Flatten",
+                "F",
+                MeshUnrollRhino.FLATTEN_TEXT,
+                GH_ParamAccess.item,
+                false
+            );
+            pManager.AddIntegerParameter(
+                "Order",
+                "O",
+                MeshUnrollRhino.WEIGHT_TEXT,
+                GH_ParamAccess.item,
+                0
+            );
+            pManager.AddIntegerParameter(
+                "Max Faces",
+                "MF",
+                MeshUnrollRhino.FACES_TEXT,
+                GH_ParamAccess.item,
+                0
+            );
+            pManager.AddNumberParameter(
+                "Max Angle",
+                "MA",
+                MeshUnrollRhino.ANGLE_TEXT,
+                GH_ParamAccess.item,
+                0.0
+            );
+            pManager.AddNumberParameter(
+                "Max Stretch",
+                "MS",
+                MeshUnrollRhino.STRETCH_TEXT,
+                GH_ParamAccess.item,
+                0.0
+            );
+            pManager.AddNumberParameter(
+                "Sheet Width",
+                "W",
+                MeshUnrollRhino.WIDTH_TEXT,
+                GH_ParamAccess.item,
+                0.0
+            );
+            pManager.AddNumberParameter(
+                "Sheet Height",
+                "H",
+                MeshUnrollRhino.HEIGHT_TEXT,
+                GH_ParamAccess.item,
+                0.0
+            );
+            pManager[1].Optional = true;
+        }
+
+        protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
+        {
+            pManager.AddMeshParameter("Mesh", "M", MeshUnrollRhino.FLAT_TEXT, GH_ParamAccess.tree);
+            pManager.AddCurveParameter(
+                "Outlines",
+                "O",
+                MeshUnrollRhino.OUTLINES_TEXT,
+                GH_ParamAccess.tree
+            );
+            pManager.AddCurveParameter(
+                "Mountains",
+                "Mo",
+                MeshUnrollRhino.MOUNTAINS_TEXT,
+                GH_ParamAccess.tree
+            );
+            pManager.AddCurveParameter(
+                "Valleys",
+                "V",
+                MeshUnrollRhino.VALLEYS_TEXT,
+                GH_ParamAccess.tree
+            );
+            pManager.AddPointParameter(
+                "Label Points",
+                "LP",
+                MeshUnrollRhino.LABEL_POINTS_TEXT,
+                GH_ParamAccess.tree
+            );
+            pManager.AddTextParameter(
+                "Labels",
+                "L",
+                MeshUnrollRhino.LABELS_TEXT,
+                GH_ParamAccess.tree
+            );
+            pManager.AddTextParameter(
+                "Report",
+                "Rep",
+                MeshUnrollRhino.REPORT_TEXT,
+                GH_ParamAccess.item
+            );
+        }
+
+        protected override void SolveInstance(IGH_DataAccess DA)
+        {
+            Mesh mesh = null;
+            List<Curve> cuts = new List<Curve>();
+
+            if (!DA.GetData(0, ref mesh))
+                return;
+
+            DA.GetDataList(1, cuts);
+            MeshUnrollRhino flat = MeshUnrollRhino.Run(
+                mesh,
+                cuts,
+                ReadSettings(DA),
+                nest_rhino_lib.outline_input.tolerance()
+            );
+
+            if (flat == null)
+            {
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Error, "The mesh has no faces.");
+                return;
+            }
+
+            if (flat.Problem != null)
+                AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, flat.Problem);
+
+            WritePieces(DA, flat);
+            DA.SetData(6, flat.Report);
+        }
+
+        private static MeshUnroll ReadSettings(IGH_DataAccess DA)
+        {
+            MeshUnroll job = new MeshUnroll();
+            int order = 0;
+            double angle = 0;
+            double stretch = 0;
+            DA.GetData(2, ref job.Flatten);
+            DA.GetData(3, ref order);
+            DA.GetData(4, ref job.MaxFaces);
+            DA.GetData(5, ref angle);
+            DA.GetData(6, ref stretch);
+            DA.GetData(7, ref job.SheetWidth);
+            DA.GetData(8, ref job.SheetHeight);
+            job.Weight = (MeshUnrollWeight)Math.Max(0, Math.Min(4, order));
+            job.MaxAngle = Rhino.RhinoMath.ToRadians(angle);
+            job.MaxStretch = stretch / 100;
+
+            return job;
+        }
+
+        private void WritePieces(IGH_DataAccess DA, MeshUnrollRhino flat)
+        {
+            DataTree<Mesh> meshes = new DataTree<Mesh>();
+            DataTree<Curve> outlines = new DataTree<Curve>();
+            DataTree<Curve> mountains = new DataTree<Curve>();
+            DataTree<Curve> valleys = new DataTree<Curve>();
+            DataTree<Point3d> places = new DataTree<Point3d>();
+            DataTree<string> labels = new DataTree<string>();
+            GH_Path start = DA.ParameterTargetPath(0);
+
+            for (int p = 0; p < flat.Pieces.Count; p++)
+            {
+                MeshUnrollRhino.Piece piece = flat.Pieces[p];
+                GH_Path path = start.AppendElement(DA.Iteration).AppendElement(p);
+                meshes.Add(piece.Flat, path);
+                outlines.AddRange(piece.Outlines, path);
+                mountains.AddRange(piece.Mountains, path);
+                valleys.AddRange(piece.Valleys, path);
+                places.AddRange(piece.LabelPoints, path);
+                labels.AddRange(piece.Labels, path);
+            }
+
+            DA.SetDataTree(0, meshes);
+            DA.SetDataTree(1, outlines);
+            DA.SetDataTree(2, mountains);
+            DA.SetDataTree(3, valleys);
+            DA.SetDataTree(4, places);
+            DA.SetDataTree(5, labels);
+        }
+    }
+}

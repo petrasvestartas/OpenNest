@@ -1,0 +1,43 @@
+# Unroll Mesh
+
+Lays a mesh flat in pieces without overlaps. Most edges fold, the others are cut. Faces with more than four corners (ngons) stay whole.
+
+[![Flat pieces of a dodecahedron, a torus, a saddle, a sphere and a dome](img/mesh_unroll/flat_pieces.webp)](img/mesh_unroll/flat_pieces.webp){ target=_blank }
+
+Mountain folds are red and valley folds blue in this picture. For surfaces that bend in one direction only, [Unroll](unroll.md) is more exact: it works on the surface itself.
+
+## Inputs
+
+| Parameter | Type | Access | Description |
+| --- | --- | --- | --- |
+| **Mesh** (M) | Mesh | item | Mesh with or without ngons. A face that is not flat is split into triangles. |
+| **Cuts** (C) | Curve | list | Curves along edges that are always cut |
+| **Flatten** (F) | Boolean | item | False: every face keeps its shape and the edges fold. True: smooth pieces are stretched flat as a whole. _Default: False._ |
+| **Order** (O) | Integer | item | What stays together first: 1 long edges, 2 flat edges, 3 both alike, 4 from the middle outwards. 0 = all are tried, and the result with the fewest pieces is taken. _Default: 0._ |
+| **Max Faces** (MF) | Integer | item | Most faces in a piece. 0 = no limit. _Default: 0._ |
+| **Max Angle** (MA) | Number | item | An edge that folds more than this angle in degrees is cut. 0 = no limit. _Default: 0._ |
+| **Max Stretch** (MS) | Number | item | For Flatten: no side of a face changes its length by more percent than this. Pieces are cut in two until it holds. 0 = no limit. _Default: 0._ |
+| **Sheet Width** (W) | Number | item | Every piece fits a sheet of this size, turned if needed. 0 = no limit. _Default: 0._ |
+| **Sheet Height** (H) | Number | item | Height of the sheet. _Default: 0._ |
+
+## Outputs
+
+One branch per piece, the largest first.
+
+| Parameter | Type | Description |
+| --- | --- | --- |
+| **Mesh** (M) | Mesh | The flat piece |
+| **Outlines** (O) | Curve | Its outline, then its holes: connect it to a nesting component |
+| **Mountains** (Mo) | Curve | Edges that fold away from the viewer |
+| **Valleys** (V) | Curve | Edges that fold towards the viewer |
+| **Label Points** (LP) | Point | Middle of every side to join |
+| **Labels** (L) | Text | Number of every side to join: the same number twice belongs together |
+| **Report** (Rep) | Text | Number of pieces, and how far lengths and areas are off |
+
+## How it works
+
+**Folding.** The faces are the nodes of a graph, the edges between them its links. Kruskal's algorithm takes the links in order and folds each one that joins two pieces without an overlap. All pieces are flat all the time, so the result has no overlaps and needs no repair. A surface like a saddle, with more than 360 degrees round a point, always needs several pieces or deep cuts.
+
+**Flatten.** Boundary first flattening keeps the angles and nearly the length of the border, but not the area. A dome becomes one smooth piece instead of a star, for material that stretches. Give a **Max Stretch** for material that stretches little.
+
+Not there yet: flaps for glue, and curves or text that go along.

@@ -1,0 +1,247 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Runtime.InteropServices;
+
+namespace OpenNestCore
+{
+    // Lays a mesh of polygons flat in pieces without overlaps, without Rhino. Kruskal's algorithm on
+    // the graph of the faces decides which edges fold and which are cut. The work is done by the
+    // C++ core (src/cpp/core/prepare/mesh_unroll.cpp).
+    //
+    //     var job = new MeshUnroll { MaxFaces = 50 };
+    //     foreach (...) job.AddPoint(x, y, z);
+    //     foreach (...) job.AddFace(0, 1, 2, 3);
+    //     MeshUnrollResult flat = job.Solve();
+    //     double[] outline = flat.Pieces[0].Lines[0].Points;      // x, y, x, y, ...
+    public sealed class MeshUnroll
+    {
+        // true: boundary first flattening, smooth pieces are stretched flat as a whole. false: every
+        // face keeps its shape and the edges fold
+        public bool Flatten;
+        public MeshUnrollWeight Weight; // what stays together first
+        public int MaxFaces; // per piece, 0 = no limit
+        public double MaxAngle; // radians: an edge that folds more is cut. 0 = no limit
+
+        // for Flatten: no side of a face changes by a larger share of its length. 0 = no limit
+        public double MaxStretch;
+        public double SheetWidth; // every piece fits a sheet of this size, turned if needed,
+        public double SheetHeight; // except a single face that is larger. 0 = no limit
+
+        // points this close are one, and a face further from flat is split into triangles.
+        // 0 = a hundred-thousandth of the size of the mesh
+        public double Tolerance;
+        public double Gap = -1; // between the pieces. Below 0 = a twentieth of the largest piece
+
+        private const int CORE_VERSION = 30; // the first on_core_version with on_mesh_unroll_create
+
+        private readonly List<double> _points = new List<double>();
+        private readonly List<int> _sizes = new List<int>();
+        private readonly List<int> _corners = new List<int>();
+        private readonly List<int> _wishPoints = new List<int>();
+        private readonly List<double> _wishWeights = new List<double>();
+
+        // Returns the number of the point.
+        public int AddPoint(double x, double y, double z)
+        {
+            _points.Add(x);
+            _points.Add(y);
+            _points.Add(z);
+
+            return _points.Count / 3 - 1;
+        }
+
+        // Any number of corners, as numbers of points. Returns the number of the face.
+        public int AddFace(params int[] corners)
+        {
+            _sizes.Add(corners.Length);
+            _corners.AddRange(corners);
+
+            return _sizes.Count - 1;
+        }
+
+        // The edge between two points is always cut.
+        public void Cut(int a, int b)
+        {
+            Weigh(a, b, -1);
+        }
+
+        // Replaces the weight of the edge between two points: 0 folds first, 1 last.
+        public void Weigh(int a, int b, double weight)
+        {
+            _wishPoints.Add(a);
+            _wishPoints.Add(b);
+            _wishWeights.Add(weight);
+        }
+
+        public MeshUnrollResult Solve()
+        {
+            if (CoreNative.on_core_version() < CORE_VERSION)
+                throw new InvalidOperationException(
+                    "The library nfp_nest is older than this program."
+                );
+
+            CoreNative.MeshUnrollSettings settings = new CoreNative.MeshUnrollSettings
+            {
+                struct_size = Marshal.SizeOf(typeof(CoreNative.MeshUnrollSettings)),
+                method = Flatten ? 1 : 0,
+                weight = (int)Weight,
+                max_faces = MaxFaces,
+                max_angle = MaxAngle,
+                max_stretch = MaxStretch,
+                sheet_width = SheetWidth,
+                sheet_height = SheetHeight,
+                tolerance = Tolerance,
+                gap = Gap,
+            };
+
+            using (
+                CoreNative.MeshUnrollHandle handle = CoreNative.on_mesh_unroll_create(
+                    _points.Count / 3,
+                    Filled(_points),
+                    _sizes.Count,
+                    Filled(_sizes),
+                    Filled(_corners),
+                    _wishWeights.Count,
+                    Filled(_wishPoints),
+                    Filled(_wishWeights),
+                    ref settings
+                )
+            )
+            {
+                if (handle.IsInvalid)
+                    throw new ArgumentException(
+                        "The core refused the mesh: a number is not finite, or a corner is no point."
+                    );
+
+                return new MeshUnrollResult(handle, _sizes);
+            }
+        }
+
+        // An empty list still needs a place to point to.
+        private static T[] Filled<T>(List<T> list)
+        {
+            if (list.Count > 0)
+                return list.ToArray();
+
+            return new T[1];
+        }
+    }
+
+    public enum MeshUnrollWeight
+    {
+        Best = 0, // all others are tried, the result with the fewest pieces is taken
+        Length = 1, // long edges stay together
+        Angle = 2, // flat edges stay together
+        Mixed = 3,
+        Middle = 4, // from the middle of the mesh outwards
+    }
+
+    public enum MeshLineKind
+    {
+        Outline = 0, // closed, counter-clockwise
+        Hole = 1, // closed, clockwise
+        Mountain = 2, // 2 points
+        Valley = 3, // 2 points
+        Flat = 4, // 2 points, an edge that does not fold
+        Slit = 5, // closed, without width: a cut inside the piece
+    }
+
+    public sealed class MeshUnrolledLine
+    {
+        public MeshLineKind Kind;
+        public double[] Points; // x, y, x, y, ...
+    }
+
+    public sealed class MeshUnrolledPiece
+    {
+        public int[] Faces; // numbers of the faces
+        public MeshUnrolledLine[] Lines; // outline first, then holes and slits, then folds
+        public bool Fits; // on the sheet
+        public double LengthError; // flat against space, relative, worst side of a face
+        public double AreaError; // flat against space, relative, worst triangle
+    }
+
+    public sealed class MeshUnrollResult
+    {
+        // in a row along x, the largest first
+        public MeshUnrolledPiece[] Pieces { get; }
+
+        // state: 0 = border of the mesh, 1 = fold, 2 = cut
+        public CoreNative.MeshEdge[] Edges { get; }
+
+        public double[] Points { get; } // of the flat mesh: x, y, x, y, ...
+
+        // per face the flat points of its corners, -1 = a face without area
+        public int[][] FacePoints { get; }
+
+        internal MeshUnrollResult(CoreNative.MeshUnrollHandle handle, List<int> faceSizes)
+        {
+            int[] counts = new int[6];
+            CoreNative.on_mesh_unroll_counts(handle, counts);
+            CoreNative.MeshEdge[] edges = new CoreNative.MeshEdge[counts[3] + 1];
+            CoreNative.on_mesh_unroll_edges(handle, edges);
+            Edges = edges.Take(counts[3]).ToArray();
+            double[] points = new double[2 * counts[4] + 2];
+            int[] corners = new int[faceSizes.Sum() + 1];
+            CoreNative.on_mesh_unroll_mesh(handle, points, corners);
+            Points = Slice(points, 0, 2 * counts[4]);
+            FacePoints = new int[faceSizes.Count][];
+
+            for (int f = 0, at = 0; f < faceSizes.Count; at += faceSizes[f], f++)
+                FacePoints[f] = Slice(corners, at, faceSizes[f]);
+
+            Pieces = ReadPieces(handle, counts);
+        }
+
+        private static MeshUnrolledPiece[] ReadPieces(
+            CoreNative.MeshUnrollHandle handle,
+            int[] counts
+        )
+        {
+            CoreNative.MeshPiece[] records = new CoreNative.MeshPiece[counts[0] + 1];
+            int[] faces = new int[counts[5] + 1];
+            int[] kinds = new int[counts[1] + 1];
+            int[] sizes = new int[counts[1] + 1];
+            double[] xy = new double[2 * counts[2] + 2];
+            CoreNative.on_mesh_unroll_pieces(handle, records, faces);
+            CoreNative.on_mesh_unroll_lines(handle, kinds, sizes, xy);
+            MeshUnrolledPiece[] pieces = new MeshUnrolledPiece[counts[0]];
+
+            for (int p = 0, line = 0, at = 0, face = 0; p < pieces.Length; p++)
+            {
+                MeshUnrolledLine[] lines = new MeshUnrolledLine[records[p].lines];
+
+                for (int k = 0; k < lines.Length; k++, line++)
+                {
+                    lines[k] = new MeshUnrolledLine
+                    {
+                        Kind = (MeshLineKind)kinds[line],
+                        Points = Slice(xy, at, 2 * sizes[line]),
+                    };
+                    at += 2 * sizes[line];
+                }
+
+                pieces[p] = new MeshUnrolledPiece
+                {
+                    Faces = Slice(faces, face, records[p].faces),
+                    Lines = lines,
+                    Fits = records[p].fits != 0,
+                    LengthError = records[p].length_error,
+                    AreaError = records[p].area_error,
+                };
+                face += records[p].faces;
+            }
+
+            return pieces;
+        }
+
+        private static T[] Slice<T>(T[] from, int at, int count)
+        {
+            T[] part = new T[count];
+            Array.Copy(from, at, part, 0, count);
+
+            return part;
+        }
+    }
+}

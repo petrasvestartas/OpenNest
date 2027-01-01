@@ -208,6 +208,23 @@ def check(layout):
     return sorted(set(faults))
 
 
+def check_mesh_unroll(u):
+    """MeshUnrollRuns.cs: a cube of side 2, one edge cut, two faces per piece at most, flattened."""
+    faults = []
+    net = Polygon(ring(u["outline"]))
+
+    if u["pieces"] != 1 or abs(net.area - 24) > 1e-9 or abs(net.length - 28) > 1e-9:
+        faults.append(f"cube: {u['pieces']} pieces, area {net.area}, outline {net.length}")
+
+    if u["folds"] != 5 or u["cut"] != 2 or u["kinds"] != ["Outline", "Mountain"]:
+        faults.append(f"cube: {u['folds']} folds, edge to cut {u['cut']}, lines {u['kinds']}")
+
+    if u["corners"] != 24 or u["small"] > 2 or not 0 < u["stretched"] < 1 or not u["fault"]:
+        faults.append(f"cube: {u}")
+
+    return faults
+
+
 def check_unroll(u):
     """UnrollRuns.cs: a cone of radius 30 and height 40, a box 30 x 50 x 20, a sphere."""
     faults = []
@@ -308,6 +325,13 @@ def main():
     failed += bool(faults)
     print(
         f"{'FAIL' if faults else 'ok  '}  class Unroll: cone, box, sphere",
+        *faults,
+        sep="\n      " if faults else "",
+    )
+    faults = check_mesh_unroll(data["mesh_unroll"])
+    failed += bool(faults)
+    print(
+        f"{'FAIL' if faults else 'ok  '}  class MeshUnroll: cube",
         *faults,
         sep="\n      " if faults else "",
     )

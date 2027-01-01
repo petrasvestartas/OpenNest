@@ -1,0 +1,119 @@
+#pragma once
+#include <array>
+#include <vector>
+
+// Lays a mesh of polygons flat. The faces are the nodes of a graph, the edges between them its
+// links; Kruskal's algorithm decides which links fold and which are cut, so that every piece is
+// flat without overlaps. Smooth pieces can be flattened as a whole instead (boundary first
+// flattening), which keeps the angles and the length of the border but not the area.
+namespace on_core {
+
+using Point3a = std::array<double, 3>;
+using Point2a = std::array<double, 2>;
+
+/// Faces as numbers of points. Faces may have any number of corners and need not be convex.
+struct PolygonMesh {
+    std::vector<Point3a> points;
+    std::vector<std::vector<int>> faces;
+};
+
+/// How a piece is laid flat.
+enum MeshUnrollMethod {
+    MESH_UNFOLD = 0,  // every face keeps its shape, the edges fold
+    MESH_FLATTEN = 1, // boundary first flattening: faces change their size
+};
+
+/// Which edges stay together first.
+enum MeshUnrollWeight {
+    MESH_WEIGHT_BEST = 0,   // all others below, the result with the fewest pieces
+    MESH_WEIGHT_LENGTH = 1, // long edges stay together
+    MESH_WEIGHT_ANGLE = 2,  // flat edges stay together, sharp ones are cut
+    MESH_WEIGHT_MIXED = 3,  // half and half
+    MESH_WEIGHT_MIDDLE = 4, // from the middle of the mesh outwards
+};
+
+/// The wish for one edge, given by its two points.
+struct MeshEdgeWish {
+    int a;
+    int b;
+    double weight; // below 0 = always cut; else it replaces the weight, the smallest folds first
+};
+
+/// Settings of mesh_unroll.
+struct MeshUnrollSettings {
+    int method = MESH_UNFOLD;
+    int weight = MESH_WEIGHT_BEST;
+    int max_faces = 0;    // per piece, 0 = no limit
+    double max_angle = 0; // radians: an edge that folds more is cut. 0 = no limit
+
+    /// For MESH_FLATTEN: no side of a face changes by a larger share of its length, 0.02 = 2 %.
+    /// 0 = no limit.
+    double max_stretch = 0;
+
+    /// Every piece fits a sheet of this size, turned if needed. 0 = no limit.
+    double sheet_width = 0;
+    double sheet_height = 0;
+
+    /// Points this close are one, also in the flat pieces; faces may be this far from flat. 0 = a hundred-thousandth of
+    /// the size of the mesh.
+    double tolerance = 0;
+    double gap = -1; // between the pieces in their row. Below 0 = a twentieth of the largest
+};
+
+/// What became of an edge.
+enum MeshEdgeState {
+    MESH_EDGE_BORDER = 0, // only one face
+    MESH_EDGE_FOLD = 1,   // both faces in one piece, side by side
+    MESH_EDGE_CUT = 2,
+};
+
+/// An edge with its faces. Sides count as the corners of the face: side k runs to corner k + 1.
+struct MeshUnrollEdge {
+    int face_a = -1;
+    int side_a = -1;
+    int face_b = -1; // -1 = none
+    int side_b = -1;
+    int state = MESH_EDGE_BORDER;
+    double angle = 0; // radians between the two faces, 0 = flat, above 0 = mountain fold
+};
+
+/// What a line of a piece is.
+enum MeshLineKind {
+    MESH_OUTLINE = 0,  // closed, counter-clockwise
+    MESH_HOLE = 1,     // closed, clockwise
+    MESH_MOUNTAIN = 2, // two points
+    MESH_VALLEY = 3,   // two points
+    MESH_FLAT = 4,     // two points: an edge that folds less than 0.001 radians
+    MESH_SLIT = 5,     // closed, without width: a cut inside the piece
+};
+
+struct MeshLine {
+    int kind;
+    std::vector<Point2a> points;
+};
+
+/// A flat piece, seen from the front of its faces.
+struct MeshPiece {
+    std::vector<int> faces;
+    std::vector<MeshLine> lines; // outline first, then holes, then folds
+    bool fits = true;            // on the sheet; false only for a single face that is larger
+    double length_error = 0;     // flat against space, relative, worst side of a face
+    double area_error = 0;       // flat against space, relative, worst triangle
+};
+
+/// The flat mesh, its pieces, and what became of every edge.
+struct MeshUnrolled {
+    std::vector<MeshPiece> pieces;
+    std::vector<int> face_piece;               // per face, -1 = without area
+    std::vector<Point2a> points;               // of the flat mesh
+    std::vector<std::vector<int>> face_points; // per face as its corners; empty = without area
+    std::vector<MeshUnrollEdge> edges;
+};
+
+/// Lays a mesh flat. Throws std::invalid_argument for numbers that are not finite or point nowhere.
+MeshUnrolled mesh_unroll(
+    const PolygonMesh& mesh, const std::vector<MeshEdgeWish>& wishes,
+    const MeshUnrollSettings& settings
+);
+
+} // namespace on_core
