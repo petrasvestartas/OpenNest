@@ -47,6 +47,8 @@ namespace opennest_gh2.components
             inputs
                 .AddNumber("Sheet Height", "H", MeshUnrollRhino.HEIGHT_TEXT, Access.Tree, FREE)
                 .Set(0.0);
+            inputs.AddCurve("Curves", "Cu", MeshUnrollRhino.CURVES_TEXT, Access.Tree, FREE);
+            inputs.AddPoint("Points", "P", MeshUnrollRhino.POINTS_TEXT, Access.Tree, FREE);
         }
 
         protected override void AddOutputs(OutputAdder outputs)
@@ -57,6 +59,8 @@ namespace opennest_gh2.components
             outputs.AddCurve("Valleys", "V", MeshUnrollRhino.VALLEYS_TEXT, Access.Tree);
             outputs.AddPoint("Label Points", "LP", MeshUnrollRhino.LABEL_POINTS_TEXT, Access.Tree);
             outputs.AddText("Labels", "L", MeshUnrollRhino.LABELS_TEXT, Access.Tree);
+            outputs.AddCurve("Curves", "Cu", MeshUnrollRhino.FLAT_CURVES_TEXT, Access.Tree);
+            outputs.AddPoint("Points", "P", MeshUnrollRhino.FLAT_POINTS_TEXT, Access.Tree);
             outputs.AddText("Report", "Rep", MeshUnrollRhino.REPORT_TEXT, Access.Twig);
         }
 
@@ -71,11 +75,9 @@ namespace opennest_gh2.components
             }
 
             access.GetTolerance(out double tolerance);
-            List<Curve> cuts = NestGh2Util
-                .All<Curve>(access, 1)
-                .Where(c => c != null)
-                .Select(c => c.DuplicateCurve())
-                .ToList();
+            List<Curve> cuts = Curves(access, 1);
+            List<Curve> curves = Curves(access, 9);
+            List<Point3d> points = NestGh2Util.All<Point3d>(access, 10);
             List<MeshUnrollRhino> all = new List<MeshUnrollRhino>();
 
             foreach (Mesh mesh in meshes)
@@ -85,6 +87,8 @@ namespace opennest_gh2.components
                 MeshUnrollRhino flat = MeshUnrollRhino.Run(
                     mesh.DuplicateMesh(),
                     cuts,
+                    curves,
+                    points,
                     ReadSettings(access),
                     tolerance
                 );
@@ -102,8 +106,15 @@ namespace opennest_gh2.components
             }
 
             WritePieces(access, all);
-            access.SetTwig(6, all.Select(f => f.Report).ToArray());
+            access.SetTwig(8, all.Select(f => f.Report).ToArray());
         }
+
+        private static List<Curve> Curves(IDataAccess access, int input) =>
+            NestGh2Util
+                .All<Curve>(access, input)
+                .Where(c => c != null)
+                .Select(c => c.DuplicateCurve())
+                .ToList();
 
         private static MeshUnroll ReadSettings(IDataAccess access)
         {
@@ -129,6 +140,8 @@ namespace opennest_gh2.components
             WriteTree(access, 3, all, p => p.Valleys);
             WriteTree(access, 4, all, p => p.LabelPoints);
             WriteTree(access, 5, all, p => p.Labels);
+            WriteTree(access, 6, all, p => p.Curves);
+            WriteTree(access, 7, all, p => p.Points);
         }
 
         // One branch per piece: number of the mesh, number of the piece.

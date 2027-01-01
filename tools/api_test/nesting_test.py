@@ -216,8 +216,13 @@ def check_mesh_unroll(u):
     if u["pieces"] != 1 or abs(net.area - 24) > 1e-9 or abs(net.length - 28) > 1e-9:
         faults.append(f"cube: {u['pieces']} pieces, area {net.area}, outline {net.length}")
 
-    if u["folds"] != 5 or u["cut"] != 2 or u["kinds"] != ["Outline", "Mountain"]:
+    if u["folds"] != 5 or u["cut"] != 2 or u["kinds"] != ["Outline", "Mountain", "Carried"]:
         faults.append(f"cube: {u['folds']} folds, edge to cut {u['cut']}, lines {u['kinds']}")
+
+    around = sum(LineString(ring(line)).length for line in u["around"])
+
+    if abs(around - 8) > 1e-3 or [len(mark) for mark in u["mark"]] != [2]:
+        faults.append(f"cube: line round it {around}, mark {u['mark']}")
 
     if u["corners"] != 24 or u["small"] > 2 or not 0 < u["stretched"] < 1 or not u["fault"]:
         faults.append(f"cube: {u}")

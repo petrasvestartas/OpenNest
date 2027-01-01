@@ -25,6 +25,11 @@ namespace OpenNestCore
         public const string WIDTH_TEXT =
             "Width of the sheet: pieces are cut until they fit, turned if needed. 0 = no limit.";
         public const string HEIGHT_TEXT = "Height of the sheet. 0 = no limit.";
+        public const string CURVES_TEXT =
+            "Curves on the mesh that go along: openings, engravings. They part at the cuts.";
+        public const string POINTS_TEXT = "Points on the mesh that go along.";
+        public const string FLAT_CURVES_TEXT = "Per piece the flat curves.";
+        public const string FLAT_POINTS_TEXT = "Per piece the flat points.";
         public const string FLAT_TEXT = "The flat meshes, one per piece, in a row along x.";
         public const string OUTLINES_TEXT = "Per piece its outline, then its holes: for nesting.";
         public const string MOUNTAINS_TEXT = "Per piece the edges that fold away from the viewer.";
@@ -41,6 +46,8 @@ namespace OpenNestCore
             public readonly List<Curve> Outlines = new List<Curve>(); // slits come last
             public readonly List<Curve> Mountains = new List<Curve>();
             public readonly List<Curve> Valleys = new List<Curve>();
+            public readonly List<Curve> Curves = new List<Curve>();
+            public readonly List<Point3d> Points = new List<Point3d>();
             public readonly List<Point3d> LabelPoints = new List<Point3d>();
             public readonly List<string> Labels = new List<string>();
         }
@@ -53,6 +60,8 @@ namespace OpenNestCore
         public static MeshUnrollRhino Run(
             Mesh mesh,
             IEnumerable<Curve> cuts,
+            IEnumerable<Curve> curves,
+            IEnumerable<Point3d> points,
             MeshUnroll job,
             double fileTolerance
         )
@@ -70,6 +79,13 @@ namespace OpenNestCore
                 job.AddFace(ngon.BoundaryVertexIndexList().Select(v => (int)v).ToArray());
 
             AddCuts(mesh, cuts, job, fileTolerance);
+
+            foreach (Curve curve in curves.Where(c => c != null))
+                job.Carry(Numbers(PointsOf(curve, fileTolerance)));
+
+            foreach (Point3d point in points)
+                job.Carry(Numbers(new[] { point }));
+
             MeshUnrollResult flat = job.Solve();
             MeshUnrollRhino result = new MeshUnrollRhino();
 
@@ -80,6 +96,23 @@ namespace OpenNestCore
             result.Describe(flat, job);
 
             return result;
+        }
+
+        private static double[] Numbers(IEnumerable<Point3d> points) =>
+            points.SelectMany(p => new[] { p.X, p.Y, p.Z }).ToArray();
+
+        // The points of a polyline, or of one within the tolerance of a curve.
+        private static IEnumerable<Point3d> PointsOf(Curve curve, double tolerance)
+        {
+            if (curve.TryGetPolyline(out Polyline exact))
+                return exact;
+
+            PolylineCurve near = curve.ToPolyline(tolerance, 0.1, 0, 0);
+
+            if (near == null)
+                return new[] { curve.PointAtStart, curve.PointAtEnd };
+
+            return Enumerable.Range(0, near.PointCount).Select(k => near.Point(k));
         }
 
         // An edge is cut when its ends and its middle lie on one of the curves.
@@ -143,6 +176,10 @@ namespace OpenNestCore
                     result.Mountains.Add(new LineCurve(points[0], points[1]));
                 else if (line.Kind == MeshLineKind.Valley)
                     result.Valleys.Add(new LineCurve(points[0], points[1]));
+                else if (line.Kind == MeshLineKind.Carried && points.Count == 1)
+                    result.Points.Add(points[0]);
+                else if (line.Kind == MeshLineKind.Carried)
+                    result.Curves.Add(new PolylineCurve(points));
                 else if (line.Kind != MeshLineKind.Flat)
                     result.Outlines.Add(new PolylineCurve(points.Concat(points.Take(1))));
             }
@@ -158,7 +195,7 @@ namespace OpenNestCore
             Dictionary<int, int> vertex
         )
         {
-            int[] corners = flat.FacePoints[face].Distinct().ToArray();
+            int[] corners = flat.FacePoints[face].Where(c => c >= 0).Distinct().ToArray();
 
             if (corners.Length > 4)
             {
@@ -195,7 +232,7 @@ namespace OpenNestCore
 
             int number = 0;
 
-            foreach (CoreNative.MeshEdge edge in flat.Edges.Where(e => e.state == 2))
+            foreach (CoreNative.MeshEdge edge in flat.Edges.Where(e => e.state == 2 && e.face_b >= 0))
             {
                 AddLabel(flat, pieceOf[edge.face_a], edge.face_a, edge.side_a, number);
                 AddLabel(flat, pieceOf[edge.face_b], edge.face_b, edge.side_b, number);
@@ -206,6 +243,10 @@ namespace OpenNestCore
         private void AddLabel(MeshUnrollResult flat, int piece, int face, int side, int number)
         {
             int[] corners = flat.FacePoints[face];
+
+            if (corners[side] < 0)
+                return; // a torn face
+
             Point3d a = FlatPoint(flat, corners[side]);
             Point3d b = FlatPoint(flat, corners[(side + 1) % corners.Length]);
             Pieces[piece].LabelPoints.Add(0.5 * (a + b));

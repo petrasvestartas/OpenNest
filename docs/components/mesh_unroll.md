@@ -19,6 +19,8 @@ Mountain folds are red and valley folds blue in this picture. For surfaces that 
 | **Max Stretch** (MS) | Number | item | For Flatten: no side of a face changes its length by more percent than this. Pieces are cut in two until it holds. 0 = no limit. _Default: 0._ |
 | **Sheet Width** (W) | Number | item | Every piece fits a sheet of this size, turned if needed. 0 = no limit. _Default: 0._ |
 | **Sheet Height** (H) | Number | item | Height of the sheet. _Default: 0._ |
+| **Curves** (Cu) | Curve | list | Curves on the mesh that go along: openings, engravings. They part at the cuts. A curve beside the mesh is laid where the mesh is nearest. |
+| **Points** (P) | Point | list | Points on the mesh that go along |
 
 ## Outputs
 
@@ -32,6 +34,8 @@ One branch per piece, the largest first.
 | **Valleys** (V) | Curve | Edges that fold towards the viewer |
 | **Label Points** (LP) | Point | Middle of every side to join |
 | **Labels** (L) | Text | Number of every side to join: the same number twice belongs together |
+| **Curves** (Cu) | Curve | The flat curves |
+| **Points** (P) | Point | The flat points |
 | **Report** (Rep) | Text | Number of pieces, and how far lengths and areas are off |
 
 ## How it works
@@ -40,4 +44,4 @@ One branch per piece, the largest first.
 
 **Flatten.** Boundary first flattening keeps the angles and nearly the length of the border, but not the area. A dome becomes one smooth piece instead of a star, for material that stretches. Give a **Max Stretch** for material that stretches little.
 
-Not there yet: flaps for glue, and curves or text that go along.
+Not there yet: flaps for glue.

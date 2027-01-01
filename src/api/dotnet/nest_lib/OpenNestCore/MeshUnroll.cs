@@ -40,6 +40,8 @@ namespace OpenNestCore
         private readonly List<int> _corners = new List<int>();
         private readonly List<int> _wishPoints = new List<int>();
         private readonly List<double> _wishWeights = new List<double>();
+        private readonly List<int> _carriedSizes = new List<int>();
+        private readonly List<double> _carried = new List<double>();
 
         // Returns the number of the point.
         public int AddPoint(double x, double y, double z)
@@ -74,6 +76,19 @@ namespace OpenNestCore
             _wishWeights.Add(weight);
         }
 
+        // Something drawn on the mesh that goes along: a line or one point, x, y, z per point. It
+        // parts at the cuts. Returns its number.
+        public int Carry(double[] xyz)
+        {
+            if (xyz == null || xyz.Length == 0 || xyz.Length % 3 != 0)
+                throw new ArgumentException("Three numbers per point.");
+
+            _carriedSizes.Add(xyz.Length / 3);
+            _carried.AddRange(xyz);
+
+            return _carriedSizes.Count - 1;
+        }
+
         public MeshUnrollResult Solve()
         {
             if (CoreNative.on_core_version() < CORE_VERSION)
@@ -105,6 +120,9 @@ namespace OpenNestCore
                     _wishWeights.Count,
                     Filled(_wishPoints),
                     Filled(_wishWeights),
+                    _carriedSizes.Count,
+                    Filled(_carriedSizes),
+                    Filled(_carried),
                     ref settings
                 )
             )
@@ -145,18 +163,20 @@ namespace OpenNestCore
         Valley = 3, // 2 points
         Flat = 4, // 2 points, an edge that does not fold
         Slit = 5, // closed, without width: a cut inside the piece
+        Carried = 6, // open: a line drawn on the mesh, or one point
     }
 
     public sealed class MeshUnrolledLine
     {
         public MeshLineKind Kind;
         public double[] Points; // x, y, x, y, ...
+        public int Carried; // the number of the carried line, -1 for other kinds
     }
 
     public sealed class MeshUnrolledPiece
     {
         public int[] Faces; // numbers of the faces
-        public MeshUnrolledLine[] Lines; // outline first, then holes and slits, then folds
+        public MeshUnrolledLine[] Lines; // outline first, then holes and slits, folds, and what is carried
         public bool Fits; // on the sheet
         public double LengthError; // flat against space, relative, worst side of a face
         public double AreaError; // flat against space, relative, worst triangle
@@ -172,7 +192,7 @@ namespace OpenNestCore
 
         public double[] Points { get; } // of the flat mesh: x, y, x, y, ...
 
-        // per face the flat points of its corners, -1 = a face without area
+        // per face the flat points of its corners, -1 = a face without area, or torn
         public int[][] FacePoints { get; }
 
         internal MeshUnrollResult(CoreNative.MeshUnrollHandle handle, List<int> faceSizes)
@@ -202,10 +222,11 @@ namespace OpenNestCore
             CoreNative.MeshPiece[] records = new CoreNative.MeshPiece[counts[0] + 1];
             int[] faces = new int[counts[5] + 1];
             int[] kinds = new int[counts[1] + 1];
+            int[] carried = new int[counts[1] + 1];
             int[] sizes = new int[counts[1] + 1];
             double[] xy = new double[2 * counts[2] + 2];
             CoreNative.on_mesh_unroll_pieces(handle, records, faces);
-            CoreNative.on_mesh_unroll_lines(handle, kinds, sizes, xy);
+            CoreNative.on_mesh_unroll_lines(handle, kinds, carried, sizes, xy);
             MeshUnrolledPiece[] pieces = new MeshUnrolledPiece[counts[0]];
 
             for (int p = 0, line = 0, at = 0, face = 0; p < pieces.Length; p++)
@@ -217,6 +238,7 @@ namespace OpenNestCore
                     lines[k] = new MeshUnrolledLine
                     {
                         Kind = (MeshLineKind)kinds[line],
+                        Carried = carried[line],
                         Points = Slice(xy, at, 2 * sizes[line]),
                     };
                     at += 2 * sizes[line];

@@ -70,6 +70,9 @@ namespace OpenNestCore
             int wish_count,
             int[] wish_points,
             double[] wish_weights,
+            int carried_count,
+            int[] carried_sizes,
+            double[] carried_xyz,
             ref MeshUnrollSettings settings
         );
 
@@ -93,6 +96,7 @@ namespace OpenNestCore
         public static extern int on_mesh_unroll_lines(
             MeshUnrollHandle unrolled,
             [Out] int[] kinds,
+            [Out] int[] carried,
             [Out] int[] sizes,
             [Out] double[] xy
         );

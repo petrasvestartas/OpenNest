@@ -88,7 +88,21 @@ namespace opennest_2
                 GH_ParamAccess.item,
                 0.0
             );
-            pManager[1].Optional = true;
+            pManager.AddCurveParameter(
+                "Curves",
+                "Cu",
+                MeshUnrollRhino.CURVES_TEXT,
+                GH_ParamAccess.list
+            );
+            pManager.AddPointParameter(
+                "Points",
+                "P",
+                MeshUnrollRhino.POINTS_TEXT,
+                GH_ParamAccess.list
+            );
+
+            foreach (int input in new[] { 1, 9, 10 })
+                pManager[input].Optional = true;
         }
 
         protected override void RegisterOutputParams(GH_Component.GH_OutputParamManager pManager)
@@ -124,6 +138,18 @@ namespace opennest_2
                 MeshUnrollRhino.LABELS_TEXT,
                 GH_ParamAccess.tree
             );
+            pManager.AddCurveParameter(
+                "Curves",
+                "Cu",
+                MeshUnrollRhino.FLAT_CURVES_TEXT,
+                GH_ParamAccess.tree
+            );
+            pManager.AddPointParameter(
+                "Points",
+                "P",
+                MeshUnrollRhino.FLAT_POINTS_TEXT,
+                GH_ParamAccess.tree
+            );
             pManager.AddTextParameter(
                 "Report",
                 "Rep",
@@ -136,14 +162,20 @@ namespace opennest_2
         {
             Mesh mesh = null;
             List<Curve> cuts = new List<Curve>();
+            List<Curve> curves = new List<Curve>();
+            List<Point3d> points = new List<Point3d>();
 
             if (!DA.GetData(0, ref mesh))
                 return;
 
             DA.GetDataList(1, cuts);
+            DA.GetDataList(9, curves);
+            DA.GetDataList(10, points);
             MeshUnrollRhino flat = MeshUnrollRhino.Run(
                 mesh,
                 cuts,
+                curves,
+                points,
                 ReadSettings(DA),
                 nest_rhino_lib.outline_input.tolerance()
             );
@@ -158,7 +190,7 @@ namespace opennest_2
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, flat.Problem);
 
             WritePieces(DA, flat);
-            DA.SetData(6, flat.Report);
+            DA.SetData(8, flat.Report);
         }
 
         private static MeshUnroll ReadSettings(IGH_DataAccess DA)
@@ -187,6 +219,8 @@ namespace opennest_2
             DataTree<Curve> outlines = new DataTree<Curve>();
             DataTree<Curve> mountains = new DataTree<Curve>();
             DataTree<Curve> valleys = new DataTree<Curve>();
+            DataTree<Curve> curves = new DataTree<Curve>();
+            DataTree<Point3d> points = new DataTree<Point3d>();
             DataTree<Point3d> places = new DataTree<Point3d>();
             DataTree<string> labels = new DataTree<string>();
             GH_Path start = DA.ParameterTargetPath(0);
@@ -201,6 +235,8 @@ namespace opennest_2
                 valleys.AddRange(piece.Valleys, path);
                 places.AddRange(piece.LabelPoints, path);
                 labels.AddRange(piece.Labels, path);
+                curves.AddRange(piece.Curves, path);
+                points.AddRange(piece.Points, path);
             }
 
             DA.SetDataTree(0, meshes);
@@ -209,6 +245,8 @@ namespace opennest_2
             DA.SetDataTree(3, valleys);
             DA.SetDataTree(4, places);
             DA.SetDataTree(5, labels);
+            DA.SetDataTree(6, curves);
+            DA.SetDataTree(7, points);
         }
     }
 }

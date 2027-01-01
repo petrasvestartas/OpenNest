@@ -26,6 +26,8 @@ internal static class MeshUnrollRuns
     {
         MeshUnroll cut = Cube();
         cut.Cut(0, 1);
+        int around = cut.Carry(new double[] { 2, 1, 1, 1, 2, 1, 0, 1, 1, 1, 0, 1, 2, 1, 1 });
+        int mark = cut.Carry(new double[] { 1, 1, 2 });
         MeshUnrollResult flat = cut.Solve();
         MeshUnroll small = Cube();
         small.MaxFaces = 2;
@@ -39,12 +41,20 @@ internal static class MeshUnrollRuns
             folds = flat.Edges.Count(e => e.state == 1),
             cut = flat.Edges.Single(e => e.face_a == 0 && e.side_a == 0).state,
             kinds = flat.Pieces[0].Lines.Select(l => l.Kind.ToString()).Distinct().ToArray(),
+            around = Lines(flat, around),
+            mark = Lines(flat, mark),
             corners = flat.FacePoints.Sum(f => f.Length),
             small = small.Solve().Pieces.Max(p => p.Faces.Length),
             stretched = soft.Solve().Pieces.Max(p => p.LengthError),
             fault = Fault(),
         };
     }
+
+    private static double[][] Lines(MeshUnrollResult flat, int carried) =>
+        flat.Pieces.SelectMany(p => p.Lines)
+            .Where(l => l.Carried == carried)
+            .Select(l => l.Points)
+            .ToArray();
 
     private static bool Fault()
     {
