@@ -21,12 +21,26 @@ typedef struct on_mesh_unroll_settings {
 
     /// The shape of the pieces: 0 free, 1 straight strips, 2 strips along a line or an arc, 3 blocks
     /// that fill a rectangle, 4 = all of these are tried on the sheet, which must be given, and the
-    /// best one is taken.
+    /// best one is taken. 5 = even stripes that are cut through the mesh and not along its edges: a
+    /// new mesh, see on_mesh_unroll_stripes. Wishes are not used then.
     int shape;
-    int reserved; // 0
+
+    /// Pieces with fewer faces join a neighbour, whatever their shape. 0 = those with 1 or 2 faces, or
+    /// with less than a fifth of the area of a usual piece; 1 = none.
+    int min_faces;
+
+    /// Shape 5: the way the stripes run. 1 = where the mesh bends the least, along a tube; 2 = where
+    /// it bends the most, round a tube; 3 = at 45 degrees between both; 0 = the one of these with
+    /// the fewest and straightest pieces. Guide lines go before it.
+    int stripe_direction;
+
+    /// Flaps along the cuts: 0 none, 1 on one side of every cut, 2 on both, 3 also on the border of
+    /// the mesh. Where there is no room a flap is lower or left out.
+    int flaps;
 
     /// How regular these pieces are, 0 to 1: strips against a line or an arc, blocks by the share of
-    /// their smallest rectangle that they fill. 0 = 0.9. Not for shape 0 and 4.
+    /// their smallest rectangle that they fill. 0 = 0.9. Not for shape 0 and 4. For stripes the width
+    /// over the width and the bend together, 0 = 0.5.
     double regular;
 
     /// For shape 4: 0 = only the number of sheets counts, 1 = only how well the pieces fill their
@@ -43,6 +57,11 @@ typedef struct on_mesh_unroll_settings {
     /// 0 = a hundred-thousandth of the size of the mesh.
     double tolerance;
     double gap; // between the pieces in their row. Below 0 = a twentieth of the largest piece
+
+    double stripe_width;  // 0 = a twelfth of the side of a square with the area of the mesh
+    double stripe_length; // longest piece. 0 = the sheet, or 15 widths without one
+    double flap_width;    // 0 = a quarter of the stripe, or of a usual edge of the mesh
+    double flap_angle;    // radians between a side and the end of its flap. 0 = 60 degrees
 } on_mesh_unroll_settings;
 
 /// One flat piece.
@@ -86,6 +105,7 @@ typedef struct on_mesh_try {
 ///   carried               carried_count lines or single points drawn on the mesh, with their number of
 ///                         points, then all points: laid flat with the mesh where it is nearest to
 ///                         them. They part at the cuts
+///   guides                guide_count lines on the mesh, in the same way: stripes follow them
 /// Edges with more than two faces are cut; the third face of one has a record of its own.
 /// Null when the input is wrong. Free the result with on_mesh_unroll_destroy.
 ON_API on_mesh_unroll* on_mesh_unroll_create(
@@ -100,6 +120,9 @@ ON_API on_mesh_unroll* on_mesh_unroll_create(
     int carried_count,
     const int* carried_sizes,
     const double* carried_xyz,
+    int guide_count,
+    const int* guide_sizes,
+    const double* guide_xyz,
     const on_mesh_unroll_settings* settings
 );
 
@@ -107,8 +130,9 @@ ON_API on_mesh_unroll* on_mesh_unroll_create(
 ON_API void on_mesh_unroll_destroy(on_mesh_unroll* unrolled);
 
 /// Counts: pieces, lines of all pieces, points of all lines, edges, points of the flat mesh, and
-/// face numbers in all pieces (a face that was torn is in several).
-ON_API int on_mesh_unroll_counts(const on_mesh_unroll* unrolled, int* out6);
+/// face numbers in all pieces (a face that was torn is in several); then the points and the triangles
+/// of the stripes, 0 for other shapes.
+ON_API int on_mesh_unroll_counts(const on_mesh_unroll* unrolled, int* out8);
 
 /// One record per piece, the largest piece first. out_faces: the faces of all pieces. Null = not
 /// wanted.
@@ -119,7 +143,8 @@ ON_API int on_mesh_unroll_pieces(
 /// Per line of all pieces its kind and number of points; all points x, y after each other. Kinds:
 /// 0 outline (closed, counter-clockwise), 1 hole (closed, clockwise), 2 mountain fold, 3 valley
 /// fold, 4 edge that folds less than 0.001 radians (2 points each), 5 slit: a cut inside the piece
-/// without width (closed), 6 carried line (open, or 1 point). out_carried: the number of the carried
+/// without width (closed), 6 carried line (open, or 1 point), 7 where a flap bends (2 points): outlines
+/// and holes go round the flaps. out_carried: the number of the carried
 /// line, -1 for other kinds. The pieces lie in a row along x, turned so that the longer side of its
 /// smallest rectangle runs along x, with the low corner of its box on y = 0. Null = not wanted.
 ON_API int on_mesh_unroll_lines(
@@ -137,6 +162,13 @@ ON_API int on_mesh_unroll_edges(const on_mesh_unroll* unrolled, on_mesh_edge* ou
 /// the number of its flat point. -1 = a face without area, or one that is not flat and was torn
 /// because it would overlap itself. Null = not wanted.
 ON_API int on_mesh_unroll_mesh(const on_mesh_unroll* unrolled, double* out_xy, int* out_corners);
+
+/// The mesh of the stripes, shape 5: its points x, y, z and three numbers of points per triangle. All
+/// numbers of faces, and the corners of on_mesh_unroll_mesh, are those of this mesh. Null = not
+/// wanted.
+ON_API int on_mesh_unroll_stripes(
+    const on_mesh_unroll* unrolled, double* out_xyz, int* out_triangles
+);
 
 /// The ways to cut that shape 4 has tried. Returns their number, 0 for other shapes. Null = only the
 /// number.

@@ -4,7 +4,7 @@ import ctypes as C
 
 import numpy as np
 
-OUTLINE, HOLE, MOUNTAIN, VALLEY, FLAT, SLIT, CARRIED = range(7)
+OUTLINE, HOLE, MOUNTAIN, VALLEY, FLAT, SLIT, CARRIED, FLAP = range(8)
 BORDER, FOLD, CUT = range(3)
 
 
@@ -15,7 +15,9 @@ class Settings(C.Structure):
         ("weight", C.c_int),
         ("max_faces", C.c_int),
         ("shape", C.c_int),
-        ("reserved", C.c_int),
+        ("min_faces", C.c_int),
+        ("stripe_direction", C.c_int),
+        ("flaps", C.c_int),
         ("regular", C.c_double),
         ("straightness", C.c_double),
         ("max_angle", C.c_double),
@@ -24,6 +26,10 @@ class Settings(C.Structure):
         ("sheet_height", C.c_double),
         ("tolerance", C.c_double),
         ("gap", C.c_double),
+        ("stripe_width", C.c_double),
+        ("stripe_length", C.c_double),
+        ("flap_width", C.c_double),
+        ("flap_angle", C.c_double),
     ]
 
 
@@ -65,6 +71,9 @@ def load(path):
         C.c_int,
         C.c_void_p,
         C.c_void_p,
+        C.c_int,
+        C.c_void_p,
+        C.c_void_p,
         C.c_void_p,
     ]
 
@@ -75,6 +84,7 @@ def load(path):
         ("lines", 5),
         ("edges", 2),
         ("mesh", 3),
+        ("stripes", 3),
         ("tries", 2),
     ):
         getattr(lib, "on_mesh_unroll_" + name).argtypes = [C.c_void_p] * count
@@ -84,15 +94,17 @@ def load(path):
     return lib
 
 
-def create_raw(lib, points, faces, wishes=(), carried=(), struct_size=None, **options):
+def create_raw(lib, points, faces, wishes=(), carried=(), guides=(), struct_size=None, **options):
     """The handle of on_mesh_unroll_create, None when the core refuses the input."""
     xyz = np.append(np.asarray(points, float).reshape(-1), 0.0)
     sizes = np.array([len(f) for f in faces] + [0], dtype=np.int32)
     corners = np.array([c for f in faces for c in f] + [0], dtype=np.int32)
     wish_points = np.array([p for w in wishes for p in w[:2]] + [0], dtype=np.int32)
     weights = np.array([w[2] for w in wishes] + [0], dtype=float)
-    carried_sizes = np.array([len(c) for c in carried] + [0], dtype=np.int32)
-    carried_xyz = np.array([v for c in carried for p in c for v in p] + [0], dtype=float)
+    line_sizes = [np.array([len(c) for c in s] + [0], dtype=np.int32) for s in (carried, guides)]
+    line_xyz = [
+        np.array([v for c in s for p in c for v in p] + [0], dtype=float) for s in (carried, guides)
+    ]
     record = Settings(
         struct_size=C.sizeof(Settings) if struct_size is None else struct_size, gap=-1.0
     )
@@ -110,26 +122,29 @@ def create_raw(lib, points, faces, wishes=(), carried=(), struct_size=None, **op
         wish_points.ctypes.data,
         weights.ctypes.data,
         len(carried),
-        carried_sizes.ctypes.data,
-        carried_xyz.ctypes.data,
+        line_sizes[0].ctypes.data,
+        line_xyz[0].ctypes.data,
+        len(guides),
+        line_sizes[1].ctypes.data,
+        line_xyz[1].ctypes.data,
         C.byref(record),
     )
 
 
-def mesh_unroll(lib, points, faces, wishes=(), carried=(), **options):
+def mesh_unroll(lib, points, faces, wishes=(), carried=(), guides=(), **options):
     """{"pieces": [{"faces", "lines": [{"kind", "points", "carried"}], "fits", "length_error", "area_error"}],
     "edges": [{...}], "points": flat points, "faces": per face the flat points of its corners}
 
     wishes: (point, point, weight) each. options: the fields of on_mesh_unroll_settings.
     """
-    handle = create_raw(lib, points, faces, wishes, carried, **options)
+    handle = create_raw(lib, points, faces, wishes, carried, guides, **options)
 
     if not handle:
         raise ValueError("on_mesh_unroll_create refused the input")
 
-    counts = np.zeros(6, dtype=np.int32)
+    counts = np.zeros(8, dtype=np.int32)
     lib.on_mesh_unroll_counts(handle, counts.ctypes.data)
-    n_pieces, n_lines, n_points, n_edges, n_flat, n_faces = (int(c) for c in counts)
+    n_pieces, n_lines, n_points, n_edges, n_flat, n_faces, n_space, n_tri = (int(c) for c in counts)
     records = (Piece * (n_pieces + 1))()
     piece_faces = np.zeros(n_faces + 1, dtype=np.int32)
     lib.on_mesh_unroll_pieces(handle, C.byref(records), piece_faces.ctypes.data)
@@ -138,6 +153,9 @@ def mesh_unroll(lib, points, faces, wishes=(), carried=(), **options):
     lib.on_mesh_unroll_lines(handle, *[a.ctypes.data for a in (kinds, sources, sizes, xy)])
     edges = (Edge * (n_edges + 1))()
     lib.on_mesh_unroll_edges(handle, C.byref(edges))
+    space, triangles = np.zeros((n_space + 1, 3)), np.zeros((n_tri + 1, 3), dtype=np.int32)
+    lib.on_mesh_unroll_stripes(handle, space.ctypes.data, triangles.ctypes.data)
+    faces = triangles[:n_tri].tolist() if n_tri else faces
     flat = np.zeros((n_flat + 1, 2))
     corners = np.zeros(sum(len(f) for f in faces) + 1, dtype=np.int32)
     lib.on_mesh_unroll_mesh(handle, flat.ctypes.data, corners.ctypes.data)
@@ -174,6 +192,7 @@ def mesh_unroll(lib, points, faces, wishes=(), carried=(), **options):
         "pieces": pieces,
         "edges": [{name: getattr(e, name) for name, _ in Edge._fields_} for e in edges[:n_edges]],
         "points": flat[:n_flat],
+        "stripes": (space[:n_space], triangles[:n_tri]),
         "tries": [{name: getattr(t, name) for name, _ in Try._fields_} for t in tries[:count]],
         "faces": [corners[a:b].tolist() for a, b in zip(ends, ends[1:])],
     }

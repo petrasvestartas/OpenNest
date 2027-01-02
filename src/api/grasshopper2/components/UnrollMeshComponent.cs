@@ -62,6 +62,22 @@ namespace opennest_gh2.components
                     FREE
                 )
                 .Set(0.0);
+            inputs
+                .AddInteger("Direction", "D", MeshUnrollRhino.DIRECTION_TEXT, Access.Tree, FREE)
+                .Set(0);
+            inputs
+                .AddNumber("Stripe Width", "SW", MeshUnrollRhino.STRIPE_WIDTH_TEXT, Access.Tree, FREE)
+                .Set(0.0);
+            inputs
+                .AddNumber("Stripe Length", "SL", MeshUnrollRhino.STRIPE_LENGTH_TEXT, Access.Tree, FREE)
+                .Set(0.0);
+            inputs.AddCurve("Guides", "G", MeshUnrollRhino.GUIDES_TEXT, Access.Tree, FREE);
+            inputs
+                .AddInteger("Flaps", "Fl", MeshUnrollRhino.FLAPS_TEXT, Access.Tree, FREE)
+                .Set(0);
+            inputs
+                .AddNumber("Flap Width", "FW", MeshUnrollRhino.FLAP_WIDTH_TEXT, Access.Tree, FREE)
+                .Set(0.0);
         }
 
         protected override void AddOutputs(OutputAdder outputs)
@@ -75,6 +91,8 @@ namespace opennest_gh2.components
             outputs.AddCurve("Curves", "Cu", MeshUnrollRhino.FLAT_CURVES_TEXT, Access.Tree);
             outputs.AddPoint("Points", "P", MeshUnrollRhino.FLAT_POINTS_TEXT, Access.Tree);
             outputs.AddText("Report", "Rep", MeshUnrollRhino.REPORT_TEXT, Access.Twig);
+            outputs.AddCurve("Flap Folds", "FF", MeshUnrollRhino.FLAP_FOLDS_TEXT, Access.Tree);
+            outputs.AddGeneric("Space", "Sp", MeshUnrollRhino.SPACE_TEXT, Access.Tree);
         }
 
         protected override void Process(IDataAccess access)
@@ -102,6 +120,7 @@ namespace opennest_gh2.components
             List<Curve> cuts = Curves(access, 1);
             List<Curve> curves = Curves(access, 9);
             List<Point3d> points = NestGh2Util.All<Point3d>(access, 10);
+            List<Curve> guides = Curves(access, 17);
             List<MeshUnrollRhino> all = new List<MeshUnrollRhino>();
 
             foreach (Mesh mesh in meshes)
@@ -113,6 +132,7 @@ namespace opennest_gh2.components
                     cuts,
                     curves,
                     points,
+                    guides,
                     ReadSettings(access),
                     tolerance
                 );
@@ -144,12 +164,14 @@ namespace opennest_gh2.components
         {
             int order = NestGh2Util.First(access, 3, 0);
             int shape = NestGh2Util.First(access, 11, 0);
+            int direction = NestGh2Util.First(access, 14, 0);
+            int flaps = NestGh2Util.First(access, 18, 0);
 
             return new MeshUnroll
             {
                 Flatten = NestGh2Util.First(access, 2, false),
                 Weight = (MeshUnrollWeight)Math.Max(0, Math.Min(5, order)),
-                Shape = (MeshUnrollShape)Math.Max(0, Math.Min(4, shape)),
+                Shape = (MeshUnrollShape)Math.Max(0, Math.Min(5, shape)),
                 Regular = NestGh2Util.First(access, 12, 0.0),
                 Straightness = NestGh2Util.First(access, 13, 0.0),
                 MaxFaces = NestGh2Util.First(access, 4, 0),
@@ -157,6 +179,11 @@ namespace opennest_gh2.components
                 MaxStretch = NestGh2Util.First(access, 6, 0.0) / 100,
                 SheetWidth = NestGh2Util.First(access, 7, 0.0),
                 SheetHeight = NestGh2Util.First(access, 8, 0.0),
+                StripeDirection = (MeshStripeDirection)Math.Max(0, Math.Min(3, direction)),
+                StripeWidth = NestGh2Util.First(access, 15, 0.0),
+                StripeLength = NestGh2Util.First(access, 16, 0.0),
+                Flaps = (MeshFlaps)Math.Max(0, Math.Min(3, flaps)),
+                FlapWidth = NestGh2Util.First(access, 19, 0.0),
             };
         }
 
@@ -170,6 +197,8 @@ namespace opennest_gh2.components
             WriteTree(access, 5, all, p => p.Labels);
             WriteTree(access, 6, all, p => p.Curves);
             WriteTree(access, 7, all, p => p.Points);
+            WriteTree(access, 9, all, p => p.FlapFolds);
+            WriteTree(access, 10, all, p => new[] { p.Space });
         }
 
         // One branch per piece: number of the mesh, number of the piece.

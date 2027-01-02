@@ -25,6 +25,7 @@ struct LinkOrder {
     std::vector<double> weights; // below 0 = always cut
     std::vector<int> order;
     std::vector<char> in_strip; // per link: it joins two faces of a strip; empty = no strips
+    std::vector<char> spare; // per link: cut, but a small piece may still join here; empty = none
 };
 
 /// Pieces as sets of tiles, and where the tiles lie.
@@ -332,6 +333,7 @@ class Kruskal {
     std::vector<std::pair<int, int>> triangle_;     // tile and place of every triangle
     std::vector<int> first_triangle_;
     double cell_ = 1;
+    bool hulls_ = false; // all pieces have their hulls, also without a sheet or strips
 
 public:
     Kruskal(const FaceGraph& graph, const MeshUnrollSettings& settings)
@@ -370,8 +372,11 @@ public:
         out_.tree.assign(graph_.links.size(), 0);
 
         for (int l : links.order)
-            if (links.weights[l] >= 0)
+            if (links.weights[l] >= 0 && (links.spare.empty() || !links.spare[l]))
                 out_.tree[l] = join(graph_.links[l], !links.in_strip.empty() && !links.in_strip[l]);
+
+        if (settings_.min_faces != 1)
+            join_small(links);
 
         for (Piece& piece : pieces_)
             if (!piece.tiles.empty())
@@ -386,7 +391,7 @@ public:
 
 private:
     bool needs_hull() const {
-        return has_sheet() || (rigid_ && settings_.shape != MESH_SHAPE_FREE);
+        return hulls_ || has_sheet() || (rigid_ && settings_.shape != MESH_SHAPE_FREE);
     }
 
     bool has_sheet() const {
@@ -400,6 +405,157 @@ private:
             out.push_back({flat[t[0]], flat[t[1]], flat[t[2]]});
 
         return out;
+    }
+
+    /// The move that lays one side on another.
+    struct SideOnSide {
+        Point2a from;
+        Point2a to;
+        double c;
+        double s;
+
+        Point2a operator()(const Point2a& p) const {
+            const double x = p[0] - from[0];
+            const double y = p[1] - from[1];
+            return {c * x - s * y + to[0], s * x + c * y + to[1]};
+        }
+    };
+
+    SideOnSide side_on_side(const TileSide& still, const TileSide& moved) const {
+        const auto end = [&](const TileSide& s, int k) {
+            const std::vector<Point2a>& flat = out_.flat[s.tile];
+            return flat[(s.side + k) % flat.size()];
+        };
+        const Point2a from = end(moved, 1);
+        const Point2a from_end = end(moved, 0);
+        const Point2a to = end(still, 0);
+        const Point2a to_end = end(still, 1);
+        const double angle = std::atan2(to_end[1] - to[1], to_end[0] - to[0]) -
+                             std::atan2(from_end[1] - from[1], from_end[0] - from[0]);
+
+        return {from,
+            to,
+            std::cos(angle),
+            std::sin(angle)};
+    }
+
+    /// The area below which a piece is small: a part of the piece in the middle of the whole area.
+    double small_area() const {
+        const double PART = 0.2;
+        std::vector<double> areas;
+        double all = 0;
+
+        for (const Piece& piece : pieces_)
+            if (!piece.tiles.empty()) {
+                areas.push_back(piece.area);
+                all += piece.area;
+            }
+
+        std::sort(areas.begin(), areas.end());
+        double sum = 0;
+
+        for (double area : areas) {
+            sum += area;
+
+            if (sum >= 0.5 * all)
+                return PART * area;
+        }
+
+        return 0;
+    }
+
+    /// Joins every small piece to the neighbour with which it needs the least sheet, the smallest
+    /// piece first. What touches nobody, or would overlap or go over a limit, stays alone.
+    void join_small(const LinkOrder& links) {
+        const int FEW = 3;            // faces
+        const int MANY = 16;          // faces: a piece with more is never small
+        const size_t MOST_TRIED = 24; // neighbours of a piece, the best ones first
+        const double area = settings_.min_faces > 0 ? 0 : small_area();
+        const int few = settings_.min_faces > 0 ? settings_.min_faces : FEW;
+        const auto is_small = [&](const Piece& p) {
+            return !p.tiles.empty() && (p.faces < few || (p.faces < MANY && p.area < area));
+        };
+        std::vector<std::vector<int>> links_of(graph_.tiles.size());
+
+        for (size_t l = 0; l < graph_.links.size(); l++)
+            if (links.weights[l] >= 0) {
+                links_of[graph_.links[l].a.tile].push_back(static_cast<int>(l));
+                links_of[graph_.links[l].b.tile].push_back(static_cast<int>(l));
+            }
+
+        using Next = std::pair<double, int>;
+        std::priority_queue<Next, std::vector<Next>, std::greater<Next>> next;
+
+        for (int p = 0; p < static_cast<int>(pieces_.size()); p++)
+            if (is_small(pieces_[p]))
+                next.push({pieces_[p].area, p});
+
+        if (rigid_ && !next.empty() && !needs_hull()) {
+            for (Piece& piece : pieces_) {
+                std::vector<Point2a> points;
+
+                for (int t : piece.tiles)
+                    points.insert(points.end(), out_.flat[t].begin(), out_.flat[t].end());
+
+                if (!points.empty())
+                    piece.hull = hull_of(std::move(points));
+            }
+
+            hulls_ = true;
+        }
+
+        while (!next.empty()) {
+            const auto [was, p] = next.top();
+            next.pop();
+
+            if (!is_small(pieces_[p]) || pieces_[p].area != was)
+                continue;
+
+            std::vector<std::pair<double, int>> ways;
+
+            for (int t : pieces_[p].tiles)
+                for (int l : links_of[t]) {
+                    const Link& link = graph_.links[l];
+
+                    if (out_.piece_of[link.a.tile] != out_.piece_of[link.b.tile])
+                        ways.push_back({cost_of_joining(link, p), l});
+                }
+
+            std::sort(ways.begin(), ways.end());
+            ways.resize(std::min(ways.size(), MOST_TRIED));
+
+            for (const auto& [cost, l] : ways) {
+                if (!join(graph_.links[l], false))
+                    continue;
+
+                out_.tree[l] = 1;
+                const int whole = out_.piece_of[graph_.links[l].a.tile];
+
+                if (is_small(pieces_[whole]))
+                    next.push({pieces_[whole].area, whole});
+
+                break;
+            }
+        }
+    }
+
+    /// How much larger the rectangle of the neighbour gets with a small piece, less for long seams.
+    double cost_of_joining(const Link& link, int small) const {
+        if (!rigid_)
+            return -link.length;
+
+        const bool a_is_small = out_.piece_of[link.a.tile] == small;
+        const TileSide& moved = a_is_small ? link.a : link.b;
+        const TileSide& still = a_is_small ? link.b : link.a;
+        const SideOnSide place = side_on_side(still, moved);
+        const std::vector<Point2a>& other = pieces_[out_.piece_of[still.tile]].hull;
+        std::vector<Point2a> both = other;
+
+        for (const Point2a& p : pieces_[small].hull)
+            both.push_back(place(p));
+
+        return smallest_rectangle(hull_of(std::move(both))) - smallest_rectangle(other) -
+               0.5 * link.length * link.length;
     }
 
     /// Joins the two pieces at a link if they may be one. must_fill: only to a piece that fills its
@@ -453,23 +609,7 @@ private:
         bool inside,
         bool must_fill
     ) {
-        const auto end = [&](const TileSide& s, int k) {
-            const std::vector<Point2a>& flat = out_.flat[s.tile];
-            return flat[(s.side + k) % flat.size()];
-        };
-        const Point2a from = end(moved, 1);
-        const Point2a from_end = end(moved, 0);
-        const Point2a to = end(still, 0);
-        const Point2a to_end = end(still, 1);
-        const double angle = std::atan2(to_end[1] - to[1], to_end[0] - to[0]) -
-                             std::atan2(from_end[1] - from[1], from_end[0] - from[0]);
-        const double c = std::cos(angle);
-        const double s = std::sin(angle);
-        const auto place = [&](const Point2a& p) {
-            const double x = p[0] - from[0];
-            const double y = p[1] - from[1];
-            return Point2a{c * x - s * y + to[0], s * x + c * y + to[1]};
-        };
+        const SideOnSide place = side_on_side(still, moved);
         std::vector<Point2a> hull;
 
         if (needs_hull()) {

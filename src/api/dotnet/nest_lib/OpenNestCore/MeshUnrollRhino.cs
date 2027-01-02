@@ -26,11 +26,26 @@ namespace OpenNestCore
             "Width of the sheet: pieces are cut until they fit, turned if needed. 0 = no limit.";
         public const string HEIGHT_TEXT = "Height of the sheet. 0 = no limit.";
         public const string SHAPE_TEXT =
-            "Shape of the pieces: 0 free, 1 straight strips, 2 straight or curved strips, 3 blocks that fill a rectangle. 4 = all are tried on the sheet and the best one is taken.";
+            "Shape of the pieces: 0 free, 1 straight strips, 2 straight or curved strips, 3 blocks that fill a rectangle. 4 = all these are tried on the sheet and the best one is taken. 5 = even stripes cut through the mesh, not along its edges.";
         public const string REGULAR_TEXT =
-            "For shapes 1 to 3: how regular the pieces are, 0.95 nearly perfect, 0.6 loose. 0 = 0.9.";
+            "For shapes 1 to 3: how regular the pieces are, 0.95 nearly perfect, 0.6 loose. 0 = 0.9. For stripes: how straight, 0 = 0.5, which lets them bend by their width.";
         public const string STRAIGHTNESS_TEXT =
             "For shape 4: 0 = few sheets, 1 = pieces that fill their rectangles, or between.";
+        public const string DIRECTION_TEXT =
+            "For stripes: 1 along tubes, 2 round them, 3 diagonal. 0 = the one with the fewest and straightest pieces.";
+        public const string STRIPE_WIDTH_TEXT =
+            "For stripes: their width. 0 = a twelfth of the side of a square with the area of the mesh.";
+        public const string STRIPE_LENGTH_TEXT =
+            "For stripes: the longest piece. 0 = the sheet, or 15 widths without one.";
+        public const string GUIDES_TEXT =
+            "For stripes: curves on the mesh that they follow, in place of Direction.";
+        public const string FLAPS_TEXT =
+            "Flaps along the cuts: 0 none, 1 on one side of every cut, 2 on both, 3 also on the border of the mesh. Lower, or left out, where there is no room.";
+        public const string FLAP_WIDTH_TEXT =
+            "Width of the flaps. 0 = a quarter of the stripe, or of a usual edge.";
+        public const string FLAP_FOLDS_TEXT =
+            "Per piece where its flaps bend. The outlines go round the flaps.";
+        public const string SPACE_TEXT = "Per piece the same faces in space.";
         public const string CURVES_TEXT =
             "Curves on the mesh that go along: openings, engravings. They part at the cuts.";
         public const string POINTS_TEXT = "Points on the mesh that go along.";
@@ -51,6 +66,8 @@ namespace OpenNestCore
         public sealed class Piece
         {
             public Mesh Flat = new Mesh();
+            public Mesh Space = new Mesh();
+            public readonly List<Curve> FlapFolds = new List<Curve>();
             public readonly List<Curve> Outlines = new List<Curve>(); // slits come last
             public readonly List<Curve> Mountains = new List<Curve>();
             public readonly List<Curve> Valleys = new List<Curve>();
@@ -70,6 +87,7 @@ namespace OpenNestCore
             IEnumerable<Curve> cuts,
             IEnumerable<Curve> curves,
             IEnumerable<Point3d> points,
+            IEnumerable<Curve> guides,
             MeshUnroll job,
             double fileTolerance
         )
@@ -93,6 +111,9 @@ namespace OpenNestCore
 
             foreach (Point3d point in points)
                 job.Carry(Numbers(new[] { point }));
+
+            foreach (Curve guide in guides.Where(c => c != null))
+                job.Guide(Numbers(PointsOf(guide, fileTolerance)));
 
             MeshUnrollResult flat = job.Solve();
             MeshUnrollRhino result = new MeshUnrollRhino();
@@ -162,13 +183,28 @@ namespace OpenNestCore
         private static Point3d FlatPoint(MeshUnrollResult flat, int i) =>
             new Point3d(flat.Points[2 * i], flat.Points[2 * i + 1], 0);
 
+        private static Point3d SpacePoint(MeshUnrollResult flat, int i) =>
+            new Point3d(
+                flat.SpacePoints[3 * i],
+                flat.SpacePoints[3 * i + 1],
+                flat.SpacePoints[3 * i + 2]
+            );
+
         private static Piece ToRhino(MeshUnrolledPiece piece, MeshUnrollResult flat)
         {
             Piece result = new Piece();
             Dictionary<int, int> vertex = new Dictionary<int, int>();
 
             foreach (int f in piece.Faces)
-                AddFlatFace(result.Flat, flat, f, vertex);
+                AddFace(result.Flat, flat.FacePoints[f], c => FlatPoint(flat, c), vertex);
+
+            vertex.Clear();
+
+            foreach (int f in piece.Faces)
+                AddFace(result.Space, flat.SpaceFaces[f], c => SpacePoint(flat, c), vertex);
+
+            result.Space.Normals.ComputeNormals();
+            result.Space.Compact();
 
             result.Flat.Normals.ComputeNormals();
             result.Flat.Compact();
@@ -184,6 +220,8 @@ namespace OpenNestCore
                     result.Mountains.Add(new LineCurve(points[0], points[1]));
                 else if (line.Kind == MeshLineKind.Valley)
                     result.Valleys.Add(new LineCurve(points[0], points[1]));
+                else if (line.Kind == MeshLineKind.Flap)
+                    result.FlapFolds.Add(new LineCurve(points[0], points[1]));
                 else if (line.Kind == MeshLineKind.Carried && points.Count == 1)
                     result.Points.Add(points[0]);
                 else if (line.Kind == MeshLineKind.Carried)
@@ -196,18 +234,18 @@ namespace OpenNestCore
         }
 
         // Faces with more than four corners become triangles of one ngon.
-        private static void AddFlatFace(
+        private static void AddFace(
             Mesh mesh,
-            MeshUnrollResult flat,
-            int face,
+            int[] face,
+            Func<int, Point3d> place,
             Dictionary<int, int> vertex
         )
         {
-            int[] corners = flat.FacePoints[face].Where(c => c >= 0).Distinct().ToArray();
+            int[] corners = face.Where(c => c >= 0).Distinct().ToArray();
 
             if (corners.Length > 4)
             {
-                List<Point3d> ring = corners.Select(c => FlatPoint(flat, c)).ToList();
+                List<Point3d> ring = corners.Select(place).ToList();
                 ring.Add(ring[0]);
                 Mesh ngon = Mesh.CreateFromClosedPolyline(new Polyline(ring));
 
@@ -219,7 +257,7 @@ namespace OpenNestCore
 
             foreach (int c in corners)
                 if (!vertex.ContainsKey(c))
-                    vertex[c] = mesh.Vertices.Add(FlatPoint(flat, c));
+                    vertex[c] = mesh.Vertices.Add(place(c));
 
             int[] v = corners.Select(c => vertex[c]).ToArray();
 

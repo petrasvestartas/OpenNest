@@ -23,7 +23,12 @@ namespace OpenNestCore
         public int MaxFaces; // per piece, 0 = no limit
         public MeshUnrollShape Shape; // of the pieces
 
-        // how regular the pieces of this shape are, 0 to 1. 0 = 0.9; not for Free and Best
+        // pieces with fewer faces join a neighbour. 0 = those with 1 or 2 faces or hardly any area,
+        // 1 = none
+        public int MinFaces;
+
+        // how regular the pieces of this shape are, 0 to 1. 0 = 0.9, or 0.5 for
+        // stripes, which may bend by their width; not for Free and Best
         public double Regular;
 
         // for Shape Best: 0 = only the number of sheets counts, 1 = only how well the pieces fill
@@ -35,6 +40,15 @@ namespace OpenNestCore
         public double MaxStretch;
         public double SheetWidth; // every piece fits a sheet of this size, turned if needed,
         public double SheetHeight; // except a single face that is larger. 0 = no limit
+
+        // for Shape Stripes: the way they run, and their sizes
+        public MeshStripeDirection StripeDirection;
+        public double StripeWidth; // 0 = a twelfth of the side of a square with the area of the mesh
+        public double StripeLength; // longest piece. 0 = the sheet, or 15 widths without one
+
+        public MeshFlaps Flaps; // along the cuts
+        public double FlapWidth; // 0 = a quarter of the stripe, or of a usual edge of the mesh
+        public double FlapAngle; // radians between a side and the end of its flap. 0 = 60 degrees
 
         // points this close are one, and a face further from flat is split into triangles.
         // 0 = a hundred-thousandth of the size of the mesh
@@ -50,6 +64,8 @@ namespace OpenNestCore
         private readonly List<double> _wishWeights = new List<double>();
         private readonly List<int> _carriedSizes = new List<int>();
         private readonly List<double> _carried = new List<double>();
+        private readonly List<int> _guideSizes = new List<int>();
+        private readonly List<double> _guides = new List<double>();
 
         // Returns the number of the point.
         public int AddPoint(double x, double y, double z)
@@ -97,6 +113,16 @@ namespace OpenNestCore
             return _carriedSizes.Count - 1;
         }
 
+        // A line on the mesh that stripes follow, x, y, z per point. Goes before StripeDirection.
+        public void Guide(double[] xyz)
+        {
+            if (xyz == null || xyz.Length < 6 || xyz.Length % 3 != 0)
+                throw new ArgumentException("Two points or more, three numbers each.");
+
+            _guideSizes.Add(xyz.Length / 3);
+            _guides.AddRange(xyz);
+        }
+
         public MeshUnrollResult Solve()
         {
             if (CoreNative.on_core_version() < CORE_VERSION)
@@ -119,6 +145,13 @@ namespace OpenNestCore
                 sheet_height = SheetHeight,
                 tolerance = Tolerance,
                 gap = Gap,
+                min_faces = MinFaces,
+                stripe_direction = (int)StripeDirection,
+                stripe_width = StripeWidth,
+                stripe_length = StripeLength,
+                flaps = (int)Flaps,
+                flap_width = FlapWidth,
+                flap_angle = FlapAngle,
             };
 
             using (
@@ -134,6 +167,9 @@ namespace OpenNestCore
                     _carriedSizes.Count,
                     Filled(_carriedSizes),
                     Filled(_carried),
+                    _guideSizes.Count,
+                    Filled(_guideSizes),
+                    Filled(_guides),
                     ref settings
                 )
             )
@@ -143,7 +179,7 @@ namespace OpenNestCore
                         "The core refused the mesh: a number is not finite, a corner is no point, or shape Best has no sheet."
                     );
 
-                return new MeshUnrollResult(handle, _sizes);
+                return new MeshUnrollResult(handle, _points, _sizes, _corners);
             }
         }
 
@@ -173,7 +209,25 @@ namespace OpenNestCore
         Straight = 1, // strips along a line, one face wide
         Curved = 2, // strips along a line or an arc, one face wide
         Blocks = 3, // groups that fill a rectangle
-        Best = 4, // all others are tried on the sheet, which must be given
+        Best = 4, // all above are tried on the sheet, which must be given
+        Stripes = 5, // even stripes cut through the mesh, not along its edges: a new mesh
+    }
+
+    // The way stripes run.
+    public enum MeshStripeDirection
+    {
+        Best = 0, // the one with the fewest and straightest pieces
+        Along = 1, // where the mesh bends the least: along a tube
+        Across = 2, // where it bends the most: round a tube
+        Diagonal = 3, // at 45 degrees between both
+    }
+
+    public enum MeshFlaps
+    {
+        None = 0,
+        OneSide = 1, // on one side of every cut
+        BothSides = 2,
+        Everywhere = 3, // also on the border of the mesh
     }
 
     public enum MeshLineKind
@@ -185,6 +239,7 @@ namespace OpenNestCore
         Flat = 4, // 2 points, an edge that does not fold
         Slit = 5, // closed, without width: a cut inside the piece
         Carried = 6, // open: a line drawn on the mesh, or one point
+        Flap = 7, // 2 points: where a flap bends; outlines go round the flaps
     }
 
     public sealed class MeshUnrolledLine
@@ -216,13 +271,36 @@ namespace OpenNestCore
         // per face the flat points of its corners, -1 = a face without area, or torn
         public int[][] FacePoints { get; }
 
+        // the mesh in space that the faces above belong to: for shape Stripes a new one, else the
+        // one that was given
+        public double[] SpacePoints { get; } // x, y, z, ...
+        public int[][] SpaceFaces { get; }
+
         // what shape Best has tried; empty for the others
         public CoreNative.MeshTry[] Tries { get; }
 
-        internal MeshUnrollResult(CoreNative.MeshUnrollHandle handle, List<int> faceSizes)
+        internal MeshUnrollResult(
+            CoreNative.MeshUnrollHandle handle,
+            List<double> spacePoints,
+            List<int> faceSizes,
+            List<int> faceCorners
+        )
         {
-            int[] counts = new int[6];
+            int[] counts = new int[8];
             CoreNative.on_mesh_unroll_counts(handle, counts);
+
+            if (counts[7] > 0)
+            {
+                double[] xyz = new double[3 * counts[6]];
+                int[] triangles = new int[3 * counts[7]];
+                CoreNative.on_mesh_unroll_stripes(handle, xyz, triangles);
+                spacePoints = xyz.ToList();
+                faceSizes = Enumerable.Repeat(3, counts[7]).ToList();
+                faceCorners = triangles.ToList();
+            }
+
+            SpacePoints = spacePoints.ToArray();
+            SpaceFaces = Split(faceCorners.ToArray(), faceSizes);
             CoreNative.MeshEdge[] edges = new CoreNative.MeshEdge[counts[3] + 1];
             CoreNative.on_mesh_unroll_edges(handle, edges);
             Edges = edges.Take(counts[3]).ToArray();
@@ -230,14 +308,20 @@ namespace OpenNestCore
             int[] corners = new int[faceSizes.Sum() + 1];
             CoreNative.on_mesh_unroll_mesh(handle, points, corners);
             Points = Slice(points, 0, 2 * counts[4]);
-            FacePoints = new int[faceSizes.Count][];
-
-            for (int f = 0, at = 0; f < faceSizes.Count; at += faceSizes[f], f++)
-                FacePoints[f] = Slice(corners, at, faceSizes[f]);
-
+            FacePoints = Split(corners, faceSizes);
             Pieces = ReadPieces(handle, counts);
             Tries = new CoreNative.MeshTry[CoreNative.on_mesh_unroll_tries(handle, null)];
             CoreNative.on_mesh_unroll_tries(handle, Tries);
+        }
+
+        private static int[][] Split(int[] all, List<int> sizes)
+        {
+            int[][] parts = new int[sizes.Count][];
+
+            for (int f = 0, at = 0; f < sizes.Count; at += sizes[f], f++)
+                parts[f] = Slice(all, at, sizes[f]);
+
+            return parts;
         }
 
         private static MeshUnrolledPiece[] ReadPieces(

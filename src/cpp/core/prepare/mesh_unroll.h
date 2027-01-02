@@ -40,6 +40,15 @@ enum MeshUnrollShape {
     MESH_SHAPE_CURVED = 2,   // strips along a line or an arc, one face wide
     MESH_SHAPE_BLOCKS = 3,   // groups that fill a rectangle
     MESH_SHAPE_BEST = 4,     // all others are tried on the sheet, see straightness
+    MESH_SHAPE_STRIPES = 5,  // even stripes cut through the mesh, not along its edges
+};
+
+/// For MESH_SHAPE_STRIPES: the way the stripes run.
+enum MeshStripeDirection {
+    MESH_STRIPES_BEST = 0,     // all below, the one with the straightest stripes
+    MESH_STRIPES_ALONG = 1,    // where the mesh bends the least: along a tube
+    MESH_STRIPES_ACROSS = 2,   // where it bends the most: round a tube
+    MESH_STRIPES_DIAGONAL = 3, // at 45 degrees between both
 };
 
 /// The wish for one edge, given by its two points.
@@ -53,7 +62,11 @@ struct MeshEdgeWish {
 struct MeshUnrollSettings {
     int method = MESH_UNFOLD;
     int weight = MESH_WEIGHT_BEST;
-    int max_faces = 0;    // per piece, 0 = no limit
+    int max_faces = 0; // per piece, 0 = no limit
+
+    /// Pieces with fewer faces join a neighbour, whatever their shape. 0 = those with 1 or 2 faces, or with
+    /// less than a fifth of the area of a usual piece; 1 = none.
+    int min_faces = 0;
     double max_angle = 0; // radians: an edge that folds more is cut. 0 = no limit
 
     int shape = MESH_SHAPE_FREE;
@@ -74,6 +87,17 @@ struct MeshUnrollSettings {
     /// Every piece fits a sheet of this size, turned if needed. 0 = no limit.
     double sheet_width = 0;
     double sheet_height = 0;
+
+    /// For MESH_SHAPE_STRIPES: the way they run, see MeshStripeDirection; not used with guide lines.
+    int stripe_direction = MESH_STRIPES_BEST;
+    double stripe_width = 0;  // 0 = a twelfth of the side of a square with the area of the mesh
+    double stripe_length = 0; // longest piece. 0 = the sheet, or 15 widths without one
+
+    /// Flaps along the cuts: 0 = none, 1 = on one side of every cut, 2 = on both, 3 = also on the
+    /// border of the mesh.
+    int flaps = 0;
+    double flap_width = 0; // 0 = a quarter of the stripe, or of a usual edge of the mesh
+    double flap_angle = 0; // radians between a side and the end of its flap. 0 = 60 degrees
 
     /// Points this close are one, also in the flat pieces; faces may be this far from flat. 0 = a hundred-thousandth of
     /// the size of the mesh.
@@ -107,6 +131,7 @@ enum MeshLineKind {
     MESH_FLAT = 4,     // two points: an edge that folds less than 0.001 radians
     MESH_SLIT = 5,     // closed, without width: a cut inside the piece
     MESH_CARRIED = 6,  // open: a line drawn on the mesh, or one point
+    MESH_FLAP = 7,     // two points: where a flap bends, which the outline goes round
 };
 
 struct MeshLine {
@@ -144,15 +169,20 @@ struct MeshUnrolled {
     std::vector<std::vector<int>> face_points;
     std::vector<MeshUnrollEdge> edges;
     std::vector<MeshTry> tries; // only for MESH_SHAPE_BEST
+
+    /// For MESH_SHAPE_STRIPES the triangles the stripes are made of: all numbers of faces above are
+    /// theirs, and so are the edges. Empty for other shapes.
+    PolygonMesh stripes;
 };
 
-/// Lays a mesh flat. Carried: lines or single points drawn on the mesh, which are laid flat with
+/// Lays a mesh flat. Guides: lines on the mesh that stripes follow. Carried: lines or single points drawn on the mesh, which are laid flat with
 /// it and part at the cuts. Throws std::invalid_argument for numbers that are not finite or point
 /// nowhere.
 MeshUnrolled mesh_unroll(
     const PolygonMesh& mesh,
     const std::vector<MeshEdgeWish>& wishes,
     const std::vector<std::vector<Point3a>>& carried,
+    const std::vector<std::vector<Point3a>>& guides,
     const MeshUnrollSettings& settings
 );
 

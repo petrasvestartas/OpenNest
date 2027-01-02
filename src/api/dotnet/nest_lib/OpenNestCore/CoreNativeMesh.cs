@@ -31,7 +31,9 @@ namespace OpenNestCore
             public int weight;
             public int max_faces;
             public int shape;
-            public int reserved;
+            public int min_faces;
+            public int stripe_direction;
+            public int flaps;
             public double regular;
             public double straightness;
             public double max_angle;
@@ -40,6 +42,10 @@ namespace OpenNestCore
             public double sheet_height;
             public double tolerance;
             public double gap;
+            public double stripe_width;
+            public double stripe_length;
+            public double flap_width;
+            public double flap_angle;
         }
 
         [StructLayout(LayoutKind.Sequential)]
@@ -89,6 +95,9 @@ namespace OpenNestCore
             int carried_count,
             int[] carried_sizes,
             double[] carried_xyz,
+            int guide_count,
+            int[] guide_sizes,
+            double[] guide_xyz,
             ref MeshUnrollSettings settings
         );
 
@@ -98,7 +107,7 @@ namespace OpenNestCore
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_mesh_unroll_counts(
             MeshUnrollHandle unrolled,
-            [Out] int[] out6
+            [Out] int[] out8
         );
 
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
@@ -128,6 +137,13 @@ namespace OpenNestCore
             MeshUnrollHandle unrolled,
             [Out] double[] xy,
             [Out] int[] corners
+        );
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CC)]
+        public static extern int on_mesh_unroll_stripes(
+            MeshUnrollHandle unrolled,
+            [Out] double[] xyz,
+            [Out] int[] triangles
         );
 
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]

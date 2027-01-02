@@ -3,14 +3,18 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <map>
+#include <set>
 #include <stdexcept>
 #include <tuple>
 #include <utility>
 #include <vector>
 
 #include "mesh_unroll/carried.h"
+#include "mesh_unroll/flaps.h"
 #include "mesh_unroll/flatten.h"
 #include "mesh_unroll/sheet_estimate.h"
+#include "mesh_unroll/stripe_splitter.h"
 #include "mesh_unroll/strips.h"
 #include "unroll/flat_rings.h"
 
@@ -26,6 +30,7 @@ struct Layout {
     FlatMesh flat;
     std::vector<Point2a> at; // per flat point
     double cut_length = 0;   // between faces that were neighbours
+    std::vector<Flap> flaps;
 };
 
 double cut_length(const FaceGraph& graph, const FlatMesh& flat) {
@@ -283,15 +288,16 @@ std::vector<int> strips_of(
         .links(graph);
 }
 
-/// Puts the links of the strips before all others. Pieces that are flattened as a whole are the
-/// strips alone: what they would fill with more faces is not known before.
+/// Puts the links of the strips before all others. `alone`: only small pieces join by the others. So
+/// it is for pieces that are flattened as a whole, where what they fill is not known before.
 void strips_first(
     const FaceGraph& graph,
     const std::vector<int>& strips,
-    int method,
+    bool alone,
     LinkOrder& links
 ) {
     links.in_strip.assign(graph.links.size(), 0);
+    links.spare.assign(graph.links.size(), 0);
     std::vector<int> order;
 
     for (int l : links.order)
@@ -309,8 +315,8 @@ void strips_first(
 
         order.push_back(l);
 
-        if (method == MESH_FLATTEN && !strips.empty())
-            links.weights[l] = -1;
+        if (alone && !strips.empty())
+            links.spare[l] = 1;
     }
 
     links.order = std::move(order);
@@ -318,11 +324,13 @@ void strips_first(
 
 /// The layout with the fewest pieces, then with the shortest cuts.
 Layout best_layout(
-    const FaceGraph& graph, const std::vector<MeshEdgeWish>& wishes,
-    const MeshUnrollSettings& settings
+    const FaceGraph& graph,
+    const std::vector<MeshEdgeWish>& wishes,
+    const MeshUnrollSettings& settings,
+    std::vector<int> strips = {}
 ) {
     const std::vector<WeightRule> rules = rules_of(settings.weight);
-    std::vector<int> strips;
+    const bool given = settings.shape == MESH_SHAPE_STRIPES;
     Layout best;
 
     for (size_t k = 0; k < rules.size(); k++) {
@@ -334,13 +342,13 @@ Layout best_layout(
         );
 
         if (settings.shape != MESH_SHAPE_FREE) {
-            if (k == 0)
+            if (k == 0 && !given)
                 strips = strips_of(graph, links, settings);
 
             strips_first(
                 graph,
                 strips,
-                settings.method,
+                given || settings.method == MESH_FLATTEN,
                 links
             );
         }
@@ -358,11 +366,24 @@ Layout best_layout(
     return best;
 }
 
+/// The flaps of a layout by their side.
+using FlapsBySide = std::map<std::pair<int, int>, const Flap*>;
+
+FlapsBySide by_side(const Layout& layout) {
+    FlapsBySide out;
+
+    for (const Flap& flap : layout.flaps)
+        out[{flap.side.tile, flap.side.side}] = &flap;
+
+    return out;
+}
+
 /// The outline, the holes and the slits of a piece. The ring with the largest area is the outline.
 void add_rings(
     const FaceGraph& graph,
     const Layout& layout,
     const std::vector<int>& tiles,
+    const FlapsBySide& flaps,
     MeshPiece& piece
 ) {
     std::vector<MeshLine> lines;
@@ -372,8 +393,15 @@ void add_rings(
     for (const SideRing& sides : rings_of(graph, layout.flat, tiles)) {
         std::vector<Point2a> ring;
 
-        for (const TileSide& s : sides)
+        for (const TileSide& s : sides) {
             ring.push_back(layout.at[layout.flat.corners[s.tile][s.side]]);
+            const auto flap = flaps.find({s.tile, s.side});
+
+            if (flap != flaps.end()) {
+                ring.push_back(flap->second->first);
+                ring.push_back(flap->second->second);
+            }
+        }
 
         const double area = unrolling::signed_area(ring);
         const bool slit = std::fabs(area) <= graph.tolerance * unrolling::closed_length(ring);
@@ -439,6 +467,7 @@ MeshPiece describe(
     const FaceGraph& graph,
     const Layout& layout,
     const std::vector<int>& tiles,
+    const FlapsBySide& flaps,
     const MeshUnrollSettings& settings
 ) {
     MeshPiece piece;
@@ -463,6 +492,7 @@ MeshPiece describe(
         graph,
         layout,
         tiles,
+        flaps,
         piece
     );
     add_folds(
@@ -472,6 +502,19 @@ MeshPiece describe(
         settings.method,
         piece
     );
+
+    for (int t : tiles)
+        for (size_t k = 0; k < layout.flat.corners[t].size(); k++) {
+            const auto flap = flaps.find({t, static_cast<int>(k)});
+
+            if (flap == flaps.end())
+                continue;
+
+            const std::vector<int>& c = layout.flat.corners[t];
+            piece.lines.push_back({MESH_FLAP, {layout.at[c[k]], layout.at[c[(k + 1) % c.size()]]}});
+            points.push_back(flap->second->first);
+            points.push_back(flap->second->second);
+        }
 
     if (is_sheet(settings.sheet_width, settings.sheet_height))
         piece.fits = fits_sheet(
@@ -526,9 +569,17 @@ void lay_in_row(const FaceGraph& graph, Layout& layout, double gap) {
             for (int c : layout.flat.corners[t])
                 box.add(layout.at[c]);
 
-        largest = std::max({largest, box.x1 - box.x0, box.y1 - box.y0});
         boxes.push_back(box);
     }
+
+    for (const Flap& flap : layout.flaps) {
+        unrolling::Box& box = boxes[layout.segments.piece_of[flap.side.tile]];
+        box.add(flap.first);
+        box.add(flap.second);
+    }
+
+    for (const unrolling::Box& box : boxes)
+        largest = std::max({largest, box.x1 - box.x0, box.y1 - box.y0});
 
     if (gap < 0)
         gap = largest / 20;
@@ -550,7 +601,49 @@ void lay_in_row(const FaceGraph& graph, Layout& layout, double gap) {
             moved[c] = {layout.at[c][0] + by[0], layout.at[c][1] + by[1]};
     }
 
+    for (Flap& flap : layout.flaps) {
+        const Point2a& by = shift[layout.segments.piece_of[flap.side.tile]];
+
+        for (Point2a* p : {&flap.first, &flap.second})
+            *p = {(*p)[0] + by[0], (*p)[1] + by[1]};
+    }
+
     layout.at = std::move(moved);
+}
+
+/// The width of the flaps, 0 = none.
+double flap_width(const FaceGraph& graph, const MeshUnrollSettings& settings) {
+    const double PART = 0.25; // of a stripe, or of a usual edge
+
+    if (settings.flaps <= 0 || graph.links.empty())
+        return 0;
+
+    if (settings.flap_width > 0)
+        return settings.flap_width;
+
+    if (settings.shape == MESH_SHAPE_STRIPES)
+        return PART * settings.stripe_width;
+
+    std::vector<double> lengths;
+
+    for (const Link& link : graph.links)
+        lengths.push_back(link.length);
+
+    std::nth_element(lengths.begin(), lengths.begin() + lengths.size() / 2, lengths.end());
+
+    return PART * lengths[lengths.size() / 2];
+}
+
+/// Leaves room on the sheet for the flaps.
+MeshUnrollSettings without_flaps(const FaceGraph& graph, MeshUnrollSettings settings) {
+    const double LEAST = 0.1; // of the sheet
+    const double both = 2 * flap_width(graph, settings);
+
+    for (double* size : {&settings.sheet_width, &settings.sheet_height})
+        if (*size > 0)
+            *size = std::max(*size - both, LEAST * *size);
+
+    return settings;
 }
 
 /// The pieces by their area in space, the largest first.
@@ -669,7 +762,7 @@ std::vector<std::vector<std::vector<Point2a>>> rings_of_pieces(
         add_rings(
             graph,
             layout,
-            tiles,
+            tiles, {},
             piece
         );
         out.emplace_back();
@@ -788,54 +881,142 @@ Layout best_shape(
     return best;
 }
 
-} // namespace
+/// The links at the given edges, points as in the mesh.
+std::vector<int> links_at(const FaceGraph& graph, const std::vector<std::pair<int, int>>& edges) {
+    std::set<std::pair<int, int>> wanted;
 
-MeshUnrolled mesh_unroll(
+    for (const auto& [a, b] : edges)
+        wanted.insert(std::minmax(graph.joined[a], graph.joined[b]));
+
+    std::vector<int> out;
+
+    for (size_t l = 0; l < graph.links.size(); l++)
+        if (!graph.links[l].inside && wanted.count(graph.edge_points[graph.links[l].edge]))
+            out.push_back(static_cast<int>(l));
+
+    return out;
+}
+
+/// Covers the mesh with stripes, cut to length; the direction with the least cost when none is given.
+StripeMesh best_stripes(
+    const FaceGraph& graph, const std::vector<std::vector<Point3a>>& guides,
+    const MeshUnrollSettings& settings
+) {
+    std::vector<GuideSegment> lines;
+
+    for (const std::vector<Point3a>& line : guides)
+        for (size_t k = 1; k < line.size(); k++)
+            lines.push_back({line[k - 1], line[k]});
+
+    std::vector<int> directions{settings.stripe_direction};
+
+    if (!lines.empty())
+        directions = {MESH_STRIPES_ALONG};
+    else if (settings.stripe_direction == MESH_STRIPES_BEST)
+        directions = {MESH_STRIPES_ALONG, MESH_STRIPES_ACROSS, MESH_STRIPES_DIAGONAL};
+
+    // regular is width / (width + bend), as for strips
+    const StripLimits limits{settings.stripe_width, settings.stripe_length,
+        settings.stripe_width * (1 / settings.regular - 1)};
+    StripeMesh best;
+    double least = std::numeric_limits<double>::infinity();
+
+    for (int direction : directions) {
+        StripeMesh next = cover_with_stripes(
+            graph,
+            direction,
+            lines,
+            settings.stripe_width
+        );
+        const double cost = StripeSplitter(next, limits).run();
+
+        if (cost < least) {
+            least = cost;
+            best = std::move(next);
+        }
+    }
+
+    return best;
+}
+
+/// Fills in the sizes of the stripes that were left open.
+void complete_stripes(const FaceGraph& graph, MeshUnrollSettings& settings) {
+    const double MOST_STRIPES = 1e4; // side by side over the mesh: more is a slip of the unit
+    double area = 0;
+
+    for (const Tile& tile : graph.tiles)
+        area += unrolling::signed_area(tile.flat);
+
+    const double side = std::sqrt(area);
+
+    if (!(settings.stripe_width > 0))
+        settings.stripe_width = side / 12;
+
+    if (settings.stripe_width * MOST_STRIPES < side)
+        throw std::invalid_argument("stripe width");
+
+    if (settings.stripe_length > 0)
+        return;
+
+    const MeshUnrollSettings inner_sheet = without_flaps(graph, settings);
+    const double sheet = std::max(inner_sheet.sheet_width, inner_sheet.sheet_height);
+    // the corners of a strip reach further than its middle line
+    settings.stripe_length = sheet > 0 ? 0.97 * sheet : 15 * settings.stripe_width;
+}
+
+/// Everything after the input is known to be right. `folds`: for stripes, the edges that fold; all
+/// others are cut.
+MeshUnrolled lay_flat(
     const PolygonMesh& mesh,
     const std::vector<MeshEdgeWish>& wishes,
     const std::vector<std::vector<Point3a>>& carried,
-    const MeshUnrollSettings& given
+    const std::vector<std::pair<int, int>>& folds,
+    const MeshUnrollSettings& settings
 ) {
-    MeshUnrollSettings settings = given;
-
-    if (!(settings.regular > 0))
-        settings.regular = 0.9;
-
-    if (settings.shape == MESH_SHAPE_BEST &&
-        !(settings.sheet_width > 0 && settings.sheet_height > 0))
-        throw std::invalid_argument("sheet");
-
-    const int points = static_cast<int>(mesh.points.size());
-
-    for (const MeshEdgeWish& wish : wishes)
-        if (wish.a < 0 || wish.b < 0 || wish.a >= points || wish.b >= points ||
-            !std::isfinite(wish.weight))
-            throw std::invalid_argument("wish");
-
-    for (const std::vector<Point3a>& line : carried)
-        for (const Point3a& p : line)
-            if (!std::isfinite(inner(p, p)))
-                throw std::invalid_argument("carried");
-
     const FaceGraph graph = read_graph(mesh, settings.tolerance, settings.method == MESH_UNFOLD);
+    const MeshUnrollSettings inner_sheet = without_flaps(graph, settings);
     MeshUnrolled out;
-    Layout layout = settings.shape == MESH_SHAPE_BEST && !graph.tiles.empty()
-                        ? best_shape(
-                              graph,
-                              wishes,
-                              settings,
-                              out.tries
-                          )
-                        : best_layout(graph, wishes, settings);
+    Layout layout;
+
+    if (settings.shape == MESH_SHAPE_BEST && !graph.tiles.empty())
+        layout = best_shape(
+            graph,
+            wishes,
+            inner_sheet,
+            out.tries
+        );
+    else
+        layout = best_layout(
+            graph,
+            wishes,
+            inner_sheet,
+            links_at(graph, folds)
+        );
+
     sort_pieces(graph, layout.segments);
     turn_along_x(layout);
+    const double width = flap_width(graph, settings);
+
+    if (width > 0)
+        layout.flaps = FlapMaker(
+            graph,
+            layout.flat,
+            layout.at,
+            layout.segments.piece_of,
+            width,
+            settings.flap_angle
+        )
+                           .run(settings.flaps);
+
     lay_in_row(graph, layout, settings.gap);
+    const FlapsBySide flaps = by_side(layout);
 
     for (const std::vector<int>& tiles : layout.segments.pieces)
         out.pieces.push_back(describe(
             graph,
             layout,
             tiles,
+            flaps,
             settings
         ));
 
@@ -860,6 +1041,84 @@ MeshUnrolled mesh_unroll(
         layout,
         out
     );
+
+    return out;
+}
+
+} // namespace
+
+MeshUnrolled mesh_unroll(
+    const PolygonMesh& mesh,
+    const std::vector<MeshEdgeWish>& wishes,
+    const std::vector<std::vector<Point3a>>& carried,
+    const std::vector<std::vector<Point3a>>& guides,
+    const MeshUnrollSettings& given
+) {
+    MeshUnrollSettings settings = given;
+
+    const double SIXTY_DEGREES = std::acos(0.5);
+
+    // stripes may bend: a strip that lies nearly straight is as good to nest
+    if (!(settings.regular > 0))
+        settings.regular = settings.shape == MESH_SHAPE_STRIPES ? 0.5 : 0.9;
+
+    if (!(settings.flap_angle > 0))
+        settings.flap_angle = SIXTY_DEGREES;
+
+    settings.flap_angle = std::min(settings.flap_angle, std::acos(0.0));
+
+    if (settings.shape == MESH_SHAPE_BEST &&
+        !(settings.sheet_width > 0 && settings.sheet_height > 0))
+        throw std::invalid_argument("sheet");
+
+    const int points = static_cast<int>(mesh.points.size());
+
+    for (const MeshEdgeWish& wish : wishes)
+        if (wish.a < 0 || wish.b < 0 || wish.a >= points || wish.b >= points ||
+            !std::isfinite(wish.weight))
+            throw std::invalid_argument("wish");
+
+    for (const std::vector<std::vector<Point3a>>* lines : {&carried, &guides})
+        for (const std::vector<Point3a>& line : *lines)
+            for (const Point3a& p : line)
+                if (!std::isfinite(inner(p, p)))
+                    throw std::invalid_argument("line");
+
+    if (settings.shape != MESH_SHAPE_STRIPES)
+        return lay_flat(
+            mesh,
+            wishes,
+            carried, {},
+            settings
+        );
+
+    const FaceGraph graph = read_graph(mesh, settings.tolerance, false);
+
+    StripeMesh stripes;
+
+    if (!graph.tiles.empty()) {
+        complete_stripes(graph, settings);
+        stripes = best_stripes(graph, guides, settings);
+    }
+
+    // nothing to cover, or less than one stripe: the mesh as it is
+    if (stripes.mesh.faces.empty()) {
+        settings.shape = MESH_SHAPE_FREE;
+        return lay_flat(
+            mesh,
+            wishes,
+            carried, {},
+            settings
+        );
+    }
+
+    MeshUnrolled out = lay_flat(
+        stripes.mesh, {},
+        carried,
+        stripes.folds,
+        settings
+    );
+    out.stripes = std::move(stripes.mesh);
 
     return out;
 }

@@ -11,7 +11,8 @@ GitHub Releases. Each entry describes what the release actually changed.
 - New component **Unroll Mesh** (Grasshopper 1 and 2), also for C++ and C#: lays meshes with ngons flat in pieces without overlaps. It finds which
   edges fold and which are cut, keeps to a sheet size, a number of faces or a largest angle, numbers the sides that belong together, and takes curves and points on the mesh along. With
   `Flatten` smooth pieces are stretched flat as a whole (boundary first flattening), on request up to a largest stretch.
-  `Shape` cuts straight strips, curved strips or blocks, or finds what needs the fewest sheets. Unroll is as before.
+  `Shape` cuts straight strips, curved strips or blocks, or finds what needs the fewest sheets. Shape 5 cuts even stripes through the mesh, along tubes,
+  round them, diagonally or along guide curves. `Flaps` adds flaps to glue or rivet. Unroll is as before.
 - Source code in shorter functions, same layouts.
 
 ## [2.113.0.0] - 2026-12-28

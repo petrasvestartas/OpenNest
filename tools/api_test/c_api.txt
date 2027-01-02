@@ -159,13 +159,14 @@ nfp_nest: const char* on_polygons_error(const on_polygons* polygons)
 nfp_nest: int on_polygons_counts(const on_polygons* polygons, int* out3)
 nfp_nest: int on_polygons_get(const on_polygons* polygons, int* out_ring_counts, int* out_ring_sizes, double* out_xy)
 nfp_nest: const char* on_polygons_name(const on_polygons* polygons, int i)
-nfp_nest: on_mesh_unroll* on_mesh_unroll_create(int point_count, const double* xyz, int face_count, const int* face_sizes, const int* corners, int wish_count, const int* wish_points, const double* wish_weights, int carried_count, const int* carried_sizes, const double* carried_xyz, const on_mesh_unroll_settings* settings)
+nfp_nest: on_mesh_unroll* on_mesh_unroll_create(int point_count, const double* xyz, int face_count, const int* face_sizes, const int* corners, int wish_count, const int* wish_points, const double* wish_weights, int carried_count, const int* carried_sizes, const double* carried_xyz, int guide_count, const int* guide_sizes, const double* guide_xyz, const on_mesh_unroll_settings* settings)
 nfp_nest: void on_mesh_unroll_destroy(on_mesh_unroll* unrolled)
-nfp_nest: int on_mesh_unroll_counts(const on_mesh_unroll* unrolled, int* out6)
+nfp_nest: int on_mesh_unroll_counts(const on_mesh_unroll* unrolled, int* out8)
 nfp_nest: int on_mesh_unroll_pieces(const on_mesh_unroll* unrolled, on_mesh_piece* out, int* out_faces)
 nfp_nest: int on_mesh_unroll_lines(const on_mesh_unroll* unrolled, int* out_kinds, int* out_carried, int* out_sizes, double* out_xy)
 nfp_nest: int on_mesh_unroll_edges(const on_mesh_unroll* unrolled, on_mesh_edge* out)
 nfp_nest: int on_mesh_unroll_mesh(const on_mesh_unroll* unrolled, double* out_xy, int* out_corners)
+nfp_nest: int on_mesh_unroll_stripes(const on_mesh_unroll* unrolled, double* out_xyz, int* out_triangles)
 nfp_nest: int on_mesh_unroll_tries(const on_mesh_unroll* unrolled, on_mesh_try* out)
 nest_physics: int np_nest(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets)
 nest_physics: int np_nest_warm_one(int part_count, const int* part_vertex_counts, const double* part_xy, const int* part_rotations, const int* warm_present, const double* warm_tx, const double* warm_ty, const double* warm_angle, int sheet_count, const int* sheet_outer_vertex_counts, const double* sheet_outer_xy, const int* sheet_hole_counts, const int* hole_vertex_counts, const double* hole_xy, const int* part_hole_counts, const int* part_hole_vertex_counts, const double* part_hole_xy, const NpParams* params, double* out_tx, double* out_ty, double* out_angle, int* out_sheet_id, int* out_n_sheets)
@@ -466,7 +467,9 @@ struct on_mesh_unroll_settings: int method
 struct on_mesh_unroll_settings: int weight
 struct on_mesh_unroll_settings: int max_faces
 struct on_mesh_unroll_settings: int shape
-struct on_mesh_unroll_settings: int reserved
+struct on_mesh_unroll_settings: int min_faces
+struct on_mesh_unroll_settings: int stripe_direction
+struct on_mesh_unroll_settings: int flaps
 struct on_mesh_unroll_settings: double regular
 struct on_mesh_unroll_settings: double straightness
 struct on_mesh_unroll_settings: double max_angle
@@ -475,6 +478,10 @@ struct on_mesh_unroll_settings: double sheet_width
 struct on_mesh_unroll_settings: double sheet_height
 struct on_mesh_unroll_settings: double tolerance
 struct on_mesh_unroll_settings: double gap
+struct on_mesh_unroll_settings: double stripe_width
+struct on_mesh_unroll_settings: double stripe_length
+struct on_mesh_unroll_settings: double flap_width
+struct on_mesh_unroll_settings: double flap_angle
 struct on_mesh_piece: int faces
 struct on_mesh_piece: int lines
 struct on_mesh_piece: int fits

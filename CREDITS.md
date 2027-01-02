@@ -47,6 +47,9 @@ OpenNestCollision is a C++ port of these two projects, with our own additions.
   Rainer Straub & Hartmut Prautzsch, *"Creating optimized cut-out sheets for paper models from meshes"*, 2011, for long edges that stay
   together. In practice known from NGon (Petras Vestartas), Ivy (Andrei Nejur) and the work of Marc Fornes / THEVERYMANY. Our own code.
   Large faces first, which opens a torus as one comb, is shown in a video of Ivy ("unroll optimization").
+- **Stripes through a mesh** — Felix Knöppel, Keenan Crane, Ulrich Pinkall & Peter Schröder, *"Stripe Patterns on Surfaces"*, ACM Transactions on
+  Graphics 34 (4), 2015. `mesh_unroll/stripe_pattern.h` follows the paper, in our own code. Stripes along a field of directions, cut to length
+  by how far they bend, are known from the built work of Marc Fornes / THEVERYMANY.
 
 ## Geometry libraries (used directly)
 

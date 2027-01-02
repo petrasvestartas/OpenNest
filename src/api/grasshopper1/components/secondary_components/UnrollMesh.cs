@@ -123,7 +123,49 @@ namespace opennest_2
                 0.0
             );
 
-            foreach (int input in new[] { 1, 9, 10 })
+            pManager.AddIntegerParameter(
+                "Direction",
+                "D",
+                MeshUnrollRhino.DIRECTION_TEXT,
+                GH_ParamAccess.item,
+                0
+            );
+            pManager.AddNumberParameter(
+                "Stripe Width",
+                "SW",
+                MeshUnrollRhino.STRIPE_WIDTH_TEXT,
+                GH_ParamAccess.item,
+                0.0
+            );
+            pManager.AddNumberParameter(
+                "Stripe Length",
+                "SL",
+                MeshUnrollRhino.STRIPE_LENGTH_TEXT,
+                GH_ParamAccess.item,
+                0.0
+            );
+            pManager.AddCurveParameter(
+                "Guides",
+                "G",
+                MeshUnrollRhino.GUIDES_TEXT,
+                GH_ParamAccess.list
+            );
+            pManager.AddIntegerParameter(
+                "Flaps",
+                "Fl",
+                MeshUnrollRhino.FLAPS_TEXT,
+                GH_ParamAccess.item,
+                0
+            );
+            pManager.AddNumberParameter(
+                "Flap Width",
+                "FW",
+                MeshUnrollRhino.FLAP_WIDTH_TEXT,
+                GH_ParamAccess.item,
+                0.0
+            );
+
+            foreach (int input in new[] { 1, 9, 10, 17 })
                 pManager[input].Optional = true;
         }
 
@@ -178,6 +220,18 @@ namespace opennest_2
                 MeshUnrollRhino.REPORT_TEXT,
                 GH_ParamAccess.item
             );
+            pManager.AddCurveParameter(
+                "Flap Folds",
+                "FF",
+                MeshUnrollRhino.FLAP_FOLDS_TEXT,
+                GH_ParamAccess.tree
+            );
+            pManager.AddMeshParameter(
+                "Space",
+                "Sp",
+                MeshUnrollRhino.SPACE_TEXT,
+                GH_ParamAccess.tree
+            );
         }
 
         protected override void SolveInstance(IGH_DataAccess DA)
@@ -186,6 +240,7 @@ namespace opennest_2
             List<Curve> cuts = new List<Curve>();
             List<Curve> curves = new List<Curve>();
             List<Point3d> points = new List<Point3d>();
+            List<Curve> guides = new List<Curve>();
 
             if (!DA.GetData(0, ref mesh))
                 return;
@@ -193,6 +248,7 @@ namespace opennest_2
             DA.GetDataList(1, cuts);
             DA.GetDataList(9, curves);
             DA.GetDataList(10, points);
+            DA.GetDataList(17, guides);
             MeshUnroll job = ReadSettings(DA);
 
             if (
@@ -209,6 +265,7 @@ namespace opennest_2
                 cuts,
                 curves,
                 points,
+                guides,
                 job,
                 nest_rhino_lib.outline_input.tolerance()
             );
@@ -231,6 +288,8 @@ namespace opennest_2
             MeshUnroll job = new MeshUnroll();
             int order = 0;
             int shape = 0;
+            int direction = 0;
+            int flaps = 0;
             double angle = 0;
             double stretch = 0;
             DA.GetData(2, ref job.Flatten);
@@ -243,7 +302,14 @@ namespace opennest_2
             DA.GetData(11, ref shape);
             DA.GetData(12, ref job.Regular);
             DA.GetData(13, ref job.Straightness);
-            job.Shape = (MeshUnrollShape)Math.Max(0, Math.Min(4, shape));
+            job.Shape = (MeshUnrollShape)Math.Max(0, Math.Min(5, shape));
+            DA.GetData(14, ref direction);
+            DA.GetData(15, ref job.StripeWidth);
+            DA.GetData(16, ref job.StripeLength);
+            DA.GetData(18, ref flaps);
+            DA.GetData(19, ref job.FlapWidth);
+            job.StripeDirection = (MeshStripeDirection)Math.Max(0, Math.Min(3, direction));
+            job.Flaps = (MeshFlaps)Math.Max(0, Math.Min(3, flaps));
             job.Weight = (MeshUnrollWeight)Math.Max(0, Math.Min(5, order));
             job.MaxAngle = Rhino.RhinoMath.ToRadians(angle);
             job.MaxStretch = stretch / 100;
@@ -261,6 +327,8 @@ namespace opennest_2
             DataTree<Point3d> points = new DataTree<Point3d>();
             DataTree<Point3d> places = new DataTree<Point3d>();
             DataTree<string> labels = new DataTree<string>();
+            DataTree<Curve> flapFolds = new DataTree<Curve>();
+            DataTree<Mesh> space = new DataTree<Mesh>();
             GH_Path start = DA.ParameterTargetPath(0);
 
             for (int p = 0; p < flat.Pieces.Count; p++)
@@ -275,6 +343,8 @@ namespace opennest_2
                 labels.AddRange(piece.Labels, path);
                 curves.AddRange(piece.Curves, path);
                 points.AddRange(piece.Points, path);
+                flapFolds.AddRange(piece.FlapFolds, path);
+                space.Add(piece.Space, path);
             }
 
             DA.SetDataTree(0, meshes);
@@ -285,6 +355,8 @@ namespace opennest_2
             DA.SetDataTree(5, labels);
             DA.SetDataTree(6, curves);
             DA.SetDataTree(7, points);
+            DA.SetDataTree(9, flapFolds);
+            DA.SetDataTree(10, space);
         }
     }
 }

@@ -39,8 +39,17 @@ internal static class MeshUnrollRuns
         best.SheetWidth = 9;
         best.SheetHeight = 7;
 
+        MeshUnroll stripes = Cube();
+        stripes.Shape = MeshUnrollShape.Stripes;
+        stripes.StripeWidth = 0.5;
+        stripes.Flaps = MeshFlaps.OneSide;
+        MeshUnrollResult striped = stripes.Solve();
+
         return new
         {
+            stripes = striped.Pieces.Length,
+            stripe_faces = striped.SpaceFaces.Length - striped.Pieces.Sum(p => p.Faces.Length),
+            flaps = striped.Pieces.Sum(p => p.Lines.Count(l => l.Kind == MeshLineKind.Flap)),
             tries = best.Solve().Tries.Select(t => t.taken).ToArray(),
             outline = flat.Pieces[0].Lines[0].Points,
             pieces = flat.Pieces.Length,

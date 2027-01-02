@@ -351,7 +351,7 @@ def test_strips():
                 f"{name}, shape {shape}", mesh, False, 2e-4, shape=shape, regular=0.7
             )
             strict = check_unfolded(
-                f"{name}, shape {shape}", mesh, False, 2e-4, shape=shape, regular=0.95
+                f"{name}, shape {shape}", mesh, False, 2e-4, shape=shape, regular=0.95, min_faces=1
             )
             check(f"{name}, shape {shape}", len(loose["pieces"]) <= len(strict["pieces"]))
 
@@ -427,6 +427,124 @@ def test_blocks_flattened():
 
 
 # ---- meshes that go wrong easily -----------------------------------------------------------------
+
+
+def test_no_loose_faces():
+    """Strips and blocks leave no piece of one face, unless it is told to."""
+    for name, mesh in (
+        ("saddle", saddle(14)),
+        ("saddle triangles", triangles(saddle(14))),
+        ("torus", torus(40, 16)),
+        ("sphere", triangles(sphere(16, 24))),
+    ):
+        for shape in (1, 2, 3):
+            flat = check_unfolded(f"loose faces {name} {shape}", mesh, shape=shape)
+            sizes = [len(p["faces"]) for p in flat["pieces"]]
+            check(f"loose faces {name} {shape}", min(sizes) > 1, f"{sorted(sizes)[:5]}")
+
+    loose = io.mesh_unroll(lib, *triangles(saddle(14)), shape=3, min_faces=1)
+    check("loose faces", min(len(p["faces"]) for p in loose["pieces"]) == 1, "min_faces = 1")
+    large = io.mesh_unroll(lib, *triangles(saddle(14)), shape=1, min_faces=6)
+    small = sum(len(p["faces"]) < 6 for p in large["pieces"])
+    check("loose faces", small <= 0.2 * len(large["pieces"]), f"{small} with fewer than 6 faces")
+
+
+def space_area(points, faces):
+    return sum(newell(np.asarray(points, float)[list(f)]) for f in faces)
+
+
+def test_stripes():
+    meshes = {
+        "tube": (tube(24, 12), 0.03),
+        "torus": (torus(40, 16), 0.05),
+        "torus triangles": (triangles(torus(40, 16)), 0.05),
+        "saddle": (triangles(saddle(14)), 0.03),
+        "sphere": (sphere(16, 24), 0.05),
+        "dome": (triangles(dome(14)), 0.03),
+    }
+
+    for name, (mesh, off) in meshes.items():
+        area = space_area(*mesh)
+        width = math.sqrt(area) / 16
+
+        for direction in range(4):
+            label = f"stripes {name} {direction}"
+            flat = io.mesh_unroll(
+                lib, *mesh, shape=5, stripe_direction=direction, stripe_width=width
+            )
+            points, faces = flat["stripes"]
+            pieces = flat["pieces"]
+            check(label, abs(space_area(points, faces) / area - 1) < off, "covers the mesh")
+            check(label, max(p["length_error"] for p in pieces) < 1e-5, "keeps lengths")
+            check(label, sorted(f for p in pieces for f in p["faces"]) == list(range(len(faces))))
+            check(label, min(len(p["faces"]) for p in pieces) > 1, "a loose face")
+            shared = overlapping([flat["points"][f] for f in flat["faces"]])
+            check(label, shared < 1e-4 * width * width, f"overlap {shared}")
+            mean = len(faces) / len(pieces)
+            check(label, mean > 8, f"{mean:.1f} faces per piece")
+            sides = {}
+
+            for f in faces.tolist():
+                for a, b in zip(f, f[1:] + f[:1]):
+                    sides[min(a, b), max(a, b)] = sides.get((min(a, b), max(a, b)), 0) + 1
+
+            closed = name in ("torus", "torus triangles", "sphere")
+            opened = sum(n == 1 for n in sides.values()) / len(sides)
+            many = sum(n > 2 for n in sides.values())
+            check(label, many <= 0.01 * len(sides), f"{many} edges with three faces")
+            check(label, opened < (0.01 if closed else 0.2), f"{opened:.1%} of the edges are open")
+
+    # the sheet, also round flaps
+    mesh = triangles(torus(40, 16))
+    flat = io.mesh_unroll(
+        lib, *mesh, shape=5, stripe_width=0.5, flaps=2, sheet_width=4, sheet_height=2
+    )
+    check("stripes on a sheet", all(p["fits"] for p in flat["pieces"]))
+
+    # a guide turns the stripes: a flat square has no direction of its own
+    square = triangles(grid(lambda u, v: (u, v, 0.0), 20, 20))
+
+    for way in ((1, 0), (0, 1), (1, 1)):
+        guide = [(0.5 + k * way[0], 0.5 + k * way[1], 0.0) for k in (-0.3, 0.0, 0.3)]
+        flat = io.mesh_unroll(lib, *square, shape=5, stripe_width=0.1, guides=[guide])
+        points, faces = flat["stripes"]
+        fold = [e for e in flat["edges"] if e["state"] == io.CUT]
+        ends = [
+            points[faces[e["face_a"]][(e["side_a"] + 1) % 3]]
+            - points[faces[e["face_a"]][e["side_a"]]]
+            for e in fold
+        ]
+        unit = np.array([*way, 0]) / math.hypot(*way)
+        share = sum(abs(e @ unit) for e in ends) / sum(np.linalg.norm(e) for e in ends)
+        check(f"guide {way}", share > 0.85, f"{share:.2f} of the cuts run along it")
+
+
+def test_flaps():
+    plain = io.mesh_unroll(lib, *cube())
+    cuts = sum(e["state"] == io.CUT for e in plain["edges"])
+    area = ring_area(plain["pieces"][0]["lines"][0]["points"])
+
+    for where, count in ((1, cuts), (2, 2 * cuts)):
+        flat = io.mesh_unroll(lib, *cube(), flaps=where, flap_width=0.1, flap_angle=math.pi / 4)
+        lines = flat["pieces"][0]["lines"]
+        folds = [line for line in lines if line["kind"] == io.FLAP]
+        check("flaps of a cube", len(folds) == count, f"{len(folds)} of {count}")
+        side = np.linalg.norm(folds[0]["points"][1] - folds[0]["points"][0])
+        more = ring_area(lines[0]["points"]) - area
+        check("flaps of a cube", abs(more - count * 0.1 * (side - 0.1)) < 1e-9, f"area {more}")
+
+    for name, mesh in (("saddle", triangles(saddle(14))), ("torus", torus(40, 16))):
+        for shape in (0, 1, 5):
+            flat = io.mesh_unroll(lib, *mesh, shape=shape, flaps=3)
+            rings = [p["lines"][0]["points"] for p in flat["pieces"]]
+            folds = sum(line["kind"] == io.FLAP for p in flat["pieces"] for line in p["lines"])
+            check(f"flaps {name} {shape}", folds > 0)
+
+            if shape == 5:  # the others may have slits, which touch themselves
+                from shapely.geometry import Polygon
+
+                valid = all(Polygon(ring).is_valid for ring in rings)
+                check(f"flaps {name} {shape}", valid, "an outline crosses itself")
 
 
 def test_odd_meshes():
