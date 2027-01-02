@@ -7,7 +7,7 @@ GitHub Releases. Each entry describes what the release actually changed.
 > Write what changes for users under `## [Unreleased]` at the top. The publish workflow turns that section into the
 > entry of the new version and adds the commits since the previous tag.
 
-## [Unreleased]
+## [2.114.0.0] - 2027-01-02
 - New component **Unroll Mesh** (Grasshopper 1 and 2), also for C++, C# and Python: lays a mesh flat in pieces without overlaps, as few pieces,
   straight or curved strips, blocks, even stripes cut through the mesh, or one smooth piece. Pieces keep to the sheet size and can have flaps. Curves on
   the mesh go along, and sides that belong together have the same number. Not in the Rhino command and the MCP server.
