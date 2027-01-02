@@ -547,6 +547,84 @@ def test_flaps():
                 check(f"flaps {name} {shape}", valid, "an outline crosses itself")
 
 
+def rivets_of(flat):
+    """Per rivet its holes as (piece, point)."""
+    found = {}
+
+    for n, piece in enumerate(flat["pieces"]):
+        for line in piece["lines"]:
+            if line["kind"] == io.RIVET:
+                found.setdefault(line["carried"], []).append((n, line["points"][0]))
+
+    return found
+
+
+def test_rivets():
+    """The two holes of a rivet lie at the same place beside the same cut."""
+    from shapely.geometry import Point, Polygon
+
+    size = 0.02
+    meshes = (
+        ("cube", cube(), {"flap_width": 0.2}),
+        ("saddle", triangles(saddle(14)), {"shape": 5, "stripe_width": 0.3}),
+        ("torus", torus(40, 16), {"shape": 5, "flaps": 2}),
+        ("torus strips", torus(40, 16), {"shape": 1}),
+        ("dome", triangles(dome(14)), {"method": 1, "shape": 1, "max_stretch": 0.05}),
+    )
+
+    for name, mesh, options in meshes:
+        options = {"flaps": 1, "rivet_size": size, **options}
+        flat = io.mesh_unroll(lib, *mesh, **options)
+        rivets = rivets_of(flat)
+        check(f"rivets {name}", len(rivets) > 4, f"{len(rivets)} rivets")
+        points, faces = flat["points"], flat["faces"]
+        cuts = []
+
+        for e in flat["edges"]:
+            if e["state"] != io.CUT:
+                continue
+
+            ends = []
+
+            for side in ("a", "b"):
+                face, k = faces[e[f"face_{side}"]], e[f"side_{side}"]
+                ends.append((points[face[k]], points[face[(k + 1) % len(face)]]))
+
+            cuts.append(ends)
+
+        worst = 0.0
+
+        for holes in rivets.values():
+            check(f"rivets {name}", len(holes) == 2, "two holes")
+            (_, one), (_, two) = holes
+            off = math.inf
+
+            for (p, q), (r, s) in cuts:
+                for a, b in ((one, two), (two, one)):
+                    for c, d in (((p, q), (s, r)), ((p, q), (r, s))):
+                        first = abs(math.dist(a, c[0]) - math.dist(b, d[0]))
+                        second = abs(math.dist(a, c[1]) - math.dist(b, d[1]))
+                        near = math.dist(a, c[0]) + math.dist(a, c[1]) < 1.5 * math.dist(*c)
+                        off = min(off, max(first, second) if near else math.inf)
+
+            worst = max(worst, off)
+
+        check(f"rivets {name}", worst < 1e-6, f"holes {worst} apart")
+
+        for n, piece in enumerate(flat["pieces"]):
+            ring = Polygon(piece["lines"][0]["points"]).buffer(0)
+            at = [p for holes in rivets.values() for m, p in holes if m == n]
+            free = [ring.exterior.distance(Point(p)) for p in at if ring.contains(Point(p))]
+            check(f"rivets {name}", len(free) == len(at), "a hole outside its piece")
+            check(f"rivets {name}", min(free, default=1) > 1.49 * size, "too near an edge")
+            close = [math.dist(a, b) for k, a in enumerate(at) for b in at[:k]]
+            check(f"rivets {name}", min(close, default=1) > 2.99 * size, "holes too near")
+
+    none = io.mesh_unroll(lib, *cube(), flaps=1, flap_width=0.05, rivet_size=0.1)
+    check("rivets without room", not rivets_of(none))
+    check("no rivets", not rivets_of(io.mesh_unroll(lib, *cube(), flaps=1)))
+
+
 def test_odd_meshes():
     points, faces = tube(12, 3)
     turned = [f[::-1] if k % 3 == 0 else f for k, f in enumerate(faces)]

@@ -43,6 +43,12 @@ namespace OpenNestCore
             "Flaps along the cuts: 0 none, 1 on one side of every cut, 2 on both, 3 also on the border of the mesh. Lower, or left out, where there is no room.";
         public const string FLAP_WIDTH_TEXT =
             "Width of the flaps. 0 = a quarter of the stripe, or of a usual edge.";
+        public const string RIVET_SIZE_TEXT =
+            "Diameter of holes for rivets, in the flaps and in the pieces they lie on. Only where 1.5 diameters around the middle are free. 0 = none.";
+        public const string RIVET_SPACING_TEXT =
+            "About the distance from hole to hole on a flap. 0 = 10 diameters.";
+        public const string RIVETS_TEXT =
+            "Per piece the holes for rivets. Every rivet has a hole in a flap and one in the piece below.";
         public const string FLAP_FOLDS_TEXT =
             "Per piece where its flaps bend. The outlines go round the flaps.";
         public const string SPACE_TEXT = "Per piece the same faces in space.";
@@ -68,6 +74,7 @@ namespace OpenNestCore
             public Mesh Flat = new Mesh();
             public Mesh Space = new Mesh();
             public readonly List<Curve> FlapFolds = new List<Curve>();
+            public readonly List<Curve> Rivets = new List<Curve>();
             public readonly List<Curve> Outlines = new List<Curve>(); // slits come last
             public readonly List<Curve> Mountains = new List<Curve>();
             public readonly List<Curve> Valleys = new List<Curve>();
@@ -119,7 +126,7 @@ namespace OpenNestCore
             MeshUnrollRhino result = new MeshUnrollRhino();
 
             foreach (MeshUnrolledPiece piece in flat.Pieces)
-                result.Pieces.Add(ToRhino(piece, flat));
+                result.Pieces.Add(ToRhino(piece, flat, job.RivetSize));
 
             result.AddLabels(flat);
             result.Describe(flat, job);
@@ -191,7 +198,11 @@ namespace OpenNestCore
                 flat.SpacePoints[3 * i + 2]
             );
 
-        private static Piece ToRhino(MeshUnrolledPiece piece, MeshUnrollResult flat)
+        private static Piece ToRhino(
+            MeshUnrolledPiece piece,
+            MeshUnrollResult flat,
+            double rivetSize
+        )
         {
             Piece result = new Piece();
             Dictionary<int, int> vertex = new Dictionary<int, int>();
@@ -223,6 +234,8 @@ namespace OpenNestCore
                     result.Valleys.Add(new LineCurve(points[0], points[1]));
                 else if (line.Kind == MeshLineKind.Flap)
                     result.FlapFolds.Add(new LineCurve(points[0], points[1]));
+                else if (line.Kind == MeshLineKind.Rivet)
+                    result.Rivets.Add(new ArcCurve(new Circle(points[0], 0.5 * rivetSize)));
                 else if (line.Kind == MeshLineKind.Carried && points.Count == 1)
                     result.Points.Add(points[0]);
                 else if (line.Kind == MeshLineKind.Carried)

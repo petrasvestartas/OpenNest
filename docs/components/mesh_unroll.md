@@ -38,6 +38,8 @@ For surfaces that bend in one direction only, [Unroll](unroll.md) is more exact:
 | **Guides** (G) | Curve | list | For stripes: curves on the mesh that they follow, in place of **Direction** |
 | **Flaps** (Fl) | Integer | item | 0 none, 1 on one side of every cut, 2 on both sides, 3 also on the border of the mesh. _Default: 0._ |
 | **Flap Width** (FW) | Number | item | 0 = a quarter of the stripe, or of a usual edge. _Default: 0._ |
+| **Rivet Size** (RS) | Number | item | Diameter of holes for rivets, in the flaps and in the pieces they lie on. 0 = none. _Default: 0._ |
+| **Rivet Spacing** (RD) | Number | item | About the distance from hole to hole on a flap. 0 = 10 diameters. _Default: 0._ |
 
 ## Outputs
 
@@ -56,6 +58,7 @@ One branch per piece, the largest first.
 | **Report** (Rep) | Text | Number of pieces, and how far lengths and areas are off |
 | **Flap Folds** (FF) | Curve | Where the flaps bend. The outlines go round the flaps. |
 | **Space** (Sp) | Mesh | The same faces in space. For stripes this is a new mesh. |
+| **Rivets** (Ri) | Curve | The holes for rivets, as circles |
 
 ## How it works
 
@@ -77,6 +80,10 @@ One branch per piece, the largest first.
 **No loose faces.** What strips and blocks leave over, one or two faces, joins the neighbour with which it needs the least sheet. A face stays alone only where it would overlap.
 
 **Flaps.** A flap is a trapezoid beside a side. Where it would meet its own piece or another flap it is lower, or left out, and the other side of the cut gets it. Inside a slit there is no room for one.
+
+**Rivets.** A flap lies on the piece beyond its cut. Every rivet has a hole in the flap and one in that piece, which meet when the flap is folded. A hole is left out where less than 1.5 diameters from its middle to an edge or a fold are free, where it would be nearer than 3 diameters to another one, and where a second flap lies between. So a flap needs a width of at least 3 diameters; without **Flap Width** it gets 4 or more.
+
+[![Stripes with flaps and rivet holes](img/mesh_unroll/rivets.webp)](img/mesh_unroll/rivets.webp){ target=_blank }
 
 **Best shape.** With Shape 4 and a sheet, 16 ways to cut are laid out quickly on the sheet. The best one has few sheets, well filled rectangles (**Straightness** says which counts more) and not too many pieces. The report lists them all. The number of sheets is an estimate; the nesting components find a tighter layout.
 

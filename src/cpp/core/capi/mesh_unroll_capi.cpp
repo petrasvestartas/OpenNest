@@ -23,7 +23,7 @@ MeshUnrollSettings from_c(const on_mesh_unroll_settings& settings) {
             settings.max_angle + settings.regular + settings.straightness + settings.max_stretch +
             settings.sheet_width + settings.sheet_height + settings.tolerance + settings.gap +
             settings.stripe_width + settings.stripe_length + settings.flap_width +
-            settings.flap_angle
+            settings.flap_angle + settings.rivet_size + settings.rivet_spacing
         ))
         throw std::invalid_argument("settings");
 
@@ -55,6 +55,8 @@ MeshUnrollSettings from_c(const on_mesh_unroll_settings& settings) {
     s.flaps = settings.flaps;
     s.flap_width = settings.flap_width;
     s.flap_angle = settings.flap_angle;
+    s.rivet_size = settings.rivet_size;
+    s.rivet_spacing = settings.rivet_spacing;
 
     return s;
 }

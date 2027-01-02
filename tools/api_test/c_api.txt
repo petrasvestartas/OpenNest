@@ -482,6 +482,8 @@ struct on_mesh_unroll_settings: double stripe_width
 struct on_mesh_unroll_settings: double stripe_length
 struct on_mesh_unroll_settings: double flap_width
 struct on_mesh_unroll_settings: double flap_angle
+struct on_mesh_unroll_settings: double rivet_size
+struct on_mesh_unroll_settings: double rivet_spacing
 struct on_mesh_piece: int faces
 struct on_mesh_piece: int lines
 struct on_mesh_piece: int fits

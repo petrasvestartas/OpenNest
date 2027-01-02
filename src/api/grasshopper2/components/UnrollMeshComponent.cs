@@ -88,6 +88,18 @@ namespace opennest_gh2.components
             inputs
                 .AddNumber("Flap Width", "FW", MeshUnrollRhino.FLAP_WIDTH_TEXT, Access.Tree, FREE)
                 .Set(0.0);
+            inputs
+                .AddNumber("Rivet Size", "RS", MeshUnrollRhino.RIVET_SIZE_TEXT, Access.Tree, FREE)
+                .Set(0.0);
+            inputs
+                .AddNumber(
+                    "Rivet Spacing",
+                    "RD",
+                    MeshUnrollRhino.RIVET_SPACING_TEXT,
+                    Access.Tree,
+                    FREE
+                )
+                .Set(0.0);
         }
 
         protected override void AddOutputs(OutputAdder outputs)
@@ -103,6 +115,7 @@ namespace opennest_gh2.components
             outputs.AddText("Report", "Rep", MeshUnrollRhino.REPORT_TEXT, Access.Twig);
             outputs.AddCurve("Flap Folds", "FF", MeshUnrollRhino.FLAP_FOLDS_TEXT, Access.Tree);
             outputs.AddGeneric("Space", "Sp", MeshUnrollRhino.SPACE_TEXT, Access.Tree);
+            outputs.AddCurve("Rivets", "Ri", MeshUnrollRhino.RIVETS_TEXT, Access.Tree);
         }
 
         protected override void Process(IDataAccess access)
@@ -194,6 +207,8 @@ namespace opennest_gh2.components
                 StripeLength = NestGh2Util.First(access, 16, 0.0),
                 Flaps = (MeshFlaps)Math.Max(0, Math.Min(3, flaps)),
                 FlapWidth = NestGh2Util.First(access, 19, 0.0),
+                RivetSize = NestGh2Util.First(access, 20, 0.0),
+                RivetSpacing = NestGh2Util.First(access, 21, 0.0),
             };
         }
 
@@ -209,6 +224,7 @@ namespace opennest_gh2.components
             WriteTree(access, 7, all, p => p.Points);
             WriteTree(access, 9, all, p => p.FlapFolds);
             WriteTree(access, 10, all, p => new[] { p.Space });
+            WriteTree(access, 11, all, p => p.Rivets);
         }
 
         // One branch per piece: number of the mesh, number of the piece.

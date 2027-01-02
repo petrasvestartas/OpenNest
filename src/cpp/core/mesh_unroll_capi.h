@@ -60,8 +60,14 @@ typedef struct on_mesh_unroll_settings {
 
     double stripe_width;  // 0 = a twelfth of the side of a square with the area of the mesh
     double stripe_length; // longest piece. 0 = the sheet, or 15 widths without one
-    double flap_width;    // 0 = a quarter of the stripe, or of a usual edge of the mesh
-    double flap_angle;    // radians between a side and the end of its flap. 0 = 60 degrees
+    double flap_width; // 0 = a quarter of the stripe, or of a usual edge of the mesh, and at least
+                       // 4 times rivet_size
+    double flap_angle; // radians between a side and the end of its flap. 0 = 60 degrees
+
+    /// Diameter of the holes for rivets, in the flaps and, where these will lie, in the next piece.
+    /// Only where 1.5 diameters from the middle of the hole to an edge or a fold are free. 0 = none.
+    double rivet_size;
+    double rivet_spacing; // about from hole to hole on a flap. 0 = 10 times rivet_size
 } on_mesh_unroll_settings;
 
 /// One flat piece.
@@ -144,8 +150,8 @@ ON_API int on_mesh_unroll_pieces(
 /// 0 outline (closed, counter-clockwise), 1 hole (closed, clockwise), 2 mountain fold, 3 valley
 /// fold, 4 edge that folds less than 0.001 radians (2 points each), 5 slit: a cut inside the piece
 /// without width (closed), 6 carried line (open, or 1 point), 7 where a flap bends (2 points): outlines
-/// and holes go round the flaps. out_carried: the number of the carried
-/// line, -1 for other kinds. The pieces lie in a row along x, turned so that the longer side of its
+/// and holes go round the flaps; 8 the middle of a hole for a rivet (1 point). out_carried: the number
+/// of the carried line; for kind 8 the number of the rivet, the same for its two holes; else -1. The pieces lie in a row along x, turned so that the longer side of its
 /// smallest rectangle runs along x, with the low corner of its box on y = 0. Null = not wanted.
 ON_API int on_mesh_unroll_lines(
     const on_mesh_unroll* unrolled,

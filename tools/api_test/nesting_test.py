@@ -227,6 +227,9 @@ def check_mesh_unroll(u):
     if u["stripes"] < 2 or u["stripe_faces"] != 0 or u["flaps"] < u["stripes"]:
         faults.append(f"cube: {u['stripes']} stripes, {u['flaps']} flaps")
 
+    if u["rivet_holes"] < 2 or u["rivet_holes"] % 2:
+        faults.append(f"cube: {u['rivet_holes']} holes for rivets")
+
     if len(u["tries"]) != 16 or sum(u["tries"]) != 1:
         faults.append(f"cube: shapes tried {u['tries']}")
 

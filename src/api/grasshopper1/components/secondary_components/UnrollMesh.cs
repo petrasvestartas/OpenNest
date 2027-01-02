@@ -154,6 +154,20 @@ namespace opennest_2
                 GH_ParamAccess.item,
                 0.0
             );
+            pManager.AddNumberParameter(
+                "Rivet Size",
+                "RS",
+                MeshUnrollRhino.RIVET_SIZE_TEXT,
+                GH_ParamAccess.item,
+                0.0
+            );
+            pManager.AddNumberParameter(
+                "Rivet Spacing",
+                "RD",
+                MeshUnrollRhino.RIVET_SPACING_TEXT,
+                GH_ParamAccess.item,
+                0.0
+            );
 
             foreach (int input in new[] { 1, 9, 10, 17 })
                 pManager[input].Optional = true;
@@ -220,6 +234,12 @@ namespace opennest_2
                 "Space",
                 "Sp",
                 MeshUnrollRhino.SPACE_TEXT,
+                GH_ParamAccess.tree
+            );
+            pManager.AddCurveParameter(
+                "Rivets",
+                "Ri",
+                MeshUnrollRhino.RIVETS_TEXT,
                 GH_ParamAccess.tree
             );
         }
@@ -295,6 +315,8 @@ namespace opennest_2
             DA.GetData(16, ref job.StripeLength);
             DA.GetData(18, ref flaps);
             DA.GetData(19, ref job.FlapWidth);
+            DA.GetData(20, ref job.RivetSize);
+            DA.GetData(21, ref job.RivetSpacing);
             job.StripeDirection = (MeshStripeDirection)Math.Max(0, Math.Min(3, direction));
             job.Flaps = (MeshFlaps)Math.Max(0, Math.Min(3, flaps));
             job.Weight = (MeshUnrollWeight)Math.Max(0, Math.Min(5, order));
@@ -315,6 +337,7 @@ namespace opennest_2
             DataTree<Point3d> places = new DataTree<Point3d>();
             DataTree<string> labels = new DataTree<string>();
             DataTree<Curve> flapFolds = new DataTree<Curve>();
+            DataTree<Curve> rivets = new DataTree<Curve>();
             DataTree<Mesh> space = new DataTree<Mesh>();
             GH_Path start = DA.ParameterTargetPath(0);
 
@@ -331,6 +354,7 @@ namespace opennest_2
                 curves.AddRange(piece.Curves, path);
                 points.AddRange(piece.Points, path);
                 flapFolds.AddRange(piece.FlapFolds, path);
+                rivets.AddRange(piece.Rivets, path);
                 space.Add(piece.Space, path);
             }
 
@@ -343,6 +367,7 @@ namespace opennest_2
             DA.SetDataTree(6, curves);
             DA.SetDataTree(7, points);
             DA.SetDataTree(9, flapFolds);
+            DA.SetDataTree(11, rivets);
             DA.SetDataTree(10, space);
         }
     }
