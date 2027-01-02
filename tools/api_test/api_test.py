@@ -20,7 +20,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 HERE = Path(__file__).resolve().parent
 HEADERS = {
-    "nfp_nest": ["src/cpp/nfp/capi/nfp_nest_capi.h", "src/cpp/core/on_core_capi.h"],
+    "nfp_nest": [
+        "src/cpp/nfp/capi/nfp_nest_capi.h",
+        "src/cpp/core/on_core_capi.h",
+        "src/cpp/core/mesh_unroll_capi.h",
+    ],
     "nest_physics": ["src/cpp/collision/nest_physics_capi.h"],
     "nest_constructive": ["src/cpp/constructive/include/nest_constructive.h"],
     "nest_spectral": ["src/cpp/packing_3d/nest_spectral_capi.h"],

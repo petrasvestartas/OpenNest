@@ -100,6 +100,7 @@ internal static class NestingRuns
                 .ToList(),
             faults = Faults(),
             unroll = UnrollRuns.Run(),
+            mesh_unroll = MeshUnrollRuns.Run(),
         };
 
     // counted: the offcut once and 5 sheets, otherwise the offcut once and both sheets as often as
