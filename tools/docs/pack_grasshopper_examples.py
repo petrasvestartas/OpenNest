@@ -113,6 +113,7 @@ EXAMPLES = [
     ),
     ("17_nesting_3d", "opennest3d/small_opennest3d", None, None, "Meshes in a box."),
     ("18_project_to_plane", "project/project_to_plane", "=", None, "Panels in space laid flat."),
+    ("19_unroll_mesh", "mesh_unroll/mesh_unroll_nest", "=", None, "A mesh laid flat and nested."),
 ]
 
 README = """OpenNest examples for Grasshopper {gh} ({rhino})

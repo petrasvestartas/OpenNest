@@ -1,10 +1,30 @@
 # Unroll Mesh
 
-Lays a mesh flat in pieces without overlaps. Most edges fold, the others are cut. Faces with more than four corners (ngons) stay whole.
+Lays a mesh flat in pieces without overlaps. Most edges fold, the others are cut. Curves on the mesh go along, flaps are added on request.
 
-[![A dodecahedron, a saddle and a dome, below them their flat pieces on sheets](img/mesh_unroll/flat_pieces.webp)](img/mesh_unroll/flat_pieces.webp){ target=_blank }
+[![Screenshot of Rhino: a house with windows and a door, beside it its flat piece with flaps on a sheet](img/mesh_unroll/house_rhino.webp)](img/mesh_unroll/house_rhino.webp){ target=_blank }
+
+The **Outlines** go to [Geometry](geometry.md) and from there to any solver. Fold lines and drawn curves travel with their piece as **Attributes**.
+
+=== "Grasshopper 1"
+
+    [![Screenshot of Grasshopper 1: a mesh and curves go into Unroll Mesh, its pieces with Sheets into OpenNestCollision](img/mesh_unroll/gh1_nest_canvas.webp)](img/mesh_unroll/gh1_nest_canvas.webp){ target=_blank }
+
+=== "Grasshopper 2"
+
+    [![Screenshot of Grasshopper 2: a mesh and curves go into Unroll Mesh, its pieces with Sheets into OpenNestCollision](img/mesh_unroll/gh2_nest_canvas.webp)](img/mesh_unroll/gh2_nest_canvas.webp){ target=_blank }
 
 For surfaces that bend in one direction only, [Unroll](unroll.md) is more exact: it works on the surface itself.
+
+## Ways to cut
+
+**Straight strips**, `Shape` 1: along the edges of the mesh.
+
+[![Screenshot of Rhino: a torus and its 28 straight strips on one sheet](img/mesh_unroll/strips_rhino.webp)](img/mesh_unroll/strips_rhino.webp){ target=_blank }
+
+**Even stripes**, `Shape` 5: cut through the mesh, in the **Stripe Width** you ask for.
+
+[![Screenshot of Rhino: a branching tube in diagonal stripes, its 17 flat stripes with flaps on one sheet](img/mesh_unroll/stripes_rhino.webp)](img/mesh_unroll/stripes_rhino.webp){ target=_blank }
 
 === "Grasshopper 1"
 
@@ -14,11 +34,23 @@ For surfaces that bend in one direction only, [Unroll](unroll.md) is more exact:
 
     [![Screenshot of Grasshopper 2: a mesh and four sliders go into Unroll Mesh, a panel shows the report](img/mesh_unroll/gh2_canvas.webp)](img/mesh_unroll/gh2_canvas.webp){ target=_blank }
 
+**Direction** 1, 2 and 3: along, round and diagonal.
+
+[![Drawing: stripes along, round and diagonally over a branching tube, and their flat pieces on sheets](img/mesh_unroll/stripes.webp)](img/mesh_unroll/stripes.webp){ target=_blank }
+
+**Guides**: the stripes follow your curves, here the three thick lines.
+
+[![Screenshot of Rhino: a saddle whose stripes follow three curves, beside it the flat stripes on a sheet](img/mesh_unroll/guides_rhino.webp)](img/mesh_unroll/guides_rhino.webp){ target=_blank }
+
+**Flatten**: one smooth piece, for material that stretches. The report says how much.
+
+[![Screenshot of Rhino: a dome with a grid of lines, beside it the same surface flat in one piece](img/mesh_unroll/flatten_rhino.webp)](img/mesh_unroll/flatten_rhino.webp){ target=_blank }
+
 ## Inputs
 
 | Parameter | Type | Access | Description |
 | --- | --- | --- | --- |
-| **Mesh** (M) | Mesh | item | Mesh with or without ngons. A face that is not flat is split into triangles. |
+| **Mesh** (M) | Mesh | item | Mesh with or without ngons (faces with more than four corners), which stay whole. A face that is not flat is split into triangles. |
 | **Cuts** (C) | Curve | list | Curves along edges that are always cut |
 | **Flatten** (F) | Boolean | item | False: every face keeps its shape and the edges fold. True: smooth pieces are stretched flat as a whole. _Default: False._ |
 | **Order** (O) | Integer | item | What stays together first: 1 long edges, 2 flat edges, 3 both alike, 4 from the middle outwards, 5 large faces. 0 = all are tried, and the result with the fewest pieces is taken. _Default: 0._ |
@@ -63,11 +95,7 @@ One branch per piece, the largest first.
 
 **Strips.** From every edge a strip is followed both ways, always to the side where it stays straightest. The large and straight ones are taken first, the rest is followed anew. A strip may get wider or narrower, but not bend.
 
-[![A torus in one piece and in 28 straight strips](img/mesh_unroll/strips.webp)](img/mesh_unroll/strips.webp){ target=_blank }
-
 **Stripes.** With Shape 5 the stripes do not follow the edges of the mesh, which often run in the wrong way: they are cut through it.
-
-[![Stripes along, round and diagonally over a branching tube, and their flat pieces on sheets](img/mesh_unroll/stripes.webp)](img/mesh_unroll/stripes.webp){ target=_blank }
 
 1. Every point gets a direction: along or across the curvature, diagonal to it, or that of the **Guides**. It is made smooth over the mesh.
 2. Borders are laid along it at even distances. Where a surface gets wider, a new stripe starts; where it gets narrower, one ends.
@@ -82,8 +110,14 @@ One branch per piece, the largest first.
 
 **Flatten.** Boundary first flattening keeps the angles and nearly the length of the border, but not the area. A dome becomes one smooth piece instead of a star, for material that stretches. Give a **Max Stretch** for material that stretches little.
 
+## Elsewhere
+
+C++ `mesh_unroll`, C# `MeshUnroll`, Python `mesh_unroll` in compas_nest: same options. Not in the Rhino command and the MCP server.
+
 <div class="files" markdown>
 
-<b>Example</b> [Grasshopper 1](files/mesh_unroll/small_mesh_unroll.ghx){ title="small_mesh_unroll.ghx" } [Grasshopper 2](files/examples_gh2/mesh_unroll/small_mesh_unroll.ghz){ title="small_mesh_unroll.ghz" }
+<b>Example, nested</b> [Grasshopper 1](files/mesh_unroll/mesh_unroll_nest.ghx){ title="mesh_unroll_nest.ghx" } [Grasshopper 2](files/examples_gh2/mesh_unroll/mesh_unroll_nest.ghz){ title="mesh_unroll_nest.ghz" }
+
+<b>Stripes</b> [Grasshopper 1](files/mesh_unroll/small_mesh_unroll.ghx){ title="small_mesh_unroll.ghx" } [Grasshopper 2](files/examples_gh2/mesh_unroll/small_mesh_unroll.ghz){ title="small_mesh_unroll.ghz" }
 
 </div>
