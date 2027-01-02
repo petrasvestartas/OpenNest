@@ -1045,17 +1045,8 @@ MeshUnrolled lay_flat(
     return out;
 }
 
-} // namespace
-
-MeshUnrolled mesh_unroll(
-    const PolygonMesh& mesh,
-    const std::vector<MeshEdgeWish>& wishes,
-    const std::vector<std::vector<Point3a>>& carried,
-    const std::vector<std::vector<Point3a>>& guides,
-    const MeshUnrollSettings& given
-) {
-    MeshUnrollSettings settings = given;
-
+/// The settings with their default values.
+MeshUnrollSettings completed(MeshUnrollSettings settings) {
     const double SIXTY_DEGREES = std::acos(0.5);
 
     // stripes may bend: a strip that lies nearly straight is as good to nest
@@ -1067,6 +1058,17 @@ MeshUnrolled mesh_unroll(
 
     settings.flap_angle = std::min(settings.flap_angle, std::acos(0.0));
 
+    return settings;
+}
+
+/// Throws for a shape without its sheet, points that do not exist and numbers that are none.
+void check_input(
+    const PolygonMesh& mesh,
+    const std::vector<MeshEdgeWish>& wishes,
+    const std::vector<std::vector<Point3a>>& carried,
+    const std::vector<std::vector<Point3a>>& guides,
+    const MeshUnrollSettings& settings
+) {
     if (settings.shape == MESH_SHAPE_BEST &&
         !(settings.sheet_width > 0 && settings.sheet_height > 0))
         throw std::invalid_argument("sheet");
@@ -1083,6 +1085,25 @@ MeshUnrolled mesh_unroll(
             for (const Point3a& p : line)
                 if (!std::isfinite(inner(p, p)))
                     throw std::invalid_argument("line");
+}
+
+} // namespace
+
+MeshUnrolled mesh_unroll(
+    const PolygonMesh& mesh,
+    const std::vector<MeshEdgeWish>& wishes,
+    const std::vector<std::vector<Point3a>>& carried,
+    const std::vector<std::vector<Point3a>>& guides,
+    const MeshUnrollSettings& given
+) {
+    check_input(
+        mesh,
+        wishes,
+        carried,
+        guides,
+        given
+    );
+    MeshUnrollSettings settings = completed(given);
 
     if (settings.shape != MESH_SHAPE_STRIPES)
         return lay_flat(

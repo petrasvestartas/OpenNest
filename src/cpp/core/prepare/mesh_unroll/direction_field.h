@@ -156,19 +156,15 @@ struct GuideSegment {
     Point3a b;
 };
 
-/// Per point of a mesh the unit vector along its stripe; its sign has no meaning.
-inline std::vector<Point3a> stripe_directions(
-    const TriangleMesh& mesh, int direction, const std::vector<GuideSegment>& guides
+/// Two axes across the normal of every point.
+using PointAxes = std::vector<std::pair<Point3a, Point3a>>;
+
+/// The line every point would take alone: along or across the curvature, or diagonal to it. Its
+/// strength is how much it holds against the neighbours.
+inline std::vector<PlaneLine> lines_of_direction(
+    const TriangleMesh& mesh, const PointAxes& axes, int direction
 ) {
-    const int ROUNDS = 400;
-    const double HOLD = 0.06;  // how much the curvature holds against the neighbours
-    const double GUIDED = 100; // the same for a guide line
-    const size_t count = mesh.points.size();
-    std::vector<std::pair<Point3a, Point3a>> axes;
-
-    for (const Point3a& n : mesh.normals)
-        axes.push_back(axes_across(n));
-
+    const double HOLD = 0.06; // for a point of usual curvature, never more than twice as much
     std::vector<PlaneLine> wanted = curvature_lines(mesh, axes);
     std::vector<double> sizes;
 
@@ -179,10 +175,8 @@ inline std::vector<Point3a> stripe_directions(
     std::nth_element(sorted.begin(), sorted.begin() + sorted.size() / 2, sorted.end());
     const double usual = std::max(sorted[sorted.size() / 2], 1e-300);
 
-    for (size_t p = 0; p < count; p++) {
-        // strength 1 for usual points, never above 2; guide lines rule alone
-        const double times =
-            guides.empty() ? HOLD * std::min(1 / usual, 2 / std::max(sizes[p], 1e-300)) : 0;
+    for (size_t p = 0; p < wanted.size(); p++) {
+        const double times = HOLD * std::min(1 / usual, 2 / std::max(sizes[p], 1e-300));
         PlaneLine& w = wanted[p];
 
         if (direction == MESH_STRIPES_ALONG)
@@ -193,15 +187,20 @@ inline std::vector<Point3a> stripe_directions(
             w = {w.c * times, w.s * times};
     }
 
-    std::vector<std::vector<std::pair<int, double>>> beside(count);
-    std::vector<double> sums(count, 0);
+    return wanted;
+}
 
-    for (const auto& [edge, weight] : mesh.edges) {
-        beside[edge.first].push_back({edge.second, weight});
-        beside[edge.second].push_back({edge.first, weight});
-        sums[edge.first] += weight;
-        sums[edge.second] += weight;
-    }
+/// The same with guide lines, which rule alone: each holds the point nearest to it.
+inline std::vector<PlaneLine> lines_of_guides(
+    const TriangleMesh& mesh, const PointAxes& axes, const std::vector<GuideSegment>& guides
+) {
+    const double GUIDED = 100; // how much a guide holds against the neighbours
+    const size_t count = mesh.points.size();
+    std::vector<PlaneLine> wanted(count);
+    std::vector<char> joined(count, 0);
+
+    for (const auto& [edge, weight] : mesh.edges)
+        joined[edge.first] = joined[edge.second] = 1;
 
     for (const GuideSegment& g : guides) {
         const Point3a along = minus(g.b, g.a);
@@ -214,7 +213,7 @@ inline std::vector<Point3a> stripe_directions(
                 std::clamp(inner(minus(mesh.points[p], g.a), along) / square, 0.0, 1.0);
             const double away = length(minus(mesh.points[p], plus(g.a, along, t)));
 
-            if (sums[p] > 0 && away < least) {
+            if (joined[p] && away < least) {
                 least = away;
                 nearest = static_cast<int>(p);
             }
@@ -229,7 +228,25 @@ inline std::vector<Point3a> stripe_directions(
         wanted[nearest] = {GUIDED * (u * u - v * v) / size, GUIDED * 2 * u * v / size};
     }
 
-    // neighbours pull each other to the same line (Gauss-Seidel)
+    return wanted;
+}
+
+/// Neighbours pull each other to the same line (Gauss-Seidel).
+inline std::vector<LineTensor> smooth_lines(
+    const TriangleMesh& mesh, const PointAxes& axes, const std::vector<PlaneLine>& wanted
+) {
+    const int ROUNDS = 400;
+    const size_t count = mesh.points.size();
+    std::vector<std::vector<std::pair<int, double>>> beside(count);
+    std::vector<double> sums(count, 0);
+
+    for (const auto& [edge, weight] : mesh.edges) {
+        beside[edge.first].push_back({edge.second, weight});
+        beside[edge.second].push_back({edge.first, weight});
+        sums[edge.first] += weight;
+        sums[edge.second] += weight;
+    }
+
     std::vector<LineTensor> lines;
 
     for (size_t p = 0; p < count; p++)
@@ -254,14 +271,33 @@ inline std::vector<Point3a> stripe_directions(
             lines[p] = tensor_of(line, axes[p].first, axes[p].second);
         }
 
+    return lines;
+}
+
+/// Per point of a mesh the unit vector along its stripe; its sign has no meaning.
+inline std::vector<Point3a> stripe_directions(
+    const TriangleMesh& mesh, int direction, const std::vector<GuideSegment>& guides
+) {
+    PointAxes axes;
+
+    for (const Point3a& n : mesh.normals)
+        axes.push_back(axes_across(n));
+
+    std::vector<PlaneLine> wanted;
+
+    if (guides.empty())
+        wanted = lines_of_direction(mesh, axes, direction);
+    else
+        wanted = lines_of_guides(mesh, axes, guides);
+
+    const std::vector<LineTensor> lines = smooth_lines(mesh, axes, wanted);
     std::vector<Point3a> out;
 
-    for (size_t p = 0; p < count; p++) {
-        const PlaneLine line = line_of(lines[p], axes[p].first, axes[p].second);
+    for (size_t p = 0; p < lines.size(); p++) {
+        const auto& [x, y] = axes[p];
+        const PlaneLine line = line_of(lines[p], x, y);
         const double angle = 0.5 * std::atan2(line.s, line.c);
-        out.push_back(unit(
-            plus(plus({0, 0, 0}, axes[p].first, std::cos(angle)), axes[p].second, std::sin(angle))
-        ));
+        out.push_back(unit(plus(plus({0, 0, 0}, x, std::cos(angle)), y, std::sin(angle))));
     }
 
     return out;

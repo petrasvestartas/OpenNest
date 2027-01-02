@@ -397,25 +397,24 @@ private:
         return length(outer(minus(q, p), minus(r, p))) < THIN * longest;
     }
 
-    /// The triangles with the least sum of edges, by taking ever longer parts of the ring.
-    bool fill_ring(
-        double reach, std::vector<std::array<int, 3>>& triangles,
-        std::vector<std::pair<int, int>>& folds
-    ) const {
-        struct Edge {
-            double way;
-            double sum = std::numeric_limits<double>::infinity();
-            int third = -1;
-        };
+    /// An edge between two spots of the ring, and the best triangles on its inner side.
+    struct RingEdge {
+        double way;
+        double sum = std::numeric_limits<double>::infinity();
+        int third = -1;
+    };
 
-        const double NEEDLE = 100;
+    using RingEdges = std::vector<std::map<int, RingEdge>>; // from the smaller spot
+
+    /// The edges a triangle may have: sides of the ring, and points within reach.
+    RingEdges edges_within(double reach) const {
         const int n = static_cast<int>(ring_.size());
         std::vector<std::vector<int>> spots(point_of_.size());
 
         for (int k = 0; k < n; k++)
             spots[ring_[k]].push_back(k);
 
-        std::vector<std::map<int, Edge>> edges(n); // from the smaller spot
+        RingEdges edges(n);
 
         for (int k = 0; k < n; k++) {
             for (const auto& [other, way] : near(ring_[k], reach))
@@ -430,6 +429,14 @@ private:
         }
 
         edges[0][n - 1].way = 0;
+
+        return edges;
+    }
+
+    /// Finds the best third spot of every edge, by taking ever longer parts of the ring.
+    void choose_thirds(RingEdges& edges) const {
+        const double NEEDLE = 100;
+        const int n = static_cast<int>(ring_.size());
         std::vector<std::pair<int, int>> order; // span, start
 
         for (int k = 0; k < n; k++)
@@ -440,7 +447,7 @@ private:
         std::sort(order.begin(), order.end());
 
         for (const auto& [span, k] : order) {
-            Edge& whole = edges[k][k + span];
+            RingEdge& whole = edges[k][k + span];
 
             for (const auto& [m, one] : edges[k]) {
                 if (m >= k + span)
@@ -467,6 +474,16 @@ private:
                 }
             }
         }
+    }
+
+    /// The triangles with the least sum of edges.
+    bool fill_ring(
+        double reach, std::vector<std::array<int, 3>>& triangles,
+        std::vector<std::pair<int, int>>& folds
+    ) const {
+        const int n = static_cast<int>(ring_.size());
+        RingEdges edges = edges_within(reach);
+        choose_thirds(edges);
 
         if (edges[0][n - 1].third < 0)
             return false;
@@ -496,16 +513,24 @@ private:
     }
 };
 
-/// Opens the borders of what is too thin or too small for a stripe of its own, towards the neighbour
-/// with the longest common border. Returns false when there was nothing to open.
-inline bool open_slivers(CutMesh& cut, double width) {
-    const double THIN = 0.35; // mean width, in widths
-    const double SMALL = 0.6; // area, in squares of the width
+/// The borders a region has with each of its neighbours.
+using CommonBorders = std::map<int, std::vector<std::pair<int, int>>>;
+
+/// Per region its area, the length of its rim, and its neighbours.
+struct RegionSizes {
+    std::vector<double> areas;
+    std::vector<double> rims;
+    std::vector<CommonBorders> common;
+};
+
+inline RegionSizes measure_regions(const CutMesh& cut) {
     const RegionFinder finder(cut);
     const std::vector<Region> regions = finder.run();
     std::map<std::pair<int, int>, std::vector<int>> beside; // border -> regions
-    std::vector<double> areas(regions.size(), 0);
-    std::vector<double> rims(regions.size(), 0);
+    RegionSizes out;
+    out.areas.assign(regions.size(), 0);
+    out.rims.assign(regions.size(), 0);
+    out.common.resize(regions.size());
 
     for (size_t r = 0; r < regions.size(); r++)
         for (int p : regions[r].polygons) {
@@ -522,50 +547,64 @@ inline bool open_slivers(CutMesh& cut, double width) {
                 if (!finder.is_rim({p, static_cast<int>(k)}))
                     continue;
 
-                rims[r] += length(minus(cut.points[a], cut.points[b]));
+                out.rims[r] += length(minus(cut.points[a], cut.points[b]));
 
                 if (cut.borders.count(std::minmax(a, b)))
                     beside[std::minmax(a, b)].push_back(static_cast<int>(r));
             }
 
-            areas[r] += length(sum);
+            out.areas[r] += length(sum);
         }
-
-    std::vector<std::map<int, std::vector<std::pair<int, int>>>> common(regions.size());
 
     for (const auto& [edge, both] : beside)
         if (both.size() == 2 && both[0] != both[1]) {
-            common[both[0]][both[1]].push_back(edge);
-            common[both[1]][both[0]].push_back(edge);
+            out.common[both[0]][both[1]].push_back(edge);
+            out.common[both[1]][both[0]].push_back(edge);
         }
 
-    std::vector<char> touched(regions.size(), 0);
+    return out;
+}
+
+/// The neighbour with the longest common border, -1 without one.
+inline int longest_neighbour(const CutMesh& cut, const CommonBorders& common) {
+    int best = -1;
+    double longest = 0;
+
+    for (const auto& [other, edges] : common) {
+        double sum = 0;
+
+        for (const auto& [a, b] : edges)
+            sum += length(minus(cut.points[a], cut.points[b]));
+
+        if (sum > longest) {
+            longest = sum;
+            best = other;
+        }
+    }
+
+    return best;
+}
+
+/// Opens the borders of what is too thin or too small for a stripe of its own, towards the neighbour
+/// with the longest common border. Returns false when there was nothing to open.
+inline bool open_slivers(CutMesh& cut, double width) {
+    const double THIN = 0.35; // mean width, in widths
+    const double SMALL = 0.6; // area, in squares of the width
+    const RegionSizes sizes = measure_regions(cut);
+    std::vector<char> touched(sizes.areas.size(), 0);
     bool opened = false;
 
-    for (size_t r = 0; r < regions.size(); r++) {
-        if (touched[r] ||
-            (areas[r] >= SMALL * width * width && 2 * areas[r] >= THIN * width * rims[r]))
+    for (size_t r = 0; r < sizes.areas.size(); r++) {
+        if (touched[r] || (sizes.areas[r] >= SMALL * width * width &&
+                              2 * sizes.areas[r] >= THIN * width * sizes.rims[r]))
             continue;
 
-        int best = -1;
-        double longest = 0;
-
-        for (const auto& [other, edges] : common[r]) {
-            double sum = 0;
-
-            for (const auto& [a, b] : edges)
-                sum += length(minus(cut.points[a], cut.points[b]));
-
-            if (sum > longest) {
-                longest = sum;
-                best = other;
-            }
-        }
+        const int best = longest_neighbour(cut, sizes.common[r]);
 
         if (best < 0)
             continue;
 
-        for (const std::pair<int, int>& edge : common[r][best])
+        for (const std::pair<int, int>& edge : sizes.common[r].at(best))
             cut.borders.erase(edge);
 
         touched[r] = touched[best] = 1;
