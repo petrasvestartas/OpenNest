@@ -91,7 +91,7 @@ namespace opennest_gh2.components
                     "Cut Lines",
                     "Cutting lines for parts that touch: a line that two parts share is cut only once.",
                     "OpenNest",
-                    "Util"
+                    "Result"
                 )
             ) { }
 
@@ -223,7 +223,7 @@ namespace opennest_gh2.components
                     "Label",
                     "A name or number on every nested part, as single-line curves to engrave.",
                     "OpenNest",
-                    "Util"
+                    "Result"
                 )
             ) { }
 
@@ -421,7 +421,7 @@ namespace opennest_gh2.components
                     "Nest Report",
                     "A report of the nest: how full the sheets are, where every part is, what is left out, how much there is to cut.",
                     "OpenNest",
-                    "Util"
+                    "Result"
                 )
             ) { }
 
@@ -599,7 +599,7 @@ namespace opennest_gh2.components
     public sealed class CheckComponent : Component
     {
         public CheckComponent()
-            : base(new Nomen("Check", opennest_2.InputTexts.CHECK, "OpenNest", "Util")) { }
+            : base(new Nomen("Check", opennest_2.InputTexts.CHECK, "OpenNest", "Result")) { }
 
         public CheckComponent(IReader reader)
             : base(reader) { }

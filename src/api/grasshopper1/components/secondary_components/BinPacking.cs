@@ -20,7 +20,7 @@ namespace opennest_2
             ) { }
 
         // packing row, right after Sheets
-        public override GH_Exposure Exposure => GH_Exposure.quinary;
+        public override GH_Exposure Exposure => GH_Exposure.senary | GH_Exposure.dropdown;
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {

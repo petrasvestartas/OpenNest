@@ -23,7 +23,7 @@ namespace opennest_2
                 "OpenNest2"
             ) { }
 
-        public override GH_Exposure Exposure => GH_Exposure.octonary;
+        public override GH_Exposure Exposure => GH_Exposure.quinary;
         public override Guid ComponentGuid => new Guid("8258b14e-4e4d-481f-85ed-1f4e70d949fc");
         protected override System.Drawing.Bitmap Icon => Properties.Resources.nest_report;
 

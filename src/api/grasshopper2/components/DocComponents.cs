@@ -151,7 +151,7 @@ namespace opennest_gh2.components
                     "Transform Object",
                     "Adds a moved copy of a Rhino object to the document, with all of its properties. The original stays.",
                     "OpenNest",
-                    "Util"
+                    "Result"
                 )
             ) { }
 
@@ -360,7 +360,7 @@ namespace opennest_gh2.components
                     "Unroll",
                     "Lays a Brep, surface or mesh flat: planes, cylinders, cones and other faces that bend in one direction only. Curves, points and text on it go along.",
                     "OpenNest",
-                    "Util"
+                    "Unroll"
                 )
             ) { }
 

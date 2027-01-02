@@ -22,7 +22,7 @@ namespace opennest_2
             get { return Properties.Resources.region_slits; }
         }
 
-        public override GH_Exposure Exposure => GH_Exposure.octonary;
+        public override GH_Exposure Exposure => GH_Exposure.senary | GH_Exposure.dropdown;
 
         public Component_RegionSlits()
             : base(

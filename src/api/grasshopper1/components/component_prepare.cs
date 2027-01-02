@@ -18,6 +18,8 @@ namespace opennest_2
         public component_prepare()
             : base("Prepare", "Prepare", PrepareText.ABOUT, "Params", "OpenNest2") { }
 
+        public override GH_Exposure Exposure => GH_Exposure.secondary;
+
         public override Guid ComponentGuid => new Guid("6d0c7a52-3f1e-4b8e-9a54-2f7be1c90d38");
         protected override System.Drawing.Bitmap Icon => Properties.Resources.prepare;
 

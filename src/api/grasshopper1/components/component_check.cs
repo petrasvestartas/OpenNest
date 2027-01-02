@@ -15,7 +15,7 @@ namespace opennest_2
         public component_check()
             : base("Check", "Check", InputTexts.CHECK, "Params", "OpenNest2") { }
 
-        public override GH_Exposure Exposure => GH_Exposure.octonary;
+        public override GH_Exposure Exposure => GH_Exposure.quinary;
         public override Guid ComponentGuid => new Guid("4f0a6d1e-92c7-4b35-8e1f-c7d25a90b643");
         protected override System.Drawing.Bitmap Icon => Properties.Resources.check;
 

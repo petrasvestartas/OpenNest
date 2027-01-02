@@ -10,7 +10,7 @@ namespace opennest_2
         {
             get { return new Guid("3718d986-f4f1-40ee-4c0f-84ad2b4e1114"); }
         }
-        public override GH_Exposure Exposure => GH_Exposure.octonary;
+        public override GH_Exposure Exposure => GH_Exposure.quinary;
 
         protected override System.Drawing.Bitmap Icon
         {

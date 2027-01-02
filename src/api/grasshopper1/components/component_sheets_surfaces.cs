@@ -20,7 +20,7 @@ namespace opennest_2
 
         public override GH_Exposure Exposure
         {
-            get { return GH_Exposure.quarternary; }
+            get { return GH_Exposure.tertiary; }
         }
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)

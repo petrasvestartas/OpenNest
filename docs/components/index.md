@@ -30,6 +30,15 @@ Sheets and Geometry go into a solver, the solver gives the layout. Start with [O
 
 </div>
 
+## Unroll
+
+<div class="parts-list" markdown>
+
+[![](../assets/icons/unroll.svg)Unroll](unroll.md)
+[![](../assets/icons/mesh_unroll.svg)Unroll Mesh](mesh_unroll.md)
+
+</div>
+
 ## After nesting
 
 <div class="parts-list" markdown>
@@ -46,8 +55,6 @@ Sheets and Geometry go into a solver, the solver gives the layout. Start with [O
 
 <div class="parts-list" markdown>
 
-[![](../assets/icons/unroll.svg)Unroll](unroll.md)
-[![](../assets/icons/mesh_unroll.svg)Unroll Mesh](mesh_unroll.md)
 [![](../assets/icons/project.svg)Project to Plane](project.md)
 [![](../assets/icons/region_slits.svg)Region Slits](region_slits.md)
 [![](../assets/icons/element_rhino.svg)Rhino Objects](rhino_objects.md)

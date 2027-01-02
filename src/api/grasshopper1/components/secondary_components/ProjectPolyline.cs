@@ -15,7 +15,7 @@ namespace opennest_2
                 "OpenNest2"
             ) { }
 
-        public override GH_Exposure Exposure => GH_Exposure.octonary;
+        public override GH_Exposure Exposure => GH_Exposure.senary | GH_Exposure.dropdown;
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {

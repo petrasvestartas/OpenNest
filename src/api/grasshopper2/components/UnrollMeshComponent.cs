@@ -16,7 +16,7 @@ namespace opennest_gh2.components
     public sealed class UnrollMeshComponent : Component
     {
         public UnrollMeshComponent()
-            : base(new Nomen(MeshUnrollRhino.NAME, MeshUnrollRhino.TEXT, "OpenNest", "Util")) { }
+            : base(new Nomen(MeshUnrollRhino.NAME, MeshUnrollRhino.TEXT, "OpenNest", "Unroll")) { }
 
         public UnrollMeshComponent(IReader reader)
             : base(reader) { }
