@@ -22,22 +22,12 @@ namespace opennest_2
         }
 
         public UnrollMesh()
-            : base(
-                MeshUnrollRhino.NAME,
-                "UnrollMesh",
-                MeshUnrollRhino.TEXT,
-                "Params",
-                "OpenNest2"
-            ) { }
+            : base(MeshUnrollRhino.NAME, "UnrollMesh", MeshUnrollRhino.TEXT, "Params", "OpenNest2")
+        { }
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddMeshParameter(
-                "Mesh",
-                "M",
-                MeshUnrollRhino.MESH_TEXT,
-                GH_ParamAccess.item
-            );
+            pManager.AddMeshParameter("Mesh", "M", MeshUnrollRhino.MESH_TEXT, GH_ParamAccess.item);
             pManager.AddCurveParameter("Cuts", "C", MeshUnrollRhino.CUTS_TEXT, GH_ParamAccess.list);
             pManager.AddBooleanParameter(
                 "Flatten",
@@ -251,10 +241,7 @@ namespace opennest_2
             DA.GetDataList(17, guides);
             MeshUnroll job = ReadSettings(DA);
 
-            if (
-                job.Shape == MeshUnrollShape.Best
-                && !(job.SheetWidth > 0 && job.SheetHeight > 0)
-            )
+            if (job.Shape == MeshUnrollShape.Best && !(job.SheetWidth > 0 && job.SheetHeight > 0))
             {
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Error, MeshUnrollRhino.NO_SHEET_TEXT);
                 return;

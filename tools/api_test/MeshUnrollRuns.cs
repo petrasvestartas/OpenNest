@@ -66,7 +66,8 @@ internal static class MeshUnrollRuns
     }
 
     private static double[][] Lines(MeshUnrollResult flat, int carried) =>
-        flat.Pieces.SelectMany(p => p.Lines)
+        flat
+            .Pieces.SelectMany(p => p.Lines)
             .Where(l => l.Carried == carried)
             .Select(l => l.Points)
             .ToArray();

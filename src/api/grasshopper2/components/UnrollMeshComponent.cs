@@ -66,15 +66,25 @@ namespace opennest_gh2.components
                 .AddInteger("Direction", "D", MeshUnrollRhino.DIRECTION_TEXT, Access.Tree, FREE)
                 .Set(0);
             inputs
-                .AddNumber("Stripe Width", "SW", MeshUnrollRhino.STRIPE_WIDTH_TEXT, Access.Tree, FREE)
+                .AddNumber(
+                    "Stripe Width",
+                    "SW",
+                    MeshUnrollRhino.STRIPE_WIDTH_TEXT,
+                    Access.Tree,
+                    FREE
+                )
                 .Set(0.0);
             inputs
-                .AddNumber("Stripe Length", "SL", MeshUnrollRhino.STRIPE_LENGTH_TEXT, Access.Tree, FREE)
+                .AddNumber(
+                    "Stripe Length",
+                    "SL",
+                    MeshUnrollRhino.STRIPE_LENGTH_TEXT,
+                    Access.Tree,
+                    FREE
+                )
                 .Set(0.0);
             inputs.AddCurve("Guides", "G", MeshUnrollRhino.GUIDES_TEXT, Access.Tree, FREE);
-            inputs
-                .AddInteger("Flaps", "Fl", MeshUnrollRhino.FLAPS_TEXT, Access.Tree, FREE)
-                .Set(0);
+            inputs.AddInteger("Flaps", "Fl", MeshUnrollRhino.FLAPS_TEXT, Access.Tree, FREE).Set(0);
             inputs
                 .AddNumber("Flap Width", "FW", MeshUnrollRhino.FLAP_WIDTH_TEXT, Access.Tree, FREE)
                 .Set(0.0);

@@ -105,10 +105,7 @@ namespace OpenNestCore
         private static extern void on_mesh_unroll_destroy(IntPtr unrolled);
 
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
-        public static extern int on_mesh_unroll_counts(
-            MeshUnrollHandle unrolled,
-            [Out] int[] out8
-        );
+        public static extern int on_mesh_unroll_counts(MeshUnrollHandle unrolled, [Out] int[] out8);
 
         [DllImport(LIBRARY_NAME, CallingConvention = CC)]
         public static extern int on_mesh_unroll_pieces(

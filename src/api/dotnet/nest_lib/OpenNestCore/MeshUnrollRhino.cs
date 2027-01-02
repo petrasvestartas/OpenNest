@@ -49,8 +49,7 @@ namespace OpenNestCore
         public const string CURVES_TEXT =
             "Curves on the mesh that go along: openings, engravings. They part at the cuts.";
         public const string POINTS_TEXT = "Points on the mesh that go along.";
-        public const string NO_SHEET_TEXT =
-            "Shape 4 needs Sheet Width and Sheet Height.";
+        public const string NO_SHEET_TEXT = "Shape 4 needs Sheet Width and Sheet Height.";
         public const string FLAT_CURVES_TEXT = "Per piece the flat curves.";
         public const string FLAT_POINTS_TEXT = "Per piece the flat points.";
         public const string FLAT_TEXT = "The flat meshes, one per piece, in a row along x.";
@@ -60,7 +59,8 @@ namespace OpenNestCore
         public const string LABEL_POINTS_TEXT = "Per piece the middle of every side to join.";
         public const string LABELS_TEXT =
             "Per piece the number of every side to join: the same number twice belongs together.";
-        public const string REPORT_TEXT = "Number of pieces, and how far lengths and areas are off.";
+        public const string REPORT_TEXT =
+            "Number of pieces, and how far lengths and areas are off.";
 
         // One flat piece.
         public sealed class Piece
@@ -165,7 +165,8 @@ namespace OpenNestCore
                         continue;
 
                     bool along = new[] { edge.From, edge.To, edge.PointAt(0.5) }.All(p =>
-                        cut.ClosestPoint(p, out double t) && cut.PointAt(t).DistanceTo(p) <= tolerance
+                        cut.ClosestPoint(p, out double t)
+                        && cut.PointAt(t).DistanceTo(p) <= tolerance
                     );
 
                     if (!along)
@@ -278,7 +279,9 @@ namespace OpenNestCore
 
             int number = 0;
 
-            foreach (CoreNative.MeshEdge edge in flat.Edges.Where(e => e.state == 2 && e.face_b >= 0))
+            foreach (
+                CoreNative.MeshEdge edge in flat.Edges.Where(e => e.state == 2 && e.face_b >= 0)
+            )
             {
                 AddLabel(flat, pieceOf[edge.face_a], edge.face_a, edge.side_a, number);
                 AddLabel(flat, pieceOf[edge.face_b], edge.face_b, edge.side_b, number);
