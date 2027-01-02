@@ -87,6 +87,9 @@ nav:
           - "Merge": components/merge.md
           - "Sheets": components/sheets.md
           - "Sheets (Surfaces)": components/sheets_surfaces.md
+      - Unroll:
+          - "Unroll": components/unroll.md
+          - "Unroll Mesh": components/mesh_unroll.md
       - After nesting:
           - "Label": components/label.md
           - "Cut Lines": components/cut_lines.md
@@ -94,8 +97,6 @@ nav:
           - "Check": components/check.md
           - "Transform Object": components/transform_guid.md
       - Tools:
-          - "Unroll": components/unroll.md
-          - "Unroll Mesh": components/mesh_unroll.md
           - "Project to Plane": components/project.md
           - "Region Slits": components/region_slits.md
           - "Rhino Objects": components/rhino_objects.md
