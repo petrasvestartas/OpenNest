@@ -4,7 +4,7 @@ import ctypes as C
 
 import numpy as np
 
-OUTLINE, HOLE, MOUNTAIN, VALLEY, FLAT, SLIT, CARRIED, FLAP = range(8)
+OUTLINE, HOLE, MOUNTAIN, VALLEY, FLAT, SLIT, CARRIED, FLAP, RIVET = range(9)
 BORDER, FOLD, CUT = range(3)
 
 
@@ -30,6 +30,8 @@ class Settings(C.Structure):
         ("stripe_length", C.c_double),
         ("flap_width", C.c_double),
         ("flap_angle", C.c_double),
+        ("rivet_size", C.c_double),
+        ("rivet_spacing", C.c_double),
     ]
 
 

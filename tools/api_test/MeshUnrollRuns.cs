@@ -43,12 +43,14 @@ internal static class MeshUnrollRuns
         stripes.Shape = MeshUnrollShape.Stripes;
         stripes.StripeWidth = 0.5;
         stripes.Flaps = MeshFlaps.OneSide;
+        stripes.RivetSize = 0.02;
         MeshUnrollResult striped = stripes.Solve();
 
         return new
         {
             stripes = striped.Pieces.Length,
             stripe_faces = striped.SpaceFaces.Length - striped.Pieces.Sum(p => p.Faces.Length),
+            rivet_holes = striped.Pieces.Sum(p => p.Lines.Count(l => l.Kind == MeshLineKind.Rivet)),
             flaps = striped.Pieces.Sum(p => p.Lines.Count(l => l.Kind == MeshLineKind.Flap)),
             tries = best.Solve().Tries.Select(t => t.taken).ToArray(),
             outline = flat.Pieces[0].Lines[0].Points,

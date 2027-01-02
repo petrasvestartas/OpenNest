@@ -86,7 +86,7 @@ Everything is computed by the C++ core of OpenNest, without functions of Rhino.
 
 ## Elsewhere
 
-C++ `mesh_unroll`, C# `MeshUnroll`, Python `mesh_unroll` in compas_nest, with more settings: direction of the stripes or curves that they follow, edges that are always cut, a largest fold angle, number of faces or stretch, flaps on both sides. Not in the Rhino command and the MCP server.
+C++ `mesh_unroll`, C# `MeshUnroll`, Python `mesh_unroll` in compas_nest, with more settings: direction of the stripes or curves that they follow, edges that are always cut, a largest fold angle, number of faces or stretch, flaps on both sides, holes for rivets in the flaps and where they will lie. Not in the Rhino command and the MCP server.
 
 <div class="files" markdown>
 

@@ -96,8 +96,13 @@ struct MeshUnrollSettings {
     /// Flaps along the cuts: 0 = none, 1 = on one side of every cut, 2 = on both, 3 = also on the
     /// border of the mesh.
     int flaps = 0;
-    double flap_width = 0; // 0 = a quarter of the stripe, or of a usual edge of the mesh
+    double flap_width = 0; // 0 = a quarter of the stripe, or of a usual edge of the mesh, and
+                           // at least 4 times rivet_size
     double flap_angle = 0; // radians between a side and the end of its flap. 0 = 60 degrees
+
+    /// Holes for rivets in the flaps and in the pieces they lie on. 0 = none
+    double rivet_size = 0;    // diameter
+    double rivet_spacing = 0; // about from hole to hole on a flap. 0 = 10 times the diameter
 
     /// Points this close are one, also in the flat pieces; faces may be this far from flat.
     /// 0 = a hundred-thousandth of the size of the mesh.
@@ -132,12 +137,15 @@ enum MeshLineKind {
     MESH_SLIT = 5,     // closed, without width: a cut inside the piece
     MESH_CARRIED = 6,  // open: a line drawn on the mesh, or one point
     MESH_FLAP = 7,     // two points: where a flap bends, which the outline goes round
+    MESH_RIVET = 8,    // one point: the middle of a hole for a rivet
 };
 
 struct MeshLine {
     int kind;
     std::vector<Point2a> points;
-    int carried = -1; // for MESH_CARRIED its place in the list
+
+    /// For MESH_CARRIED its place in the list, for MESH_RIVET the number the two holes share.
+    int carried = -1;
 };
 
 /// A flat piece, seen from the front of its faces.

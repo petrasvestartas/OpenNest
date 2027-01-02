@@ -50,12 +50,16 @@ namespace OpenNestCore
         public double FlapWidth; // 0 = a quarter of the stripe, or of a usual edge of the mesh
         public double FlapAngle; // radians between a side and the end of its flap. 0 = 60 degrees
 
+        // holes for rivets in the flaps and in the pieces they lie on. 0 = none
+        public double RivetSize; // diameter
+        public double RivetSpacing; // about from hole to hole on a flap. 0 = 10 times the diameter
+
         // points this close are one, and a face further from flat is split into triangles.
         // 0 = a hundred-thousandth of the size of the mesh
         public double Tolerance;
         public double Gap = -1; // between the pieces. Below 0 = a twentieth of the largest piece
 
-        private const int CORE_VERSION = 30; // the first on_core_version with on_mesh_unroll_create
+        private const int CORE_VERSION = 31; // the first on_core_version with holes for rivets
 
         private readonly List<double> _points = new List<double>();
         private readonly List<int> _sizes = new List<int>();
@@ -152,6 +156,8 @@ namespace OpenNestCore
                 flaps = (int)Flaps,
                 flap_width = FlapWidth,
                 flap_angle = FlapAngle,
+                rivet_size = RivetSize,
+                rivet_spacing = RivetSpacing,
             };
 
             using (
@@ -240,13 +246,16 @@ namespace OpenNestCore
         Slit = 5, // closed, without width: a cut inside the piece
         Carried = 6, // open: a line drawn on the mesh, or one point
         Flap = 7, // 2 points: where a flap bends; outlines go round the flaps
+        Rivet = 8, // 1 point: the middle of a hole for a rivet
     }
 
     public sealed class MeshUnrolledLine
     {
         public MeshLineKind Kind;
         public double[] Points; // x, y, x, y, ...
-        public int Carried; // the number of the carried line, -1 for other kinds
+
+        // the number of the carried line; of a rivet its number, the same for its two holes; else -1
+        public int Carried;
     }
 
     public sealed class MeshUnrolledPiece

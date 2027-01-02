@@ -1,6 +1,8 @@
 // The C functions that lay a mesh flat.
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstring>
 #include <stdexcept>
 #include <vector>
 
@@ -16,14 +18,28 @@ struct on_mesh_unroll {
 
 namespace {
 
+/// The settings as they are today, from a caller that may be older.
+on_mesh_unroll_settings complete(const on_mesh_unroll_settings& given) {
+    if (given.struct_size < static_cast<int>(offsetof(on_mesh_unroll_settings, rivet_size)))
+        throw std::invalid_argument("struct_size");
+
+    on_mesh_unroll_settings settings{};
+    std::memcpy(
+        &settings, &given, std::min(sizeof(settings), static_cast<size_t>(given.struct_size))
+    );
+
+    return settings;
+}
+
 /// The settings from the C interface.
-MeshUnrollSettings from_c(const on_mesh_unroll_settings& settings) {
-    if (settings.struct_size != static_cast<int>(sizeof(on_mesh_unroll_settings)) ||
-        !std::isfinite(
+MeshUnrollSettings from_c(const on_mesh_unroll_settings& given) {
+    const on_mesh_unroll_settings settings = complete(given);
+
+    if (!std::isfinite(
             settings.max_angle + settings.regular + settings.straightness + settings.max_stretch +
             settings.sheet_width + settings.sheet_height + settings.tolerance + settings.gap +
             settings.stripe_width + settings.stripe_length + settings.flap_width +
-            settings.flap_angle
+            settings.flap_angle + settings.rivet_size + settings.rivet_spacing
         ))
         throw std::invalid_argument("settings");
 
@@ -55,6 +71,8 @@ MeshUnrollSettings from_c(const on_mesh_unroll_settings& settings) {
     s.flaps = settings.flaps;
     s.flap_width = settings.flap_width;
     s.flap_angle = settings.flap_angle;
+    s.rivet_size = settings.rivet_size;
+    s.rivet_spacing = settings.rivet_spacing;
 
     return s;
 }

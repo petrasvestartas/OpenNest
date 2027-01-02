@@ -13,6 +13,7 @@
 #include "mesh_unroll/carried.h"
 #include "mesh_unroll/flaps.h"
 #include "mesh_unroll/flatten.h"
+#include "mesh_unroll/rivets.h"
 #include "mesh_unroll/sheet_estimate.h"
 #include "mesh_unroll/stripe_splitter.h"
 #include "mesh_unroll/strips.h"
@@ -31,6 +32,7 @@ struct Layout {
     std::vector<Point2a> at; // per flat point
     double cut_length = 0;   // between faces that were neighbours
     std::vector<Flap> flaps;
+    std::vector<Rivet> rivets;
 };
 
 double cut_length(const FaceGraph& graph, const FlatMesh& flat) {
@@ -608,6 +610,12 @@ void lay_in_row(const FaceGraph& graph, Layout& layout, double gap) {
             *p = {(*p)[0] + by[0], (*p)[1] + by[1]};
     }
 
+    for (Rivet& rivet : layout.rivets)
+        for (int k = 0; k < 2; k++) {
+            const Point2a& by = shift[layout.segments.piece_of[rivet.tiles[k]]];
+            rivet.at[k] = {rivet.at[k][0] + by[0], rivet.at[k][1] + by[1]};
+        }
+
     layout.at = std::move(moved);
 }
 
@@ -621,8 +629,10 @@ double flap_width(const FaceGraph& graph, const MeshUnrollSettings& settings) {
     if (settings.flap_width > 0)
         return settings.flap_width;
 
+    const double least = 4 * settings.rivet_size;
+
     if (settings.shape == MESH_SHAPE_STRIPES)
-        return PART * settings.stripe_width;
+        return std::max(PART * settings.stripe_width, least);
 
     std::vector<double> lengths;
 
@@ -631,7 +641,7 @@ double flap_width(const FaceGraph& graph, const MeshUnrollSettings& settings) {
 
     std::nth_element(lengths.begin(), lengths.begin() + lengths.size() / 2, lengths.end());
 
-    return PART * lengths[lengths.size() / 2];
+    return std::max(PART * lengths[lengths.size() / 2], least);
 }
 
 /// Leaves room on the sheet for the flaps.
@@ -1008,6 +1018,17 @@ MeshUnrolled lay_flat(
         )
                            .run(settings.flaps);
 
+    if (!layout.flaps.empty() && settings.rivet_size > 0)
+        layout.rivets = RivetMaker(
+            graph,
+            layout.flat,
+            layout.at,
+            layout.segments.piece_of,
+            settings.rivet_size,
+            settings.rivet_spacing > 0 ? settings.rivet_spacing : 10 * settings.rivet_size
+        )
+                            .run(layout.flaps);
+
     lay_in_row(graph, layout, settings.gap);
     const FlapsBySide flaps = by_side(layout);
 
@@ -1019,6 +1040,14 @@ MeshUnrolled lay_flat(
             flaps,
             settings
         ));
+
+    for (size_t k = 0; k < layout.rivets.size(); k++)
+        for (int side = 0; side < 2; side++) {
+            const Rivet& rivet = layout.rivets[k];
+            out.pieces[layout.segments.piece_of[rivet.tiles[side]]].lines.push_back(
+                {MESH_RIVET, {rivet.at[side]}, static_cast<int>(k)}
+            );
+        }
 
     if (!carried.empty())
         add_carried(

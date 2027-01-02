@@ -10,7 +10,7 @@
 using namespace on_core;
 
 ON_API int on_core_version(void) {
-    return 30;
+    return 31;
 }
 
 ON_API double on_ring_area(int n, const double* xy) {

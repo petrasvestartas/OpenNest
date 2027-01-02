@@ -40,6 +40,7 @@ namespace OpenNestCore
             public Mesh Space = new Mesh();
             public readonly List<Curve> Outlines = new List<Curve>(); // slits come last
             public readonly List<Curve> Folds = new List<Curve>();
+            public readonly List<Curve> Rivets = new List<Curve>(); // the holes, as circles
             public readonly List<Curve> Curves = new List<Curve>();
             public readonly List<Curve> Labels = new List<Curve>();
         }
@@ -104,7 +105,7 @@ namespace OpenNestCore
             MeshUnrollRhino result = new MeshUnrollRhino();
 
             foreach (MeshUnrolledPiece piece in flat.Pieces)
-                result.Pieces.Add(ToRhino(piece, flat));
+                result.Pieces.Add(ToRhino(piece, flat, job.RivetSize));
 
             result.AddLabels(flat, Math.Sqrt(AreaMassProperties.Compute(mesh)?.Area ?? 0) / 45);
             result.Describe(flat, job);
@@ -139,7 +140,11 @@ namespace OpenNestCore
                 flat.SpacePoints[3 * i + 2]
             );
 
-        private static Piece ToRhino(MeshUnrolledPiece piece, MeshUnrollResult flat)
+        private static Piece ToRhino(
+            MeshUnrolledPiece piece,
+            MeshUnrollResult flat,
+            double rivetSize
+        )
         {
             Piece result = new Piece();
             Dictionary<int, int> vertex = new Dictionary<int, int>();
@@ -163,6 +168,8 @@ namespace OpenNestCore
                     || line.Kind == MeshLineKind.Flap
                 )
                     result.Folds.Add(new LineCurve(points[0], points[1]));
+                else if (line.Kind == MeshLineKind.Rivet)
+                    result.Rivets.Add(new ArcCurve(new Circle(points[0], 0.5 * rivetSize)));
                 else if (line.Kind == MeshLineKind.Carried)
                     result.Curves.Add(new PolylineCurve(points));
                 else if (line.Kind != MeshLineKind.Flat)

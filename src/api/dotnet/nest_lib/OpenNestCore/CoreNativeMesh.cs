@@ -46,6 +46,8 @@ namespace OpenNestCore
             public double stripe_length;
             public double flap_width;
             public double flap_angle;
+            public double rivet_size;
+            public double rivet_spacing;
         }
 
         [StructLayout(LayoutKind.Sequential)]
