@@ -2,9 +2,17 @@
 
 Lays a mesh flat in pieces without overlaps. Most edges fold, the others are cut. Faces with more than four corners (ngons) stay whole.
 
-[![Flat pieces of a dodecahedron, a torus, a saddle, a sphere and a dome](img/mesh_unroll/flat_pieces.webp)](img/mesh_unroll/flat_pieces.webp){ target=_blank }
+[![A dodecahedron, a saddle and a dome, below them their flat pieces on sheets](img/mesh_unroll/flat_pieces.webp)](img/mesh_unroll/flat_pieces.webp){ target=_blank }
 
-Mountain folds are red and valley folds blue in this picture. For surfaces that bend in one direction only, [Unroll](unroll.md) is more exact: it works on the surface itself.
+For surfaces that bend in one direction only, [Unroll](unroll.md) is more exact: it works on the surface itself.
+
+=== "Grasshopper 1"
+
+    [![Screenshot of Grasshopper 1: a mesh and four sliders go into Unroll Mesh, a panel shows the report](img/mesh_unroll/gh1_canvas.webp)](img/mesh_unroll/gh1_canvas.webp){ target=_blank }
+
+=== "Grasshopper 2"
+
+    [![Screenshot of Grasshopper 2: a mesh and four sliders go into Unroll Mesh, a panel shows the report](img/mesh_unroll/gh2_canvas.webp)](img/mesh_unroll/gh2_canvas.webp){ target=_blank }
 
 ## Inputs
 
@@ -55,11 +63,11 @@ One branch per piece, the largest first.
 
 **Strips.** From every edge a strip is followed both ways, always to the side where it stays straightest. The large and straight ones are taken first, the rest is followed anew. A strip may get wider or narrower, but not bend.
 
-[![A torus and a saddle, free and in straight strips](img/mesh_unroll/strips.webp)](img/mesh_unroll/strips.webp){ target=_blank }
+[![A torus in one piece and in 28 straight strips](img/mesh_unroll/strips.webp)](img/mesh_unroll/strips.webp){ target=_blank }
 
 **Stripes.** With Shape 5 the stripes do not follow the edges of the mesh, which often run in the wrong way: they are cut through it.
 
-[![Stripes along, round and diagonally over a branching tube, and their flat pieces](img/mesh_unroll/stripes.webp)](img/mesh_unroll/stripes.webp){ target=_blank }
+[![Stripes along, round and diagonally over a branching tube, and their flat pieces on sheets](img/mesh_unroll/stripes.webp)](img/mesh_unroll/stripes.webp){ target=_blank }
 
 1. Every point gets a direction: along or across the curvature, diagonal to it, or that of the **Guides**. It is made smooth over the mesh.
 2. Borders are laid along it at even distances. Where a surface gets wider, a new stripe starts; where it gets narrower, one ends.
@@ -73,3 +81,9 @@ One branch per piece, the largest first.
 **Best shape.** With Shape 4 and a sheet, 16 ways to cut are laid out quickly on the sheet. The best one has few sheets, well filled rectangles (**Straightness** says which counts more) and not too many pieces. The report lists them all. The number of sheets is an estimate; the nesting components find a tighter layout.
 
 **Flatten.** Boundary first flattening keeps the angles and nearly the length of the border, but not the area. A dome becomes one smooth piece instead of a star, for material that stretches. Give a **Max Stretch** for material that stretches little.
+
+<div class="files" markdown>
+
+<b>Example</b> [Grasshopper 1](files/mesh_unroll/small_mesh_unroll.ghx){ title="small_mesh_unroll.ghx" } [Grasshopper 2](files/examples_gh2/mesh_unroll/small_mesh_unroll.ghz){ title="small_mesh_unroll.ghz" }
+
+</div>

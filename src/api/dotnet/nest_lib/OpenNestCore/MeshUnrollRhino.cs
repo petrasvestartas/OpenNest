@@ -302,6 +302,11 @@ namespace OpenNestCore
             Pieces[piece].Labels.Add(number.ToString());
         }
 
+        // A share in percent; what only comes from rounding is 0.
+        private static string Percent(double share) =>
+            Math.Round(100 * share, 3)
+                .ToString("G3", System.Globalization.CultureInfo.InvariantCulture);
+
         private void Describe(MeshUnrollResult flat, MeshUnroll job)
         {
             System.Globalization.CultureInfo plain = System
@@ -320,9 +325,9 @@ namespace OpenNestCore
                 + " together, "
                 + cuts
                 + " cut\nLargest change of a length: "
-                + (100 * length).ToString("G2", plain)
+                + Percent(length)
                 + " %, of an area: "
-                + (100 * area).ToString("G2", plain)
+                + Percent(area)
                 + " %";
 
             foreach (CoreNative.MeshTry t in flat.Tries)
