@@ -142,6 +142,18 @@ OUT 55f51cca-4e86-4498-8fce-38abbe131c8c 3 Transforms | Param_Transform | tree
 OUT 55f51cca-4e86-4498-8fce-38abbe131c8c 4 Sheet Id | Param_Integer | tree
 OUT 55f51cca-4e86-4498-8fce-38abbe131c8c 5 Sheet Txt | Param_Curve | tree
 OUT 55f51cca-4e86-4498-8fce-38abbe131c8c 6 Attributes | Param_Geometry | tree
+COMPONENT 5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6 Unroll Mesh
+IN 5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6 0 Mesh | Param_Mesh | item | required
+IN 5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6 1 Curves | Param_Curve | list | optional
+IN 5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6 2 Shape | Param_Integer | item | required = 0
+IN 5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6 3 Stripe Width | Param_Number | item | required = 0
+IN 5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6 4 Sheet | Param_Curve | item | optional
+IN 5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6 5 Flap Width | Param_Number | item | required = 0
+OUT 5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6 0 Outlines | Param_Curve | tree
+OUT 5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6 1 Folds | Param_Curve | tree
+OUT 5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6 2 Curves | Param_Curve | tree
+OUT 5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6 3 Labels | Param_Curve | tree
+OUT 5b1f0c3e-6a27-4d8b-9c41-7e2d90ab53f6 4 Space | Param_Mesh | tree
 COMPONENT 6846b96a-374b-45ae-ad0d-6a80b50afa65 Label
 IN 6846b96a-374b-45ae-ad0d-6a80b50afa65 0 Geometry | Param_GenericObject | tree | required
 IN 6846b96a-374b-45ae-ad0d-6a80b50afa65 1 Transforms | Param_Transform | tree | optional
@@ -553,6 +565,13 @@ MEMBER OpenNestCore.CoreNative :: Method Int32 on_inscribed_circle(Int32, Int32[
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_kerf_lines(Int32, Int32[], Double[], Int32[], Int32[], Double, Int32[], Int32, Int32[], Int32[], Int32[], Int32, Double[], KerfReport ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_kerf_room(Double, Double ByRef, Double ByRef, Int32, Byte[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_labels_beside(Int32, Int32[], Int32[], Double[], Int32, Int32[], Double[], Label[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_mesh_unroll_counts(MeshUnrollHandle, Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_mesh_unroll_edges(MeshUnrollHandle, MeshEdge[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_mesh_unroll_lines(MeshUnrollHandle, Int32[], Int32[], Int32[], Double[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_mesh_unroll_mesh(MeshUnrollHandle, Double[], Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_mesh_unroll_pieces(MeshUnrollHandle, MeshPiece[], Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_mesh_unroll_stripes(MeshUnrollHandle, Double[], Int32[])
+MEMBER OpenNestCore.CoreNative :: Method Int32 on_mesh_unroll_tries(MeshUnrollHandle, MeshTry[])
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_move_label(Label ByRef, Placement ByRef, Label ByRef)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_add_group(JobHandle, Int32, Int32, Int32[], Double[], Int32, Int32, Int32)
 MEMBER OpenNestCore.CoreNative :: Method Int32 on_nest_add_part_drawn(JobHandle, Int32, Int32, Int32[], Double[], Int32, Int32, Int32)
@@ -637,6 +656,7 @@ MEMBER OpenNestCore.CoreNative :: Method IntPtr on_polygons_error(PolygonsHandle
 MEMBER OpenNestCore.CoreNative :: Method IntPtr on_polygons_name(PolygonsHandle, Int32)
 MEMBER OpenNestCore.CoreNative :: Method IntPtr on_tool_path_error(ToolPathHandle)
 MEMBER OpenNestCore.CoreNative :: Method JobHandle on_nest_create()
+MEMBER OpenNestCore.CoreNative :: Method MeshUnrollHandle on_mesh_unroll_create(Int32, Double[], Int32, Int32[], Int32[], Int32, Int32[], Double[], Int32, Int32[], Double[], Int32, Int32[], Double[], MeshUnrollSettings ByRef)
 MEMBER OpenNestCore.CoreNative :: Method PlatesHandle on_bodies_solve(BodiesHandle, Int32[], Double, Double, Int32, Double, Double, Double)
 MEMBER OpenNestCore.CoreNative :: Method PlatesHandle on_plates_create(Int32, Int32[], Int32[], Int32[], Int32[], Double[], Int32[], Double[], Double[], Int32[], Double, Double, Int32, Double, Double, Double)
 MEMBER OpenNestCore.CoreNative :: Method PolygonsHandle on_polygons_read(Byte[], Double)
@@ -663,6 +683,11 @@ MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+GroupsSetti
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+JobHandle
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+KerfReport
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+Label
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+MeshEdge
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+MeshPiece
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+MeshTry
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+MeshUnrollHandle
+MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+MeshUnrollSettings
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+Message
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+NestOptions
 MEMBER OpenNestCore.CoreNative :: NestedType OpenNestCore.CoreNative+NfpSettings
@@ -808,6 +833,49 @@ MEMBER OpenNestCore.CoreNative+Label :: Field Double x
 MEMBER OpenNestCore.CoreNative+Label :: Field Double y
 MEMBER OpenNestCore.CoreNative+Label :: Field Int32 reserved
 MEMBER OpenNestCore.CoreNative+Label :: Field Int32 state
+MEMBER OpenNestCore.CoreNative+MeshEdge :: Field Double angle
+MEMBER OpenNestCore.CoreNative+MeshEdge :: Field Int32 face_a
+MEMBER OpenNestCore.CoreNative+MeshEdge :: Field Int32 face_b
+MEMBER OpenNestCore.CoreNative+MeshEdge :: Field Int32 side_a
+MEMBER OpenNestCore.CoreNative+MeshEdge :: Field Int32 side_b
+MEMBER OpenNestCore.CoreNative+MeshEdge :: Field Int32 state
+MEMBER OpenNestCore.CoreNative+MeshPiece :: Field Double area_error
+MEMBER OpenNestCore.CoreNative+MeshPiece :: Field Double length_error
+MEMBER OpenNestCore.CoreNative+MeshPiece :: Field Int32 faces
+MEMBER OpenNestCore.CoreNative+MeshPiece :: Field Int32 fits
+MEMBER OpenNestCore.CoreNative+MeshPiece :: Field Int32 lines
+MEMBER OpenNestCore.CoreNative+MeshPiece :: Field Int32 reserved
+MEMBER OpenNestCore.CoreNative+MeshTry :: Field Double fill
+MEMBER OpenNestCore.CoreNative+MeshTry :: Field Double regular
+MEMBER OpenNestCore.CoreNative+MeshTry :: Field Double sheets
+MEMBER OpenNestCore.CoreNative+MeshTry :: Field Int32 pieces
+MEMBER OpenNestCore.CoreNative+MeshTry :: Field Int32 reserved
+MEMBER OpenNestCore.CoreNative+MeshTry :: Field Int32 shape
+MEMBER OpenNestCore.CoreNative+MeshTry :: Field Int32 taken
+MEMBER OpenNestCore.CoreNative+MeshUnrollHandle :: Method Boolean get_IsInvalid()
+MEMBER OpenNestCore.CoreNative+MeshUnrollHandle :: Property Boolean IsInvalid
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double flap_angle
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double flap_width
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double gap
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double max_angle
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double max_stretch
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double regular
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double rivet_size
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double rivet_spacing
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double sheet_height
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double sheet_width
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double straightness
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double stripe_length
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double stripe_width
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Double tolerance
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Int32 flaps
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Int32 max_faces
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Int32 method
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Int32 min_faces
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Int32 shape
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Int32 stripe_direction
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Int32 struct_size
+MEMBER OpenNestCore.CoreNative+MeshUnrollSettings :: Field Int32 weight
 MEMBER OpenNestCore.CoreNative+Message :: Field Int32 code
 MEMBER OpenNestCore.CoreNative+Message :: Field Int32 count
 MEMBER OpenNestCore.CoreNative+Message :: Field Int32 number
@@ -1050,6 +1118,121 @@ MEMBER OpenNestCore.KerfLines :: Method System.String get_Close()
 MEMBER OpenNestCore.KerfLines :: Method System.String get_Remark()
 MEMBER OpenNestCore.KerfLines :: Property System.String Close
 MEMBER OpenNestCore.KerfLines :: Property System.String Remark
+MEMBER OpenNestCore.MeshFlaps :: Field Int32 value__
+MEMBER OpenNestCore.MeshFlaps :: Field OpenNestCore.MeshFlaps BothSides = 2
+MEMBER OpenNestCore.MeshFlaps :: Field OpenNestCore.MeshFlaps Everywhere = 3
+MEMBER OpenNestCore.MeshFlaps :: Field OpenNestCore.MeshFlaps None = 0
+MEMBER OpenNestCore.MeshFlaps :: Field OpenNestCore.MeshFlaps OneSide = 1
+MEMBER OpenNestCore.MeshLineKind :: Field Int32 value__
+MEMBER OpenNestCore.MeshLineKind :: Field OpenNestCore.MeshLineKind Carried = 6
+MEMBER OpenNestCore.MeshLineKind :: Field OpenNestCore.MeshLineKind Flap = 7
+MEMBER OpenNestCore.MeshLineKind :: Field OpenNestCore.MeshLineKind Flat = 4
+MEMBER OpenNestCore.MeshLineKind :: Field OpenNestCore.MeshLineKind Hole = 1
+MEMBER OpenNestCore.MeshLineKind :: Field OpenNestCore.MeshLineKind Mountain = 2
+MEMBER OpenNestCore.MeshLineKind :: Field OpenNestCore.MeshLineKind Outline = 0
+MEMBER OpenNestCore.MeshLineKind :: Field OpenNestCore.MeshLineKind Rivet = 8
+MEMBER OpenNestCore.MeshLineKind :: Field OpenNestCore.MeshLineKind Slit = 5
+MEMBER OpenNestCore.MeshLineKind :: Field OpenNestCore.MeshLineKind Valley = 3
+MEMBER OpenNestCore.MeshStripeDirection :: Field Int32 value__
+MEMBER OpenNestCore.MeshStripeDirection :: Field OpenNestCore.MeshStripeDirection Across = 2
+MEMBER OpenNestCore.MeshStripeDirection :: Field OpenNestCore.MeshStripeDirection Along = 1
+MEMBER OpenNestCore.MeshStripeDirection :: Field OpenNestCore.MeshStripeDirection Best = 0
+MEMBER OpenNestCore.MeshStripeDirection :: Field OpenNestCore.MeshStripeDirection Diagonal = 3
+MEMBER OpenNestCore.MeshUnroll :: Constructor Void .ctor()
+MEMBER OpenNestCore.MeshUnroll :: Field Boolean Flatten
+MEMBER OpenNestCore.MeshUnroll :: Field Double FlapAngle
+MEMBER OpenNestCore.MeshUnroll :: Field Double FlapWidth
+MEMBER OpenNestCore.MeshUnroll :: Field Double Gap
+MEMBER OpenNestCore.MeshUnroll :: Field Double MaxAngle
+MEMBER OpenNestCore.MeshUnroll :: Field Double MaxStretch
+MEMBER OpenNestCore.MeshUnroll :: Field Double Regular
+MEMBER OpenNestCore.MeshUnroll :: Field Double RivetSize
+MEMBER OpenNestCore.MeshUnroll :: Field Double RivetSpacing
+MEMBER OpenNestCore.MeshUnroll :: Field Double SheetHeight
+MEMBER OpenNestCore.MeshUnroll :: Field Double SheetWidth
+MEMBER OpenNestCore.MeshUnroll :: Field Double Straightness
+MEMBER OpenNestCore.MeshUnroll :: Field Double StripeLength
+MEMBER OpenNestCore.MeshUnroll :: Field Double StripeWidth
+MEMBER OpenNestCore.MeshUnroll :: Field Double Tolerance
+MEMBER OpenNestCore.MeshUnroll :: Field Int32 MaxFaces
+MEMBER OpenNestCore.MeshUnroll :: Field Int32 MinFaces
+MEMBER OpenNestCore.MeshUnroll :: Field OpenNestCore.MeshFlaps Flaps
+MEMBER OpenNestCore.MeshUnroll :: Field OpenNestCore.MeshStripeDirection StripeDirection
+MEMBER OpenNestCore.MeshUnroll :: Field OpenNestCore.MeshUnrollShape Shape
+MEMBER OpenNestCore.MeshUnroll :: Field OpenNestCore.MeshUnrollWeight Weight
+MEMBER OpenNestCore.MeshUnroll :: Method Int32 AddFace(Int32[])
+MEMBER OpenNestCore.MeshUnroll :: Method Int32 AddPoint(Double, Double, Double)
+MEMBER OpenNestCore.MeshUnroll :: Method Int32 Carry(Double[])
+MEMBER OpenNestCore.MeshUnroll :: Method OpenNestCore.MeshUnrollResult Solve()
+MEMBER OpenNestCore.MeshUnroll :: Method Void Cut(Int32, Int32)
+MEMBER OpenNestCore.MeshUnroll :: Method Void Guide(Double[])
+MEMBER OpenNestCore.MeshUnroll :: Method Void Weigh(Int32, Int32, Double)
+MEMBER OpenNestCore.MeshUnrollResult :: Method Double[] get_Points()
+MEMBER OpenNestCore.MeshUnrollResult :: Method Double[] get_SpacePoints()
+MEMBER OpenNestCore.MeshUnrollResult :: Method Int32[][] get_FacePoints()
+MEMBER OpenNestCore.MeshUnrollResult :: Method Int32[][] get_SpaceFaces()
+MEMBER OpenNestCore.MeshUnrollResult :: Method MeshEdge[] get_Edges()
+MEMBER OpenNestCore.MeshUnrollResult :: Method MeshTry[] get_Tries()
+MEMBER OpenNestCore.MeshUnrollResult :: Method OpenNestCore.MeshUnrolledPiece[] get_Pieces()
+MEMBER OpenNestCore.MeshUnrollResult :: Property Double[] Points
+MEMBER OpenNestCore.MeshUnrollResult :: Property Double[] SpacePoints
+MEMBER OpenNestCore.MeshUnrollResult :: Property Int32[][] FacePoints
+MEMBER OpenNestCore.MeshUnrollResult :: Property Int32[][] SpaceFaces
+MEMBER OpenNestCore.MeshUnrollResult :: Property MeshEdge[] Edges
+MEMBER OpenNestCore.MeshUnrollResult :: Property MeshTry[] Tries
+MEMBER OpenNestCore.MeshUnrollResult :: Property OpenNestCore.MeshUnrolledPiece[] Pieces
+MEMBER OpenNestCore.MeshUnrollRhino :: Constructor Void .ctor()
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.Collections.Generic.List`1[OpenNestCore.MeshUnrollRhino+Piece] Pieces
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String CURVES_TEXT
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String FLAP_WIDTH_TEXT
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String FLAT_CURVES_TEXT
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String FOLDS_TEXT
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String LABELS_TEXT
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String MESH_TEXT
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String NAME
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String NO_SHEET_TEXT
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String OUTLINES_TEXT
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String Problem
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String Report
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String SHAPE_TEXT
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String SHEET_TEXT
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String SPACE_TEXT
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String STRIPE_WIDTH_TEXT
+MEMBER OpenNestCore.MeshUnrollRhino :: Field System.String TEXT
+MEMBER OpenNestCore.MeshUnrollRhino :: Method OpenNestCore.MeshUnroll Settings(Int32, Double, Rhino.Geometry.Curve, Double)
+MEMBER OpenNestCore.MeshUnrollRhino :: Method OpenNestCore.MeshUnrollRhino Run(Rhino.Geometry.Mesh, System.Collections.Generic.IEnumerable`1[Rhino.Geometry.Curve], OpenNestCore.MeshUnroll, Double)
+MEMBER OpenNestCore.MeshUnrollRhino :: NestedType OpenNestCore.MeshUnrollRhino+Piece
+MEMBER OpenNestCore.MeshUnrollRhino+Piece :: Constructor Void .ctor()
+MEMBER OpenNestCore.MeshUnrollRhino+Piece :: Field Rhino.Geometry.Mesh Space
+MEMBER OpenNestCore.MeshUnrollRhino+Piece :: Field System.Collections.Generic.List`1[Rhino.Geometry.Curve] Curves
+MEMBER OpenNestCore.MeshUnrollRhino+Piece :: Field System.Collections.Generic.List`1[Rhino.Geometry.Curve] Folds
+MEMBER OpenNestCore.MeshUnrollRhino+Piece :: Field System.Collections.Generic.List`1[Rhino.Geometry.Curve] Labels
+MEMBER OpenNestCore.MeshUnrollRhino+Piece :: Field System.Collections.Generic.List`1[Rhino.Geometry.Curve] Outlines
+MEMBER OpenNestCore.MeshUnrollRhino+Piece :: Field System.Collections.Generic.List`1[Rhino.Geometry.Curve] Rivets
+MEMBER OpenNestCore.MeshUnrollShape :: Field Int32 value__
+MEMBER OpenNestCore.MeshUnrollShape :: Field OpenNestCore.MeshUnrollShape Best = 4
+MEMBER OpenNestCore.MeshUnrollShape :: Field OpenNestCore.MeshUnrollShape Blocks = 3
+MEMBER OpenNestCore.MeshUnrollShape :: Field OpenNestCore.MeshUnrollShape Curved = 2
+MEMBER OpenNestCore.MeshUnrollShape :: Field OpenNestCore.MeshUnrollShape Free = 0
+MEMBER OpenNestCore.MeshUnrollShape :: Field OpenNestCore.MeshUnrollShape Straight = 1
+MEMBER OpenNestCore.MeshUnrollShape :: Field OpenNestCore.MeshUnrollShape Stripes = 5
+MEMBER OpenNestCore.MeshUnrollWeight :: Field Int32 value__
+MEMBER OpenNestCore.MeshUnrollWeight :: Field OpenNestCore.MeshUnrollWeight Angle = 2
+MEMBER OpenNestCore.MeshUnrollWeight :: Field OpenNestCore.MeshUnrollWeight Best = 0
+MEMBER OpenNestCore.MeshUnrollWeight :: Field OpenNestCore.MeshUnrollWeight Length = 1
+MEMBER OpenNestCore.MeshUnrollWeight :: Field OpenNestCore.MeshUnrollWeight Middle = 4
+MEMBER OpenNestCore.MeshUnrollWeight :: Field OpenNestCore.MeshUnrollWeight Mixed = 3
+MEMBER OpenNestCore.MeshUnrollWeight :: Field OpenNestCore.MeshUnrollWeight Size = 5
+MEMBER OpenNestCore.MeshUnrolledLine :: Constructor Void .ctor()
+MEMBER OpenNestCore.MeshUnrolledLine :: Field Double[] Points
+MEMBER OpenNestCore.MeshUnrolledLine :: Field Int32 Carried
+MEMBER OpenNestCore.MeshUnrolledLine :: Field OpenNestCore.MeshLineKind Kind
+MEMBER OpenNestCore.MeshUnrolledPiece :: Constructor Void .ctor()
+MEMBER OpenNestCore.MeshUnrolledPiece :: Field Boolean Fits
+MEMBER OpenNestCore.MeshUnrolledPiece :: Field Double AreaError
+MEMBER OpenNestCore.MeshUnrolledPiece :: Field Double LengthError
+MEMBER OpenNestCore.MeshUnrolledPiece :: Field Int32[] Faces
+MEMBER OpenNestCore.MeshUnrolledPiece :: Field OpenNestCore.MeshUnrolledLine[] Lines
 MEMBER OpenNestCore.NestJob :: Constructor Void .ctor()
 MEMBER OpenNestCore.NestJob :: Method Boolean ExactFit(Int32, Int32, Int32, Boolean, Double, Int32)
 MEMBER OpenNestCore.NestJob :: Method Boolean Progress(Int32 ByRef, Int32 ByRef, Int64 ByRef, Double ByRef)
@@ -1797,6 +1980,7 @@ MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_inscr
 MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_label()
 MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_large_icon()
 MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_merge()
+MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_mesh_unroll()
 MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_nest_collision()
 MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_nest_constructive()
 MEMBER opennest_2.Properties.Resources :: Method System.Drawing.Bitmap get_nest_options()
@@ -1835,6 +2019,7 @@ MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap inscrib
 MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap label
 MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap large_icon
 MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap merge
+MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap mesh_unroll
 MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap nest_collision
 MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap nest_constructive
 MEMBER opennest_2.Properties.Resources :: Property System.Drawing.Bitmap nest_options
@@ -1917,6 +2102,11 @@ MEMBER opennest_2.Unroll :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
 MEMBER opennest_2.Unroll :: Method System.Guid get_ComponentGuid()
 MEMBER opennest_2.Unroll :: Property Grasshopper.Kernel.GH_Exposure Exposure
 MEMBER opennest_2.Unroll :: Property System.Guid ComponentGuid
+MEMBER opennest_2.UnrollMesh :: Constructor Void .ctor()
+MEMBER opennest_2.UnrollMesh :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
+MEMBER opennest_2.UnrollMesh :: Method System.Guid get_ComponentGuid()
+MEMBER opennest_2.UnrollMesh :: Property Grasshopper.Kernel.GH_Exposure Exposure
+MEMBER opennest_2.UnrollMesh :: Property System.Guid ComponentGuid
 MEMBER opennest_2.component2_nest :: Constructor Void .ctor()
 MEMBER opennest_2.component2_nest :: Method Boolean get_IsBusy()
 MEMBER opennest_2.component2_nest :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
@@ -1971,10 +2161,12 @@ MEMBER opennest_2.component_geo_merge :: Method System.Guid get_ComponentGuid()
 MEMBER opennest_2.component_geo_merge :: Property Grasshopper.Kernel.GH_Exposure Exposure
 MEMBER opennest_2.component_geo_merge :: Property System.Guid ComponentGuid
 MEMBER opennest_2.component_geo_solids :: Constructor Void .ctor()
+MEMBER opennest_2.component_geo_solids :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
 MEMBER opennest_2.component_geo_solids :: Method Rhino.Geometry.BoundingBox get_ClippingBox()
 MEMBER opennest_2.component_geo_solids :: Method System.Guid get_ComponentGuid()
 MEMBER opennest_2.component_geo_solids :: Method Void DrawViewportMeshes(Grasshopper.Kernel.IGH_PreviewArgs)
 MEMBER opennest_2.component_geo_solids :: Method Void DrawViewportWires(Grasshopper.Kernel.IGH_PreviewArgs)
+MEMBER opennest_2.component_geo_solids :: Property Grasshopper.Kernel.GH_Exposure Exposure
 MEMBER opennest_2.component_geo_solids :: Property Rhino.Geometry.BoundingBox ClippingBox
 MEMBER opennest_2.component_geo_solids :: Property System.Guid ComponentGuid
 MEMBER opennest_2.component_label :: Constructor Void .ctor()
@@ -2025,10 +2217,12 @@ MEMBER opennest_2.component_options_2_12 :: Property Grasshopper.Kernel.GH_Expos
 MEMBER opennest_2.component_options_2_12 :: Property System.Guid ComponentGuid
 MEMBER opennest_2.component_prepare :: Constructor Void .ctor()
 MEMBER opennest_2.component_prepare :: Method Boolean Read(GH_IO.Serialization.GH_IReader)
+MEMBER opennest_2.component_prepare :: Method Grasshopper.Kernel.GH_Exposure get_Exposure()
 MEMBER opennest_2.component_prepare :: Method Rhino.Geometry.BoundingBox get_ClippingBox()
 MEMBER opennest_2.component_prepare :: Method System.Guid get_ComponentGuid()
 MEMBER opennest_2.component_prepare :: Method Void DrawViewportMeshes(Grasshopper.Kernel.IGH_PreviewArgs)
 MEMBER opennest_2.component_prepare :: Method Void DrawViewportWires(Grasshopper.Kernel.IGH_PreviewArgs)
+MEMBER opennest_2.component_prepare :: Property Grasshopper.Kernel.GH_Exposure Exposure
 MEMBER opennest_2.component_prepare :: Property Rhino.Geometry.BoundingBox ClippingBox
 MEMBER opennest_2.component_prepare :: Property System.Guid ComponentGuid
 MEMBER opennest_2.component_sheets :: Constructor Void .ctor()
@@ -2109,6 +2303,11 @@ TYPE OpenNestCore.CoreNative+GroupsSettings
 TYPE OpenNestCore.CoreNative+JobHandle
 TYPE OpenNestCore.CoreNative+KerfReport
 TYPE OpenNestCore.CoreNative+Label
+TYPE OpenNestCore.CoreNative+MeshEdge
+TYPE OpenNestCore.CoreNative+MeshPiece
+TYPE OpenNestCore.CoreNative+MeshTry
+TYPE OpenNestCore.CoreNative+MeshUnrollHandle
+TYPE OpenNestCore.CoreNative+MeshUnrollSettings
 TYPE OpenNestCore.CoreNative+Message
 TYPE OpenNestCore.CoreNative+NestOptions
 TYPE OpenNestCore.CoreNative+NfpSettings
@@ -2132,6 +2331,17 @@ TYPE OpenNestCore.FlatPlates+Body
 TYPE OpenNestCore.FlatPlates+Part
 TYPE OpenNestCore.FlatPlates+Side
 TYPE OpenNestCore.KerfLines
+TYPE OpenNestCore.MeshFlaps
+TYPE OpenNestCore.MeshLineKind
+TYPE OpenNestCore.MeshStripeDirection
+TYPE OpenNestCore.MeshUnroll
+TYPE OpenNestCore.MeshUnrollResult
+TYPE OpenNestCore.MeshUnrollRhino
+TYPE OpenNestCore.MeshUnrollRhino+Piece
+TYPE OpenNestCore.MeshUnrollShape
+TYPE OpenNestCore.MeshUnrollWeight
+TYPE OpenNestCore.MeshUnrolledLine
+TYPE OpenNestCore.MeshUnrolledPiece
 TYPE OpenNestCore.NestJob
 TYPE OpenNestCore.NestReport
 TYPE OpenNestCore.NestedPart
@@ -2209,6 +2419,7 @@ TYPE opennest_2.SheetRun
 TYPE opennest_2.SheetSolverComponent
 TYPE opennest_2.TransformGuid
 TYPE opennest_2.Unroll
+TYPE opennest_2.UnrollMesh
 TYPE opennest_2.component2_nest
 TYPE opennest_2.component_check
 TYPE opennest_2.component_cut_lines
