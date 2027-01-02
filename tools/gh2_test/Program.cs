@@ -98,7 +98,7 @@ internal static class Program
         ("TextComponent", 4, 1),
         ("TransformGuidComponent", 3, 0),
         ("UnrollComponent", 8, 8),
-        ("UnrollMeshComponent", 20, 11),
+        ("UnrollMeshComponent", 6, 5),
     };
 
     private const string Guid = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";

@@ -12,82 +12,75 @@ namespace OpenNestCore
         public const string TEXT =
             "Lays a mesh flat in pieces without overlaps: most edges fold, the others are cut. Ngons stay whole.";
         public const string MESH_TEXT = "Mesh to unroll, with or without ngons.";
-        public const string CUTS_TEXT = "Curves along edges that are always cut.";
-        public const string FLATTEN_TEXT =
-            "True: smooth pieces are stretched flat as a whole (boundary first flattening). False: every face keeps its shape and the edges fold.";
-        public const string WEIGHT_TEXT =
-            "What stays together first: 1 long edges, 2 flat edges, 3 both alike, 4 from the middle outwards, 5 large faces. 0 = the one with the fewest pieces.";
-        public const string FACES_TEXT = "Most faces in a piece. 0 = no limit.";
-        public const string ANGLE_TEXT =
-            "An edge that folds more than this angle in degrees is cut. 0 = no limit.";
-        public const string STRETCH_TEXT =
-            "For Flatten: no side of a face changes its length by more percent than this; pieces are cut until it holds. 0 = no limit.";
-        public const string WIDTH_TEXT =
-            "Width of the sheet: pieces are cut until they fit, turned if needed. 0 = no limit.";
-        public const string HEIGHT_TEXT = "Height of the sheet. 0 = no limit.";
-        public const string SHAPE_TEXT =
-            "Shape of the pieces: 0 free, 1 straight strips, 2 straight or curved strips, 3 blocks that fill a rectangle. 4 = all these are tried on the sheet and the best one is taken. 5 = even stripes cut through the mesh, not along its edges.";
-        public const string REGULAR_TEXT =
-            "For shapes 1 to 3: how regular the pieces are, 0.95 nearly perfect, 0.6 loose. 0 = 0.9. For stripes: how straight, 0 = 0.5, which lets them bend by their width.";
-        public const string STRAIGHTNESS_TEXT =
-            "For shape 4: 0 = few sheets, 1 = pieces that fill their rectangles, or between.";
-        public const string DIRECTION_TEXT =
-            "For stripes: 1 along tubes, 2 round them, 3 diagonal. 0 = the one with the fewest and straightest pieces.";
-        public const string STRIPE_WIDTH_TEXT =
-            "For stripes: their width. 0 = a twelfth of the side of a square with the area of the mesh.";
-        public const string STRIPE_LENGTH_TEXT =
-            "For stripes: the longest piece. 0 = the sheet, or 15 widths without one.";
-        public const string GUIDES_TEXT =
-            "For stripes: curves on the mesh that they follow, in place of Direction.";
-        public const string FLAPS_TEXT =
-            "Flaps along the cuts: 0 none, 1 on one side of every cut, 2 on both, 3 also on the border of the mesh. Lower, or left out, where there is no room.";
-        public const string FLAP_WIDTH_TEXT =
-            "Width of the flaps. 0 = a quarter of the stripe, or of a usual edge.";
-        public const string FLAP_FOLDS_TEXT =
-            "Per piece where its flaps bend. The outlines go round the flaps.";
-        public const string SPACE_TEXT = "Per piece the same faces in space.";
         public const string CURVES_TEXT =
             "Curves on the mesh that go along: openings, engravings. They part at the cuts.";
-        public const string POINTS_TEXT = "Points on the mesh that go along.";
-        public const string NO_SHEET_TEXT = "Shape 4 needs Sheet Width and Sheet Height.";
+        public const string SHAPE_TEXT =
+            "0 few pieces, 1 straight strips, 2 straight or curved strips, 3 blocks, 4 the best of these on the sheet, 5 even stripes cut through the mesh, 6 one smooth piece for material that stretches.";
+        public const string STRIPE_WIDTH_TEXT =
+            "For shape 5. 0 = a twelfth of the side of a square with the area of the mesh.";
+        public const string SHEET_TEXT =
+            "Outline of the sheet: pieces are cut until they fit the rectangle round it, turned if needed. Empty = no limit.";
+        public const string FLAP_WIDTH_TEXT =
+            "Flaps on one side of every cut, this wide. Lower, or left out, where there is no room. 0 = no flaps.";
+        public const string NO_SHEET_TEXT = "Shape 4 needs a Sheet.";
+        public const string OUTLINES_TEXT =
+            "Per piece its outline, round the flaps, then its holes: for nesting.";
+        public const string FOLDS_TEXT = "Per piece the lines to fold, also those of the flaps.";
         public const string FLAT_CURVES_TEXT = "Per piece the flat curves.";
-        public const string FLAT_POINTS_TEXT = "Per piece the flat points.";
-        public const string FLAT_TEXT = "The flat meshes, one per piece, in a row along x.";
-        public const string OUTLINES_TEXT = "Per piece its outline, then its holes: for nesting.";
-        public const string MOUNTAINS_TEXT = "Per piece the edges that fold away from the viewer.";
-        public const string VALLEYS_TEXT = "Per piece the edges that fold towards the viewer.";
-        public const string LABEL_POINTS_TEXT = "Per piece the middle of every side to join.";
         public const string LABELS_TEXT =
-            "Per piece the number of every side to join: the same number twice belongs together.";
-        public const string REPORT_TEXT =
-            "Number of pieces, and how far lengths and areas are off.";
+            "Per piece a number, as lines, at every side to join: the same number twice belongs together.";
+        public const string SPACE_TEXT =
+            "Per piece the same faces in space. For shape 5 this is a new mesh.";
+
+        private const int FLATTEN = 6; // the shape after the last one of MeshUnrollShape
 
         // One flat piece.
         public sealed class Piece
         {
-            public Mesh Flat = new Mesh();
             public Mesh Space = new Mesh();
-            public readonly List<Curve> FlapFolds = new List<Curve>();
             public readonly List<Curve> Outlines = new List<Curve>(); // slits come last
-            public readonly List<Curve> Mountains = new List<Curve>();
-            public readonly List<Curve> Valleys = new List<Curve>();
+            public readonly List<Curve> Folds = new List<Curve>();
             public readonly List<Curve> Curves = new List<Curve>();
-            public readonly List<Point3d> Points = new List<Point3d>();
-            public readonly List<Point3d> LabelPoints = new List<Point3d>();
-            public readonly List<string> Labels = new List<string>();
+            public readonly List<Curve> Labels = new List<Curve>();
         }
 
         public readonly List<Piece> Pieces = new List<Piece>();
         public string Report;
         public string Problem; // null = fine
 
+        // The inputs of the component as settings. Everything else keeps its default.
+        public static MeshUnroll Settings(
+            int shape,
+            double stripeWidth,
+            Curve sheet,
+            double flapWidth
+        )
+        {
+            BoundingBox box = sheet?.GetBoundingBox(true) ?? BoundingBox.Empty;
+            MeshUnroll job = new MeshUnroll
+            {
+                Flatten = shape >= FLATTEN,
+                StripeWidth = stripeWidth,
+                SheetWidth = box.IsValid ? box.Diagonal.X : 0,
+                SheetHeight = box.IsValid ? box.Diagonal.Y : 0,
+            };
+
+            if (!job.Flatten)
+                job.Shape = (MeshUnrollShape)Math.Max(0, shape);
+
+            if (flapWidth > 0)
+            {
+                job.Flaps = MeshFlaps.OneSide;
+                job.FlapWidth = flapWidth;
+            }
+
+            return job;
+        }
+
         // Null for a mesh without faces. The settings come with the job.
         public static MeshUnrollRhino Run(
             Mesh mesh,
-            IEnumerable<Curve> cuts,
             IEnumerable<Curve> curves,
-            IEnumerable<Point3d> points,
-            IEnumerable<Curve> guides,
             MeshUnroll job,
             double fileTolerance
         )
@@ -104,16 +97,8 @@ namespace OpenNestCore
             foreach (MeshNgon ngon in mesh.GetNgonAndFacesEnumerable())
                 job.AddFace(ngon.BoundaryVertexIndexList().Select(v => (int)v).ToArray());
 
-            AddCuts(mesh, cuts, job, fileTolerance);
-
             foreach (Curve curve in curves.Where(c => c != null))
                 job.Carry(Numbers(PointsOf(curve, fileTolerance)));
-
-            foreach (Point3d point in points)
-                job.Carry(Numbers(new[] { point }));
-
-            foreach (Curve guide in guides.Where(c => c != null))
-                job.Guide(Numbers(PointsOf(guide, fileTolerance)));
 
             MeshUnrollResult flat = job.Solve();
             MeshUnrollRhino result = new MeshUnrollRhino();
@@ -121,7 +106,7 @@ namespace OpenNestCore
             foreach (MeshUnrolledPiece piece in flat.Pieces)
                 result.Pieces.Add(ToRhino(piece, flat));
 
-            result.AddLabels(flat);
+            result.AddLabels(flat, Math.Sqrt(AreaMassProperties.Compute(mesh)?.Area ?? 0) / 45);
             result.Describe(flat, job);
 
             return result;
@@ -144,43 +129,6 @@ namespace OpenNestCore
             return Enumerable.Range(0, near.PointCount).Select(k => near.Point(k));
         }
 
-        // An edge is cut when its ends and its middle lie on one of the curves.
-        private static void AddCuts(
-            Mesh mesh,
-            IEnumerable<Curve> cuts,
-            MeshUnroll job,
-            double tolerance
-        )
-        {
-            foreach (Curve cut in cuts.Where(c => c != null))
-            {
-                BoundingBox near = cut.GetBoundingBox(false);
-                near.Inflate(tolerance);
-
-                for (int e = 0; e < mesh.TopologyEdges.Count; e++)
-                {
-                    Line edge = mesh.TopologyEdges.EdgeLine(e);
-
-                    if (!near.Contains(edge.From) || !near.Contains(edge.To))
-                        continue;
-
-                    bool along = new[] { edge.From, edge.To, edge.PointAt(0.5) }.All(p =>
-                        cut.ClosestPoint(p, out double t)
-                        && cut.PointAt(t).DistanceTo(p) <= tolerance
-                    );
-
-                    if (!along)
-                        continue;
-
-                    Rhino.IndexPair ends = mesh.TopologyEdges.GetTopologyVertices(e);
-                    job.Cut(
-                        mesh.TopologyVertices.MeshVertexIndices(ends.I)[0],
-                        mesh.TopologyVertices.MeshVertexIndices(ends.J)[0]
-                    );
-                }
-            }
-        }
-
         private static Point3d FlatPoint(MeshUnrollResult flat, int i) =>
             new Point3d(flat.Points[2 * i], flat.Points[2 * i + 1], 0);
 
@@ -197,18 +145,10 @@ namespace OpenNestCore
             Dictionary<int, int> vertex = new Dictionary<int, int>();
 
             foreach (int f in piece.Faces)
-                AddFace(result.Flat, flat.FacePoints[f], c => FlatPoint(flat, c), vertex);
-
-            vertex.Clear();
-
-            foreach (int f in piece.Faces)
                 AddFace(result.Space, flat.SpaceFaces[f], c => SpacePoint(flat, c), vertex);
 
             result.Space.Normals.ComputeNormals();
             result.Space.Compact();
-
-            result.Flat.Normals.ComputeNormals();
-            result.Flat.Compact();
 
             foreach (MeshUnrolledLine line in piece.Lines)
             {
@@ -217,14 +157,12 @@ namespace OpenNestCore
                 for (int k = 0; k < line.Points.Length; k += 2)
                     points.Add(new Point3d(line.Points[k], line.Points[k + 1], 0));
 
-                if (line.Kind == MeshLineKind.Mountain)
-                    result.Mountains.Add(new LineCurve(points[0], points[1]));
-                else if (line.Kind == MeshLineKind.Valley)
-                    result.Valleys.Add(new LineCurve(points[0], points[1]));
-                else if (line.Kind == MeshLineKind.Flap)
-                    result.FlapFolds.Add(new LineCurve(points[0], points[1]));
-                else if (line.Kind == MeshLineKind.Carried && points.Count == 1)
-                    result.Points.Add(points[0]);
+                if (
+                    line.Kind == MeshLineKind.Mountain
+                    || line.Kind == MeshLineKind.Valley
+                    || line.Kind == MeshLineKind.Flap
+                )
+                    result.Folds.Add(new LineCurve(points[0], points[1]));
                 else if (line.Kind == MeshLineKind.Carried)
                     result.Curves.Add(new PolylineCurve(points));
                 else if (line.Kind != MeshLineKind.Flat)
@@ -269,7 +207,7 @@ namespace OpenNestCore
         }
 
         // Numbers the cut edges; each number lies on both sides.
-        private void AddLabels(MeshUnrollResult flat)
+        private void AddLabels(MeshUnrollResult flat, double highest)
         {
             Dictionary<int, int> pieceOf = new Dictionary<int, int>();
 
@@ -283,13 +221,20 @@ namespace OpenNestCore
                 CoreNative.MeshEdge edge in flat.Edges.Where(e => e.state == 2 && e.face_b >= 0)
             )
             {
-                AddLabel(flat, pieceOf[edge.face_a], edge.face_a, edge.side_a, number);
-                AddLabel(flat, pieceOf[edge.face_b], edge.face_b, edge.side_b, number);
+                AddLabel(flat, pieceOf[edge.face_a], edge.face_a, edge.side_a, number, highest);
+                AddLabel(flat, pieceOf[edge.face_b], edge.face_b, edge.side_b, number, highest);
                 number++;
             }
         }
 
-        private void AddLabel(MeshUnrollResult flat, int piece, int face, int side, int number)
+        private void AddLabel(
+            MeshUnrollResult flat,
+            int piece,
+            int face,
+            int side,
+            int number,
+            double highest
+        )
         {
             int[] corners = flat.FacePoints[face];
 
@@ -298,9 +243,37 @@ namespace OpenNestCore
 
             Point3d a = FlatPoint(flat, corners[side]);
             Point3d b = FlatPoint(flat, corners[(side + 1) % corners.Length]);
-            Pieces[piece].LabelPoints.Add(0.5 * (a + b));
-            Pieces[piece].Labels.Add(number.ToString());
+            Point3d middle = Point3d.Origin;
+            int[] whole = corners.Where(c => c >= 0).ToArray();
+
+            foreach (int c in whole)
+                middle += FlatPoint(flat, c) / whole.Length;
+
+            // beside its side, inside the face, and never higher than the face has room for
+            Plane plane = new Plane(0.5 * (a + b), b - a, middle - a);
+            double room = (middle - plane.Origin) * plane.YAxis;
+            double height = Math.Min(highest, Math.Min(0.25 * a.DistanceTo(b), 0.6 * room));
+
+            if (!plane.IsValid || height <= 0)
+                return;
+
+            Point3d[] places = new[] { 0.5, 0.3, 0.7, 0.15, 0.85 }
+                .Select(t => a + t * (b - a) + plane.YAxis * height)
+                .ToArray();
+            plane.Origin = places
+                .Where(p => IsClear(Pieces[piece].Curves, p, height))
+                .DefaultIfEmpty(places[0])
+                .First();
+
+            if (plane.ZAxis.Z < 0) // not mirrored
+                plane = new Plane(plane.Origin, -plane.XAxis, plane.YAxis);
+
+            string text = number.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Pieces[piece].Labels.AddRange(new PartLabels.Written(text).At(plane, height));
         }
+
+        private static bool IsClear(IEnumerable<Curve> curves, Point3d place, double distance) =>
+            !curves.Any(c => c.ClosestPoint(place, out double _, distance));
 
         // A share in percent; what only comes from rounding is 0.
         private static string Percent(double share) =>

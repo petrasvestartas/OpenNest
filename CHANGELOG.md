@@ -8,12 +8,9 @@ GitHub Releases. Each entry describes what the release actually changed.
 > entry of the new version and adds the commits since the previous tag.
 
 ## [Unreleased]
-- New component **Unroll Mesh** (Grasshopper 1 and 2), also for C++ and C#: lays meshes with ngons flat in pieces without overlaps. It finds which
-  edges fold and which are cut, keeps to a sheet size, a number of faces or a largest angle, numbers the sides that belong together, and takes curves and points on the mesh along. With
-  `Flatten` smooth pieces are stretched flat as a whole (boundary first flattening), on request up to a largest stretch.
-  `Shape` cuts straight strips, curved strips or blocks, or finds what needs the fewest sheets. Shape 5 cuts even stripes through the mesh, along tubes,
-  round them, diagonally or along guide curves. `Flaps` adds flaps to glue or rivet. Unroll is as before. Not in the Rhino command
-  and the MCP server.
+- New component **Unroll Mesh** (Grasshopper 1 and 2), also for C++, C# and Python: lays a mesh flat in pieces without overlaps, as few pieces,
+  straight or curved strips, blocks, even stripes cut through the mesh, or one smooth piece. Pieces keep to the sheet size and can have flaps. Curves on
+  the mesh go along, and sides that belong together have the same number. Not in the Rhino command and the MCP server.
 - OpenNestConstructive: much faster with outlines of many points, so more parts find a place in the same time.
 - Example `uv_atlas`: a real model with 147 texture islands, and a comparison with xatlas and sparrow.
 - Source code in shorter functions, same layouts.

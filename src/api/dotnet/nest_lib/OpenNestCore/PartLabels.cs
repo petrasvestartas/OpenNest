@@ -436,7 +436,7 @@ namespace OpenNestCore
         }
 
         // A text with height 1 and the size of its strokes.
-        private sealed class Written
+        internal sealed class Written
         {
             private readonly Curve[] _curves;
             private readonly Point3d _middle;
