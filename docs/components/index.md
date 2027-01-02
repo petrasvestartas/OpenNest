@@ -2,6 +2,20 @@
 
 Sheets and Geometry go into a solver, the solver gives the layout. Start with [OpenNest2](opennest2.md).
 
+=== "Grasshopper 1"
+
+    Tab **Params**, panel **OpenNest2**. From left to right: solvers, parts, sheets, unroll, results. The tools are in the menu under the arrow.
+
+    [![Screenshot of Grasshopper 1: the toolbar, at the right end the panel OpenNest2](img/toolbar/gh1.webp)](img/toolbar/gh1.webp){ target=_blank }
+
+    [![Screenshot of Grasshopper 1: the panel OpenNest2, enlarged](img/toolbar/gh1_panel.webp)](img/toolbar/gh1_panel.webp){ target=_blank }
+
+=== "Grasshopper 2"
+
+    Tab **OpenNest**.
+
+    [![Screenshot of Grasshopper 2: the tab OpenNest with the panels Input, Nest, Result, Unroll and Util](img/toolbar/gh2.webp)](img/toolbar/gh2.webp){ target=_blank }
+
 ## Solvers
 
 <div class="parts-list" markdown>

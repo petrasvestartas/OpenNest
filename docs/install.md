@@ -12,6 +12,8 @@ One package for Grasshopper and the Rhino command, on Rhino 8 and 9, Windows and
 | **Grasshopper 2** (Rhino 9) | Tab **OpenNest** |
 | **Rhino** | Command `OpenNest` |
 
+[How the toolbars look](components/index.md)
+
 ## Grasshopper 2 on a Mac
 
 Load the plug-in once by hand:
